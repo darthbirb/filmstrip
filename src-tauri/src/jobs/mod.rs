@@ -24,6 +24,7 @@ use crate::fs::export::{self, End, Naming, Scope};
 use crate::fs::folders::{Contents, DeleteReport};
 use crate::fs::stayed::Stayed;
 use crate::fs::trash::TrashReport;
+use crate::fs::undo::UndoReport;
 use crate::media::ffmpeg::Ffmpeg;
 
 pub const PROGRESS_EVENT: &str = "job-progress";
@@ -31,6 +32,7 @@ pub const COPIED_EVENT: &str = "copy-done";
 pub const EXPORTED_EVENT: &str = "export-done";
 pub const MOVED_EVENT: &str = "move-done";
 pub const DELETED_EVENT: &str = "delete-done";
+pub const UNDONE_EVENT: &str = "undo-done";
 
 const TICK: Duration = Duration::from_millis(500);
 const IDLE: Duration = Duration::from_millis(150);
@@ -64,7 +66,8 @@ pub struct Progress {
     pub copies: Vec<Copying>,
     /// Each export running or waiting to, oldest first.
     pub exports: Vec<Exporting>,
-    /// Each move between drives running or waiting to, oldest first.
+    /// Each move between drives running or waiting to, an undo moving files back included, oldest
+    /// first.
     pub moves: Vec<Moving>,
     /// Each delete and Empty Trash running or waiting to, oldest first.
     pub deletes: Vec<Deleting>,
@@ -114,9 +117,12 @@ pub struct Copied {
 pub struct Moving {
     pub job_id: i64,
     pub folder_id: i64,
+    /// Where it is going; nothing for an undo whose files go back to more than one place.
     pub to: String,
     pub done: u32,
     pub whole: u32,
+    /// Whether it is an undo, moving files back where they came from.
+    pub back: bool,
 }
 
 /// How a move between drives ended, as the line at the foot and the banner say it.
@@ -132,6 +138,19 @@ pub struct Moved {
     /// Every file the move carried, those that stayed included.
     pub whole: u32,
     pub refused: Vec<Stayed>,
+    pub cancelled: bool,
+    /// Why it stopped before the end, when something other than Cancel stopped it.
+    pub stopped: Option<Reason>,
+}
+
+/// How an undo on the queue ended, as the line at the foot and the banner say it. One the app's
+/// closing stopped says nothing until it ends at a later launch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Undid {
+    pub job_id: i64,
+    pub report: UndoReport,
     pub cancelled: bool,
     /// Why it stopped before the end, when something other than Cancel stopped it.
     pub stopped: Option<Reason>,
@@ -236,6 +255,7 @@ pub type Announce = Box<dyn Fn(&Copied) + Send + Sync>;
 pub type AnnounceExport = Box<dyn Fn(&Exported) + Send + Sync>;
 pub type AnnounceMove = Box<dyn Fn(&Moved) + Send + Sync>;
 pub type AnnounceDelete = Box<dyn Fn(&Deleted) + Send + Sync>;
+pub type AnnounceUndo = Box<dyn Fn(&Undid) + Send + Sync>;
 
 pub struct QueueInner {
     db_path: PathBuf,
@@ -258,6 +278,7 @@ pub struct QueueInner {
     exported: AnnounceExport,
     moved: AnnounceMove,
     deleted: AnnounceDelete,
+    undone: AnnounceUndo,
     copies: Mutex<BTreeMap<i64, Copying>>,
     exports: Mutex<BTreeMap<i64, Exporting>>,
     moves: Mutex<BTreeMap<i64, Moving>>,
@@ -279,6 +300,7 @@ impl QueueInner {
         exported: AnnounceExport,
         moved: AnnounceMove,
         deleted: AnnounceDelete,
+        undone: AnnounceUndo,
     ) -> QueueInner {
         QueueInner {
             db_path,
@@ -297,6 +319,7 @@ impl QueueInner {
             exported,
             moved,
             deleted,
+            undone,
             copies: Mutex::new(BTreeMap::new()),
             exports: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
@@ -360,6 +383,11 @@ impl QueueInner {
         if let Some(payload) = table::cancel_pending(conn, job_id, kinds::MOVE)? {
             let payload: kinds::MovePayload = serde_json::from_str(&payload)?;
             worker::moved_waiting(self, conn, job_id, &payload)?;
+            return Ok(true);
+        }
+        if let Some(payload) = table::cancel_pending(conn, job_id, kinds::UNDO)? {
+            let payload: kinds::UndoPayload = serde_json::from_str(&payload)?;
+            worker::undone_waiting(self, conn, job_id, &payload)?;
             return Ok(true);
         }
         if !lock(&self.moves).contains_key(&job_id) {
@@ -507,6 +535,23 @@ fn moves(
             to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
             done: 0,
             whole: payload.whole,
+            back: false,
+        });
+    }
+    for (job_id, payload) in table::queued(conn, kinds::UNDO)? {
+        if running.contains_key(&job_id) || ended.contains(&job_id) {
+            continue;
+        }
+        let Ok(payload) = serde_json::from_str::<kinds::UndoPayload>(&payload) else {
+            continue;
+        };
+        moves.push(Moving {
+            job_id,
+            folder_id: payload.into,
+            to: payload.to,
+            done: 0,
+            whole: payload.batch.files,
+            back: true,
         });
     }
     moves.sort_by_key(|one| one.job_id);
@@ -557,9 +602,10 @@ impl JobQueue {
         exported: AnnounceExport,
         moved: AnnounceMove,
         deleted: AnnounceDelete,
+        undone: AnnounceUndo,
     ) -> JobQueue {
         let inner = Arc::new(QueueInner::new(
-            db_path, thumbs, ffmpeg, report, announce, exported, moved, deleted,
+            db_path, thumbs, ffmpeg, report, announce, exported, moved, deleted, undone,
         ));
         let workers = std::thread::available_parallelism()
             .map_or(MIN_WORKERS, |cores| cores.get().saturating_sub(1))
@@ -587,8 +633,8 @@ impl JobQueue {
         self.inner.cancel_copy(conn, job_id)
     }
 
-    /// Stops a move between drives: one still waiting is taken off the queue, one running stops
-    /// after the file in hand. `false` when there was nothing to stop.
+    /// Stops a move between drives, or an undo moving files back: one still waiting is taken off
+    /// the queue, one running stops after the file in hand. `false` when there was nothing to stop.
     pub fn cancel_move(&self, conn: &Connection, job_id: i64) -> Result<bool> {
         self.inner.cancel_move(conn, job_id)
     }
@@ -884,6 +930,32 @@ pub fn enqueue_empty(conn: &Connection, counted: Vec<Counted>) -> Result<i64> {
     )
 }
 
+/// Queues an undo of an act that moves files back between drives, described as it was asked, and
+/// returns the job that takes it back.
+pub fn enqueue_undo(conn: &Connection, batch: Batch, into: i64) -> Result<i64> {
+    use crate::fs::acts::Act;
+    let to = match &batch.act {
+        Act::Move {
+            from: Some(from), ..
+        } => from.clone(),
+        Act::DeleteFolder { name, .. } => name.clone(),
+        _ => String::new(),
+    };
+    let payload = kinds::UndoPayload {
+        batch_id: batch.batch_id.clone(),
+        batch,
+        into,
+        to,
+        carried: crate::fs::undo::Carried::default(),
+    };
+    table::enqueue(
+        conn,
+        kinds::UNDO,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
 fn enqueue_move(conn: &Connection, payload: kinds::MovePayload) -> Result<i64> {
     table::enqueue(
         conn,
@@ -992,6 +1064,7 @@ mod tests {
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
+            Box::new(|_| {}),
         );
         let copied = heard.recv_timeout(Duration::from_secs(60)).unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -1047,6 +1120,7 @@ mod tests {
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
+            Box::new(|_| {}),
         );
         assert_eq!(
             inner.progress(&conn).unwrap().copies,
@@ -1076,6 +1150,7 @@ mod tests {
             Box::new(move |copied| {
                 let _ = said.send(copied.clone());
             }),
+            Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
@@ -1120,6 +1195,7 @@ mod tests {
             }),
             Box::new(|_| {}),
             Box::new(|_| {}),
+            Box::new(|_| {}),
         )
     }
 
@@ -1156,6 +1232,7 @@ mod tests {
             Box::new(move |exported| {
                 let _ = said.send(exported.clone());
             }),
+            Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
         );
@@ -1272,6 +1349,7 @@ mod tests {
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
+            Box::new(|_| {}),
         );
         assert!(inner.cancel_copy(&conn, job).unwrap());
         let copied = heard.try_recv().expect("its line ends with what came in");
@@ -1302,6 +1380,7 @@ mod tests {
             Box::new(move |copied| {
                 let _ = said.send(copied.clone());
             }),
+            Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
@@ -1343,6 +1422,7 @@ mod tests {
                 let _ = said.send(moved.clone());
             }),
             Box::new(|_| {}),
+            Box::new(|_| {}),
         )
     }
 
@@ -1362,6 +1442,7 @@ mod tests {
                 to: "People".into(),
                 done: 0,
                 whole: 2,
+                back: false,
             }],
             "waiting its turn, at none settled"
         );
@@ -1381,6 +1462,7 @@ mod tests {
             Box::new(move |moved| {
                 let _ = said.send(moved.clone());
             }),
+            Box::new(|_| {}),
             Box::new(|_| {}),
         );
         let moved = heard.recv_timeout(Duration::from_secs(60)).unwrap();
@@ -1425,6 +1507,7 @@ mod tests {
                 to: "People".into(),
                 done: 0,
                 whole: 2,
+                back: false,
             }],
             "claimed, its line not yet begun"
         );
@@ -1498,6 +1581,125 @@ mod tests {
         assert!(heard.try_recv().unwrap().cancelled);
     }
 
+    fn hearing_undos(dir: &Path, said: mpsc::Sender<Undid>) -> QueueInner {
+        QueueInner::new(
+            dir.join("library.db"),
+            dir.join("thumbs"),
+            None,
+            Box::new(|_| {}),
+            Box::new(|_| {}),
+            Box::new(|_| {}),
+            Box::new(|_| {}),
+            Box::new(|_| {}),
+            Box::new(move |undid| {
+                let _ = said.send(undid.clone());
+            }),
+        )
+    }
+
+    /// Trips' two files moved to People as one act, and an undo of it queued as one between
+    /// drives is: the act, the job and the files.
+    fn undo_queued(name: &str) -> (Connection, PathBuf, i64, i64, String, i64, [i64; 2]) {
+        let (conn, dir, trips, people, ids) = library_to_move(name);
+        let batch = crate::db::journal::new_batch();
+        crate::fs::items::move_items(&conn, &ids, people, &batch).unwrap();
+        let described = crate::fs::acts::describe(&conn, &batch).unwrap();
+        let job = enqueue_undo(&conn, described, trips).unwrap();
+        (conn, dir, trips, people, batch, job, ids)
+    }
+
+    fn in_folder(conn: &Connection, ids: &[i64], folder: i64) -> usize {
+        ids.iter()
+            .filter(|id| crate::db::items::folder_of(conn, **id).unwrap() == Some(folder))
+            .count()
+    }
+
+    #[test]
+    fn an_undo_on_the_queue_has_a_moves_line_back_and_ends_by_saying_what_came_back() {
+        let (conn, dir, trips, people, batch, job_id, ids) = undo_queued("undo-job");
+        let (said, heard) = mpsc::channel();
+        let inner = hearing_undos(&dir, said);
+        assert_eq!(
+            inner.progress(&conn).unwrap().moves,
+            [Moving {
+                job_id,
+                folder_id: trips,
+                to: "Trips".into(),
+                done: 0,
+                whole: 2,
+                back: true,
+            }],
+            "waiting its turn, at none settled"
+        );
+        assert_eq!(table::counts(&conn).unwrap().pending, 0);
+        assert_eq!(
+            crate::db::journal::latest_batch(&conn).unwrap(),
+            None,
+            "Ctrl+Z passes over the act it is taking back"
+        );
+        assert!(crate::fs::undo::undo_batch(&conn, &batch).is_err());
+
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        let undid = heard.try_recv().unwrap();
+        assert_eq!(
+            (undid.job_id, undid.cancelled, undid.stopped),
+            (job_id, false, None)
+        );
+        assert_eq!((undid.report.files_back, undid.report.batch.files), (2, 2));
+        assert!(undid.report.stayed.is_empty(), "{:?}", undid.report.stayed);
+        assert!(inner.progress(&conn).unwrap().moves.is_empty());
+        assert_eq!(in_folder(&conn, &ids, trips), 2);
+        assert!(dir.join("library/Trips/IMG_1.jpg").is_file());
+
+        let again = crate::fs::redo::redo_last(&conn).unwrap().unwrap();
+        assert_eq!((again.batch.batch_id, again.files_back), (batch, 2));
+        assert_eq!(in_folder(&conn, &ids, people), 2);
+    }
+
+    #[test]
+    fn an_undo_the_app_closing_stopped_goes_on_at_the_next_launch_and_counts_both_runs() {
+        let (conn, dir, trips, _, batch, job_id, ids) = undo_queued("undo-resumed");
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_undos(&dir, said));
+        stop_at_turn(&inner, 1);
+
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+        assert!(heard.try_recv().is_err(), "it says nothing until it ends");
+        assert_eq!(in_folder(&conn, &ids, trips), 1);
+        assert_eq!(
+            inner.progress(&conn).unwrap().moves[0].job_id,
+            job_id,
+            "it waits again, on its line"
+        );
+        assert!(crate::fs::redo::redo_last(&conn).unwrap().is_none());
+
+        inner.stop.store(false, Ordering::Relaxed);
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        let undid = heard.try_recv().unwrap();
+        assert_eq!((undid.report.files_back, undid.cancelled), (2, false));
+        assert_eq!(in_folder(&conn, &ids, trips), 2);
+        let again = crate::fs::redo::redo_last(&conn).unwrap().unwrap();
+        assert_eq!((again.batch.batch_id, again.files_back), (batch, 2));
+    }
+
+    #[test]
+    fn an_undo_cancelled_as_it_waits_ends_with_nothing_back_and_the_act_still_undoable() {
+        let (conn, dir, _, people, batch, job_id, ids) = undo_queued("undo-cancel-waiting");
+        let (said, heard) = mpsc::channel();
+        let inner = hearing_undos(&dir, said);
+
+        assert!(inner.cancel_move(&conn, job_id).unwrap());
+        let undid = heard.try_recv().expect("its line ends");
+        assert_eq!((undid.job_id, undid.cancelled), (job_id, true));
+        assert_eq!(undid.report.files_back, 0);
+        assert!(inner.progress(&conn).unwrap().moves.is_empty());
+        assert_eq!(in_folder(&conn, &ids, people), 2);
+        assert_eq!(
+            crate::db::journal::latest_batch(&conn).unwrap(),
+            Some(batch)
+        );
+    }
+
     fn hearing_deletes(dir: &Path, said: mpsc::Sender<Deleted>) -> QueueInner {
         QueueInner::new(
             dir.join("library.db"),
@@ -1510,6 +1712,7 @@ mod tests {
             Box::new(move |deleted| {
                 let _ = said.send(deleted.clone());
             }),
+            Box::new(|_| {}),
         )
     }
 
@@ -1850,6 +2053,7 @@ mod tests {
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
+            Box::new(|_| {}),
         );
         let deadline = Instant::now() + Duration::from_secs(60);
         let mut settled = false;
@@ -1892,6 +2096,7 @@ mod tests {
             db_path,
             dir.join("thumbs"),
             None,
+            Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
@@ -1954,6 +2159,7 @@ mod tests {
             Box::new(move |progress| {
                 let _ = sent.send(progress.clone());
             }),
+            Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),

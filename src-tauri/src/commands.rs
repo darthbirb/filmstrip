@@ -36,7 +36,7 @@ use crate::fs::items::{self as fs_items, MoveReport};
 use crate::fs::paste::{self, Carried, CopyRefusal};
 use crate::fs::redo;
 use crate::fs::trash::{self, Looked, Origin, RestoreReport, TrashReport, Trashed};
-use crate::fs::undo::{self, UndoReport};
+use crate::fs::undo::{self, UndoReport, Undoing};
 use crate::fs::{paths, sanitize};
 use crate::jobs::{self, JobQueue, Progress};
 use crate::media::scrub;
@@ -487,16 +487,26 @@ pub fn start_folder_delete(
     })
 }
 
-/// Reverses whatever the app did last, in this session or an earlier one.
+/// Reverses whatever the app did last, in this session or an earlier one; one that moves files
+/// back between drives is a job.
 #[tauri::command]
-pub async fn undo_last(state: State<'_, AppState>) -> Result<Option<UndoReport>> {
-    run(&state, undo::undo_last).await
+pub async fn undo_last(state: State<'_, AppState>) -> Result<Option<Undoing>> {
+    run(&state, |conn| {
+        undo::undo_last_or_queue(conn, |batch, into| jobs::enqueue_undo(conn, batch, into))
+    })
+    .await
 }
 
-/// Reverses one batch by id, as a notice offering Undo names it.
+/// Reverses one batch by id, as a notice offering Undo names it; one that moves files back between
+/// drives is a job.
 #[tauri::command]
-pub async fn undo_batch(state: State<'_, AppState>, batch_id: String) -> Result<UndoReport> {
-    run(&state, move |conn| undo::undo_batch(conn, &batch_id)).await
+pub async fn undo_batch(state: State<'_, AppState>, batch_id: String) -> Result<Undoing> {
+    run(&state, move |conn| {
+        undo::undo_batch_or_queue(conn, &batch_id, |batch, into| {
+            jobs::enqueue_undo(conn, batch, into)
+        })
+    })
+    .await
 }
 
 /// The act an undo would take back, the one named or the newest, while anything is left of it.

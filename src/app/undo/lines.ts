@@ -118,6 +118,25 @@ export function undoneLine({ batch }: UndoReport): string {
   }
 }
 
+/**
+ * The line after an undo moving files back that was cancelled: what came back, counted against
+ * its act.
+ */
+export function undoCancelledLine({ batch, filesBack }: UndoReport): string {
+  const { act, files: carried } = batch;
+  const back = formatCount(filesBack);
+  switch (act.kind) {
+    case "move": {
+      const part = `${back} of ${files(carried)} ${are(filesBack)}`;
+      return act.from ? `${part} back in ${act.from}.` : `${part} back where they were.`;
+    }
+    case "deleteFolder":
+      return `${act.name} and ${back} of its ${files(carried)} are back in ${act.parent}.`;
+    default:
+      return `Undid part of “${actLine(batch).replace(/\.$/, "")}”.`;
+  }
+}
+
 /** The banner's sentence for an undo that came back in part: counted, or turned round when none did. */
 export function undoBannerLine({ batch, filesBack, stayed }: UndoReport): string {
   const { act, files: carried } = batch;

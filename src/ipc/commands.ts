@@ -48,6 +48,7 @@ import type { Suggestions } from "./bindings/Suggestions";
 import type { TagOffer } from "./bindings/TagOffer";
 import type { ToEmpty } from "./bindings/ToEmpty";
 import type { Trashed } from "./bindings/Trashed";
+import type { Undoing } from "./bindings/Undoing";
 import type { UndoReport } from "./bindings/UndoReport";
 import type { Vocabulary } from "./bindings/Vocabulary";
 import type { ZipPick } from "./bindings/ZipPick";
@@ -122,9 +123,9 @@ export const folderFileCount = (folderId: number) =>
 export const deleteFolder = (folderId: number, contents: Contents | null) =>
   invoke<FolderDeleted>("delete_folder", { folderId, contents });
 
-export const undoLast = () => invoke<UndoReport | null>("undo_last");
+export const undoLast = () => invoke<Undoing | null>("undo_last");
 
-export const undoBatch = (batchId: string) => invoke<UndoReport>("undo_batch", { batchId });
+export const undoBatch = (batchId: string) => invoke<Undoing>("undo_batch", { batchId });
 
 export const canUndo = (batchId: string) => invoke<boolean>("can_undo", { batchId });
 

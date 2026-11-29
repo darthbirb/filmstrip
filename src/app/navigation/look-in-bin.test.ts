@@ -39,10 +39,11 @@ test("Ctrl+Z after the Trash found a file emptied from the bin passes over it", 
   await expect.poll(inTrash).toEqual(["felucca.mp4"]);
 
   const undone = await undoLast();
+  const report = undone?.kind === "done" ? undone.report : null;
 
-  expect(undone?.batch.files).toBe(1);
-  expect(undone?.filesBack).toBe(1);
-  expect(undone?.stayed).toEqual([]);
+  expect(report?.batch.files).toBe(1);
+  expect(report?.filesBack).toBe(1);
+  expect(report?.stayed).toEqual([]);
   expect(await inTrash()).toEqual([]);
 });
 

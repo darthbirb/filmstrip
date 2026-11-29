@@ -21,6 +21,9 @@ use crate::fs::{folders, items, trash};
 /// Carries out one batch the redo holds again, by id.
 pub fn redo_batch(conn: &Connection, batch_id: &str) -> Result<UndoReport> {
     let _turn = super::turn();
+    if journal::unended(conn, batch_id)? {
+        return Err(AppError::invalid("that undo has not ended yet"));
+    }
     replay(conn, batch_id)
 }
 
@@ -49,9 +52,10 @@ pub fn act_to_redo(conn: &Connection, batch_id: Option<&str>) -> Result<Option<B
     acts::describe_undone(conn, &batch_id).map(Some)
 }
 
-/// Whether the redo still holds anything of a batch: a new act drops it.
+/// Whether the redo still holds anything of a batch: a new act drops it, and an undo of it still
+/// on the queue holds it back until it ends.
 pub fn can_redo(conn: &Connection, batch_id: &str) -> Result<bool> {
-    Ok(!journal::undone_batch(conn, batch_id)?.is_empty())
+    Ok(!journal::unended(conn, batch_id)? && !journal::undone_batch(conn, batch_id)?.is_empty())
 }
 
 /// How a row reads once it has gone again.

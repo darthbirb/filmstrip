@@ -152,6 +152,20 @@ pub(super) fn move_unjournalled(
     Ok(matches!(went, Went::Moved))
 }
 
+/// The move undo uses to put an item back, answering to `control` within a copy between drives;
+/// it says why it stopped when it did, the file left where it was.
+pub(super) fn move_back(
+    conn: &Connection,
+    item_id: i64,
+    folder_id: i64,
+    control: &impl Control,
+) -> Result<Option<Halt>> {
+    match move_one(conn, item_id, folder_id, None, control)? {
+        Went::Halted(halt) => Ok(Some(halt)),
+        Went::Moved | Went::There => Ok(None),
+    }
+}
+
 fn move_one(
     conn: &Connection,
     item_id: i64,

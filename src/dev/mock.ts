@@ -67,6 +67,8 @@ import type { Taken } from "../ipc/bindings/Taken";
 import type { Tally } from "../ipc/bindings/Tally";
 import type { ToEmpty } from "../ipc/bindings/ToEmpty";
 import type { Trashed } from "../ipc/bindings/Trashed";
+import type { Undid } from "../ipc/bindings/Undid";
+import type { Undoing } from "../ipc/bindings/Undoing";
 import type { UndoReport } from "../ipc/bindings/UndoReport";
 import type { Vocabulary } from "../ipc/bindings/Vocabulary";
 import type { ZipPick } from "../ipc/bindings/ZipPick";
@@ -1550,7 +1552,7 @@ function startMoveJob(going: ItemRow[], to: number): ItemsMoved {
   const whole = going.length;
   const steps: Step[] = [];
   const refused: Stayed[] = [];
-  moving.set(jobId, { jobId, folderId: to, to: placeName(to), done: 0, whole });
+  moving.set(jobId, { jobId, folderId: to, to: placeName(to), done: 0, whole, back: false });
   const ended = (cancelled: boolean) => {
     moving.delete(jobId);
     cancelMoves.delete(jobId);
@@ -1574,6 +1576,53 @@ function startMoveJob(going: ItemRow[], to: number): ItemsMoved {
     const item = going[line.done];
     if (!item) return ended(false);
     moveOne(item, to, steps, refused);
+    moving.set(jobId, { ...line, done: line.done + 1 });
+    sendExports();
+    setTimeout(step, MOVE_STEP_MS);
+  };
+  setTimeout(() => {
+    sendExports();
+    setTimeout(step, MOVE_STEP_MS);
+  });
+  cancelMoves.set(jobId, () => ended(true));
+  return { kind: "started", jobId };
+}
+
+/** An undo, which under `?across` moves files back between drives as a job with its line. */
+function undoNow(at: number): Undoing {
+  const one = journal[at];
+  if (movesAcross() && one?.steps.some((step) => step.op === "move")) return startUndoJob(at);
+  return { kind: "done", report: takeBack(at) };
+}
+
+/**
+ * An undo moving files back, a file a step, ending as the Rust job ends: what came back, or,
+ * cancelled, nothing, the act still for Ctrl+Z.
+ */
+function startUndoJob(at: number): Undoing {
+  const [entry] = journal.splice(at, 1) as [(typeof journal)[number]];
+  const batch = describeBatch(entry.batchId, entry.steps);
+  const jobId = nextMoveJob++;
+  const whole = entry.steps.length;
+  const to = batch.act.kind === "move" ? (batch.act.from ?? "") : "";
+  const [first] = entry.steps;
+  const folderId = first?.op === "move" ? first.from : 0;
+  moving.set(jobId, { jobId, folderId, to, done: 0, whole, back: true });
+  const ended = (cancelled: boolean) => {
+    moving.delete(jobId);
+    cancelMoves.delete(jobId);
+    journal.push(entry);
+    sendExports();
+    const report: UndoReport = cancelled
+      ? { batch, filesBack: 0, foldersBack: 0, stayed: [], stopped: false }
+      : takeBack(journal.length - 1);
+    const undid: Undid = { jobId, report, cancelled, stopped: null };
+    void emit("undo-done", undid);
+  };
+  const step = () => {
+    const line = moving.get(jobId);
+    if (!line) return;
+    if (line.done >= whole) return ended(false);
     moving.set(jobId, { ...line, done: line.done + 1 });
     sendExports();
     setTimeout(step, MOVE_STEP_MS);
@@ -2267,12 +2316,12 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   },
   undo_last: () => {
     if (journal.length === 0) return null;
-    return undoFails() ? diskFull() : takeBack(journal.length - 1);
+    return undoFails() ? diskFull() : undoNow(journal.length - 1);
   },
   undo_batch: ({ batchId }) => {
     const at = journal.findIndex((batch) => batch.batchId === batchId);
     if (at < 0) return invalid();
-    return undoFails() ? diskFull() : takeBack(at);
+    return undoFails() ? diskFull() : undoNow(at);
   },
   can_undo: ({ batchId }) => journal.some((batch) => batch.batchId === batchId),
   redo_last: () => {

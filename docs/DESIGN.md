@@ -1137,6 +1137,10 @@ toward the rest surface.
   Cancel Move on its dismiss, and the bar; it stacks with copies and exports, the newest highest.
   It ends as a move on one drive does, with the Line and Undo, and the banner for what stayed.
   Cancelled, the Line counts what went against what it carried.
+  An undo moving files back between drives has the same line, "Moving back to Trips…", or
+  "Moving 1,204 files back…" when they go back to more than one place, with Cancel Undo on its
+  dismiss; it ends as an undo does, with the Line and Redo, and cancelled, the Line counts what
+  came back against the act.
 - **Delete line.** A delete on the queue has the move's line: "Deleting 1,204 files…" or
   "Deleting Lisbon…", its figure, Cancel Delete on its dismiss, and the bar; Empty Trash's is
   "Emptying the Trash…" with no dismiss, its description saying it cannot be cancelled, its figure

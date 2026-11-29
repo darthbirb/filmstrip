@@ -1,7 +1,10 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Stayed } from "../../ipc/bindings/Stayed";
+import type { Undid } from "../../ipc/bindings/Undid";
+import type { Undoing } from "../../ipc/bindings/Undoing";
 import type { UndoReport } from "../../ipc/bindings/UndoReport";
 import {
   actToRedo,
@@ -13,6 +16,7 @@ import {
   undoBatch,
   undoLast,
 } from "../../ipc/commands";
+import { unasked } from "../failure";
 import { libraryChanged } from "../library";
 import { getNews, sayOnce, setNews } from "../navigation/foot-slot";
 import {
@@ -22,6 +26,7 @@ import {
   redoFailedLine,
   redoStoppedLine,
   undoBannerLine,
+  undoCancelledLine,
   undoFailedLine,
   undoneLine,
 } from "./lines";
@@ -62,35 +67,70 @@ export async function undo(batchId?: string, earlier: readonly Stayed[] = []) {
   if (undoing || redoing) return;
   undoing = true;
   try {
-    let report: UndoReport | null;
+    let undone: Undoing | null;
     try {
-      report = batchId ? await undoBatch(batchId) : await undoLast();
+      undone = batchId ? await undoBatch(batchId) : await undoLast();
     } catch (error) {
       await failed(batchId, error);
       return;
     }
-    if (!report) {
+    if (!undone) {
       sayNothing();
       return;
     }
-    await libraryChanged();
-    const left = report.stayed.filter((row) => !letGo(row));
-    const gone = [...earlier, ...report.stayed.filter(letGo)];
-    if (left.length + gone.length === 0) {
-      setNews({ kind: "undone", line: undoneLine(report), batchId: report.batch.batchId });
+    // Moving files back between drives is a job, whose line at the foot takes the act's place.
+    if (undone.kind === "started") {
+      setNews(null);
       return;
     }
-    // The banner is the answer to an undo that came back in part; the foot says nothing.
-    setNews(null);
-    const again = report.batch.batchId;
-    showReport({
-      sentence: undoBannerLine(report),
-      rows: [...left, ...gone],
-      retry: left.length > 0 ? () => void undo(again, gone) : undefined,
-    });
+    await libraryChanged();
+    answer(undone.report, earlier);
   } finally {
     undoing = false;
   }
+}
+
+/**
+ * What came back: the line with Redo, or the banner for what stayed. A cancelled undo counts what
+ * came back against its act, and says nothing when nothing did.
+ */
+function answer(report: UndoReport, earlier: readonly Stayed[], cancelled = false) {
+  const left = report.stayed.filter((row) => !letGo(row));
+  const gone = [...earlier, ...report.stayed.filter(letGo)];
+  if (left.length + gone.length === 0) {
+    const { batchId } = report.batch;
+    if (!cancelled) setNews({ kind: "undone", line: undoneLine(report), batchId });
+    else if (report.filesBack + report.foldersBack > 0)
+      setNews({ kind: "undone", line: undoCancelledLine(report), batchId });
+    return;
+  }
+  // The banner is the answer to an undo that came back in part; the foot says nothing.
+  setNews(null);
+  const again = report.batch.batchId;
+  showReport({
+    sentence: undoBannerLine(report),
+    rows: [...left, ...gone],
+    retry: left.length > 0 ? () => void undo(again, gone) : undefined,
+  });
+}
+
+/**
+ * How an undo moving files back between drives ended: as an undo inside the command does, or,
+ * cancelled, counting what came back with Redo, the rest still for Ctrl+Z. One that stopped on its
+ * own fails as an undo does, its Undo kept. DECISIONS.md "Undo".
+ */
+export async function afterUndid({ report, cancelled, stopped }: Undid) {
+  await libraryChanged();
+  if (stopped) {
+    await failed(report.batch.batchId, { reason: stopped });
+    return;
+  }
+  answer(report, [], cancelled);
+}
+
+/** Hears how each undo on the queue ended. */
+export async function watchUndos() {
+  await listen<Undid>("undo-done", ({ payload }) => void afterUndid(payload)).catch(unasked);
 }
 
 /**

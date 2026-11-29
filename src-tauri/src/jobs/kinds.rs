@@ -20,10 +20,12 @@ pub const TRASH: &str = "trash";
 pub const DELETE_FOLDER: &str = "delete_folder";
 /// The Trash emptied, which counts its files too.
 pub const EMPTY: &str = "empty";
+/// An undo that moves files back between drives, which counts them on a move's line.
+pub const UNDO: &str = "undo";
 /// The kinds that count themselves on a line of their own, never in the walk's.
-pub const OWN_LINES: [&str; 6] = [COPY_IN, EXPORT, MOVE, TRASH, DELETE_FOLDER, EMPTY];
-/// The kinds that write a batch as they run, which is no act until they end.
-pub const ACTS: [&str; 4] = [COPY_IN, MOVE, TRASH, DELETE_FOLDER];
+pub const OWN_LINES: [&str; 7] = [COPY_IN, EXPORT, MOVE, TRASH, DELETE_FOLDER, EMPTY, UNDO];
+/// The kinds that write a batch as they run, or take one back, which is no act until they end.
+pub const ACTS: [&str; 5] = [COPY_IN, MOVE, TRASH, DELETE_FOLDER, UNDO];
 /// The kinds that delete, each with its line.
 pub const DELETES: [&str; 3] = [TRASH, DELETE_FOLDER, EMPTY];
 
@@ -132,4 +134,18 @@ pub struct EmptyPayload {
     pub bytes: i64,
     #[serde(default)]
     pub gone: u32,
+}
+
+/// The act an undo on the queue takes back, described as it was asked, and the folder its line
+/// says the files go back to; what runs before a restart did is carried for its end.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UndoPayload {
+    pub batch_id: String,
+    pub batch: crate::fs::acts::Batch,
+    pub into: i64,
+    /// The place its line names, or nothing when the files came from more than one.
+    pub to: String,
+    #[serde(default)]
+    pub carried: crate::fs::undo::Carried,
 }
