@@ -1616,7 +1616,7 @@ function startUndoJob(at: number): Undoing {
     const report: UndoReport = cancelled
       ? { batch, filesBack: 0, foldersBack: 0, stayed: [], stopped: false }
       : takeBack(journal.length - 1);
-    const undid: Undid = { jobId, report, cancelled, stopped: null };
+    const undid: Undid = { jobId, report, cancelled, stopped: null, redo: !cancelled };
     void emit("undo-done", undid);
   };
   const step = () => {
@@ -1632,7 +1632,8 @@ function startUndoJob(at: number): Undoing {
     setTimeout(step, MOVE_STEP_MS);
   });
   cancelMoves.set(jobId, () => ended(true));
-  return { kind: "started", jobId };
+  const itemIds = entry.steps.flatMap((one) => (one.op === "move" ? [one.item.id] : []));
+  return { kind: "started", jobId, itemIds };
 }
 
 /** An export that takes a few moments, its line moving, so its Cancel can be reached. */

@@ -19,6 +19,7 @@ import {
 import { unasked } from "../failure";
 import { libraryChanged } from "../library";
 import { getNews, sayOnce, setNews } from "../navigation/foot-slot";
+import { goingUntilEnd } from "../pane/going";
 import {
   actLine,
   letGo,
@@ -81,6 +82,7 @@ export async function undo(batchId?: string, earlier: readonly Stayed[] = []) {
     // Moving files back between drives is a job, whose line at the foot takes the act's place.
     if (undone.kind === "started") {
       setNews(null);
+      void goingUntilEnd(undone.jobId, undone.itemIds);
       return;
     }
     await libraryChanged();
@@ -92,16 +94,17 @@ export async function undo(batchId?: string, earlier: readonly Stayed[] = []) {
 
 /**
  * What came back: the line with Redo, or the banner for what stayed. A cancelled undo counts what
- * came back against its act, and says nothing when nothing did.
+ * came back against its act, and says nothing when nothing did; one a newer act overtook has no
+ * Redo.
  */
-function answer(report: UndoReport, earlier: readonly Stayed[], cancelled = false) {
+function answer(report: UndoReport, earlier: readonly Stayed[], cancelled = false, redo = true) {
   const left = report.stayed.filter((row) => !letGo(row));
   const gone = [...earlier, ...report.stayed.filter(letGo)];
   if (left.length + gone.length === 0) {
+    if (cancelled && report.filesBack + report.foldersBack === 0) return;
+    const line = cancelled ? undoCancelledLine(report) : undoneLine(report);
     const { batchId } = report.batch;
-    if (!cancelled) setNews({ kind: "undone", line: undoneLine(report), batchId });
-    else if (report.filesBack + report.foldersBack > 0)
-      setNews({ kind: "undone", line: undoCancelledLine(report), batchId });
+    setNews(redo ? { kind: "undone", line, batchId } : { kind: "said", line });
     return;
   }
   // The banner is the answer to an undo that came back in part; the foot says nothing.
@@ -119,13 +122,13 @@ function answer(report: UndoReport, earlier: readonly Stayed[], cancelled = fals
  * cancelled, counting what came back with Redo, the rest still for Ctrl+Z. One that stopped on its
  * own fails as an undo does, its Undo kept. DECISIONS.md "Undo".
  */
-export async function afterUndid({ report, cancelled, stopped }: Undid) {
+export async function afterUndid({ report, cancelled, stopped, redo }: Undid) {
   await libraryChanged();
   if (stopped) {
     await failed(report.batch.batchId, { reason: stopped });
     return;
   }
-  answer(report, [], cancelled);
+  answer(report, [], cancelled, redo);
 }
 
 /** Hears how each undo on the queue ended. */

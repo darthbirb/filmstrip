@@ -120,21 +120,18 @@ export function undoneLine({ batch }: UndoReport): string {
 
 /**
  * The line after an undo moving files back that was cancelled: what came back, counted against
- * its act.
+ * its act. Only a move's files, or those of a folder deleted into another, go back on the queue.
  */
 export function undoCancelledLine({ batch, filesBack }: UndoReport): string {
   const { act, files: carried } = batch;
   const back = formatCount(filesBack);
-  switch (act.kind) {
-    case "move": {
-      const part = `${back} of ${files(carried)} ${are(filesBack)}`;
-      return act.from ? `${part} back in ${act.from}.` : `${part} back where they were.`;
-    }
-    case "deleteFolder":
-      return `${act.name} and ${back} of its ${files(carried)} are back in ${act.parent}.`;
-    default:
-      return `Undid part of “${actLine(batch).replace(/\.$/, "")}”.`;
+  if (act.kind === "deleteFolder") {
+    if (filesBack === 0) return `${act.name} is back in ${act.parent}.`;
+    return `${act.name} and ${back} of its ${files(carried)} are back in ${act.parent}.`;
   }
+  const part = `${back} of ${files(carried)} ${are(filesBack)}`;
+  const from = act.kind === "move" ? act.from : null;
+  return from ? `${part} back in ${from}.` : `${part} back where they were.`;
 }
 
 /** The banner's sentence for an undo that came back in part: counted, or turned round when none did. */

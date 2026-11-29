@@ -249,8 +249,11 @@ the Line and Undo for what went, the banner for what stayed.
     at the next launch, its job carrying what no journal row counts, the files whose way back
     was gone, so its end counts both runs against the act as it was asked.
   - **A new act drops the redo as ever**, so once one is journalled while the undo runs, what
-    comes back after it is no redo either. A folder in the act still moves back in one turn for
-    its whole tree, as a folder's move does.
+    comes back after it is no redo either, and its end says so with no Redo. A folder in the act
+    still moves back in one turn for its whole tree, as a folder's move does.
+  - **Its files are going until it ends**, as a move's are, so a key that would send one of them
+    elsewhere sends nothing; and taken off the queue as it waits, it clears the parts a crash
+    left in the folders its files were going back to.
 
 ## Reasons, never raw errors
 

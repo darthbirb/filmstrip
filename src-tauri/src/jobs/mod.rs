@@ -154,6 +154,8 @@ pub struct Undid {
     pub cancelled: bool,
     /// Why it stopped before the end, when something other than Cancel stopped it.
     pub stopped: Option<Reason>,
+    /// Whether Redo would carry out again what came back: a newer act while it ran drops it.
+    pub redo: bool,
 }
 
 /// What a delete on the queue is deleting.
@@ -1647,6 +1649,7 @@ mod tests {
         );
         assert_eq!((undid.report.files_back, undid.report.batch.files), (2, 2));
         assert!(undid.report.stayed.is_empty(), "{:?}", undid.report.stayed);
+        assert!(undid.redo, "what came back is the redo's");
         assert!(inner.progress(&conn).unwrap().moves.is_empty());
         assert_eq!(in_folder(&conn, &ids, trips), 2);
         assert!(dir.join("library/Trips/IMG_1.jpg").is_file());
@@ -1692,12 +1695,55 @@ mod tests {
         let undid = heard.try_recv().expect("its line ends");
         assert_eq!((undid.job_id, undid.cancelled), (job_id, true));
         assert_eq!(undid.report.files_back, 0);
+        assert!(!undid.redo, "nothing came back to redo");
         assert!(inner.progress(&conn).unwrap().moves.is_empty());
         assert_eq!(in_folder(&conn, &ids, people), 2);
         assert_eq!(
             crate::db::journal::latest_batch(&conn).unwrap(),
             Some(batch)
         );
+    }
+
+    #[test]
+    fn an_undo_on_the_queue_a_new_act_overtook_ends_saying_its_redo_is_gone() {
+        let (conn, dir, trips, _, _, _, ids) = undo_queued("undo-overtaken");
+        let (said, heard) = mpsc::channel();
+        let inner = hearing_undos(&dir, said);
+        let library = dir.join("library.db");
+        let tagged = ids[0];
+        let mut asked = 0;
+        crate::fs::just_after_queueing(move || {
+            asked += 1;
+            if asked == 2 {
+                let conn = db::open(&library).unwrap();
+                let batch = crate::db::journal::new_batch();
+                crate::db::tags::add_items_tag(&conn, &[tagged], "dusk", &batch).unwrap();
+            }
+        });
+
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        crate::fs::just_after_queueing(|| {});
+        let undid = heard.try_recv().unwrap();
+        assert_eq!((undid.report.files_back, undid.cancelled), (2, false));
+        assert!(!undid.redo, "the tag dropped the redo");
+        assert_eq!(in_folder(&conn, &ids, trips), 2);
+    }
+
+    #[test]
+    fn cancel_on_an_undo_waiting_after_a_crash_clears_the_part_its_killed_run_left() {
+        let (conn, dir, _, _, _, job_id, _) = undo_queued("undo-cancel-part");
+        let trips = dir.join("library/Trips");
+        std::fs::write(trips.join(".IMG_2.jpg.filmstrip-part"), "half").unwrap();
+        std::fs::write(trips.join(".IMG_9.jpg.filmstrip-part"), "theirs").unwrap();
+
+        let (said, heard) = mpsc::channel();
+        let inner = hearing_undos(&dir, said);
+        assert!(inner.cancel_move(&conn, job_id).unwrap());
+        assert!(heard.try_recv().unwrap().cancelled);
+        assert!(!trips.join(".IMG_2.jpg.filmstrip-part").exists());
+        assert!(trips.join(".IMG_9.jpg.filmstrip-part").is_file());
+        assert!(dir.join("library/People/IMG_2.jpg").is_file());
+        assert!(!trips.join("IMG_2.jpg").exists());
     }
 
     fn hearing_deletes(dir: &Path, said: mpsc::Sender<Deleted>) -> QueueInner {

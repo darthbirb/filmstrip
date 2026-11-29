@@ -10,4 +10,8 @@ export type Undid = { jobId: number, report: UndoReport, cancelled: boolean,
 /**
  * Why it stopped before the end, when something other than Cancel stopped it.
  */
-stopped: Reason | null, };
+stopped: Reason | null, 
+/**
+ * Whether Redo would carry out again what came back: a newer act while it ran drops it.
+ */
+redo: boolean, };

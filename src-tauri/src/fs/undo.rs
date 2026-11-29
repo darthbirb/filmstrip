@@ -7,6 +7,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::db::items::ItemFile;
 use crate::db::journal::{
     self, Entry, FolderCopied, FolderCreated, FolderDeleted, FolderMoved, FolderRenamed, Forgot,
     ItemCopied, ItemMoved, ItemRenamed, ItemRestored, ItemTrashed, ItemsTagged, Kept,
@@ -45,6 +46,9 @@ pub enum Undoing {
     Started {
         #[serde(rename = "jobId")]
         job_id: i64,
+        /// The files it brings back, which nothing else sends until it ends.
+        #[serde(rename = "itemIds")]
+        item_ids: Vec<i64>,
     },
 }
 
@@ -56,7 +60,8 @@ pub fn undo_batch(conn: &Connection, batch_id: &str) -> Result<UndoReport> {
 }
 
 /// `undo_batch`, or, when a file it brings back goes between drives, the job `queue` starts for
-/// the act as it is described now and a folder a file goes back to. DECISIONS.md "Undo".
+/// the act as it is described now and a folder a file goes back to.
+/// DECISIONS.md "Background work".
 pub fn undo_batch_or_queue(
     conn: &Connection,
     batch_id: &str,
@@ -96,15 +101,25 @@ fn undo_or_queue(
     batch_id: &str,
     queue: impl FnOnce(Batch, i64) -> Result<i64>,
 ) -> Result<Undoing> {
-    if let Some(into) = back_between_drives(conn, &journal::batch(conn, batch_id)?)? {
+    let going = going_back(conn, &journal::batch(conn, batch_id)?)?;
+    if let Some(into) = back_between_drives(conn, &going) {
         let job_id = queue(acts::describe(conn, batch_id)?, into)?;
-        return Ok(Undoing::Started { job_id });
+        let item_ids = going.iter().map(|one| one.item_id).collect();
+        return Ok(Undoing::Started { job_id, item_ids });
     }
     reverse_batch(conn, batch_id).map(|report| Undoing::Done { report })
 }
 
-/// A folder one of these rows moves a file back to from another drive or share, when any does.
-fn back_between_drives(conn: &Connection, entries: &[Entry]) -> Result<Option<i64>> {
+/// A file a row moves back, and where it is now.
+struct GoingBack {
+    item_id: i64,
+    file: ItemFile,
+    to_folder_id: i64,
+}
+
+/// The files these rows move back that are not back already.
+fn going_back(conn: &Connection, entries: &[Entry]) -> Result<Vec<GoingBack>> {
+    let mut going = Vec::new();
     for entry in entries {
         if entry.op != journal::ITEM_MOVE || journal::gone(entry).is_some() {
             continue;
@@ -115,20 +130,36 @@ fn back_between_drives(conn: &Connection, entries: &[Entry]) -> Result<Option<i6
         let Some(file) = crate::db::items::file_of(conn, back.item_id)? else {
             continue;
         };
-        if file.folder_id == back.to_folder_id {
-            continue;
-        }
-        let (Ok(from), Ok(to)) = (
-            paths::folder_dir(conn, file.folder_id),
-            paths::folder_dir(conn, back.to_folder_id),
-        ) else {
-            continue;
-        };
-        if relocate::crosses_drives(&from, &to) {
-            return Ok(Some(back.to_folder_id));
+        if file.folder_id != back.to_folder_id {
+            going.push(GoingBack {
+                item_id: back.item_id,
+                file,
+                to_folder_id: back.to_folder_id,
+            });
         }
     }
-    Ok(None)
+    Ok(going)
+}
+
+/// A folder one of these files goes back to from another drive or share, when any does.
+fn back_between_drives(conn: &Connection, going: &[GoingBack]) -> Option<i64> {
+    going.iter().find_map(|one| {
+        let from = paths::folder_dir(conn, one.file.folder_id).ok()?;
+        let to = paths::folder_dir(conn, one.to_folder_id).ok()?;
+        relocate::crosses_drives(&from, &to).then_some(one.to_folder_id)
+    })
+}
+
+/// Clears the part each file an undo on the queue had still to bring back has in its folder, left
+/// by a crash that cut its copy short, for an undo that will not run again.
+pub fn clear_parts(conn: &Connection, batch_id: &str) -> Result<()> {
+    let _turn = super::turn();
+    for one in going_back(conn, &journal::batch(conn, batch_id)?)? {
+        let from = paths::item_path(conn, one.file.folder_id, &one.file.disk_name)?;
+        let to = paths::folder_dir(conn, one.to_folder_id)?.join(&one.file.disk_name);
+        relocate::clear_part_of(&from, &to);
+    }
+    Ok(())
 }
 
 /// Whether a batch still has anything an undo could take back: Empty Trash… and the look in the
@@ -947,7 +978,13 @@ mod tests {
             *asked.borrow_mut() = Some((described, into));
             Ok(7)
         });
-        assert_eq!(started.unwrap(), Some(Undoing::Started { job_id: 7 }));
+        assert_eq!(
+            started.unwrap(),
+            Some(Undoing::Started {
+                job_id: 7,
+                item_ids: vec![pyramid]
+            })
+        );
         let (described, into) = asked.take().unwrap();
         assert_eq!(
             (described.batch_id.as_str(), described.files),

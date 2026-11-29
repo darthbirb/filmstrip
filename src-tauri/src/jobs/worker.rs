@@ -232,6 +232,7 @@ fn undo_back(
         report: outcome.report,
         cancelled: outcome.halted == Some(Halt::Cancel),
         stopped: outcome.stopped,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
     });
     Ok(Done::Finished)
 }
@@ -244,13 +245,22 @@ pub fn undone_waiting(
     job_id: i64,
     payload: &UndoPayload,
 ) -> Result<()> {
+    // Its job is already gone and its line ends, so a tidy that cannot run is left for the walk.
+    let _ = fs_undo::clear_parts(conn, &payload.batch.batch_id);
     (inner.undone)(&Undid {
         job_id,
         report: fs_undo::undo_report(conn, &payload.batch, &payload.carried)?,
         cancelled: true,
         stopped: None,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
     });
     Ok(())
+}
+
+/// Whether the redo holds what an undo on the queue brought back, which a newer act drops; asked
+/// while its job is still on the queue, where `redo::can_redo` would hold it back.
+fn redo_holds(conn: &Connection, batch_id: &str) -> Result<bool> {
+    Ok(!journal::undone_batch(conn, batch_id)?.is_empty())
 }
 
 /// What a job's batch did, described; nothing when it wrote nothing.

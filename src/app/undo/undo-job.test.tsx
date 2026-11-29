@@ -11,6 +11,7 @@ import { folderItems, moveItems, undoLast } from "../../ipc/commands";
 import { Foot } from "../navigation/Foot";
 import { getNews, setNews } from "../navigation/foot-slot";
 import { watchWork } from "../navigation/work-store";
+import { moveFiles } from "../pane/move-picker";
 import { getReport, showReport } from "./report-store";
 import { afterAct, afterUndid, watchUndos } from "./undo";
 
@@ -81,6 +82,13 @@ test("Undo on a move between drives gives the act's line up to the job's, then s
   await screen.getByRole("button", { name: "Undo" }).click();
   await expect.element(screen.getByText("Moving back to Trips…")).toBeVisible();
   expect(screen.getByText("Moved 2 files to People.").elements()).toHaveLength(0);
+  await recording(async (calls) => {
+    expect(
+      await moveFiles(ids.slice(0, 1), { id: 6, title: "Cairo" }),
+      "it is going back",
+    ).toBeNull();
+    expect(calls.some(([cmd]) => cmd === "move_items")).toBe(false);
+  });
   await expect
     .element(screen.getByText("2 files are back in Trips."), { timeout: 10_000 })
     .toBeVisible();
@@ -121,11 +129,16 @@ const came = (filesBack: number, stayed: Stayed[] = []): UndoReport => ({
   stopped: false,
 });
 
-const ended = { jobId: 9, cancelled: false, stopped: null };
+const ended = { jobId: 9, cancelled: false, stopped: null, redo: true };
 
 test("an undo on the queue ends as one inside the command does, with its Redo", async () => {
   await afterUndid({ ...ended, report: came(3) });
   expect(getNews()).toEqual({ kind: "undone", line: "3 files are back in Trips.", batchId: "u1" });
+});
+
+test("an undo on the queue a newer act overtook says what came back, without Redo", async () => {
+  await afterUndid({ ...ended, report: came(3), redo: false });
+  expect(getNews()).toEqual({ kind: "said", line: "3 files are back in Trips." });
 });
 
 test("a cancelled undo counts what came back against its act, with Redo", async () => {
