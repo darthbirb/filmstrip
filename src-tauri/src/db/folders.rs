@@ -82,12 +82,18 @@ pub fn ancestry(conn: &Connection, folder_id: i64) -> Result<Vec<Crumb>> {
 }
 
 pub fn source_root_folder(conn: &Connection, source_id: i64) -> Result<i64> {
-    conn.query_row(
-        "SELECT id FROM folder WHERE source_id = ?1 AND parent_id IS NULL AND deleted_at IS NULL",
-        params![source_id],
-        |r| r.get(0),
-    )
-    .map_err(|_| AppError::invalid(format!("source {source_id} has no folder of its own")))
+    own_folder(conn, source_id)?
+        .ok_or_else(|| AppError::invalid(format!("source {source_id} has no folder of its own")))
+}
+
+fn own_folder(conn: &Connection, source_id: i64) -> Result<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT id FROM folder WHERE source_id = ?1 AND parent_id IS NULL AND deleted_at IS NULL",
+            params![source_id],
+            |r| r.get(0),
+        )
+        .optional()?)
 }
 
 pub fn title(conn: &Connection, id: i64) -> Result<Option<String>> {
@@ -483,16 +489,10 @@ pub fn descendants(conn: &Connection, folder_id: i64) -> Result<Vec<i64>> {
     Ok(ids)
 }
 
-/// Every live folder in a source but its own, parents before their children.
+/// Every live folder in a source but its own, parents before their children; none for a source
+/// without a live folder of its own, as one removed since a walk read it.
 pub fn in_source(conn: &Connection, source_id: i64) -> Result<Vec<i64>> {
-    let top: Option<i64> = conn
-        .query_row(
-            "SELECT id FROM folder WHERE source_id = ?1 AND parent_id IS NULL AND deleted_at IS NULL",
-            params![source_id],
-            |r| r.get(0),
-        )
-        .optional()?;
-    top.map_or(Ok(Vec::new()), |top| descendants(conn, top))
+    own_folder(conn, source_id)?.map_or(Ok(Vec::new()), |top| descendants(conn, top))
 }
 
 /// Soft-deletes a folder and everything beneath it; returns how many folders.

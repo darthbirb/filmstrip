@@ -739,6 +739,38 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_source_removed_after_its_walk_does_not_stop_the_others_retiring() {
+        let (conn, root) = library("removed-after-walk");
+        write(&root.join("kept.jpg"), "a");
+        let second = scratch("removed-after-walk-second");
+        write(&second.join("Gone/gone.jpg"), "b");
+        let second = sources::add(&conn, &second, "Second", SourceKind::Library).unwrap();
+        reconcile(&conn).unwrap();
+        let second_top = folders::source_root_folder(&conn, second.id).unwrap();
+        let gone = folder_under(&conn, second_top, "Gone");
+        std::fs::remove_dir_all(Path::new(&second.root).join("Gone")).unwrap();
+
+        let reading = |source_id: i64| {
+            if source_id == second.id {
+                sources::remove(&conn, 1).unwrap();
+            }
+        };
+        let report = reconcile_list(
+            &conn,
+            sources::list(&conn).unwrap(),
+            &|| false,
+            &reading,
+            &read_directory,
+        )
+        .unwrap()
+        .unwrap();
+
+        assert!(sources::get(&conn, 1).unwrap().is_none());
+        assert_eq!(report.folders_retired, 1);
+        assert!(!folders::is_live(&conn, gone).unwrap());
+    }
+
+    #[test]
     fn a_walk_asked_to_halt_stops_before_the_next_source_and_retires_nothing() {
         let (conn, root) = library("halted");
         write(&root.join("first.jpg"), "a");
