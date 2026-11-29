@@ -483,6 +483,18 @@ pub fn descendants(conn: &Connection, folder_id: i64) -> Result<Vec<i64>> {
     Ok(ids)
 }
 
+/// Every live folder in a source but its own, parents before their children.
+pub fn in_source(conn: &Connection, source_id: i64) -> Result<Vec<i64>> {
+    let top: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM folder WHERE source_id = ?1 AND parent_id IS NULL AND deleted_at IS NULL",
+            params![source_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    top.map_or(Ok(Vec::new()), |top| descendants(conn, top))
+}
+
 /// Soft-deletes a folder and everything beneath it; returns how many folders.
 pub fn trash_subtree(conn: &Connection, folder_id: i64) -> Result<i64> {
     retire_subtree_at(conn, folder_id, now())

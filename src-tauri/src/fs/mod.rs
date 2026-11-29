@@ -53,15 +53,30 @@ impl Drop for Turn {
 /// directory and a verb takes one for its whole change, so neither reads the other half-done, and
 /// a walk taking its next turn goes behind a verb already waiting. DECISIONS.md "Undo".
 pub fn turn() -> Turn {
-    let mut tickets = tickets();
-    let ticket = tickets.next;
-    tickets.next += 1;
+    let ticket = {
+        let mut tickets = tickets();
+        tickets.next += 1;
+        tickets.next - 1
+    };
     #[cfg(test)]
-    QUEUED.with(|hook| {
-        if let Some(then) = hook.borrow_mut().as_mut() {
-            then();
-        }
-    });
+    let queued = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        QUEUED.with(|hook| {
+            if let Some(then) = hook.borrow_mut().as_mut() {
+                then();
+            }
+        });
+    }));
+    let turn = wait_for(ticket);
+    #[cfg(test)]
+    if let Err(panic) = queued {
+        drop(turn);
+        std::panic::resume_unwind(panic);
+    }
+    turn
+}
+
+fn wait_for(ticket: u64) -> Turn {
+    let mut tickets = tickets();
     while tickets.serving != ticket {
         tickets = PASSED.wait(tickets).unwrap_or_else(PoisonError::into_inner);
     }
@@ -207,5 +222,45 @@ pub(crate) fn remove_once_let_go(file: &std::path::Path) {
             }
             done => return done.unwrap(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    #[test]
+    fn another_thread_gets_in_line_while_the_hook_runs() {
+        just_after_queueing(|| {
+            let (queued, in_line) = mpsc::channel();
+            std::thread::spawn(move || {
+                just_after_queueing(move || {
+                    let _ = queued.send(());
+                });
+                drop(turn());
+            });
+            assert!(
+                in_line.recv_timeout(Duration::from_secs(5)).is_ok(),
+                "the other thread got in line"
+            );
+        });
+        drop(turn());
+    }
+
+    #[test]
+    fn a_hook_that_panics_still_passes_the_turn_on() {
+        just_after_queueing(|| panic!("the hook failed"));
+        assert!(std::panic::catch_unwind(|| drop(turn())).is_err());
+
+        let (done, finished) = mpsc::channel();
+        std::thread::spawn(move || {
+            drop(turn());
+            let _ = done.send(());
+        });
+        assert!(
+            finished.recv_timeout(Duration::from_secs(5)).is_ok(),
+            "the next turn came"
+        );
     }
 }

@@ -604,26 +604,15 @@ fn reconcile_folder_with(
 /// Retires folders whose directory is gone, **only in sources this pass read**, and none in a
 /// subtree it could not.
 fn retire_vanished_folders(conn: &Connection, walked: &[Walk]) -> Result<i64> {
-    if walked.is_empty() {
-        return Ok(0);
-    }
-    let mut stmt = conn.prepare(
-        "SELECT id FROM folder WHERE deleted_at IS NULL AND parent_id IS NOT NULL ORDER BY id",
-    )?;
-    let candidates: Vec<i64> = stmt
-        .query_map([], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    drop(stmt);
-
     let mut retired = 0;
-    for folder_id in candidates {
-        let _turn = super::turn();
-        if !folders::is_live(conn, folder_id)? {
-            continue;
-        }
-        let source_id = folders::location(conn, folder_id)?.source_id;
-        if let Some(walk) = walked.iter().find(|walk| walk.source_id == source_id) {
-            retired += retire_if_gone(conn, &walk.root, folder_id, &walk.kept)?;
+    for walk in walked {
+        for folder_id in folders::in_source(conn, walk.source_id)? {
+            let _turn = super::turn();
+            if folders::is_live(conn, folder_id)?
+                && folders::location(conn, folder_id)?.source_id == walk.source_id
+            {
+                retired += retire_if_gone(conn, &walk.root, folder_id, &walk.kept)?;
+            }
         }
     }
     Ok(retired)
@@ -1152,6 +1141,33 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_folders_of_a_source_not_walked_are_not_looked_at() {
+        let (conn, root) = library("not-walked");
+        write(&root.join("a.jpg"), "a");
+        let away = scratch("not-walked-away");
+        write(&away.join("Trips/Cairo/b.jpg"), "b");
+        let away = sources::add(&conn, &away, "Away", SourceKind::Library).unwrap();
+        reconcile(&conn).unwrap();
+        let away_top = folders::source_root_folder(&conn, away.id).unwrap();
+        let held = folders::descendants(&conn, away_top).unwrap();
+        assert_eq!(held.len(), 2);
+        std::fs::remove_dir_all(&away.root).unwrap();
+
+        let turns = std::rc::Rc::new(std::cell::Cell::new(0));
+        let counted = std::rc::Rc::clone(&turns);
+        crate::fs::just_after_queueing(move || counted.set(counted.get() + 1));
+        let report = reconcile(&conn).unwrap();
+
+        assert_eq!(report.folders_retired, 0);
+        assert_eq!(
+            turns.get(),
+            2,
+            "the library's directory and its sweep, and no turn for Away's folders"
+        );
+        assert!(held.iter().all(|id| folders::is_live(&conn, *id).unwrap()));
+    }
+
+    #[test]
     fn a_walk_stamps_the_source_it_read() {
         let (conn, root) = library("stamped");
         write(&root.join("a.jpg"), "a");
@@ -1464,8 +1480,8 @@ pub(crate) mod tests {
                     crate::fs::just_after_queueing(move || {
                         let _ = queued.send(());
                     });
-                    crate::fs::folders::create(&conn, top, "Lisbon", &journal::new_batch())
-                        .unwrap();
+                    let _turn = crate::fs::turn();
+                    crate::fs::folders::make(&conn, top, "Lisbon", None).unwrap();
                     ran_after.store(
                         listed.load(std::sync::atomic::Ordering::SeqCst),
                         std::sync::atomic::Ordering::SeqCst,
