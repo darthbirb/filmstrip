@@ -453,6 +453,25 @@ pub fn undone_batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
     )
 }
 
+/// One row, as it reads now, while it is still in its batch and not the redo's.
+pub fn pending_entry(conn: &Connection, entry_id: i64) -> Result<Option<Entry>> {
+    Ok(conn
+        .query_row(
+            "SELECT id, op, forward, inverse FROM journal WHERE id = ?1 AND undone IS NULL",
+            params![entry_id],
+            |r| {
+                let json = |raw: String| serde_json::from_str(&raw).unwrap_or(Value::Null);
+                Ok(Entry {
+                    id: r.get(0)?,
+                    op: r.get(1)?,
+                    forward: json(r.get(2)?),
+                    inverse: json(r.get(3)?),
+                })
+            },
+        )
+        .optional()?)
+}
+
 fn entries(conn: &Connection, sql: &str, batch_id: &str) -> Result<Vec<Entry>> {
     let mut stmt = conn.prepare(sql)?;
     let json = |raw: String| serde_json::from_str(&raw).unwrap_or(Value::Null);
@@ -555,17 +574,27 @@ pub fn still_undone(conn: &Connection, entry_id: i64) -> Result<bool> {
     )?)
 }
 
-/// The batch the last undo took back, while the redo holds anything of it.
+/// The batch the last undo took back, while the redo holds anything of it. One an undo on the
+/// queue is still taking back is passed over: what it has brought back is no redo until it ends.
 pub fn latest_undone(conn: &Connection) -> Result<Option<String>> {
     Ok(conn
         .query_row(
-            "SELECT batch_id FROM journal WHERE undone IS NOT NULL
-              ORDER BY undone DESC, id DESC LIMIT 1",
-            [],
+            &format!(
+                "SELECT batch_id FROM journal WHERE undone IS NOT NULL
+                   AND batch_id NOT IN ({UNENDED})
+                 ORDER BY undone DESC, id DESC LIMIT 1"
+            ),
+            params![serde_json::to_string(&ACTS)?],
             |r| r.get(0),
         )
         .optional()?)
 }
+
+/// The batches a job waiting or running writes under, or takes back, given the kinds as `?1`.
+const UNENDED: &str = "SELECT json_extract(payload, '$.batchId') FROM job
+                        WHERE kind IN (SELECT value FROM json_each(?1))
+                          AND status IN ('pending', 'running')
+                          AND json_extract(payload, '$.batchId') IS NOT NULL";
 
 /// Drops the redo, as an act that cannot be undone does: what it would put back no longer follows
 /// from what is there.
@@ -575,19 +604,18 @@ pub fn drop_redo(conn: &Connection) -> Result<()> {
 }
 
 /// The batch written last, whenever that was, or nothing when there is nothing left to undo. A
-/// copy or a move still waiting or running is passed over: its batch is not an act until it has
-/// ended.
+/// copy, move or delete still waiting or running is passed over, and so is an undo on the queue:
+/// its batch is not an act until it has ended.
 pub fn latest_batch(conn: &Connection) -> Result<Option<String>> {
     Ok(conn
         .query_row(
-            "SELECT batch_id FROM journal
-              WHERE undone IS NULL
-                AND batch_id NOT IN (SELECT json_extract(payload, '$.batchId') FROM job
-                                      WHERE kind IN (SELECT value FROM json_each(?1))
-                                        AND status IN ('pending', 'running')
-                                        AND json_extract(payload, '$.batchId') IS NOT NULL)
-                AND id > ?2
-              ORDER BY id DESC LIMIT 1",
+            &format!(
+                "SELECT batch_id FROM journal
+                  WHERE undone IS NULL
+                    AND batch_id NOT IN ({UNENDED})
+                    AND id > ?2
+                  ORDER BY id DESC LIMIT 1"
+            ),
             params![serde_json::to_string(&ACTS)?, floor(conn)?],
             |r| r.get(0),
         )
@@ -629,13 +657,10 @@ pub fn below_floor(conn: &Connection, batch_id: &str) -> Result<bool> {
     )?)
 }
 
-/// Whether a copy or a move still waiting or running writes under this batch.
+/// Whether a job still waiting or running writes under this batch, or takes it back.
 pub fn unended(conn: &Connection, batch_id: &str) -> Result<bool> {
     Ok(conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM job
-                        WHERE kind IN (SELECT value FROM json_each(?1))
-                          AND status IN ('pending', 'running')
-                          AND json_extract(payload, '$.batchId') = ?2)",
+        &format!("SELECT ?2 IN ({UNENDED})"),
         params![serde_json::to_string(&ACTS)?, batch_id],
         |r| r.get(0),
     )?)

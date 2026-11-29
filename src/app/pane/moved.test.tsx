@@ -37,7 +37,7 @@ test("a move between drives has its own line at the foot, and its dismiss cancel
   const screen = await render(<Foot />);
   const progress = {
     ...IDLE,
-    moves: [{ jobId: 8, folderId: 5, to: "People", done: 30, whole: 120 }],
+    moves: [{ jobId: 8, folderId: 5, to: "People", done: 30, whole: 120, back: false }],
   };
   await emit("job-progress", progress);
   await expect.element(screen.getByText("Moving to People…")).toBeVisible();

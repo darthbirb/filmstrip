@@ -15,13 +15,13 @@ use crate::fs::folders::DeleteReport;
 use crate::fs::paste::{self, Halt};
 use crate::fs::stayed::Stayed;
 use crate::fs::trash::TrashReport;
-use crate::fs::{items as fs_items, paths, relocate, walk};
+use crate::fs::{items as fs_items, paths, relocate, undo as fs_undo, walk};
 use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
-    ItemPayload, MovePayload, TrashPayload,
+    ItemPayload, MovePayload, TrashPayload, UndoPayload,
 };
 use crate::jobs::{
-    Copied, Copying, DeleteKind, Deleted, Deleting, Exporting, Moved, Moving, QueueInner,
+    Copied, Copying, DeleteKind, Deleted, Deleting, Exporting, Moved, Moving, QueueInner, Undid,
     enqueue_scrub, enqueue_thumb, exported, lock, thumbed,
 };
 use crate::media::ffmpeg::Ffmpeg;
@@ -48,6 +48,7 @@ pub fn execute(inner: &QueueInner, conn: &mut Connection, job: &QueuedJob) -> Re
         kinds::SCRUB => finished(scrub(inner, conn, serde_json::from_str(&job.payload)?)),
         kinds::COPY_IN => copy_in(inner, conn, job.id, serde_json::from_str(&job.payload)?),
         kinds::MOVE => move_across(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
+        kinds::UNDO => undo_back(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::TRASH => trash(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::DELETE_FOLDER => {
             delete_folder(inner, conn, job.id, &serde_json::from_str(&job.payload)?)
@@ -121,6 +122,7 @@ fn move_across(
         to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
         done: 0,
         whole: payload.whole,
+        back: false,
     };
     lock(&inner.moves).insert(job_id, line);
     let control = MoveControl { inner, job_id };
@@ -193,6 +195,72 @@ fn announce_move(
         stopped: ended.stopped,
     });
     Ok(())
+}
+
+/// An undo moving files back between drives, on a move's line while it runs, and what came back
+/// said once it has ended. One the app's closing stopped goes on at the next launch.
+fn undo_back(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &UndoPayload,
+) -> Result<Done> {
+    let line = Moving {
+        job_id,
+        folder_id: payload.into,
+        to: payload.to.clone(),
+        done: 0,
+        whole: payload.batch.files,
+        back: true,
+    };
+    lock(&inner.moves).insert(job_id, line);
+    let control = MoveControl { inner, job_id };
+    let mut carried = payload.carried.clone();
+    let outcome = fs_undo::undo_watched(conn, &payload.batch, &mut carried, &control);
+    drop(control);
+    let outcome = outcome?;
+    if outcome.halted == Some(Halt::Stop) {
+        let carried = UndoPayload {
+            carried,
+            ..payload.clone()
+        };
+        table::carry(conn, job_id, &serde_json::to_string(&carried)?)?;
+        return Ok(Done::Paused);
+    }
+    (inner.undone)(&Undid {
+        job_id,
+        report: outcome.report,
+        cancelled: outcome.halted == Some(Halt::Cancel),
+        stopped: outcome.stopped,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
+    });
+    Ok(Done::Finished)
+}
+
+/// An undo taken off the queue as it waited, ending as one cancelled while running does, with
+/// what a run before a restart brought back, if any did.
+pub fn undone_waiting(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &UndoPayload,
+) -> Result<()> {
+    // Its job is already gone and its line ends, so a tidy that cannot run is left for the walk.
+    let _ = fs_undo::clear_parts(conn, &payload.batch.batch_id);
+    (inner.undone)(&Undid {
+        job_id,
+        report: fs_undo::undo_report(conn, &payload.batch, &payload.carried)?,
+        cancelled: true,
+        stopped: None,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
+    });
+    Ok(())
+}
+
+/// Whether the redo holds what an undo on the queue brought back, which a newer act drops; asked
+/// while its job is still on the queue, where `redo::can_redo` would hold it back.
+fn redo_holds(conn: &Connection, batch_id: &str) -> Result<bool> {
+    Ok(!journal::undone_batch(conn, batch_id)?.is_empty())
 }
 
 /// What a job's batch did, described; nothing when it wrote nothing.
@@ -871,6 +939,7 @@ mod tests {
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
+            Box::new(|_| {}),
         )
     }
 
@@ -1014,6 +1083,7 @@ mod tests {
             dir.join("library.db"),
             dir.join("thumbs"),
             None,
+            Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),

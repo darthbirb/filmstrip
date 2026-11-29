@@ -4,8 +4,8 @@
 use std::collections::{BTreeSet, HashMap};
 
 use rusqlite::Connection;
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::db::journal::{
@@ -18,7 +18,7 @@ use crate::db::{folders, items};
 use crate::error::{AppError, Result};
 
 /// One act, and how many files and folders it holds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Batch {
@@ -31,7 +31,7 @@ pub struct Batch {
 
 /// What the act was. Places are named as navigation names them; `from` is `None` when the files
 /// came from more than one folder, and `one` names the file when there was only one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export)]
 pub enum Act {

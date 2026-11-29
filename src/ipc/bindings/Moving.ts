@@ -4,4 +4,12 @@
  * A move between drives in progress: where it is going, and how many of the files it carries are
  * settled.
  */
-export type Moving = { jobId: number, folderId: number, to: string, done: number, whole: number, };
+export type Moving = { jobId: number, folderId: number, 
+/**
+ * Where it is going; nothing for an undo whose files go back to more than one place.
+ */
+to: string, done: number, whole: number, 
+/**
+ * Whether it is an undo, moving files back where they came from.
+ */
+back: boolean, };

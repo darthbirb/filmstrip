@@ -234,8 +234,26 @@ the Line and Undo for what went, the banner for what stayed.
   has no dismiss and its description says why; only the app's closing stops it, between two files, and
   it goes on at the next launch. One still waiting when the index is restored is taken off the
   queue, since what it counted describes the index before.
-- **Left out:** an undo of a move between drives still copies back inside `undo_batch`, with no
-  line; an undo replays a whole batch in one turn, and splitting it is its own change.
+- **An undo that moves files back between drives is a job too** (#299), as the move was, since
+  it copied a card's worth back inside the command, holding every other verb for the whole batch
+  with no line and no Cancel. It is decided as a move is, by the drive or share each path names:
+  an act with any file going back to another drive goes on the queue whole, and anything else is
+  undone inside the command as before. Its line is the move's, "Moving back to Trips…" with Cancel
+  Undo on its dismiss, or "Moving 1,204 files back…" when they came from more than one place.
+  - **Rows go one to a turn of the disk**, newest first, each file back or where the move put
+    it, so Cancel finishes the file in hand and the rest stays in the journal for the next Ctrl+Z.
+    Cancelled, the Line counts what came back against the act, with Redo for it; nothing back,
+    nothing is said.
+  - **Its act is no act while it runs**: Ctrl+Z passes over it and its Undo is refused, and the
+    redo passes over what it has brought back until it ends. One the app's closing stops goes on
+    at the next launch, its job carrying what no journal row counts, the files whose way back
+    was gone, so its end counts both runs against the act as it was asked.
+  - **A new act drops the redo as ever**, so once one is journalled while the undo runs, what
+    comes back after it is no redo either, and its end says so with no Redo. A folder in the act
+    still moves back in one turn for its whole tree, as a folder's move does.
+  - **Its files are going until it ends**, as a move's are, so a key that would send one of them
+    elsewhere sends nothing; and taken off the queue as it waits, it clears the parts a crash
+    left in the folders its files were going back to.
 
 ## Reasons, never raw errors
 
@@ -1455,15 +1473,17 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
 - **One change to the disk at a time, and a walk's turn is one directory** (#249). A walk that
   read a directory while a verb renamed it would find the old name gone and retire everything
   under it, so they take turns: a verb holds the turn for its whole change, a job on the queue one
-  file at a time (DECISIONS.md "Background work"), an undo or a redo for its whole replay, and the
-  walk for one directory, or 256 of a directory's files, at a time. A
+  file at a time (DECISIONS.md "Background work"), an undo or a redo for its whole replay, an undo
+  on the queue one row at a time, and the walk for one directory, or 256 of a directory's files,
+  at a time. A
   rename, move or delete made while a 100,000-file source is first read waits for one directory,
   never the walk. **The turn goes in the order it was asked for**, a ticket each: a plain lock
   lets the thread that just let go take it straight back, so a walk letting go between
   directories would still keep a verb waiting for the whole source. Between two of its turns the
   walk follows what a verb changed, as "A walk only judges what it read" says. It writes nothing
-  to the journal, so it never drops the redo, and never lands between the rows of one replay,
-  whose turn it waits for like any verb.
+  to the journal, so it never drops the redo, and never lands between the rows of one replay
+  inside a command, whose turn it waits for like any verb; between two rows of an undo on the
+  queue it finds each file back or where the act put it, as between two files of a move.
 - **The journal is found by what it is about, never read whole** (#220). Each row's files and
   folders are kept in `journal_subject` beside it, indexed, so letting go of a file emptied from
   the bin reads the few rows about it, not every row's JSON: emptying 10,000 files against a

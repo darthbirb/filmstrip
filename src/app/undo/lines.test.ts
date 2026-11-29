@@ -40,6 +40,7 @@ import {
   shownFailed,
   stayedGroups,
   undoBannerLine,
+  undoCancelledLine,
   undoFailedLine,
   undoneLine,
   whyFailed,
@@ -92,6 +93,18 @@ test("each act's line, and the line after undoing it, read as Artboards › Undo
     expect(actLine(batch(act, files))).toBe(after);
     expect(undoneLine(undone(act, files))).toBe(back);
   }
+});
+
+test("a cancelled undo on the queue counts what came back against its act", () => {
+  expect(undoCancelledLine(undone(MOVE, 3, 1))).toBe("1 of 3 files is back in Trips.");
+  const scattered: Act = { ...MOVE, from: null };
+  expect(undoCancelledLine(undone(scattered, 3, 2))).toBe("2 of 3 files are back where they were.");
+  expect(undoCancelledLine(undone(INTO_INBOX, 3, 2))).toBe(
+    "Lisbon and 2 of its 3 files are back in Trips.",
+  );
+  expect(undoCancelledLine(undone(INTO_INBOX, 3, 0)), "the folder came back first").toBe(
+    "Lisbon is back in Trips.",
+  );
 });
 
 test("an act that finished in part says so, and one file is named rather than counted", () => {

@@ -475,15 +475,22 @@ function OutOfRail({
   );
 }
 
+/** What a copy's or a move's line says it is doing: an undo's moves files back. */
+function carrying(job: Extract<Job, { kind: "copy" | "move" }>) {
+  if (job.kind === "copy") return `Copying to ${job.to}`;
+  if (!job.back) return `Moving to ${job.to}`;
+  return job.to ? `Moving back to ${job.to}` : `Moving ${files(job.whole)} back`;
+}
+
 /**
  * A copy's or a move's own line, the walk's shape: where it is going, how far, and its dismiss,
  * which cancels it after the file in hand. Artboards › Bringing files in.
  */
 function CarryLine({ job, rail }: { job: Extract<Job, { kind: "copy" | "move" }>; rail: boolean }) {
   const percent = job.whole > 0 ? Math.round((job.done / job.whole) * 100) : 0;
-  const verb = job.kind === "copy" ? "Copying" : "Moving";
   const cancel = job.kind === "copy" ? cancelCopy : cancelMove;
-  const left = `${verb} to ${job.to} · ${formatCount(job.whole - job.done)} of ${formatCount(job.whole)} left`;
+  const what = carrying(job);
+  const left = `${what} · ${formatCount(job.whole - job.done)} of ${formatCount(job.whole)} left`;
   if (rail) {
     return (
       <div title={left} className="border-line border-t px-1.5 pt-2 pb-1.5">
@@ -494,13 +501,11 @@ function CarryLine({ job, rail }: { job: Extract<Job, { kind: "copy" | "move" }>
   return (
     <div title={left} className="flex flex-col gap-1 border-line border-t py-1.5 pr-1.5 pl-2.5">
       <span className="flex items-center gap-2 text-fg-mid text-small">
-        <span className="min-w-0 flex-1 truncate">
-          {verb} to {job.to}…
-        </span>
+        <span className="min-w-0 flex-1 truncate">{what}…</span>
         <span className="text-fg tabular-nums">{percent}%</span>
         <GlyphButton
           glyph="close"
-          label={job.kind === "copy" ? "Cancel Copy" : "Cancel Move"}
+          label={job.kind === "copy" ? "Cancel Copy" : job.back ? "Cancel Undo" : "Cancel Move"}
           onClick={() => void cancel(job.jobId).catch(() => false)}
         />
       </span>
