@@ -11,6 +11,7 @@ import { folderItems, moveItems, undoLast } from "../../ipc/commands";
 import { Foot } from "../navigation/Foot";
 import { getNews, setNews } from "../navigation/foot-slot";
 import { watchWork } from "../navigation/work-store";
+import { goingUntilEnd, once } from "../pane/going";
 import { moveFiles } from "../pane/move-picker";
 import { getReport, showReport } from "./report-store";
 import { afterAct, afterUndid, watchUndos } from "./undo";
@@ -139,6 +140,21 @@ test("an undo on the queue ends as one inside the command does, with its Redo", 
 test("an undo on the queue a newer act overtook says what came back, without Redo", async () => {
   await afterUndid({ ...ended, report: came(3), redo: false });
   expect(getNews()).toEqual({ kind: "said", line: "3 files are back in Trips." });
+});
+
+test("the files an undo on the queue moved back are free as soon as its end is heard", async () => {
+  const back = { jobId: 21, folderId: 4, to: "Trips", done: 0, whole: 3, back: true };
+  const listed = { ...IDLE, moves: [back] };
+  const free = async () => (await once([401], async () => "sent")) === "sent";
+  await recording(
+    async () => {
+      await goingUntilEnd(21, [401]);
+      expect(await free(), "going while the undo runs").toBe(false);
+      await afterUndid({ ...ended, jobId: 21, report: came(3) });
+      expect(await free(), "no report of the queue came in between").toBe(true);
+    },
+    (cmd) => (cmd === "index_progress" ? listed : undefined),
+  );
 });
 
 test("a cancelled undo counts what came back against its act, with Redo", async () => {

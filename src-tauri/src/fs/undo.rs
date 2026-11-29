@@ -151,13 +151,18 @@ fn back_between_drives(conn: &Connection, going: &[GoingBack]) -> Option<i64> {
 }
 
 /// Clears the part each file an undo on the queue had still to bring back has in its folder, left
-/// by a crash that cut its copy short, for an undo that will not run again.
+/// by a crash that cut its copy short, for an undo that will not run again. A file whose paths
+/// cannot be told is passed over.
 pub fn clear_parts(conn: &Connection, batch_id: &str) -> Result<()> {
     let _turn = super::turn();
     for one in going_back(conn, &journal::batch(conn, batch_id)?)? {
-        let from = paths::item_path(conn, one.file.folder_id, &one.file.disk_name)?;
-        let to = paths::folder_dir(conn, one.to_folder_id)?.join(&one.file.disk_name);
-        relocate::clear_part_of(&from, &to);
+        let (Ok(from), Ok(to)) = (
+            paths::item_path(conn, one.file.folder_id, &one.file.disk_name),
+            paths::folder_dir(conn, one.to_folder_id),
+        ) else {
+            continue;
+        };
+        relocate::clear_part_of(&from, &to.join(&one.file.disk_name));
     }
     Ok(())
 }
@@ -950,6 +955,33 @@ mod tests {
         ids.iter()
             .filter(|id| db::items::folder_of(conn, **id).unwrap() == Some(folder))
             .count()
+    }
+
+    #[test]
+    fn clearing_an_undo_s_parts_passes_over_a_file_whose_way_back_cannot_be_told() {
+        let dir = scratch("parts-past-unknown");
+        let (conn, batch, _, _, _) = three_moved(&dir);
+        let newest = journal::batch(&conn, &batch).unwrap()[0].id;
+        conn.execute(
+            "UPDATE journal SET inverse = json_set(inverse, '$.toFolderId', 9999) WHERE id = ?1",
+            [newest],
+        )
+        .unwrap();
+        let cairo = dir.join("library/Trips/Cairo");
+        for name in ["pyramid.jpg", "sphinx.jpg", "tram.jpg"] {
+            std::fs::write(cairo.join(format!(".{name}.filmstrip-part")), "half").unwrap();
+        }
+
+        clear_parts(&conn, &batch).unwrap();
+        let left: Vec<_> = ["pyramid.jpg", "sphinx.jpg", "tram.jpg"]
+            .into_iter()
+            .filter(|name| cairo.join(format!(".{name}.filmstrip-part")).exists())
+            .collect();
+        assert_eq!(
+            left.len(),
+            1,
+            "only the one with no way back stays: {left:?}"
+        );
     }
 
     #[test]

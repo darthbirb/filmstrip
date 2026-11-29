@@ -19,7 +19,7 @@ import {
 import { unasked } from "../failure";
 import { libraryChanged } from "../library";
 import { getNews, sayOnce, setNews } from "../navigation/foot-slot";
-import { goingUntilEnd } from "../pane/going";
+import { goingUntilEnd, jobEnded } from "../pane/going";
 import {
   actLine,
   letGo,
@@ -120,9 +120,11 @@ function answer(report: UndoReport, earlier: readonly Stayed[], cancelled = fals
 /**
  * How an undo moving files back between drives ended: as an undo inside the command does, or,
  * cancelled, counting what came back with Redo, the rest still for Ctrl+Z. One that stopped on its
- * own fails as an undo does, its Undo kept. DECISIONS.md "Undo".
+ * own fails as an undo does, its Undo kept. Its files are free once its end is heard.
+ * DECISIONS.md "Background work".
  */
-export async function afterUndid({ report, cancelled, stopped, redo }: Undid) {
+export async function afterUndid({ jobId, report, cancelled, stopped, redo }: Undid) {
+  jobEnded(jobId);
   await libraryChanged();
   if (stopped) {
     await failed(report.batch.batchId, { reason: stopped });
