@@ -1974,7 +1974,10 @@ which the app never shows on its behalf.
   settles the second name as above, as does one with no such name in the bin. A name the file had
   in the bin before is never taken for the send's, and another file that took the file's name
   meanwhile does not stop it being recorded. Removing a source leaves its marks, since each still
-  has a second name beside its file to settle once that folder is reached.
+  has a second name beside its file to settle once that folder is reached. A list of marks
+  written before they kept the uuid (#255) no longer parses and is dropped whole, its second names
+  left where they are: no real library had been made by then, the ground on which the owner ruled
+  out migrating older indexes on 12 October 2026 (DECISIONS.md "A folder's details").
 - **The send says where the bin put it**: the name the file gained under `$Recycle.Bin`, and its
   identity, read from the second name before the shell is asked, since the file keeps it in the
   bin. DECISIONS.md "The Trash is the Recycle Bin".

@@ -1867,6 +1867,7 @@ mod tests {
         assert!(recycling::unsettled(&conn).unwrap().is_empty());
     }
 
+    /// #255: a source removed while its drive was away and added back reused the id at that name.
     #[test]
     fn a_mark_whose_item_id_and_place_are_now_another_file_records_nothing() {
         let (conn, root, cairo) = library("send-stopped-same-name");
