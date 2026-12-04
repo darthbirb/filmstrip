@@ -21,6 +21,7 @@ import {
   folderStayedLine,
   forGoodKeptLine,
   forGoodLine,
+  forGoodPartLine,
   holdsLine,
   letGo,
   movedBannerLine,
@@ -607,6 +608,13 @@ test("what went permanently is said with no Undo, and what would not go is named
   );
   expect(forGoodKeptLine([kept("a.jpg"), kept("b.jpg", "Porto")], 0)).toBe(
     "2 files could not be deleted and stay where they were.",
+  );
+  expect(forGoodPartLine(300, 1204)).toBe("Permanently deleted 300 of 1,204 files.");
+  expect(forGoodKeptLine([kept("DSC_0102.jpg")], 300, 1204)).toBe(
+    "Permanently deleted 300 of 1,204 files. DSC_0102.jpg could not be deleted and stays in Lisbon.",
+  );
+  expect(forGoodKeptLine([kept("DSC_0102.jpg")], 0, 1204)).toBe(
+    "Permanently deleted 0 of 1,204 files. DSC_0102.jpg could not be deleted and stays in Lisbon.",
   );
   expect(folderForGoodLine("Lisbon", 0, 214)).toBe("Deleted Lisbon and its 214 files permanently.");
   expect(folderForGoodLine("Trips", 1, 2)).toBe(
