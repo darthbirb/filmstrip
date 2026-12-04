@@ -17,8 +17,8 @@ this is a re-review after a fix round, or a shadow review.
    commit you review and the only one your verdict covers.
 2. Read `.claude/skills/review/SKILL.md` and follow it exactly, at your tier: its "By tier"
    says what the tier changes, when to escalate, and how a re-review reads only the delta since
-   the commit the last review covered (`gh api repos/darthbirb/filmstrip/pulls/<n>/reviews`
-   lists them, each with its `commit_id`). You may run any of the repository's gates and tests,
+   the commit the last verdict covered, never a shadow review's or an escalation's
+   (`gh api repos/darthbirb/filmstrip/pulls/<n>/reviews` lists them, each with its `commit_id`). You may run any of the repository's gates and tests,
    read GitHub with `gh`, and read `../ggallery` for ports. To run
    the branch, run `git fetch origin`, then check out that commit in a worktree of your own with
    `git show origin/main:scripts/review-worktree.sh | bash -s -- open <n> <sha>`, from any

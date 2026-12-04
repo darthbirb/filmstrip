@@ -77,7 +77,7 @@ jobs:
         run: node scripts/pr-tier.mjs --jobs $PR | tee -a "$GITHUB_OUTPUT"
 
   docs:
-    name: Docs and lint
+    name: Docs, lint and types
     needs: passed
     if: ${{ !cancelled() && needs.passed.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
@@ -102,6 +102,9 @@ jobs:
       - name: Doc pointers and comment length
         run: npx --yes pnpm@12.4.1 check:docs
 
+      - name: Typecheck
+        run: npx --yes pnpm@12.4.1 check
+
       - name: Script tests
         run: npx --yes pnpm@12.4.1 test:scripts
 
@@ -124,9 +127,6 @@ jobs:
 
       - name: Install
         run: npx --yes pnpm@12.4.1 install --frozen-lockfile
-
-      - name: Typecheck
-        run: npx --yes pnpm@12.4.1 check
 
       - name: Component tests
         run: npx --yes pnpm@12.4.1 test
@@ -282,7 +282,7 @@ jobs:
             needed=$(jq -r --arg job "$job" '.changes.outputs[$job] // "true"' <<<"$NEEDS")
             case "$result" in
               success) verdict=passed ;;
-              skipped) if [ "$needed" = true ]; then verdict="FAILED: skipped, but its paths changed"; else verdict="not needed"; fi ;;
+              skipped) if [ "$needed" != false ]; then verdict="FAILED: skipped, but its paths changed"; else verdict="not needed"; fi ;;
               *) verdict="FAILED: $result" ;;
             esac
             case "$verdict" in FAILED*) bad=1 ;; esac

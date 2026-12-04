@@ -184,8 +184,8 @@ Ask a Code-tab session in the desktop app to run the queue; the `queue` skill ta
 there until nothing is `ready` or waiting on `design`. That session only orchestrates: each
 issue is built by a fresh `general-purpose` subagent running `deliver`, and reviewed by a fresh
 `reviewer` subagent, so neither inherits the other's context and the session stays small across
-many issues. Each starts at the model and effort of its tier ("Review tiers"
-below). Failed reviews go back to a builder for at most three rounds before `needs-human`.
+many issues. Each starts at the model and effort of its tier ("Review tiers" below). Failed
+reviews go back to a builder for at most three rounds before `needs-human`.
 Nothing runs outside the app: no CLI, no API key, no Claude secret on GitHub. Start the session
 in Auto mode, from the Code tab's mode picker, so nothing waits on a prompt; the deny rules in
 `.claude/settings.json` still hold.
@@ -224,8 +224,8 @@ closing one first looks through the checkout's `node_modules` for a link, a shim
 naming any worktree, and if it finds one refuses and removes nothing, so nothing dangles; a
 `npx --yes pnpm@12.4.1 install --frozen-lockfile` in the checkout relinks it.
 
-`scripts/review-worktree.test.sh` tests that script in CI's `worktree-script` job, after the install,
-against a throwaway clone under the runner's temp folder: it never follows a junction, refuses a
+`scripts/review-worktree.test.sh` tests that script in CI's `worktree-script` job, after the
+install, against a throwaway clone under the runner's temp folder: it never follows a junction, refuses a
 locked worktree, leaves nothing registered or on disk, keeps a package manager's writes out of
 the clone's `node_modules`, refuses to close while those name a worktree, and loads Vite's
 config from a worktree to see it allow the clone's `node_modules`. Locally, pass it a folder
@@ -246,7 +246,7 @@ never drops below an earlier one, and a path no rule names is never below `stand
 
 | Tier | What it touches | Builder and fixer | Reviewer | Builder's gates |
 | --- | --- | --- | --- | --- |
-| `docs` | Only `docs/`, a root `*.md` but `AGENTS.md` and `CLAUDE.md`, `.github/ISSUE_TEMPLATE/` and the pull request template | `sonnet`, `medium` | `sonnet`, `low` | `lint`, `check:docs` |
+| `docs` | Only `docs/` but `DEVELOPMENT.md`, a root `*.md` but `AGENTS.md`, `CLAUDE.md` and `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/` and the pull request template | `sonnet`, `medium` | `sonnet`, `low` | `lint`, `check:docs` |
 | `light` | Only `src/` outside `src/ipc/`, `tests/` and docs, with at most 150 changed lines outside tests and no source file added, removed or renamed | `sonnet`, `medium` | `sonnet`, `medium` | `lint`, `check`, `check:docs`, `test` |
 | `standard` | Anything else | `inherit`, `high` | `inherit`, `high` | every gate |
 | `deep` | Any one of the deep paths below | `inherit`, `xhigh` | `inherit`, `xhigh` | every gate |
@@ -263,8 +263,9 @@ never drops below an earlier one, and a path no rule names is never below `stand
 - **A new dependency** in `package.json` or `src-tauri/Cargo.toml`; a version bump is `standard`.
 - **The label `tier:deep`**, which the owner or the queue's escalation sets.
 
-A file's changed lines are the larger of its additions and deletions, so an edited line counts
-once. `inherit` is the session's own model: the Agent call leaves `model` off. The builder
+`docs/DEVELOPMENT.md` and `CONTRIBUTING.md` are `standard` at least: they hold this table and
+the rules for follow-ups, which the queue and `deliver` follow. A file's changed lines are the
+larger of its additions and deletions, so an edited line counts once. `inherit` is the session's own model: the Agent call leaves `model` off. The builder
 starts before there is a diff, so its tier is the issue's `tier:<t>` label, or `standard`
 without one; a fix round uses the pull request's tier.
 
@@ -274,22 +275,26 @@ posts a short review ending in `<!-- review: escalate -->` with one line on why,
 status. The queue labels the pull request `tier:deep` and reviews it again at `deep`; that is
 not a fix round.
 
-**Delta re-review.** A review after a fix round reads the earlier review's findings and
-`git diff <reviewed>..<head>`, from the commit that review covered. It checks each finding is
-fixed and the delta brings no new one. It reviews in full instead when the delta touches a file
-no finding named, or the tier has risen since.
+**Delta re-review.** A review after a fix round reads the last verdict's findings and
+`git diff <reviewed>..<head>`, from the commit that verdict covered. A verdict is a review ending
+in `<!-- review: pass -->` or `<!-- review: fail -->`; escalations and shadow reviews are not,
+and the three fix rounds count verdicts only. It checks each finding is fixed and the delta
+brings no new one. It reviews in full instead when the delta touches a file no finding named, or
+the tier has risen since.
 
 **Shadow reviews.** For the first ten `light` pull requests the queue also runs a `deep` review
 of the commit the first `light` review covered. It is posted as a comment ending in
 `<!-- review: shadow-pass -->` or `<!-- review: shadow-fail -->`, sets no status, and changes
-nothing about the merge. `.queue/log.md` keeps the tally of whether the two agreed; the `queue`
+nothing about the merge: its findings are never asked of a fix round. `.queue/log.md` keeps the tally of whether the two agreed; the `queue`
 skill has its form.
 
-**CI by path.** `ci.yml` runs `docs` (lint, `check:docs`, `test:scripts`) on every run. On a
-pull request a `changes` job asks `node scripts/pr-tier.mjs --jobs <n>` which of `frontend`
-(`check`, `test`, `test:e2e`), `frontend-timing` (`test:timing`), `rust` (every Rust gate, the
+**CI by path.** `ci.yml` runs `docs` (lint, `check:docs`, `check`, `test:scripts`) on every
+run, so every TypeScript change is typechecked. On a pull request a `changes` job asks
+`node scripts/pr-tier.mjs --jobs <n>` which of `frontend` (`test`, `test:e2e`), `frontend-timing` (`test:timing`), `rust` (every Rust gate, the
 ffmpeg script's test and the bindings check) and `worktree-script` the changed paths need; a
-path no rule names needs them all. Push, scheduled and manual runs run every job. `Gates`, the
+path no rule names needs them all, and so does a change to the classifier. A file a Rust test
+reads from outside `src-tauri/`, such as `src/ipc/commands.ts`, `tests/fixtures/` or
+`package.json`, needs `rust`. Push, scheduled and manual runs run every job. `Gates`, the
 one check `main`'s ruleset requires, waits for all of them and fails on any that failed or was
 cancelled, or was skipped while its paths changed. Follow-ups filed from a review:
 CONTRIBUTING.md "Pull requests".

@@ -59,21 +59,24 @@ label. Labels only raise it.
    the next issue.
 4. **Review.** Set the pull request's tier label (Tiers, above), then start the `reviewer`
    subagent in the foreground at that tier: "Review pull request #n at tier <t>, started at
-   effort <e>." After a fix round add: "This is a re-review; the last review covered <sha>." It
-   posts its review and, on a pass, sets the Review status on the commit it reviewed. Wait for it.
+   effort <e>." After a fix round add: "This is a re-review; the last verdict covered <sha>."
+   A verdict is a review ending in `<!-- review: pass -->` or `<!-- review: fail -->`;
+   escalations and shadow reviews are not verdicts. It posts its review and, on a pass, sets the
+   Review status on the commit it reviewed. Wait for it.
    - **Escalated** (`<!-- review: escalate -->`): label the pull request `tier:deep` in place of
      its tier label and review again at `deep`. It is not a fix round.
    - **Shadow.** While the tally below is under 10, a pull request's first `light` review is
      followed by a shadow review of the same commit: the `reviewer` at `deep`, told "Shadow
      review of pull request #n at tier deep, started at effort xhigh; set no status." Its
-     verdict changes nothing about the merge. A blocking finding only the shadow made is filed
-     as an issue, labelled `follow-up`.
+     verdict changes nothing about the merge, and its findings are never fix-round demands. A
+     blocking finding only the shadow made is filed as an issue, labelled `follow-up`.
 5. **Fix, at most three rounds.** A fail: start a `general-purpose` subagent at the pull
-   request's tier: "Use the deliver skill to address the latest review on pull request #n at
+   request's tier: "Use the deliver skill to address the latest verdict on pull request #n at
    tier <t>: fix every blocking and should-fix finding, and fold in the nits that are plainly
    right, run the gates, push, and return the new head commit." Then **Review** again, as a
-   re-review. Still failing after the third review: label the pull request `needs-human`,
-   comment with what remains in dispute, and go on to the next issue.
+   re-review. Count the rounds by verdicts, never by reviews posted: still failing at the third
+   `<!-- review: fail -->`, label the pull request `needs-human`, comment with what remains in
+   dispute, and go on to the next issue.
 6. **Land.** `gh pr merge <n> --squash --auto`, then `gh pr checks <n> --watch --required`. A red
    check is a fix round like any other (step 5), then Review again. Merged: take `in-progress`
    off every issue the pull request names, and close each issue it names with `Closes #n` that

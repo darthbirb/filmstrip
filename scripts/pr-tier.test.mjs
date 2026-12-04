@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { describe, it } from "node:test";
 
 import { jobsOf, tierOf } from "./pr-tier.mjs";
@@ -53,7 +55,7 @@ const SMALL_INTERFACE = [
 
 describe("tierOf", () => {
   it("puts a docs-only pull request in docs", () => {
-    const files = [changed("docs/DEVELOPMENT.md", 6, 2), changed("README.md", 1, 1)];
+    const files = [changed("docs/PRODUCT.md", 6, 2), changed("README.md", 1, 1)];
     assert.deepEqual(tierOf(files), { tier: "docs", reasons: ["every path is docs"] });
   });
 
@@ -96,6 +98,12 @@ describe("tierOf", () => {
   it("puts a path no rule knows in standard at least", () => {
     for (const path of ["vite.config.ts", "notes.txt", "AGENTS.md", ".claude/skills/x/SKILL.md"]) {
       assert.equal(tierOf([changed(path, 1)]).tier, "standard", path);
+    }
+  });
+
+  it("puts the docs that set how pull requests are built and reviewed in standard", () => {
+    for (const path of ["docs/DEVELOPMENT.md", "CONTRIBUTING.md"]) {
+      assert.equal(tierOf([changed(path, 1, 1)]).tier, "standard", path);
     }
   });
 
@@ -159,14 +167,14 @@ describe("jobsOf", () => {
   const none = { frontend: false, "frontend-timing": false, rust: false, "worktree-script": false };
   const every = { frontend: true, "frontend-timing": true, rust: true, "worktree-script": true };
 
-  it("needs no job for docs, skills and the classifier", () => {
-    const files = [
-      "docs/PRD.md",
-      "README.md",
-      ".claude/skills/queue/SKILL.md",
-      "scripts/pr-tier.mjs",
-    ];
+  it("needs no job for docs and skills", () => {
+    const files = ["docs/PRD.md", "README.md", ".claude/skills/queue/SKILL.md"];
     assert.deepEqual(jobsOf(files.map(one)), none);
+  });
+
+  it("needs every job for the classifier, since it decides which run", () => {
+    assert.deepEqual(jobsOf([one("scripts/pr-tier.mjs")]), every);
+    assert.deepEqual(jobsOf([one("scripts/pr-tier.test.mjs")]), every);
   });
 
   it("needs both frontend jobs for interface code", () => {
@@ -177,7 +185,7 @@ describe("jobsOf", () => {
     });
   });
 
-  it("needs only the job that runs a test file", () => {
+  it("needs only the job that runs a test file, as the docs job typechecks every one", () => {
     assert.deepEqual(jobsOf([one("src/app/grid/grid.test.tsx")]), { ...none, frontend: true });
     assert.deepEqual(jobsOf([one("tests/e2e/zoom.spec.ts")]), { ...none, frontend: true });
     assert.deepEqual(jobsOf([one("src/app/grid/grid.timing.test.tsx")]), {
@@ -192,6 +200,34 @@ describe("jobsOf", () => {
       ...every,
       "worktree-script": false,
     });
+  });
+
+  it("needs rust for the files Rust tests read outside src-tauri", () => {
+    const page = { ...none, frontend: true, "frontend-timing": true };
+    assert.deepEqual(jobsOf([one("src/ipc/commands.ts")]), { ...page, rust: true });
+    assert.deepEqual(jobsOf([one("tests/fixtures/reason-sentences.json")]), {
+      ...page,
+      rust: true,
+    });
+    assert.deepEqual(jobsOf([one("package.json")]), every);
+  });
+
+  it("needs rust for every file an include_str! in src-tauri/src reaches outside it", () => {
+    const root = join(import.meta.dirname, "..");
+    const src = join(root, "src-tauri/src");
+    const outside = [];
+    for (const entry of readdirSync(src, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".rs")) continue;
+      const file = join(entry.parentPath, entry.name);
+      for (const [, target] of readFileSync(file, "utf8").matchAll(
+        /include_(?:str|bytes)!\("([^"]+)"\)/g,
+      )) {
+        const path = relative(root, join(dirname(file), target)).replaceAll("\\", "/");
+        if (!path.startsWith("src-tauri/")) outside.push(path);
+      }
+    }
+    assert.ok(outside.length >= 4, `found ${outside.join(", ")}`);
+    for (const path of outside) assert.equal(jobsOf([one(path)]).rust, true, path);
   });
 
   it("needs the worktree-script job for the script and what Vite reads", () => {

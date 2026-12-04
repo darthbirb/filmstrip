@@ -63,10 +63,11 @@ for the gates.
 
 ## 7. Address a review
 
-Asked to address the latest review on a pull request: check out its branch, fix every blocking
-and should-fix finding and fold in the nits that are plainly right, each fix with the test that
-fails without it; run the gates of the pull request's tier (§5), push, and return the new head
-commit. Out-of-scope findings stay out: the queue files them. A finding you judge wrong is
+Asked to address the latest review on a pull request, the latest ending in
+`<!-- review: fail -->` (never a shadow review or an escalation): check out its branch, fix
+every blocking and should-fix finding and fold in the nits that are plainly right, each fix with
+the test that fails without it; run the gates of the pull request's tier (§5), push, and return
+the new head commit. Out-of-scope findings stay out: the queue files them. A finding you judge wrong is
 answered in one comment on the pull request with the evidence, not silently skipped. A red
 check is root-caused and fixed the same way, never skipped.
 

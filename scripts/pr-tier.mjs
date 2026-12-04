@@ -18,6 +18,7 @@ const MACHINERY = [
   /^scripts\/review-worktree\.sh$/,
   /^scripts\/pr-tier\.mjs$/,
 ];
+const POLICY = /^(docs\/DEVELOPMENT\.md|CONTRIBUTING\.md)$/;
 const MIGRATION = /^src-tauri\/src\/db\/migrations\//;
 const USER_FILES = /^src-tauri\/src\/(fs|jobs|db)\//;
 const DOCS = [
@@ -38,13 +39,15 @@ const JOB_RULES = [
   [/^docs\/|^[^/]+\.md$|^LICENSE$/, []],
   [/^\.github\/(ISSUE_TEMPLATE\/|pull_request_template\.md$|labels\.json$)/, []],
   [/^\.claude\/.+\.md$/, []],
-  [/^scripts\/(pr-tier|check-docs)(\.test)?\.mjs$|^scripts\/update-latest\.ps1$/, []],
+  [/^scripts\/pr-tier(\.test)?\.mjs$/, JOBS],
+  [/^scripts\/check-docs\.mjs$|^scripts\/update-latest\.ps1$/, []],
   [/^biome\.json$|^lint\//, []],
-  [/^src\/ipc\/bindings\//, [...PAGE, "rust"]],
+  [/^src\/ipc\/|^tests\/fixtures\//, [...PAGE, "rust"]],
   [/^src\/.+\.timing\.test\.tsx?$|^vitest\.timing\.config\.ts$/, ["frontend-timing"]],
   [/^src\/.+\.test\.tsx?$|^tests\/e2e\/|^playwright\.config\.ts$/, ["frontend"]],
   [/^(src|tests)\/|^index\.html$|^tsconfig\.json$|^vitest\.config\.ts$/, PAGE],
-  [/^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|vite\.config\.ts)$/, NODE],
+  [/^package\.json$/, [...NODE, "rust"]],
+  [/^(pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|vite\.config\.ts)$/, NODE],
   [/^src-tauri\/|^\.cargo\//, ["rust"]],
   [FFMPEG, ["rust", "frontend-timing"]],
   [/^scripts\/review-worktree(\.test)?\.sh$/, ["worktree-script"]],
@@ -81,6 +84,11 @@ export function tierOf(files, labels = []) {
     const test = any((path) => TEST.test(path));
     if (any((path) => MACHINERY.some((re) => re.test(path)))) {
       raise("deep", `${file.filename} is review or CI machinery`);
+    } else if (any((path) => POLICY.test(path))) {
+      raise(
+        "standard",
+        `${file.filename} sets how pull requests are built, reviewed or followed up`,
+      );
     } else if (any((path) => MIGRATION.test(path))) {
       raise("deep", `${file.filename} is a migration`);
     } else if (any((path) => USER_FILES.test(path))) {

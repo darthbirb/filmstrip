@@ -78,10 +78,11 @@ with its reason.
 - **Escalate.** Below `deep`, a change to how a file is moved, renamed, deleted or written, to
   what a migration does, or to how review, CI or merging works is not yours to judge. Stop and
   report only an escalation: one line on what you found, ending in `<!-- review: escalate -->`.
-- **A re-review after a fix round** reviews the delta: the earlier review's findings, and
-  `git diff <reviewed>..<head>` from the commit that review covered. Check each finding is
-  fixed, and that the delta brings no new one. Review in full when the delta touches a file no
-  finding named, or the tier has risen since that review.
+- **A re-review after a fix round** reviews the delta: the findings of the last verdict, the
+  latest review ending in `<!-- review: pass -->` or `<!-- review: fail -->` (never a shadow
+  review or an escalation), and `git diff <reviewed>..<head>` from the commit it covered. Check
+  each finding is fixed, and that the delta brings no new one. Review in full when the delta
+  touches a file no finding named, or the tier has risen since that verdict.
 
 ## Verify before reporting
 
