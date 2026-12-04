@@ -165,7 +165,8 @@ function sayNothing(redo = false) {
 
 /**
  * Carries out again what an undo took back, the batch named or the last undone, and says so as
- * the act did, with its Undo. What could not go again is in the banner, with Retry.
+ * the act did, with its Undo. What could not go again is in the banner, with Retry unless a newer
+ * act stopped the redo and so dropped what was left of it.
  */
 export async function redo(batchId?: string, earlier: readonly Stayed[] = []) {
   if (redoing || undoing) return;
@@ -197,7 +198,7 @@ export async function redo(batchId?: string, earlier: readonly Stayed[] = []) {
     showReport({
       sentence: redoBannerLine(report),
       rows: [...left, ...gone],
-      retry: left.length > 0 ? () => void redo(again, gone) : undefined,
+      retry: left.length > 0 && !report.stopped ? () => void redo(again, gone) : undefined,
     });
   } finally {
     redoing = false;

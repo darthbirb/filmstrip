@@ -165,6 +165,24 @@ test("a redo a newer act stopped says what went and that it stopped, and Undo ta
   await expect.poll(async () => (await folderItems(4)).length).toBe(2);
 });
 
+test("a stopped redo with a file that stayed says in the banner that it stopped, without Retry", async () => {
+  const screen = await render(<Harness />);
+  await moveAndUndo();
+  stopRedoAfter(1, 1);
+  try {
+    await screen.getByRole("button", { name: "Redo", exact: true }).click();
+    await expect
+      .element(
+        screen.getByText("The 2 files could not go to People · a newer act stopped the redo"),
+      )
+      .toBeVisible();
+  } finally {
+    stopRedoAfter(null);
+  }
+  await expect.element(screen.getByText("Open in another app")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" }).elements()).toHaveLength(0);
+});
+
 const IDLE: Progress = {
   phase: "idle",
   pending: 0,

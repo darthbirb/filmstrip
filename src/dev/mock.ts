@@ -700,12 +700,16 @@ function takeBack(at: number): UndoReport {
 function carryOutAgain(at: number): UndoReport {
   const [{ batch, steps, again }] = undone.splice(at, 1) as [(typeof undone)[number]];
   const went = redoStopsAfter ?? steps.length;
-  for (const step of again.slice(0, went)) step();
+  const stays = redoStopsAfter === null ? 0 : redoStays;
+  for (const step of again.slice(stays, went)) step();
   recount();
-  journal.push({ batchId: batch.batchId, steps: steps.slice(0, went) });
+  journal.push({ batchId: batch.batchId, steps: steps.slice(stays, went) });
   if (went < steps.length) {
-    const filesBack = steps.slice(0, went).filter((step) => "item" in step).length;
-    return { batch, filesBack, foldersBack: 0, stayed: [], stopped: true };
+    const stayed = steps
+      .slice(0, stays)
+      .flatMap((step) => ("item" in step ? [stayedIn(step.item, { kind: "inUse" })] : []));
+    const filesBack = steps.slice(stays, went).filter((step) => "item" in step).length;
+    return { batch, filesBack, foldersBack: 0, stayed, stopped: true };
   }
   return { batch, filesBack: batch.files, foldersBack: batch.folders, stayed: [], stopped: false };
 }
@@ -1538,6 +1542,7 @@ let undoFailing = false;
 let lookupFailing = false;
 let redoFailing = false;
 let redoStopsAfter: number | null = null;
+let redoStays = 0;
 const undoFails = () => undoFailing || new URLSearchParams(location.search).has("undo-fails");
 const diskFull = () => Promise.reject<AppError>({ kind: "io", reason: { kind: "diskFull" } });
 
@@ -1779,9 +1784,13 @@ export function failRedo(failing: boolean) {
   redoFailing = failing;
 }
 
-/** Has every redo stop after this many rows, as a newer act journalled meanwhile does; or not. */
-export function stopRedoAfter(rows: number | null) {
+/**
+ * Has every redo stop after this many rows, as a newer act journalled meanwhile does, the first
+ * `stays` of them open in another app; or not.
+ */
+export function stopRedoAfter(rows: number | null, stays = 0) {
   redoStopsAfter = rows;
+  redoStays = stays;
 }
 
 /** Has every undo fail, or succeed again, as `?undo-fails` does; and the look for its act, too. */
