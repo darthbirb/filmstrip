@@ -234,8 +234,9 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   the next file; one a crash killed starts over, passing over each file no longer in the index, and
   its line counts what went against what was asked. A folder whose files go for good on a drive with
   no bin is no act however many runs it takes. A restore of the index cancels it as Cancel would.
-  What a run carries only feeds its Line, so one whose carry cannot be written still pauses and
-  goes on from what it carried before, rather than failing and leaving the rest undone.
+  A run whose carry cannot be written still pauses and goes on from what it carried before,
+  rather than failing and, after a second time, leaving the rest undone: a delete's carry only
+  feeds its Line, which then counts less than went, and an undo's costs what its bullet says.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
   has no dismiss and its description says why; only the app's closing stops it, between two files,
   and it goes on at the next launch from the next file, carrying what went and what stayed: a file
@@ -255,7 +256,9 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **Its act is no act while it runs**: Ctrl+Z passes over it and its Undo is refused, and the
     redo passes over what it has brought back until it ends. One the app's closing stops goes on
     at the next launch, its job carrying what no journal row counts, the files whose way back
-    was gone, so its end counts both runs against the act as it was asked.
+    was gone, so its end counts both runs against the act as it was asked. A carry that cannot
+    be written loses those files and whether a run marked rows as the redo's: its Line can count
+    them as back, the banner leaves them out, and Redo can be offered for part of the act.
   - **A new act drops the redo as ever**, so once one is journalled while the undo runs, what
     comes back after it is no redo either, and its end says so with no Redo. A folder in the act
     still moves back in one turn for its whole tree, as a folder's move does.

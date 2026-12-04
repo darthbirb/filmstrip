@@ -373,7 +373,7 @@ mod tests {
         assert_eq!(*stopped.heard.borrow(), [(0, 4), (1, 4), (2, 4), (3, 4)]);
         assert_eq!(lib.asked().files.len(), 1);
 
-        let rest = lib.empty(&asked);
+        let rest = empty(&lib.conn, &asked.files, first.tried, &Unwatched).unwrap();
         assert_eq!((rest.deleted, rest.stopped), (1, false));
         assert!(lib.asked().files.is_empty());
     }

@@ -65,7 +65,7 @@ pub fn execute(inner: &QueueInner, conn: &mut Connection, job: &QueuedJob) -> Re
 }
 
 /// A job the app's closing stopped, what it did carried into its next run. It pauses even when
-/// that cannot be written, and its next run goes on from what it carried before.
+/// that cannot be written, going on from what it carried before. DECISIONS.md "Background work".
 fn pause(conn: &Connection, job_id: i64, carried: &impl serde::Serialize) -> Done {
     let written = serde_json::to_string(carried)
         .map_err(AppError::from)
