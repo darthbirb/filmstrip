@@ -24,7 +24,8 @@ go through `npx` at the pinned version.
 
 ## Before opening a pull request
 
-Every gate in [AGENTS.md](AGENTS.md) "Commands" passes. CI runs the same set on Windows.
+Every gate in [AGENTS.md](AGENTS.md) "Commands" passes. CI runs the same set, each job only when
+the pull request's paths need it.
 
 ## Conventions
 
@@ -52,6 +53,12 @@ squash-merged, so `git log main` reads as one line per pull request.
 - **One outcome each**: a feature, a fix, a design pass, a tooling change. A description that
   needs "and also" is two pull requests. A fix found along the way is its own pull request,
   unless the work depends on it.
+- **Follow-ups from a review are kept few.** A nit is folded into the fix round when there is
+  one; otherwise it is dropped, or grouped as below. The small edits left from one review are
+  filed together as one issue, never one issue each, and there is no rolling or standing issue
+  for them. A finding outside the change's scope gets an issue of its own only when it is more
+  than a small edit; otherwise it joins that grouped issue. Each is labelled `follow-up`, and
+  the review of a follow-up's pull request files only its blocking findings.
 - **Small enough to review in one sitting**: roughly a thousand changed lines, not counting tests
   and generated bindings. A larger feature lands as several, the Rust side first.
 - **The title is the squash commit's subject**, so it follows the commit format below; the Title

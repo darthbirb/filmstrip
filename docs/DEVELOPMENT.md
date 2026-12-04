@@ -23,6 +23,7 @@ version through `npx`:
 | `npx --yes pnpm@12.4.1 test:timing` | component timing tests, one file at a time |
 | `npx --yes pnpm@12.4.1 test:e2e` | end-to-end tests |
 | `npx --yes pnpm@12.4.1 check:docs` | doc pointers resolve, comments stay short |
+| `npx --yes pnpm@12.4.1 test:scripts` | tests of the scripts in `scripts/`, in Node |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Rust format |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | Rust lint |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust tests; also writes `src/ipc/bindings` |
@@ -32,7 +33,8 @@ version through `npx`:
 
 Every script is in `package.json`, and the tools they call are in `node_modules/.bin`, so where
 `npx --yes pnpm@12.4.1` cannot run, npm runs the same scripts from what is already installed:
-`npm run lint`, `check`, `check:docs`, `test`, `test:timing`, `test:e2e`, `dev` and `tauri`.
+`npm run lint`, `check`, `check:docs`, `test`, `test:timing`, `test:e2e`, `test:scripts`, `dev`
+and `tauri`.
 Flags for the script go after `--`: `npm run dev -- --port 1422 --strictPort`,
 `npm run tauri -- dev`.
 
@@ -107,7 +109,7 @@ Three ways, cheapest first.
   what it fetched in its cache, keyed on the script itself.
   `pwsh scripts/fetch-ffmpeg.test.ps1 <temp>` checks the retries against a `file:` source every
   attempt fails on, and the check against folders of empty files, downloading nothing; CI runs it
-  in Gates.
+  in the `rust` job.
 - **Component tests** run in Vitest's browser mode over `src/**/*.test.tsx`, on Edge under
   Windows and Chromium elsewhere, in the `en-GB` locale (`tests/browser.ts`). **Never jsdom** —
   see DECISIONS.md "Testing in a real browser, never jsdom".
@@ -182,7 +184,8 @@ Ask a Code-tab session in the desktop app to run the queue; the `queue` skill ta
 there until nothing is `ready` or waiting on `design`. That session only orchestrates: each
 issue is built by a fresh `general-purpose` subagent running `deliver`, and reviewed by a fresh
 `reviewer` subagent, so neither inherits the other's context and the session stays small across
-many issues. Failed reviews go back to a builder for at most three rounds before `needs-human`.
+many issues. Each starts at the model and effort of its tier ("Review tiers"
+below). Failed reviews go back to a builder for at most three rounds before `needs-human`.
 Nothing runs outside the app: no CLI, no API key, no Claude secret on GitHub. Start the session
 in Auto mode, from the Code tab's mode picker, so nothing waits on a prompt; the deny rules in
 `.claude/settings.json` still hold.
@@ -221,7 +224,7 @@ closing one first looks through the checkout's `node_modules` for a link, a shim
 naming any worktree, and if it finds one refuses and removes nothing, so nothing dangles; a
 `npx --yes pnpm@12.4.1 install --frozen-lockfile` in the checkout relinks it.
 
-`scripts/review-worktree.test.sh` tests that script in CI's Gates job, after the install,
+`scripts/review-worktree.test.sh` tests that script in CI's `worktree-script` job, after the install,
 against a throwaway clone under the runner's temp folder: it never follows a junction, refuses a
 locked worktree, leaves nothing registered or on disk, keeps a package manager's writes out of
 the clone's `node_modules`, refuses to close while those name a worktree, and loads Vite's
@@ -230,9 +233,71 @@ under `.claude/worktrees/`. The dev server ignores that folder. Cargo in a neste
 reads the main checkout's `.cargo/config.toml`, so a key the worktree's own file drops still
 applies there.
 
+## Review tiers
+
+What a pull request touches sets its tier, and the tier sets the model and effort it is built and
+reviewed at, the gates its builder runs, and how deep its review goes. Why, and why these lines:
+DECISIONS.md "Review tiers".
+
+`node scripts/pr-tier.mjs <n>` prints a pull request's tier and the reasons for it. The queue
+runs it before each review and labels the pull request `tier:<t>`, the higher of that and the
+issue's own `tier:<t>` label. A label only raises the tier, never lowers it, so a later review
+never drops below an earlier one, and a path no rule names is never below `standard`.
+
+| Tier | What it touches | Builder and fixer | Reviewer | Builder's gates |
+| --- | --- | --- | --- | --- |
+| `docs` | Only `docs/`, a root `*.md` but `AGENTS.md` and `CLAUDE.md`, `.github/ISSUE_TEMPLATE/` and the pull request template | `sonnet`, `medium` | `sonnet`, `low` | `lint`, `check:docs` |
+| `light` | Only `src/` outside `src/ipc/`, `tests/` and docs, with at most 150 changed lines outside tests and no source file added, removed or renamed | `sonnet`, `medium` | `sonnet`, `medium` | `lint`, `check`, `check:docs`, `test` |
+| `standard` | Anything else | `inherit`, `high` | `inherit`, `high` | every gate |
+| `deep` | Any one of the deep paths below | `inherit`, `xhigh` | `inherit`, `xhigh` | every gate |
+
+`deep` is any one of:
+
+- **The review and CI machinery:** `.github/workflows/`, `.github/labels.json`,
+  `.claude/agents/`, the `queue`, `deliver`, `review` and `steward` skills,
+  `.claude/settings.json`, `scripts/review-worktree.sh` and `scripts/pr-tier.mjs`.
+- **A migration**, anything under `src-tauri/src/db/migrations/`.
+- **More than 20 changed lines outside tests, or a file added, removed or renamed**, under
+  `src-tauri/src/fs/`, `src-tauri/src/jobs/` or `src-tauri/src/db/`. A smaller edit there is
+  `standard`.
+- **A new dependency** in `package.json` or `src-tauri/Cargo.toml`; a version bump is `standard`.
+- **The label `tier:deep`**, which the owner or the queue's escalation sets.
+
+A file's changed lines are the larger of its additions and deletions, so an edited line counts
+once. `inherit` is the session's own model: the Agent call leaves `model` off. The builder
+starts before there is a diff, so its tier is the issue's `tier:<t>` label, or `standard`
+without one; a fix round uses the pull request's tier.
+
+**Escalation.** A reviewer below `deep` that finds a change to how a file is moved, renamed,
+deleted or written, to what a migration does, or to how review, CI or merging works, stops and
+posts a short review ending in `<!-- review: escalate -->` with one line on why, setting no
+status. The queue labels the pull request `tier:deep` and reviews it again at `deep`; that is
+not a fix round.
+
+**Delta re-review.** A review after a fix round reads the earlier review's findings and
+`git diff <reviewed>..<head>`, from the commit that review covered. It checks each finding is
+fixed and the delta brings no new one. It reviews in full instead when the delta touches a file
+no finding named, or the tier has risen since.
+
+**Shadow reviews.** For the first ten `light` pull requests the queue also runs a `deep` review
+of the commit the first `light` review covered. It is posted as a comment ending in
+`<!-- review: shadow-pass -->` or `<!-- review: shadow-fail -->`, sets no status, and changes
+nothing about the merge. `.queue/log.md` keeps the tally of whether the two agreed; the `queue`
+skill has its form.
+
+**CI by path.** `ci.yml` runs `docs` (lint, `check:docs`, `test:scripts`) on every run. On a
+pull request a `changes` job asks `node scripts/pr-tier.mjs --jobs <n>` which of `frontend`
+(`check`, `test`, `test:e2e`), `frontend-timing` (`test:timing`), `rust` (every Rust gate, the
+ffmpeg script's test and the bindings check) and `worktree-script` the changed paths need; a
+path no rule names needs them all. Push, scheduled and manual runs run every job. `Gates`, the
+one check `main`'s ruleset requires, waits for all of them and fails on any that failed or was
+cancelled, or was skipped while its paths changed. Follow-ups filed from a review:
+CONTRIBUTING.md "Pull requests".
+
 ## Testing main
 
-CI's Gates run on every pull request and every push to `main`. A merge a workflow makes, as the
+CI runs on every pull request and every push to `main`: on a pull request, the jobs its paths
+need ("Review tiers" above); on `main`, every job. A merge a workflow makes, as the
 Dependabot workflow's auto-merge does, pushes with that workflow's own token, and GitHub starts
 no run from such a push. So CI also runs on a schedule, at 01:17 UTC, two hours before the
 Nightly: it runs the Gates on `main`'s latest commit unless a push, scheduled or manual run has

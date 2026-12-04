@@ -1,0 +1,217 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { jobsOf, tierOf } from "./pr-tier.mjs";
+
+const changed = (filename, additions, deletions = 0, extra = {}) => ({
+  filename,
+  status: "modified",
+  additions,
+  deletions,
+  ...extra,
+});
+const one = (filename) => changed(filename, 1, 1);
+
+const PR_332 = [
+  changed("docs/DESIGN.md", 3, 3),
+  changed("docs/design/artboards.dc.html", 8, 8),
+  one("src-tauri/src/commands.rs"),
+  one("src-tauri/src/db/items.rs"),
+  one("src-tauri/src/error.rs"),
+  one("src-tauri/src/fs/binless.rs"),
+  changed("src-tauri/src/fs/empty.rs", 3, 3),
+  changed("src-tauri/src/fs/folders.rs", 2, 2),
+  changed("src-tauri/src/fs/recycle.rs", 3, 3),
+  one("src-tauri/src/fs/redo.rs"),
+  one("src-tauri/src/jobs/kinds.rs"),
+  changed("src/app/navigation/Foot.tsx", 2, 1),
+  one("src/app/navigation/foot-slot.ts"),
+  changed("src/app/navigation/foot.test.tsx", 19),
+  one("src/app/pane/no-bin.tsx"),
+  one("src/app/settings/Trash.tsx"),
+  changed("src/app/undo/undo.test.tsx", 4, 3),
+  changed("src/dev/mock.ts", 5, 5),
+  one("src/ipc/bindings/DeleteReport.ts"),
+  one("src/ipc/bindings/GoneReport.ts"),
+];
+
+const PR_326 = [
+  changed("docs/DECISIONS.md", 10, 6),
+  changed("src-tauri/src/db/jobs.rs", 12),
+  changed("src-tauri/src/jobs/mod.rs", 127, 30),
+  changed("src-tauri/src/jobs/worker.rs", 4),
+  changed("src/app/pane/going.test.ts", 45),
+  changed("src/app/pane/going.ts", 14, 7),
+  changed("src/app/pane/move-on.test.tsx", 38, 1),
+  changed("src/app/pane/move-picker.tsx", 4, 10),
+];
+
+const SMALL_INTERFACE = [
+  changed("src/app/navigation/Rail.tsx", 3, 2),
+  changed("src/app/navigation/rail.test.tsx", 24),
+];
+
+describe("tierOf", () => {
+  it("puts a docs-only pull request in docs", () => {
+    const files = [changed("docs/DEVELOPMENT.md", 6, 2), changed("README.md", 1, 1)];
+    assert.deepEqual(tierOf(files), { tier: "docs", reasons: ["every path is docs"] });
+  });
+
+  it("puts a small src/app change with its test in light", () => {
+    assert.equal(tierOf(SMALL_INTERFACE).tier, "light");
+  });
+
+  it("puts one-line edits in src-tauri/src/fs, as #332 made, in standard", () => {
+    const { tier, reasons } = tierOf(PR_332);
+    assert.equal(tier, "standard");
+    assert.ok(
+      reasons.includes("src-tauri/src/fs/recycle.rs handles the user's files or the index"),
+    );
+  });
+
+  it("puts a rework of the job runner, as #326 made, in deep", () => {
+    assert.deepEqual(tierOf(PR_326), {
+      tier: "deep",
+      reasons: ["143 changed lines in file-handling or index code"],
+    });
+  });
+
+  it("puts any edit to a workflow in deep", () => {
+    const { tier, reasons } = tierOf([changed(".github/workflows/ci.yml", 1)]);
+    assert.equal(tier, "deep");
+    assert.deepEqual(reasons, [".github/workflows/ci.yml is review or CI machinery"]);
+  });
+
+  it("raises a docs pull request labelled tier:deep to deep", () => {
+    const { tier, reasons } = tierOf([changed("docs/PRD.md", 2, 2)], ["tier:deep", "ready"]);
+    assert.equal(tier, "deep");
+    assert.deepEqual(reasons, ["labelled tier:deep"]);
+  });
+
+  it("never lowers a tier for a label", () => {
+    assert.equal(tierOf(SMALL_INTERFACE, ["tier:docs"]).tier, "light");
+    assert.equal(tierOf(PR_326, ["tier:light"]).tier, "deep");
+  });
+
+  it("puts a path no rule knows in standard at least", () => {
+    for (const path of ["vite.config.ts", "notes.txt", "AGENTS.md", ".claude/skills/x/SKILL.md"]) {
+      assert.equal(tierOf([changed(path, 1)]).tier, "standard", path);
+    }
+  });
+
+  it("puts the IPC layer in standard", () => {
+    assert.equal(tierOf([one("src/ipc/commands.ts")]).tier, "standard");
+  });
+
+  it("puts interface work over 150 changed lines in standard", () => {
+    const files = [
+      changed("src/app/grid/Grid.tsx", 151, 20),
+      changed("src/app/grid/grid.test.tsx", 400),
+    ];
+    assert.equal(tierOf(files).tier, "standard");
+    assert.equal(tierOf([changed("src/app/grid/Grid.tsx", 150, 20)]).tier, "light");
+  });
+
+  it("puts a new or removed source file in standard, but not a new test", () => {
+    const added = changed("src/app/grid/Band.tsx", 30, 0, { status: "added" });
+    const removed = changed("src/app/grid/Old.tsx", 0, 30, { status: "removed" });
+    const test = changed("src/app/grid/band.test.tsx", 30, 0, { status: "added" });
+    assert.equal(tierOf([added]).tier, "standard");
+    assert.equal(tierOf([removed]).tier, "standard");
+    assert.equal(tierOf([test, ...SMALL_INTERFACE]).tier, "light");
+  });
+
+  it("puts a renamed or new file among the user's files in deep", () => {
+    const renamed = changed("src-tauri/src/fs/move.rs", 0, 0, {
+      status: "renamed",
+      previous_filename: "src-tauri/src/fs/relocate.rs",
+    });
+    assert.equal(tierOf([renamed]).tier, "deep");
+    const added = changed("src-tauri/src/jobs/sweep.rs", 12, 0, { status: "added" });
+    assert.equal(tierOf([added]).tier, "deep");
+  });
+
+  it("puts any migration in deep", () => {
+    assert.equal(tierOf([one("src-tauri/src/db/migrations/0007_tags.sql")]).tier, "deep");
+  });
+
+  it("puts a new dependency in deep, and a version bump in standard", () => {
+    const added = changed("package.json", 1, 0, {
+      patch:
+        '@@ -20,6 +20,7 @@\n   "dependencies": {\n+    "left-pad": "1.3.0",\n     "react": "19.3.1",',
+    });
+    assert.deepEqual(tierOf([added]), {
+      tier: "deep",
+      reasons: ["package.json adds the dependency left-pad"],
+    });
+    const bumped = changed("src-tauri/Cargo.toml", 1, 1, {
+      patch: '@@ -10,3 +10,3 @@\n-serde = { version = "1.0.1" }\n+serde = { version = "1.0.2" }',
+    });
+    assert.equal(tierOf([bumped]).tier, "standard");
+    const script = changed("package.json", 1, 0, {
+      patch: '@@ -9,3 +9,4 @@\n+    "test:scripts": "node --test scripts/*.test.mjs",',
+    });
+    assert.equal(tierOf([script]).tier, "standard");
+  });
+});
+
+describe("jobsOf", () => {
+  const none = { frontend: false, "frontend-timing": false, rust: false, "worktree-script": false };
+  const every = { frontend: true, "frontend-timing": true, rust: true, "worktree-script": true };
+
+  it("needs no job for docs, skills and the classifier", () => {
+    const files = [
+      "docs/PRD.md",
+      "README.md",
+      ".claude/skills/queue/SKILL.md",
+      "scripts/pr-tier.mjs",
+    ];
+    assert.deepEqual(jobsOf(files.map(one)), none);
+  });
+
+  it("needs both frontend jobs for interface code", () => {
+    assert.deepEqual(jobsOf([one("src/app/grid/Grid.tsx")]), {
+      ...none,
+      frontend: true,
+      "frontend-timing": true,
+    });
+  });
+
+  it("needs only the job that runs a test file", () => {
+    assert.deepEqual(jobsOf([one("src/app/grid/grid.test.tsx")]), { ...none, frontend: true });
+    assert.deepEqual(jobsOf([one("tests/e2e/zoom.spec.ts")]), { ...none, frontend: true });
+    assert.deepEqual(jobsOf([one("src/app/grid/grid.timing.test.tsx")]), {
+      ...none,
+      "frontend-timing": true,
+    });
+  });
+
+  it("needs rust for Rust, and every job that reads the bindings for them", () => {
+    assert.deepEqual(jobsOf([one("src-tauri/src/fs/trash.rs")]), { ...none, rust: true });
+    assert.deepEqual(jobsOf([one("src/ipc/bindings/Item.ts")]), {
+      ...every,
+      "worktree-script": false,
+    });
+  });
+
+  it("needs the worktree-script job for the script and what Vite reads", () => {
+    assert.deepEqual(jobsOf([one("scripts/review-worktree.sh")]), {
+      ...none,
+      "worktree-script": true,
+    });
+    assert.deepEqual(jobsOf([one("vite.config.ts")]), { ...every, rust: false });
+  });
+
+  it("needs every job for a path no rule knows, a workflow among them", () => {
+    assert.deepEqual(jobsOf([one(".github/workflows/ci.yml")]), every);
+    assert.deepEqual(jobsOf([one("docs/PRD.md"), one(".nvmrc")]), every);
+  });
+
+  it("reads the old path of a renamed file too", () => {
+    const renamed = changed("docs/old-notes.md", 0, 0, {
+      status: "renamed",
+      previous_filename: "src/app/notes.md",
+    });
+    assert.deepEqual(jobsOf([renamed]).frontend, true);
+  });
+});

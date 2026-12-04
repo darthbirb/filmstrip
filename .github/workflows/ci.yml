@@ -17,6 +17,8 @@ concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Actions are pinned to commit SHAs. Edge and Rust come with the runner image, so no browser or
+# toolchain is downloaded; ffmpeg is, pinned by version and SHA-256 in its script.
 jobs:
   passed:
     name: Already passed
@@ -39,15 +41,22 @@ jobs:
             --jq '[.workflow_runs[] | select(.event != "pull_request")] | length')
           if [ "$runs" -gt 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; fi
 
-  gates:
-    name: Gates
+  changes:
+    # Which jobs a pull request's paths need; a push, scheduled or manual run needs them all.
+    # DEVELOPMENT.md "Review tiers".
+    name: Changes
     needs: passed
     if: ${{ !cancelled() && needs.passed.outputs.passed != 'true' }}
-    runs-on: windows-latest
-    timeout-minutes: 30
-
-    # Actions are pinned to commit SHAs. Edge and Rust come with the runner image, so no browser
-    # or toolchain is downloaded; ffmpeg is, pinned by version and SHA-256 in its script.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      frontend: ${{ steps.paths.outputs.frontend }}
+      frontend-timing: ${{ steps.paths.outputs.frontend-timing }}
+      rust: ${{ steps.paths.outputs.rust }}
+      worktree-script: ${{ steps.paths.outputs.worktree-script }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,21 +68,33 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Rust cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Jobs the changed paths need
+        id: paths
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: node scripts/pr-tier.mjs --jobs $PR | tee -a "$GITHUB_OUTPUT"
+
+  docs:
+    name: Docs and lint
+    needs: passed
+    if: ${{ !cancelled() && needs.passed.outputs.passed != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          workspaces: src-tauri
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
 
       - name: Install
         run: npx --yes pnpm@12.4.1 install --frozen-lockfile
-
-      - name: Review worktree script
-        shell: bash
-        run: bash scripts/review-worktree.test.sh "$RUNNER_TEMP"
-
-      - name: Fetch ffmpeg script
-        shell: pwsh
-        run: ./scripts/fetch-ffmpeg.test.ps1 $env:RUNNER_TEMP
 
       - name: Lint and format
         run: npx --yes pnpm@12.4.1 lint
@@ -81,11 +102,67 @@ jobs:
       - name: Doc pointers and comment length
         run: npx --yes pnpm@12.4.1 check:docs
 
+      - name: Script tests
+        run: npx --yes pnpm@12.4.1 test:scripts
+
+  frontend:
+    name: Frontend
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.frontend == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install
+        run: npx --yes pnpm@12.4.1 install --frozen-lockfile
+
       - name: Typecheck
         run: npx --yes pnpm@12.4.1 check
 
       - name: Component tests
         run: npx --yes pnpm@12.4.1 test
+
+      - name: End-to-end tests
+        id: e2e
+        run: npx --yes pnpm@12.4.1 test:e2e
+
+      - name: Keep what the failed end-to-end tests left
+        if: failure() && steps.e2e.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failures-${{ github.run_attempt }}
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  frontend-timing:
+    name: Frontend timing
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.frontend-timing == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install
+        run: npx --yes pnpm@12.4.1 install --frozen-lockfile
 
       - name: Cached ffmpeg
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -100,18 +177,36 @@ jobs:
       - name: 'Component timing tests, one file at a time'
         run: 'npx --yes pnpm@12.4.1 test:timing'
 
-      - name: End-to-end tests
-        id: e2e
-        run: npx --yes pnpm@12.4.1 test:e2e
-
-      - name: Keep what the failed end-to-end tests left
-        if: failure() && steps.e2e.outcome == 'failure'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+  rust:
+    name: Rust
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: e2e-failures-${{ github.run_attempt }}
-          path: test-results/
-          if-no-files-found: warn
-          retention-days: 7
+          persist-credentials: false
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+
+      - name: Fetch ffmpeg script
+        shell: pwsh
+        run: ./scripts/fetch-ffmpeg.test.ps1 $env:RUNNER_TEMP
+
+      - name: Cached ffmpeg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src-tauri/target/tools
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.ps1') }}
+
+      - name: Fetch the ffmpeg the release carries
+        shell: pwsh
+        run: ./scripts/fetch-ffmpeg.ps1
 
       - name: Rust format
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
@@ -140,6 +235,60 @@ jobs:
         run: |
           stale="$(git status --porcelain -- src/ipc/bindings)"
           if [ -n "$stale" ]; then echo "$stale"; echo "cargo test changed src/ipc/bindings; commit them"; exit 1; fi
+
+  worktree-script:
+    name: Review worktree script
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.worktree-script == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install
+        run: npx --yes pnpm@12.4.1 install --frozen-lockfile
+
+      - name: Review worktree script
+        shell: bash
+        run: bash scripts/review-worktree.test.sh "$RUNNER_TEMP"
+
+  gates:
+    # The one check main's ruleset requires. A skipped need reads as passed, so this runs always
+    # and fails on a need that failed, was cancelled, or was skipped while its paths changed.
+    name: Gates
+    needs: [passed, changes, docs, frontend, frontend-timing, rust, worktree-script]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job the changed paths need passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          if [ "$(jq -r '.passed.outputs.passed // ""' <<<"$NEEDS")" = true ]; then
+            echo "A run has already passed on this commit."; exit 0
+          fi
+          bad=0
+          for job in changes docs frontend frontend-timing rust worktree-script; do
+            result=$(jq -r --arg job "$job" '.[$job].result' <<<"$NEEDS")
+            needed=$(jq -r --arg job "$job" '.changes.outputs[$job] // "true"' <<<"$NEEDS")
+            case "$result" in
+              success) verdict=passed ;;
+              skipped) if [ "$needed" = true ]; then verdict="FAILED: skipped, but its paths changed"; else verdict="not needed"; fi ;;
+              *) verdict="FAILED: $result" ;;
+            esac
+            case "$verdict" in FAILED*) bad=1 ;; esac
+            printf '%-16s %s\n' "$job" "$verdict" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          exit "$bad"
 
   title:
     # The title becomes the squash commit's subject on main. CONTRIBUTING.md "Pull requests".

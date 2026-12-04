@@ -22,6 +22,9 @@ queue, with the owner stepping in only where a pull request asks. The `queue` sk
   Dependabot's grouped patch and minor updates excepted, which the gates review. It merges by
   squash once Gates, Title and Review pass; `needs-human` holds it for the owner. See the
   `steward` skill.
+- **What a pull request touches sets its tier**: the model and effort it is built and reviewed
+  at, the gates its builder runs, and the CI jobs that run. DEVELOPMENT.md "Review tiers" says
+  how; DECISIONS.md "Review tiers" says why.
 - **`main` is always releasable.** A Nightly `Filmstrip.zip` is built from it each day it moves
   and passes the Gates; `scripts/update-latest.ps1` unpacks it in `latest\`, where the owner
   tries the app.
@@ -33,8 +36,9 @@ queue, with the owner stepping in only where a pull request asks. The `queue` sk
 - `npx --yes pnpm@12.4.1 install` — install
 - `npx --yes pnpm@12.4.1 dev --port 1422 --strictPort` — dev server for checking the UI
 - `npx --yes pnpm@12.4.1 tauri dev` — the real app in its own window
-- `npx --yes pnpm@12.4.1 lint | check | check:docs | test | test:timing | test:e2e` — the
-  frontend gates; `test:timing` runs the frame-rate tests alone, one file at a time
+- `npx --yes pnpm@12.4.1 lint | check | check:docs | test | test:timing | test:e2e |
+  test:scripts` — the frontend gates; `test:timing` runs the frame-rate tests alone, one file at
+  a time, and `test:scripts` tests `scripts/` in Node
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` and
   `cargo test -- --ignored --test-threads=1 ::timing::`, each with
   `--manifest-path src-tauri/Cargo.toml` — the Rust gates; the last runs the timing tests alone

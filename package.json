@@ -15,7 +15,8 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:timing": "vitest run --config vitest.timing.config.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:scripts": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "@fontsource/archivo": "5.3.0",
