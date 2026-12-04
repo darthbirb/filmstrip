@@ -441,6 +441,19 @@ test("folded, the rail's Undo is a label and its key, the act's line read out as
   }
 });
 
+test("folded, the rail's Show in Explorer is its label alone, the export's line read out as its description", async () => {
+  const line = "Exported 3 files to Trips.zip.";
+  const screen = await render(<Foot rail />);
+  try {
+    setNews({ kind: "exported", line, path: "C:\\Users\\ada\\Downloads\\Trips.zip" });
+    const show = screen.getByRole("button", { name: "Show in Explorer", exact: true });
+    await expect.element(show).toHaveAttribute("title", "Show in Explorer");
+    await expect.element(show).toHaveAttribute("aria-description", line);
+  } finally {
+    setNews(null);
+  }
+});
+
 test("the baseline is read again when a walk goes quiet", async () => {
   let now = TOTALS;
   mockIPC(
