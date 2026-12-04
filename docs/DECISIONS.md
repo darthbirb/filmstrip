@@ -1169,10 +1169,10 @@ and one height in justified rows is equal cells by another measure.
 - **The set is one tab stop.** The arrows move in reading order, Enter shows one alone, and Tab
   reaches the focused file's ×. × takes a file out and does nothing to it, the focus passing to
   the next, or the one before; the last but one leaves the ordinary pane, its picture focused.
-  **Escape shows the first alone only with the focus in the pane**, and only once a menu, a drag,
-  full screen, the folded pane open over the grid and a checked set have each taken their own
-  Escape, whichever order their listeners were added in, so after a drop Escape in the
-  grid still clears the grid's set and leaves the pane alone.
+  **Escape shows the first alone only with the focus in the pane**, and only once a field, menu,
+  popover, question or dialog, a drag, full screen, the folded pane open over the grid and a
+  checked set have each taken their own Escape, whichever order their listeners were added in, so
+  after a drop Escape in the grid still clears the grid's set and leaves the pane alone.
 - **A file deleted, moved to another folder or gone leaves the set**, and the rest stay; only when
   every file goes does the pane move on, as after deleting the one it shows. A set has no one file
   for the bar or a destination key to act on, so the bar goes and a key with nothing checked

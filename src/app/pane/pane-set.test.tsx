@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -56,7 +57,17 @@ function showThree() {
   addToPane([id("sphinx.jpg"), id("felucca.mp4")], CAIRO);
 }
 
-function Harness({ width = 320, height = 640, grid = false }) {
+function Harness({
+  width = 320,
+  height = 640,
+  grid = false,
+  children,
+}: {
+  width?: number;
+  height?: number;
+  grid?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <PaneDetailProvider>
       <div style={{ display: "flex", height }}>
@@ -70,6 +81,7 @@ function Harness({ width = 320, height = 640, grid = false }) {
           <div style={{ flex: 1, minHeight: 0 }}>
             <Pane />
           </div>
+          {children}
         </aside>
       </div>
     </PaneDetailProvider>
@@ -323,6 +335,33 @@ test("Escape closes a file's menu first though Tab took the focus to a tile, and
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => menu.matches(":popover-open")).toBe(false);
   expect(getPaneSet()).toHaveLength(3);
+});
+
+test("Escape over a menu, a popover or a question in the pane is theirs, and a free one shows the first", async () => {
+  showThree();
+  const screen = await render(
+    <Harness>
+      <div role="menu">
+        <button type="button">In the menu</button>
+      </div>
+      <div popover="manual" data-testid="popover">
+        <button type="button">In the popover</button>
+      </div>
+      <section data-question>
+        <button type="button">In the question</button>
+      </section>
+    </Harness>,
+  );
+  await expect.element(file("pyramid.jpg")).toBeVisible();
+  (screen.getByTestId("popover").element() as HTMLElement).showPopover();
+  for (const name of ["In the menu", "In the popover", "In the question"]) {
+    (screen.getByRole("button", { name }).element() as HTMLElement).focus();
+    await userEvent.keyboard("{Escape}");
+    expect(getPaneSet(), name).toHaveLength(3);
+  }
+  (file("sphinx.jpg").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Escape}");
+  expect(getPaneSet()).toEqual([id("pyramid.jpg")]);
 });
 
 test("Escape with the focus outside the pane leaves the set as it is", async () => {
