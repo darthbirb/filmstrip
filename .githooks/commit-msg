@@ -1,23 +1,47 @@
 #!/bin/sh
-# Refuses a subject that is not Conventional Commits, as CONTRIBUTING.md "Commits" sets out.
-# Git's own merges and reverts, and fixups waiting to be folded in, pass through.
+# Refuses a subject that CONTRIBUTING.md "Commits" does not allow. The Title check runs it on a
+# pull request's title with a second argument, title, which turns off Git's own exemptions.
 
-subject=$(head -n 1 "$1")
+IFS= read -r subject <"$1"
 
-case "$subject" in
-  "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
-esac
+if [ "$2" != title ]; then
+  case "$subject" in
+    "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+  esac
+fi
 
 types='feat|fix|perf|refactor|test|docs|build|ci|chore|revert'
-if ! printf '%s\n' "$subject" | grep -Eq "^($types)(\([a-z0-9-]+\))?!?: [a-z0-9]"; then
-  echo "commit-msg: the subject must read  type(scope): what changes" >&2
-  echo "            types: $types — see CONTRIBUTING.md \"Commits\"" >&2
-  exit 1
-fi
+scopes='pane|grid|nav|tree|menu|tags|search|paste|undo|export|settings|frame|window|zoom|ui|walk|jobs|fs|db|media|ipc|thumbs|e2e|dev|design|deps'
 
-if [ "${#subject}" -gt 72 ]; then
-  echo "commit-msg: the subject is ${#subject} characters; keep it to 72." >&2
+fail() {
+  echo "commit-msg: $1" >&2
+  echo "            see CONTRIBUTING.md \"Commits\"" >&2
   exit 1
-fi
+}
+
+printf '%s\n' "$subject" | grep -Eq "^($types)(\(($scopes)\))?!?: [a-z0-9]" ||
+  fail "the subject must read \"type(scope): summary\", lowercase after the colon
+            types: $types
+            scopes: $scopes"
+
+case "$subject" in
+  *.) fail "end the subject without a full stop" ;;
+  *" " | *"  "*) fail "the subject has a trailing or double space" ;;
+  *"#"[0-9]*) fail "leave issue and pull request numbers out of the subject; the body names them" ;;
+esac
+
+rest=${subject#*: }
+first=${rest%% *}
+case "$first" in
+  added | adds | adding | fixed | fixes | fixing | updated | updates | updating | removed | \
+    removes | removing | changed | changes | changing | made | makes | improved | improves | \
+    moved | moves | renamed | renames)
+    fail "start with an imperative verb: \"$first\" reports a change instead of making it" ;;
+esac
+
+# ${#subject} counts bytes in dash and in the C locale; this counts UTF-8 characters.
+length=$(( $(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | wc -c) ))
+[ "$length" -le 64 ] ||
+  fail "the subject is $length characters; keep it to 64 so GitHub's (#123) still fits in 72"
 
 exit 0

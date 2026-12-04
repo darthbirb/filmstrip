@@ -1,5 +1,7 @@
 name: Feature
-description: One capability, specified well enough to build without asking.
+description: >-
+  One capability, specified well enough to build without asking. Title it as an imperative naming
+  the result.
 labels: [feature]
 body:
   - type: textarea

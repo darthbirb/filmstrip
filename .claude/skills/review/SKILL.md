@@ -64,11 +64,22 @@ exist.
 **One outcome.** Nothing unrelated rides along. A new dependency is named in the description
 with its reason.
 
+**Title and description.** The title meets `CONTRIBUTING.md` "Commits": read it as "If
+applied, this commit will …" and as a line in the release notes. It names the area and the
+behaviour in words a developer new to the project would know, with no house terms (act,
+foot, for good), no other pull request's number, no mechanism, and no vague verb (improve,
+update, handle) left without an object. It describes this diff, not the issue's wording;
+a type that does not fit the diff (`fix` on a refactor) is wrong. If it needs "and", either
+the change is two outcomes or the title should name what they share. The description opens
+with the main change in plain words. A title finding is **should fix**, and the finding gives
+the replacement title.
+
 ## By tier
 
-- **`docs`** checks "Docs true" and "One outcome" only: every statement is true of the code,
-  every doc pointer resolves, nothing contradicts `docs/PRD.md` or `DECISIONS.md`, and a sheet
-  agrees with `docs/DESIGN.md`. The other headings have nothing to check.
+- **`docs`** checks "Docs true", "One outcome" and "Title and description" only: every
+  statement is true of the code, every doc pointer resolves, nothing contradicts `docs/PRD.md`
+  or `DECISIONS.md`, and a sheet agrees with `docs/DESIGN.md`. The other headings have nothing
+  to check.
 - **`light`** and **`standard`** check every heading.
 - **`deep`** checks every heading, and walks "Keeps the user's files safe" case by case for
   anything that moves, renames, deletes or writes a file: across drives, a failure halfway, the
@@ -87,7 +98,8 @@ with its reason.
 ## Verify before reporting
 
 Run the gates that bear on a finding (`AGENTS.md` "Commands") or reproduce it in the browser.
-Drop any finding you cannot show. Do not report style that the linters already own.
+Drop any finding you cannot show. Do not report style that the linters already own. The Title
+check owns only the title's form, so its wording is still yours.
 
 ## Report
 

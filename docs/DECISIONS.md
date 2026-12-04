@@ -2302,6 +2302,34 @@ requests reach this repository:
   while it conflicts, it is held by the push that resolves the conflict, through `synchronize`;
   until then it cannot merge anyway.
 
+## The Title check
+
+A pull request's title becomes its squash commit's subject on `main` and a line in the release
+notes, so it is the project's most public text. Titles had drifted into the voice of these docs:
+house words, several outcomes joined by "and", references to other pull requests, and a median
+of 64 characters against a cap of 72 that GitHub's ` (#123)` pushed past.
+
+**One script holds the form.** `.githooks/commit-msg` is both the local hook and what the Title
+check runs, so the two cannot drift; each used to carry its own copy of the pattern. It checks
+only what a pattern can: types, a fixed list of scopes, case, the full stop, spacing, issue
+numbers, a few verbs that report rather than instruct, and length. Whether a title is one change
+in plain words is the reviewer's to judge; a pattern for that would refuse good titles.
+
+**64 characters, counted as characters.** With GitHub's ` (#1234)` the subject stays within 72,
+where GitHub's lists cut it. The script counts UTF-8 characters with `tr` and `wc`, since
+`${#subject}` counts bytes in dash, Ubuntu's `sh`, and in the C locale.
+
+**Its own workflow, run on edits.** A title edited without a push used to keep its old result.
+Running `ci.yml` on `edited` would cancel the Gates in progress on every edit to a description,
+so Title runs alone, keyed per pull request, and an edit reruns nothing else.
+
+**The base branch's copy of the script.** A pull request that changes the rule is held to the
+rule it replaces until it lands. The workflow itself is the pull request's own copy, as for any
+`pull_request` workflow, and an edit to it is reviewed at `deep`.
+
+**Dependabot is skipped by author, not actor.** Its titles run past 64 characters and use scopes
+outside the list, and when the owner edits one of its pull requests the actor is the owner.
+
 ## The mark
 
 The mark is a filmstrip: an opaque dark body, and five colour frames parted by dark gaps, each

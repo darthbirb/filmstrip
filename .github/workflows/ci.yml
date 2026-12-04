@@ -289,20 +289,3 @@ jobs:
             printf '%-16s %s\n' "$job" "$verdict" | tee -a "$GITHUB_STEP_SUMMARY"
           done
           exit "$bad"
-
-  title:
-    # The title becomes the squash commit's subject on main. CONTRIBUTING.md "Pull requests".
-    name: Title
-    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Conventional Commits, 72 characters at most
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          types='feat|fix|perf|refactor|test|docs|build|ci|chore|revert'
-          if ! printf '%s\n' "$TITLE" | grep -Eq "^($types)(\([a-z0-9-]+\))?!?: [a-z0-9]"; then
-            echo "The title must read  type(scope): what changes  — see CONTRIBUTING.md"; exit 1
-          fi
-          if [ "${#TITLE}" -gt 72 ]; then echo "The title is ${#TITLE} characters; keep it to 72."; exit 1; fi

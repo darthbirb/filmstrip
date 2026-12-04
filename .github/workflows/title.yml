@@ -1,0 +1,38 @@
+name: Title
+
+# Holds a pull request's title, its squash commit's subject on main, to CONTRIBUTING.md "Commits".
+# Its own workflow so that editing a title or description reruns only this, never the Gates.
+# DECISIONS.md "The Title check".
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    # main's ruleset requires this check by name, from GitHub Actions.
+    name: Title
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Checkout the base branch's hook
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: .githooks
+          sparse-checkout-cone-mode: false
+
+      - name: Conventional Commits, 64 characters at most
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$TITLE" > "$RUNNER_TEMP/title"
+          sh .githooks/commit-msg "$RUNNER_TEMP/title" title

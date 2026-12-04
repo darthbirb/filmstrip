@@ -61,9 +61,10 @@ squash-merged, so `git log main` reads as one line per pull request.
   the review of a follow-up's pull request files only its blocking findings.
 - **Small enough to review in one sitting**: roughly a thousand changed lines, not counting tests
   and generated bindings. A larger feature lands as several, the Rust side first.
-- **The title is the squash commit's subject**, so it follows the commit format below; the Title
-  check holds it to that. The description follows the template: what changes for someone using
-  the app, how it was checked, what was left out, and the issue it closes.
+- **The title is the squash commit's subject**, and a line in the release notes, so it follows
+  "Commits" below; the Title check holds it to that. The description becomes the commit's body.
+  It follows the template: what changes, how it was tested, what is not included, and the issue
+  it closes.
 - **It merges itself** by squash once Gates, Title and Review pass. Review is a status the
   independent reviewer sets on the head commit it passed; the queue then arms the merge. The
   Dependabot workflow does both for Dependabot's grouped patch and minor updates; its others go
@@ -71,23 +72,53 @@ squash-merged, so `git log main` reads as one line per pull request.
 
 ### Commits
 
-[Conventional Commits](https://www.conventionalcommits.org/):
+[Conventional Commits](https://www.conventionalcommits.org/), worded for a reader who has never
+seen the code:
 
 ```text
-type(scope): what changes, in the imperative
+type(scope): imperative summary of the change
 
 Optional body, wrapped at 72 columns: why, when neither the diff nor docs/DECISIONS.md says.
 ```
 
-- **Types:** `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `revert`.
-  A design pass is `docs(design)`.
-- **Scopes** name the area touched, as the code names it: `pane`, `grid`, `nav`, `tree`, `menu`,
-  `settings`, `frame`, `window`, `zoom`, `ui`, `walk`, `jobs`, `db`, `ipc`, `thumbs`, `e2e`,
-  `design`, `deps`. A change across the whole app leaves the scope out.
-- **The subject** is lowercase, imperative, without a full stop, and 72 characters at most with
-  its prefix. It says what changes, not how.
+- **Types:** `feat` a new capability, `fix` a bug, `perf`, `refactor` (no change in behaviour),
+  `test`, `docs`, `build`, `ci`, `chore`, `revert`. A design pass is `docs(design)`.
+- **Scopes** name one area as the code names it: `pane`, `grid`, `nav`, `tree`, `menu`, `tags`,
+  `search`, `paste`, `undo`, `export`, `settings`, `frame`, `window`, `zoom`, `ui`, `walk`,
+  `jobs`, `fs`, `db`, `media`, `ipc`, `thumbs`, `e2e`, `dev`, `design`, `deps`. A change across
+  areas leaves the scope out. A new area is added here and in `.githooks/commit-msg` together.
+- **The summary** completes "If applied, this commit will …": an imperative verb, lowercase,
+  no full stop, no issue number. Aim for 50 characters; the title is 64 at most, so the subject
+  with GitHub's `(#123)` stays within 72.
+- **Plain words.** Name the area and the behaviour as a developer new to the project would say
+  it: "action" not "act", "status line" not "foot", "permanently" not "for good". Names shown in
+  the interface keep their case: Undo, Sorting Box, Recycle Bin, Ctrl+Y.
+- **One change.** A summary that needs "and" is usually two pull requests; when the parts are
+  one change, name what they share and list them in the body. Name the behaviour, not the
+  mechanism, and never another pull request ("the places #290 left").
 - **No trailers and no AI attribution.** Authorship is the commit's author.
 - **Each commit passes the gates on its own**, so a branch can be bisected before it is squashed.
+
+`.githooks/commit-msg` checks the form: the type and scope, the case, the full stop, an issue
+number, a few verbs that report rather than instruct ("added", "fixes"), and the length. Locally
+it lets Git's own merges, reverts and fixups through; a title gets no such pass, so a revert is
+titled `revert: …`. The wording is the reviewer's to judge.
+
+| Instead of | Write |
+|---|---|
+| `fix: give the focus on when the pane empties, and after Rename or a note` | `fix: return focus after delete, rename and note edits` |
+| `fix: decide whether a key is free in one place` | `refactor: share one keyboard shortcut ownership check` |
+| `fix: say why a launch failed in a message box before exiting` | `fix: show a dialog when the app fails to start` |
+
+Subjects on `main` from before this rule do not follow it; don't copy them.
+
+### Issues
+
+An issue's title is a sentence without a type prefix, a full stop or an issue number; its labels
+carry the type. A bug states the symptom where it is seen, in the present tense: "Focus moves to
+the page after the last file is deleted". A feature or task names the result as an imperative:
+"Add a light theme that follows Windows". One problem per issue; a follow-up from a review is
+titled for what it fixes, never "leftovers from #298", and its body says where it came from.
 
 ### Releases
 

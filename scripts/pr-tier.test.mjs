@@ -84,6 +84,14 @@ describe("tierOf", () => {
     assert.deepEqual(reasons, [".github/workflows/ci.yml is review or CI machinery"]);
   });
 
+  it("puts the commit hook the Title check runs in deep, and the other hook in standard", () => {
+    assert.deepEqual(tierOf([one(".githooks/commit-msg")]), {
+      tier: "deep",
+      reasons: [".githooks/commit-msg is review or CI machinery"],
+    });
+    assert.equal(tierOf([one(".githooks/pre-commit")]).tier, "standard");
+  });
+
   it("raises a docs pull request labelled tier:deep to deep", () => {
     const { tier, reasons } = tierOf([changed("docs/PRD.md", 2, 2)], ["tier:deep", "ready"]);
     assert.equal(tier, "deep");
@@ -175,6 +183,17 @@ describe("jobsOf", () => {
   it("needs every job for the classifier, since it decides which run", () => {
     assert.deepEqual(jobsOf([one("scripts/pr-tier.mjs")]), every);
     assert.deepEqual(jobsOf([one("scripts/pr-tier.test.mjs")]), every);
+  });
+
+  it("needs no job for the Git hooks and the script tests, which the docs job runs", () => {
+    for (const path of [
+      ".githooks/commit-msg",
+      ".githooks/pre-commit",
+      "scripts/commit-msg.test.mjs",
+      "scripts/workflows.test.mjs",
+    ]) {
+      assert.deepEqual(jobsOf([one(path)]), none, path);
+    }
   });
 
   it("needs frontend for interface code, and frontend-timing only for the pane's", () => {
