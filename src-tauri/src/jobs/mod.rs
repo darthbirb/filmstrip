@@ -197,6 +197,8 @@ pub enum Deleted {
         report: TrashReport,
         /// Every file it was asked to send.
         whole: u32,
+        /// Files of the same selection left to the question about a drive with no Recycle Bin.
+        asked: u32,
         cancelled: bool,
         stopped: Option<Reason>,
     },
@@ -229,6 +231,8 @@ pub enum Deleted {
         report: GoneReport,
         /// Every file it was asked to delete.
         whole: u32,
+        /// The drives its files are on, as the question named them.
+        drives: Vec<String>,
         cancelled: bool,
         stopped: Option<Reason>,
     },
@@ -889,13 +893,14 @@ pub fn enqueue_move_items(conn: &Connection, item_ids: &[i64], into: i64) -> Res
     )
 }
 
-/// Queues files sent to the Recycle Bin under a batch of its own, and returns the job that sends
-/// them.
-pub fn enqueue_trash(conn: &Connection, item_ids: &[i64]) -> Result<i64> {
+/// Queues files sent to the Recycle Bin under a batch of its own, `asked` more of the same
+/// selection left to the question, and returns the job that sends them.
+pub fn enqueue_trash(conn: &Connection, item_ids: &[i64], asked: u32) -> Result<i64> {
     let payload = kinds::TrashPayload {
         batch_id: crate::db::journal::new_batch(),
         item_ids: item_ids.to_vec(),
         whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
+        asked,
     };
     table::enqueue(
         conn,
@@ -905,15 +910,16 @@ pub fn enqueue_trash(conn: &Connection, item_ids: &[i64]) -> Result<i64> {
     )
 }
 
-/// Queues files on drives with no Recycle Bin deleted outright, and returns the job that deletes
-/// them.
-pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64]) -> Result<i64> {
+/// Queues files on `drives`, which have no Recycle Bin, deleted outright, and returns the job that
+/// deletes them.
+pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) -> Result<i64> {
     let payload = kinds::ForGoodPayload {
         item_ids: item_ids.to_vec(),
         whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
         tried: 0,
         deleted: 0,
         refused: Vec::new(),
+        drives: drives.to_vec(),
     };
     table::enqueue(
         conn,
@@ -1871,7 +1877,7 @@ mod tests {
     #[test]
     fn a_delete_of_a_few_files_goes_at_once_and_of_more_runs_as_a_job_with_its_line() {
         let (conn, dir, _, ids) = library_to_delete("delete-job", kinds::AT_ONCE + 1);
-        let few = crate::commands::start_trash(&conn, &ids[..kinds::AT_ONCE]).unwrap();
+        let few = crate::commands::start_trash(&conn, &ids[..kinds::AT_ONCE], 0).unwrap();
         let crate::commands::ItemsTrashed::Done {
             report,
             batch: Some(went),
@@ -1883,7 +1889,7 @@ mod tests {
 
         let rest = [ids[kinds::AT_ONCE], ids[0]];
         let crate::commands::ItemsTrashed::Started { job_id } =
-            crate::commands::start_trash(&conn, &[&ids[..], &rest[..]].concat()).unwrap()
+            crate::commands::start_trash(&conn, &[&ids[..], &rest[..]].concat(), 2).unwrap()
         else {
             panic!("more are a job");
         };
@@ -1910,6 +1916,7 @@ mod tests {
             batch,
             report,
             whole,
+            asked,
             cancelled,
             stopped,
         } = heard.try_recv().unwrap()
@@ -1917,8 +1924,8 @@ mod tests {
             panic!("files were deleted");
         };
         assert_eq!(
-            (ended, whole, cancelled, stopped),
-            (job_id, 13, false, None)
+            (ended, whole, asked, cancelled, stopped),
+            (job_id, 13, 2, false, None)
         );
         assert_eq!(report.trashed, 1);
         assert!(
@@ -1937,7 +1944,7 @@ mod tests {
     #[test]
     fn a_delete_claimed_and_not_yet_begun_is_listed_and_one_ended_is_never_listed_again() {
         let (conn, dir, _, ids) = library_to_delete("delete-claimed", kinds::AT_ONCE + 1);
-        let job_id = enqueue_trash(&conn, &ids).unwrap();
+        let job_id = enqueue_trash(&conn, &ids, 0).unwrap();
         let (said, heard) = mpsc::channel();
         let inner = hearing_deletes(&dir, said);
         let mut worker = db::open(&dir.join("library.db")).unwrap();
@@ -2051,10 +2058,10 @@ mod tests {
     #[test]
     fn a_hold_takes_each_waiting_delete_off_the_queue_and_ends_its_line() {
         let (conn, dir, trips, ids) = library_to_delete("delete-held", kinds::AT_ONCE + 1);
-        let trash = enqueue_trash(&conn, &ids).unwrap();
+        let trash = enqueue_trash(&conn, &ids, 2).unwrap();
         enqueue_delete_folder(&conn, trips, Discard::Trash, ids.len()).unwrap();
         enqueue_empty(&conn, Vec::new()).unwrap();
-        enqueue_for_good(&conn, &ids).unwrap();
+        enqueue_for_good(&conn, &ids, &stick()).unwrap();
         let (said, heard) = mpsc::channel();
         let queue = JobQueue {
             inner: Arc::new(hearing_deletes(&dir, said)),
@@ -2063,16 +2070,23 @@ mod tests {
         let inner = &*queue.inner;
 
         let hold = queue.hold().unwrap();
-        let ended: Vec<bool> = heard
-            .try_iter()
-            .map(|deleted| match deleted {
-                Deleted::Files { cancelled, .. }
-                | Deleted::Folder { cancelled, .. }
-                | Deleted::Empty { cancelled, .. }
-                | Deleted::ForGood { cancelled, .. } => cancelled,
-            })
-            .collect();
-        assert_eq!(ended, [true, true, true, true]);
+        let ended: Vec<Deleted> = heard.try_iter().collect();
+        assert!(ended.iter().all(|deleted| match deleted {
+            Deleted::Files { cancelled, .. }
+            | Deleted::Folder { cancelled, .. }
+            | Deleted::Empty { cancelled, .. }
+            | Deleted::ForGood { cancelled, .. } => *cancelled,
+        }));
+        assert_eq!(ended.len(), 4);
+        assert!(
+            ended
+                .iter()
+                .any(|deleted| matches!(deleted, Deleted::Files { asked: 2, .. })),
+            "what its start carried comes back with its end"
+        );
+        assert!(ended.iter().any(
+            |deleted| matches!(deleted, Deleted::ForGood { drives, .. } if *drives == stick())
+        ));
         assert!(inner.progress(&conn).unwrap().deletes.is_empty());
         assert!(
             ids.iter()
@@ -2260,6 +2274,10 @@ mod tests {
         stand_in_as(bin)
     }
 
+    fn stick() -> Vec<String> {
+        vec!["USB Drive (E:)".to_owned()]
+    }
+
     fn set_readonly(file: &Path, readonly: bool) {
         let mut permissions = std::fs::metadata(file).unwrap().permissions();
         permissions.set_readonly(readonly);
@@ -2277,7 +2295,7 @@ mod tests {
         let count = kinds::AT_ONCE + 2;
         let (conn, dir, _, ids) = library_to_delete("for-good-job", count);
         let bin = trips_on_a_stick(&dir);
-        let few = crate::commands::start_for_good(&conn, &ids[..1]).unwrap();
+        let few = crate::commands::start_for_good(&conn, &ids[..1], &stick()).unwrap();
         let crate::commands::ItemsGone::Done { report } = few else {
             panic!("a few go at once");
         };
@@ -2289,7 +2307,7 @@ mod tests {
 
         let rest = &ids[1..];
         let crate::commands::ItemsGone::Started { job_id } =
-            crate::commands::start_for_good(&conn, rest).unwrap()
+            crate::commands::start_for_good(&conn, rest, &stick()).unwrap()
         else {
             panic!("more are a job");
         };
@@ -2317,6 +2335,7 @@ mod tests {
                     refused: Vec::new(),
                 },
                 whole: 11,
+                drives: stick(),
                 cancelled: false,
                 stopped: None,
             }
@@ -2336,7 +2355,7 @@ mod tests {
         let count = kinds::AT_ONCE + 2;
         let (conn, dir, _, ids) = library_to_delete("for-good-cancelled", count);
         trips_on_a_stick(&dir);
-        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
         let (said, heard) = mpsc::channel();
         let inner = Arc::new(hearing_deletes(&dir, said));
         let cancelling = Arc::clone(&inner);
@@ -2387,7 +2406,7 @@ mod tests {
         trips_on_a_stick(&dir);
         let kept = dir.join("library/Trips/IMG_1.jpg");
         set_readonly(&kept, true);
-        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
         let (said, heard) = mpsc::channel();
         let inner = Arc::new(hearing_deletes(&dir, said));
         stop_at_turn(&inner, 3);
@@ -2407,6 +2426,7 @@ mod tests {
             job_id: ended,
             report,
             whole,
+            drives,
             cancelled,
             stopped,
         } = heard.try_recv().unwrap()
@@ -2414,8 +2434,8 @@ mod tests {
             panic!("files were deleted permanently");
         };
         assert_eq!(
-            (ended, report.deleted, whole, cancelled, stopped),
-            (job_id, 11, 12, false, None)
+            (ended, report.deleted, whole, drives, cancelled, stopped),
+            (job_id, 11, 12, stick(), false, None)
         );
         assert_eq!(
             report
@@ -2436,7 +2456,7 @@ mod tests {
         trips_on_a_stick(&dir);
         let kept = dir.join("library/Trips/IMG_1.jpg");
         set_readonly(&kept, true);
-        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
         let (said, heard) = mpsc::channel();
         let inner = Arc::new(hearing_deletes(&dir, said));
         stop_at_turn(&inner, 3);
@@ -2454,6 +2474,7 @@ mod tests {
             job_id: ended,
             report,
             whole,
+            drives,
             cancelled,
             stopped,
         } = heard.try_recv().unwrap()
@@ -2461,8 +2482,8 @@ mod tests {
             panic!("files were deleted permanently");
         };
         assert_eq!(
-            (ended, report.deleted, whole, cancelled, stopped),
-            (job_id, 9, 12, false, None),
+            (ended, report.deleted, whole, drives, cancelled, stopped),
+            (job_id, 9, 12, stick(), false, None),
             "what the first run deleted was not carried"
         );
         assert_eq!(
@@ -2485,7 +2506,7 @@ mod tests {
         trips_on_a_stick(&dir);
         let kept = dir.join("library/Trips/IMG_1.jpg");
         set_readonly(&kept, true);
-        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
         let (said, heard) = mpsc::channel();
         let inner = Arc::new(hearing_deletes(&dir, said));
         stop_at_turn(&inner, 3);
@@ -2498,6 +2519,7 @@ mod tests {
             job_id: ended,
             report,
             whole,
+            drives,
             cancelled,
             stopped,
         } = heard.try_recv().unwrap()
@@ -2505,8 +2527,8 @@ mod tests {
             panic!("files were deleted permanently");
         };
         assert_eq!(
-            (ended, report.deleted, whole, cancelled, stopped),
-            (job_id, 2, 12, true, None)
+            (ended, report.deleted, whole, drives, cancelled, stopped),
+            (job_id, 2, 12, stick(), true, None)
         );
         assert_eq!(
             report
@@ -2526,7 +2548,7 @@ mod tests {
         let count = kinds::AT_ONCE + 2;
         let (conn, dir, _, ids) = library_to_delete("for-good-unreadable", count);
         trips_on_a_stick(&dir);
-        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
         let (said, heard) = mpsc::channel();
         let inner = hearing_deletes(&dir, said);
         let db_path = dir.join("library.db");
@@ -2546,6 +2568,7 @@ mod tests {
             job_id: ended,
             report,
             whole,
+            drives,
             cancelled,
             stopped,
         } = heard.try_recv().unwrap()
@@ -2553,8 +2576,8 @@ mod tests {
             panic!("files were deleted permanently");
         };
         assert_eq!(
-            (ended, report.deleted, whole, cancelled),
-            (job_id, 3, 12, false)
+            (ended, report.deleted, whole, drives, cancelled),
+            (job_id, 3, 12, stick(), false)
         );
         assert!(report.refused.is_empty());
         assert!(stopped.is_some(), "it says why it stopped");

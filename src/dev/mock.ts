@@ -2176,7 +2176,7 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
     item.diskName = wanted;
     return record([{ op: "rename", item, from, to: wanted }]);
   },
-  trash_items: ({ itemIds }): ItemsTrashed => {
+  trash_items: ({ itemIds, asked }): ItemsTrashed => {
     const steps: Step[] = [];
     const refused: Stayed[] = [];
     const going = everyItem().filter((one) => (itemIds as number[]).includes(one.id));
@@ -2192,6 +2192,7 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
           batch: record(steps),
           report: { trashed: steps.length, refused },
           whole: going.length,
+          asked: asked as number,
           cancelled,
           stopped: null,
         }),
@@ -2204,7 +2205,7 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   binless_items: ({ itemIds }) =>
     binlessAmong((itemIds as number[]).flatMap((id) => everyItem().filter((one) => one.id === id))),
   binless_under: ({ folderId }) => binlessAmong(under(folderId as number)),
-  delete_for_good: ({ itemIds }): ItemsGone => {
+  delete_for_good: ({ itemIds, drives }): ItemsGone => {
     const report: GoneReport = { deleted: 0, refused: [] };
     const going = everyItem().filter((one) => (itemIds as number[]).includes(one.id));
     const each = (item: ItemRow) => {
@@ -2226,6 +2227,7 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
           jobId,
           report,
           whole: (itemIds as number[]).length,
+          drives: drives as string[],
           cancelled,
           stopped: null,
         }),

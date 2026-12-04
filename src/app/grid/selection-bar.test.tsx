@@ -240,7 +240,7 @@ test("right-clicking a checked tile opens the set's menu, counted, with the verb
     await userEvent.click(page.getByRole("menuitem", { name: "Delete 2 Files" }));
     await expect
       .poll(() => calls.find(([cmd]) => cmd === "trash_items")?.[1])
-      .toEqual({ itemIds: ids });
+      .toEqual({ itemIds: ids, asked: 0 });
   });
 });
 

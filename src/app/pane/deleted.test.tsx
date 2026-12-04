@@ -117,6 +117,7 @@ const files: Extract<Deleted, { kind: "files" }> = {
   batch: DELETED_40,
   report: { trashed: 40, refused: [] },
   whole: 120,
+  asked: 0,
   cancelled: false,
   stopped: null,
 };
@@ -163,6 +164,7 @@ const forGood: Extract<Deleted, { kind: "forGood" }> = {
   jobId: 12,
   report: { deleted: 1204, refused: [] },
   whole: 1204,
+  drives: [],
   cancelled: false,
   stopped: null,
 };

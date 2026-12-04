@@ -341,15 +341,20 @@ pub enum ItemsTrashed {
 }
 
 /// Files sent to the Recycle Bin, out of their folders, until taken back; one the bin will not take
-/// stays where it was. More than a delete sends at once go as a job, still one batch.
+/// stays where it was. More than a delete sends at once go as a job, still one batch, whose end
+/// counts the `asked` files of the same selection left to the question about a drive with no bin.
 #[tauri::command]
-pub async fn trash_items(state: State<'_, AppState>, item_ids: Vec<i64>) -> Result<ItemsTrashed> {
-    run(&state, move |conn| start_trash(conn, &item_ids)).await
+pub async fn trash_items(
+    state: State<'_, AppState>,
+    item_ids: Vec<i64>,
+    asked: u32,
+) -> Result<ItemsTrashed> {
+    run(&state, move |conn| start_trash(conn, &item_ids, asked)).await
 }
 
-pub fn start_trash(conn: &Connection, item_ids: &[i64]) -> Result<ItemsTrashed> {
+pub fn start_trash(conn: &Connection, item_ids: &[i64], asked: u32) -> Result<ItemsTrashed> {
     if item_ids.len() > crate::jobs::kinds::AT_ONCE {
-        let job_id = jobs::enqueue_trash(conn, item_ids)?;
+        let job_id = jobs::enqueue_trash(conn, item_ids, asked)?;
         return Ok(ItemsTrashed::Started { job_id });
     }
     let batch_id = journal::new_batch();
@@ -395,15 +400,19 @@ pub enum ItemsGone {
 }
 
 /// Files on a drive with no Recycle Bin deleted outright, once asked; nothing can undo it. More
-/// than a delete sends at once go as a job.
+/// than a delete sends at once go as a job, whose end names the `drives` as the question did.
 #[tauri::command]
-pub async fn delete_for_good(state: State<'_, AppState>, item_ids: Vec<i64>) -> Result<ItemsGone> {
-    run(&state, move |conn| start_for_good(conn, &item_ids)).await
+pub async fn delete_for_good(
+    state: State<'_, AppState>,
+    item_ids: Vec<i64>,
+    drives: Vec<String>,
+) -> Result<ItemsGone> {
+    run(&state, move |conn| start_for_good(conn, &item_ids, &drives)).await
 }
 
-pub fn start_for_good(conn: &Connection, item_ids: &[i64]) -> Result<ItemsGone> {
+pub fn start_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) -> Result<ItemsGone> {
     if item_ids.len() > crate::jobs::kinds::AT_ONCE {
-        let job_id = jobs::enqueue_for_good(conn, item_ids)?;
+        let job_id = jobs::enqueue_for_good(conn, item_ids, drives)?;
         return Ok(ItemsGone::Started { job_id });
     }
     Ok(ItemsGone::Done {

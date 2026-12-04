@@ -2045,6 +2045,10 @@ drive, so the send could only ever refuse it; asking is the one way such a file 
 - **One question for the whole selection.** `binless_items` names the files on such drives under
   each drive, with their sizes; the rest go to the Recycle Bin at once as one batch with Undo,
   and only the others are asked about. Cancel has the focus, so Enter and Escape both keep them.
+  When the rest go as a job, the job carries how many were asked about, and a permanent delete
+  on the queue carries the drives the question named, and each comes back with the job's end,
+  so its line counts and names them rather than the app keeping them by job id: the end can be
+  heard before the start is answered, and the queue can drop the job before its end is heard.
 - **Asking leaves full screen.** The question is drawn above the grid, which full screen hides
   and makes inert, and Delete is reachable there from the pane's bar and the file's menu; the
   sheet draws no question over the pane, so the pane docks again to ask.

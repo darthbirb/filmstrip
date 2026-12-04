@@ -103,7 +103,8 @@ export const moveItems = (itemIds: number[], folderId: number) =>
 export const renameItem = (itemId: number, name: string) =>
   invoke<Batch | null>("rename_item", { itemId, name });
 
-export const trashItems = (itemIds: number[]) => invoke<ItemsTrashed>("trash_items", { itemIds });
+export const trashItems = (itemIds: number[], asked = 0) =>
+  invoke<ItemsTrashed>("trash_items", { itemIds, asked });
 
 export const binlessItems = (itemIds: number[]) =>
   invoke<BinlessDrive[]>("binless_items", { itemIds });
@@ -111,8 +112,8 @@ export const binlessItems = (itemIds: number[]) =>
 export const binlessUnder = (folderId: number) =>
   invoke<BinlessDrive[]>("binless_under", { folderId });
 
-export const deleteForGood = (itemIds: number[]) =>
-  invoke<ItemsGone>("delete_for_good", { itemIds });
+export const deleteForGood = (itemIds: number[], drives: readonly string[]) =>
+  invoke<ItemsGone>("delete_for_good", { itemIds, drives });
 
 export const restoreItems = (itemIds: number[], folderId: number | null) =>
   invoke<ItemsRestored>("restore_items", { itemIds, folderId });
