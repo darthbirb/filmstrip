@@ -86,7 +86,7 @@ pub fn source_root_folder(conn: &Connection, source_id: i64) -> Result<i64> {
         .ok_or_else(|| AppError::invalid(format!("source {source_id} has no folder of its own")))
 }
 
-fn own_folder(conn: &Connection, source_id: i64) -> Result<Option<i64>> {
+pub(crate) fn own_folder(conn: &Connection, source_id: i64) -> Result<Option<i64>> {
     Ok(conn
         .query_row(
             "SELECT id FROM folder WHERE source_id = ?1 AND parent_id IS NULL AND deleted_at IS NULL",
