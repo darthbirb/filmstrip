@@ -216,10 +216,10 @@ to the Recycle Bin or outright, and every Empty Trash. The shell takes tens of m
 so a card's worth sent inside the command held the window and every other verb with no progress and
 no Cancel. Ten or fewer go at once, inside the command and in one turn of the disk, as before. A
 folder whose files go to a sorting source still moves them inside the command, as a folder's move
-does. Each has a line at the foot, "Deleting 1,204 files…", "Deleting 1,204 files permanently…",
-"Deleting Lisbon…" or "Emptying the Trash…", and ends as the command's delete did: the Line and Undo
-for what went, the banner for what stayed, and for a permanent delete the line with no Undo, naming
-what would not go.
+does, so a folder's delete on the queue has no way to name a sorting source. Each has a line at
+the foot, "Deleting 1,204 files…", "Deleting 1,204 files permanently…", "Deleting Lisbon…" or
+"Emptying the Trash…", and ends as the command's delete did: the Line and Undo for what went, the
+banner for what stayed, and for a permanent delete the line with no Undo, naming what would not go.
 
 - **Files go one to a turn of the disk**, each in the Recycle Bin, gone from a drive with no bin,
   or where it was, so a walk or another verb waits for one file, never the selection, and Cancel
@@ -234,10 +234,14 @@ what would not go.
   the next file; one a crash killed starts over, passing over each file no longer in the index, and
   its line counts what went against what was asked. A folder whose files go for good on a drive with
   no bin is no act however many runs it takes. A restore of the index cancels it as Cancel would.
+  What a run carries only feeds its Line, so one whose carry cannot be written still pauses and
+  goes on from what it carried before, rather than failing and leaving the rest undone.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
-  has no dismiss and its description says why; only the app's closing stops it, between two files, and
-  it goes on at the next launch. One still waiting when the index is restored is taken off the
-  queue, since what it counted describes the index before.
+  has no dismiss and its description says why; only the app's closing stops it, between two files,
+  and it goes on at the next launch from the next file, carrying what went and what stayed: a file
+  whose row could not leave the Trash as it stopped is left for the next look in the bin, never
+  counted twice. One still waiting when the index is restored is taken off the queue, since what
+  it counted describes the index before.
 - **An undo that moves files back between drives is a job too** (#299), as the move was, since
   it copied a card's worth back inside the command, holding every other verb for the whole batch
   with no line and no Cancel. It is decided as a move is, by the drive or share each path names:

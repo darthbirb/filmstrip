@@ -31,7 +31,7 @@ use crate::fs::binless::{self, BinlessDrive, GoneReport};
 use crate::fs::clipboard;
 use crate::fs::empty::{self, Counted, ToEmpty};
 use crate::fs::export::{self, Naming, Plan, Scope};
-use crate::fs::folders::{self as fs_folders, Contents, DeleteReport};
+use crate::fs::folders::{self as fs_folders, Contents, DeleteReport, Discard};
 use crate::fs::items::{self as fs_items, MoveReport};
 use crate::fs::paste::{self, Carried, CopyRefusal};
 use crate::fs::redo;
@@ -495,12 +495,12 @@ pub fn start_folder_delete(
     folder_id: i64,
     contents: Option<Contents>,
 ) -> Result<FolderDeleted> {
-    if let Some(contents @ (Contents::Trash | Contents::Permanently)) = contents
+    if let Some(discard) = contents.and_then(Discard::of)
         && folders::is_live(conn, folder_id)?
     {
         let held = items::live_under(conn, folder_id)?.len();
         if held > crate::jobs::kinds::AT_ONCE {
-            let job_id = jobs::enqueue_delete_folder(conn, folder_id, contents, held)?;
+            let job_id = jobs::enqueue_delete_folder(conn, folder_id, discard, held)?;
             return Ok(FolderDeleted::Started { job_id });
         }
     }

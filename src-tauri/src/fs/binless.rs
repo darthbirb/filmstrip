@@ -481,7 +481,7 @@ mod tests {
         let (conn, root, _) = library("folder-resumed");
         let lisbon = lisbon(&conn);
         let batch = journal::new_batch();
-        let contents = crate::fs::folders::Contents::Permanently;
+        let contents = crate::fs::folders::Discard::Permanently;
         let stopped = crate::fs::relocate::HaltAfter::new(2, crate::fs::paste::Halt::Stop);
 
         let first =

@@ -181,6 +181,35 @@ pub enum Contents {
     },
 }
 
+/// Where the files of a folder deleted one to a turn go: never to a sorting source, whose move
+/// goes in one turn inside the command. DECISIONS.md "Background work".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Discard {
+    Trash,
+    Permanently,
+}
+
+impl Discard {
+    /// Where a folder's files go, unless they move to a sorting source.
+    pub fn of(contents: Contents) -> Option<Discard> {
+        match contents {
+            Contents::Trash => Some(Discard::Trash),
+            Contents::Permanently => Some(Discard::Permanently),
+            Contents::MoveTo { .. } => None,
+        }
+    }
+}
+
+impl From<Discard> for Contents {
+    fn from(discard: Discard) -> Contents {
+        match discard {
+            Discard::Trash => Contents::Trash,
+            Discard::Permanently => Contents::Permanently,
+        }
+    }
+}
+
 /// Whether a folder went, and what kept it when it did not.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -213,23 +242,17 @@ pub struct DeleteOutcome {
 }
 
 /// `delete` one file to a turn of the disk, answering to `control` between them; the folder goes
-/// in a turn of its own once nothing is left in it. Files moved to a sorting source move in one
-/// turn, as a folder's move does. DECISIONS.md "Background work".
+/// in a turn of its own once nothing is left in it. DECISIONS.md "Background work".
 pub fn delete_watched(
     conn: &Connection,
     folder_id: i64,
-    contents: Contents,
+    discard: Discard,
     batch_id: &str,
     whole: u32,
     control: &impl relocate::Control,
 ) -> Result<DeleteOutcome> {
+    let contents = Contents::from(discard);
     let mut outcome = DeleteOutcome::default();
-    if let Contents::MoveTo { .. } = contents {
-        let _turn = super::turn();
-        outcome.report = delete_held(conn, folder_id, Some(contents), batch_id)?;
-        control.progress(whole, whole);
-        return Ok(outcome);
-    }
     let at_first = {
         let _turn = super::turn();
         refuse_undeletable(conn, folder_id)?;
@@ -1063,7 +1086,7 @@ mod tests {
         let control = relocate::HaltAfter::new(u32::MAX, Halt::Cancel);
         let batch = journal::new_batch();
 
-        let outcome = delete_watched(&conn, cairo, Contents::Trash, &batch, 2, &control).unwrap();
+        let outcome = delete_watched(&conn, cairo, Discard::Trash, &batch, 2, &control).unwrap();
 
         assert!(outcome.report.deleted, "{:?}", outcome.report);
         assert_eq!((outcome.halted, outcome.stopped), (None, None));
@@ -1087,7 +1110,7 @@ mod tests {
         let outcome = delete_watched(
             &conn,
             cairo,
-            Contents::Trash,
+            Discard::Trash,
             &batch,
             2,
             &relocate::HaltAfter::new(1, Halt::Cancel),
@@ -1119,7 +1142,7 @@ mod tests {
         let outcome = delete_watched(
             &conn,
             cairo,
-            Contents::Trash,
+            Discard::Trash,
             &journal::new_batch(),
             2,
             &relocate::Unwatched,
@@ -1142,7 +1165,7 @@ mod tests {
         let outcome = delete_watched(
             &conn,
             cairo,
-            Contents::Trash,
+            Discard::Trash,
             &journal::new_batch(),
             2,
             &relocate::Unwatched,

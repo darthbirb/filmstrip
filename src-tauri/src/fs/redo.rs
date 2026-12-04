@@ -644,7 +644,7 @@ mod tests {
 
         let asked = crate::fs::empty::to_empty(&lib.conn).unwrap();
         let emptied =
-            crate::fs::empty::empty(&lib.conn, &asked.files, &crate::fs::relocate::Unwatched)
+            crate::fs::empty::empty(&lib.conn, &asked.files, 0, &crate::fs::relocate::Unwatched)
                 .unwrap();
         assert_eq!(emptied.deleted, 1);
         assert_eq!(act_to_redo(&lib.conn, None).unwrap(), None);

@@ -63,6 +63,10 @@ pub struct Emptied {
     #[serde(skip)]
     #[ts(skip)]
     pub stopped: bool,
+    /// How many of the files counted every run has gone over, where the next run goes on from.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub tried: u32,
 }
 
 enum Outcome {
@@ -76,16 +80,24 @@ enum Outcome {
 /// How many deleted files' rows leave the Trash and the journal in one transaction.
 const LEFT_AT_ONCE: usize = 200;
 
-/// Permanently deletes each file counted still in the Trash as it was counted, one turn of the disk
-/// per file, so a restore between two takes its file out of reach; one it cannot finish stays.
-/// Only the app's closing stops it. DECISIONS.md "Background work".
-pub fn empty(conn: &Connection, counted: &[Counted], control: &impl Control) -> Result<Emptied> {
+/// Permanently deletes each file counted still in the Trash as counted, from the first `tried` has
+/// not gone over, a turn of the disk each, so a restore between two takes its file out of reach;
+/// one it cannot finish stays. Only the app's closing stops it. DECISIONS.md "Background work".
+pub fn empty(
+    conn: &Connection,
+    counted: &[Counted],
+    tried: u32,
+    control: &impl Control,
+) -> Result<Emptied> {
     crate::db::journal::drop_redo(conn)?;
     let whole = u32::try_from(counted.len()).unwrap_or(u32::MAX);
-    let mut emptied = Emptied::default();
+    let mut emptied = Emptied {
+        tried: tried.min(whole),
+        ..Emptied::default()
+    };
     let mut deleted = Vec::new();
-    control.progress(0, whole);
-    for (at, one) in counted.iter().enumerate() {
+    control.progress(emptied.tried, whole);
+    for (at, one) in counted.iter().enumerate().skip(emptied.tried as usize) {
         if control.halt() == Some(Halt::Stop) {
             leave(conn, &std::mem::take(&mut deleted));
             emptied.stopped = true;
@@ -117,7 +129,8 @@ pub fn empty(conn: &Connection, counted: &[Counted], control: &impl Control) -> 
             }
             Outcome::NotCounted => {}
         }
-        control.progress(u32::try_from(at + 1).unwrap_or(u32::MAX), whole);
+        emptied.tried = u32::try_from(at + 1).unwrap_or(u32::MAX);
+        control.progress(emptied.tried, whole);
     }
     Ok(emptied)
 }
@@ -261,7 +274,7 @@ mod tests {
         }
 
         fn empty(&self, asked: &ToEmpty) -> Emptied {
-            empty(&self.conn, &asked.files, &Unwatched).unwrap()
+            empty(&self.conn, &asked.files, 0, &Unwatched).unwrap()
         }
 
         fn bin_dir(&self) -> &Path {
@@ -293,6 +306,7 @@ mod tests {
         let emptied = empty(
             &lib.conn,
             &asked.files,
+            0,
             &Hearing(|done, _| heard.borrow_mut().push(done)),
         )
         .unwrap();
@@ -302,6 +316,7 @@ mod tests {
             Emptied {
                 deleted: 2,
                 bytes: 10,
+                tried: 2,
                 ..Emptied::default()
             }
         );
@@ -346,13 +361,13 @@ mod tests {
 
         let cancelled = HaltAfter::new(1, Halt::Cancel);
         assert_eq!(
-            empty(&lib.conn, &asked.files[..2], &cancelled)
+            empty(&lib.conn, &asked.files[..2], 0, &cancelled)
                 .unwrap()
                 .deleted,
             2
         );
         let stopped = HaltAfter::new(3, Halt::Stop);
-        let first = empty(&lib.conn, &asked.files, &stopped).unwrap();
+        let first = empty(&lib.conn, &asked.files, 0, &stopped).unwrap();
         assert!(first.stopped);
         assert_eq!(first.deleted, 1);
         assert_eq!(*stopped.heard.borrow(), [(0, 4), (1, 4), (2, 4), (3, 4)]);
@@ -360,6 +375,39 @@ mod tests {
 
         let rest = lib.empty(&asked);
         assert_eq!((rest.deleted, rest.stopped), (1, false));
+        assert!(lib.asked().files.is_empty());
+    }
+
+    #[test]
+    fn a_file_whose_row_could_not_leave_as_the_app_closed_is_not_counted_again_at_the_next_launch()
+    {
+        let lib = library("leave-fails", &["a.jpg", "b.jpg", "c.jpg", "d.jpg"]);
+        let [a, b] = ["a.jpg", "b.jpg"].map(|name| lib.id(name));
+        lib.delete(&["a.jpg", "b.jpg", "c.jpg", "d.jpg"]);
+        let asked = lib.asked();
+        lib.conn
+            .execute_batch(&format!(
+                "CREATE TEMP TRIGGER refuse_leave BEFORE UPDATE ON item WHEN OLD.id IN ({a}, {b})
+                 BEGIN SELECT RAISE(ABORT, 'refused'); END;"
+            ))
+            .unwrap();
+
+        let first = empty(&lib.conn, &asked.files, 0, &HaltAfter::new(2, Halt::Stop)).unwrap();
+        assert!(first.stopped);
+        assert_eq!((first.deleted, first.gone, first.tried), (2, 0, 2));
+        assert!(items::is_trashed(&lib.conn, a).unwrap());
+        lib.conn.execute_batch("DROP TRIGGER refuse_leave").unwrap();
+
+        let stopped = HaltAfter::new(u32::MAX, Halt::Stop);
+        let rest = empty(&lib.conn, &asked.files, first.tried, &stopped).unwrap();
+        assert_eq!((rest.deleted, rest.gone, rest.kept), (2, 0, 0));
+        assert_eq!(*stopped.heard.borrow(), [(2, 4), (3, 4), (4, 4)]);
+        assert_eq!(
+            lib.asked().files.len(),
+            2,
+            "left for the next look in the bin"
+        );
+        assert_eq!(trash::look_in_bin(&lib.conn).unwrap().retired, 2);
         assert!(lib.asked().files.is_empty());
     }
 
@@ -449,6 +497,7 @@ mod tests {
         let emptied = empty(
             &lib.conn,
             &asked.files,
+            0,
             &Hearing(|done, _| {
                 if done == 1 {
                     let report =
@@ -484,7 +533,13 @@ mod tests {
 
         let emptied = lib.empty(&asked);
 
-        assert_eq!(emptied, Emptied::default());
+        assert_eq!(
+            emptied,
+            Emptied {
+                tried: 1,
+                ..Emptied::default()
+            }
+        );
         assert_eq!(std::fs::read_to_string(&first).unwrap(), "theirs");
         assert_eq!(std::fs::read_to_string(lib.in_bin(a)).unwrap(), "a.jpg");
         assert!(items::is_trashed(&lib.conn, a).unwrap());
@@ -669,6 +724,7 @@ mod tests {
         let emptied = empty(
             &lib.conn,
             &counted,
+            0,
             &Hearing(|done, _| heard.borrow_mut().push(done)),
         )
         .unwrap();
