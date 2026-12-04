@@ -182,9 +182,14 @@ export function undoBannerLine({ batch, filesBack, stayed }: UndoReport): string
 
 /**
  * The banner's sentence for a redo that went in part: counted, or turned round when none went,
- * as the act's own banner says it.
+ * as the act's own banner says it, then that a newer act stopped it, when one did.
  */
-export function redoBannerLine({ batch, filesBack, stayed }: UndoReport): string {
+export function redoBannerLine(report: UndoReport): string {
+  const line = redoneInPart(report);
+  return report.stopped ? `${line} · a newer act stopped the redo` : line;
+}
+
+function redoneInPart({ batch, filesBack, stayed }: UndoReport): string {
   const { act, files: carried } = batch;
   switch (act.kind) {
     case "move":

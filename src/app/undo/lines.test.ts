@@ -682,6 +682,16 @@ test("a redo that went in part is counted as its act's banner counts it, or turn
   );
 });
 
+test("a redo a newer act stopped with rows that stayed says it stopped in its banner too", () => {
+  const stop = "a newer act stopped the redo";
+  expect(redoBannerLine({ ...undone(MOVE, 5, 2), stopped: true })).toBe(
+    `2 of 5 files moved to Cairo · ${stop}`,
+  );
+  expect(redoBannerLine({ ...undone(DELETE, 4, 0), stopped: true })).toBe(
+    `The 4 files could not go to the Recycle Bin · ${stop}`,
+  );
+});
+
 test("a failed redo names its act in one sentence, or says only why when the act could not be read", () => {
   const full = { kind: "io", reason: { kind: "diskFull" } };
   expect(redoFailedLine(batch(MOVE, 3), full)).toBe(

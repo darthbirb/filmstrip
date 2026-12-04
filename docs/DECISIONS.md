@@ -1476,11 +1476,12 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
   each row is still undone before carrying it out, and stops at the first that is not. The row
   already past its check when the new act came is carried out and journalled, as is everything
   before it; nothing after it is. The line then counts what went against what the redo held and
-  says a newer act stopped it. **A redo never deletes for good:** a file whose drive has lost its
-  bin since stays, as an undo's does, and nothing that cannot be undone is ever offered as a
-  redo, since it was never journalled. A folder an undo took away keeps its title for the redo,
-  made again under a new id; a tags screen act is carried out again by the words its line names,
-  since its undo can give terms back under other ids.
+  says a newer act stopped it; when rows also stayed, the banner says so after its count, without
+  Retry, since the newer act dropped what was left of the redo. **A redo never deletes for good:** a
+  file whose drive has lost its bin since stays, as an undo's does, and nothing that cannot be
+  undone is ever offered as a redo, since it was never journalled. A folder an undo took away keeps
+  its title for the redo, made again under a new id; a tags screen act is carried out again by the
+  words its line names, since its undo can give terms back under other ids.
 - **The disk changes first, then the index and the journal together.** A disk that refuses leaves
   nothing claiming it succeeded, and a transaction that fails puts the disk back.
 - **One act, one batch, one undo.** A batch comes back newest row first. Each row leaves the
