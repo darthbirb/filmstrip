@@ -185,12 +185,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_launch_prunes_the_journal_to_the_acts_it_keeps() {
-        let path = scratch("prune");
-        let conn = open_index(&path).unwrap();
-        let tx = db::begin(&conn).unwrap();
-        let acts: Vec<String> = (0..=db::journal::KEPT_ACTS)
+    fn one_act_too_many(conn: &Connection) -> Vec<String> {
+        let tx = db::begin(conn).unwrap();
+        let acts = (0..=db::journal::KEPT_ACTS)
             .map(|item_id| {
                 let act = db::journal::new_batch();
                 db::journal::record_item_move(&tx, &act, item_id, 1, 2).unwrap();
@@ -198,6 +195,14 @@ mod tests {
             })
             .collect();
         tx.commit().unwrap();
+        acts
+    }
+
+    #[test]
+    fn a_launch_prunes_the_journal_to_the_acts_it_keeps() {
+        let path = scratch("prune");
+        let conn = open_index(&path).unwrap();
+        let acts = one_act_too_many(&conn);
         drop(conn);
 
         let conn = open_index(&path).unwrap();
@@ -209,6 +214,19 @@ mod tests {
         assert_eq!(left, db::journal::KEPT_ACTS);
         assert!(db::journal::batch(&conn, &acts[0]).unwrap().is_empty());
         assert_eq!(db::journal::batch(&conn, &acts[1]).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_launch_whose_journal_cannot_be_pruned_still_opens() {
+        let path = scratch("prune-fails");
+        let conn = open_index(&path).unwrap();
+        let acts = one_act_too_many(&conn);
+        db::jobs::enqueue(&conn, jobs::kinds::MOVE, "not json", 0).unwrap();
+        assert!(db::journal::prune(&conn).is_err());
+        drop(conn);
+
+        let conn = open_index(&path).unwrap();
+        assert_eq!(db::journal::batch(&conn, &acts[0]).unwrap().len(), 1);
     }
 
     #[derive(serde::Deserialize)]
