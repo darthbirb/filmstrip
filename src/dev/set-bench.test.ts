@@ -47,6 +47,14 @@ test("a clip given that would loop in more than one span is refused before the p
   expect(document.querySelector("[data-file]")).toBeNull();
 });
 
+test("a clip given exactly as long as the count is refused, since it could loop at both ends", async () => {
+  const clip = { url: "blob:footage", ms: 15_000, width: 1920, height: 1080, ext: "mp4" };
+  await expect(benchSet(12, { clips: 12, clip, ms: 5000, spans: 3 })).rejects.toThrow(
+    "a 15000ms clip would loop in more than one span of the count",
+  );
+  expect(document.querySelector("[data-file]")).toBeNull();
+});
+
 const FRAME = 1000 / 30;
 
 /** The clock of a clip read every frame for `ms`, showing `shows(at)` at `at` ms in. */
@@ -118,6 +126,18 @@ test("a clip dropping throughout still drops in every span, the one it looped in
     { dropped: 15, due: 150 },
     { dropped: 4, due: 31 },
     { dropped: 15, due: 149 },
+  ]);
+});
+
+test("frames near each of two loops, one before the count and one in it, are left out", () => {
+  const samples = readings(15_000, (n) => n % 10 === 5);
+  const spans = [0, 5000, 10_000].map((from) =>
+    framesIn(samples, [-1000, 7500], from, from + 5000),
+  );
+  expect(spans).toEqual([
+    { dropped: 12, due: 121, nearLoops: { dropped: 3, due: 29 } },
+    { dropped: 4, due: 31, nearLoops: { dropped: 11, due: 119 } },
+    { dropped: 15, due: 149, nearLoops: { dropped: 0, due: 0 } },
   ]);
 });
 
