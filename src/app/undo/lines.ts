@@ -648,13 +648,18 @@ export function favouriteFailed(what: string | number, was: boolean) {
     : `Could not favourite ${said(what)}.`;
 }
 
-/** Why, as the sentence after the one that says what failed. */
+/**
+ * Why, as the sentence after the one that says what failed. `launch::sentence` words those a
+ * launch can meet again, as `reason-sentences.json` pins them.
+ */
 export function reasonSentence(reason: Reason): string {
   switch (reason.kind) {
     case "busy":
       return "The index is busy. Try again in a moment.";
     case "permissionDenied":
       return "Windows refused access.";
+    case "inUse":
+      return "It is open in another app.";
     default:
       return `${reasonText(reason)}.`;
   }

@@ -319,15 +319,16 @@ time. Everything before the window is `start` in `lib.rs`; a failure there is sh
 once it is closed. The box says what failed, "Filmstrip could not open its index." or "Filmstrip
 could not start.", then the reason's sentence. The window never opened, so the backend words it
 (`launch::said`), in the sentences `reasonSentence` gives the reasons a launch can meet, and what
-the error said goes to the log as everywhere else.
+the error said goes to the log as everywhere else. Both sides are tested against one list of those
+sentences, `src/app/undo/reason-sentences.json`, so a wording changed on one side alone fails.
 
 **A migration that a unique index refuses names the two names.** An index written before names
 were compared as NTFS compares them can hold two in one folder that `NAME_FOLD` calls one, such as
 a retired `Ägypten.jpg` beside a live `ägypten.jpg`. Rebuilding the index then fails, its
-transaction rolls back, and `db::migrate` looks for the first such pair and returns it as
-`NameClash`: "Ägypten.jpg and ägypten.jpg are one name in Pictures › Trips." Nothing in the index
-changes, and the next launch tries again. No migration repairs the pair: no library was written
-by those builds.
+transaction rolls back, and `db::migrate` looks for the first such pair, among folders before
+files as migration 13 rebuilds their indexes, and returns it as `NameClash`: "Ägypten.jpg and
+ägypten.jpg are one name in Pictures › Trips." Nothing in the index changes, and the next launch
+tries again. No migration repairs the pair: no library was written by those builds.
 
 ## Thumbnails
 
