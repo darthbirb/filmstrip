@@ -19,7 +19,7 @@ import { setNews } from "../navigation/foot-slot";
 import { getIndex, refreshIndex, useIndex } from "../navigation/index-store";
 import type { Place } from "../place";
 import { getPreferences, RECENT, updatePreferences, usePreferences } from "../preferences";
-import { saidPath, sortingDetail } from "../sorting-box";
+import { saidPath, saidWhere, sortingDetail } from "../sorting-box";
 import { movedBannerLine, movedFailed, moveStoppedLine, reasonSentence } from "../undo/lines";
 import { showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
@@ -110,11 +110,11 @@ function MovePicker({ request }: { request: MoveRequest }) {
       .filter((one) => one.kind === "sorting")
       .map((one) => [one.rootFolderId, sortingDetail(one, every)]),
   );
-  const named = folders.map((folder) =>
-    folder.parentId === null
-      ? { ...folder, title: saidPath([folder], folder.sourceId, every)[0] ?? folder.title }
-      : folder,
-  );
+  const named = folders.map((folder) => {
+    if (folder.parentId !== null) return folder;
+    const [title = folder.title] = saidPath([folder], folder.sourceId, every);
+    return { ...folder, title };
+  });
   const byId = new Map(named.map((folder) => [folder.id, folder]));
   const reachable = new Set(every.filter((one) => one.reachable).map((one) => one.id));
   const usable = named.filter((folder) => reachable.has(folder.sourceId));
@@ -125,17 +125,13 @@ function MovePicker({ request }: { request: MoveRequest }) {
         ? []
         : [request.folderId],
   );
-  const parentName = (folder: FolderEntry) => {
-    if (folder.parentId === null) return undefined;
-    const source = sorting.get(folder.parentId);
-    const title = byId.get(folder.parentId)?.title;
-    return source && title ? `${title} · ${source}` : title;
-  };
   const namesSource = (id: number | null) => id !== null && sorting.get(id) !== undefined;
   const flat = (folder: FolderEntry): PickerRow => ({
     ...row(folder, 0, barred, sorting),
     detail:
-      folder.id === request.folderId ? "current" : (parentName(folder) ?? sorting.get(folder.id)),
+      folder.id === request.folderId
+        ? "current"
+        : saidWhere(pathOf(byId, folder.id), folder.sourceId, every),
     yields:
       folder.id !== request.folderId && (namesSource(folder.id) || namesSource(folder.parentId)),
   });

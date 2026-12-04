@@ -9,7 +9,7 @@ import { failed } from "../failure";
 import { DIGITS } from "../keys";
 import { refreshIndex, useIndex } from "../navigation/index-store";
 import { MovePickerHost, openMovePicker } from "../pane/move-picker";
-import { saidPath, sortingDetail } from "../sorting-box";
+import { saidPath, saidWhere } from "../sorting-box";
 
 /**
  * All ten destination keys, bound or free, so which are left is read at a glance: each its
@@ -41,6 +41,7 @@ function KeyRow({ digit, held, sources }: RowProps) {
   const said = held ? saidPath(held.path, held.sourceId, sources) : [];
   const name = said.at(-1) ?? "";
   const parent = said.at(-2);
+  const where = held ? saidWhere(said, held.sourceId, sources) : undefined;
   const choose = (element: HTMLElement) =>
     openMovePicker({
       binding: digit,
@@ -55,9 +56,7 @@ function KeyRow({ digit, held, sources }: RowProps) {
         <PlaceButton
           label={name}
           // Where it was, for one that has gone: an undo of the delete brings it back.
-          detail={
-            held.gone ? (parent ? `gone from ${parent}` : "gone") : where(said, held, sources)
-          }
+          detail={held.gone ? (parent ? `gone from ${where}` : "gone") : where}
           broken={held.gone}
           onClick={(event) => choose(event.currentTarget)}
         />
@@ -87,13 +86,4 @@ function KeyRow({ digit, held, sources }: RowProps) {
       )}
     </div>
   );
-}
-
-/** The quiet words after a key's folder, as Move to… says them. */
-function where(said: readonly string[], held: DestinationKey, sources: readonly SourceSummary[]) {
-  const source = sources.find((one) => one.id === held.sourceId);
-  const which = source?.kind === "sorting" ? sortingDetail(source, sources) : undefined;
-  if (said.length === 1) return which;
-  const parent = said.at(-2);
-  return said.length === 2 && which ? `${parent} · ${which}` : parent;
 }

@@ -561,32 +561,31 @@ typing follows before anything happens, and figures for a count. One act has one
 it appears; the Components sheet's Words block lists them, with the reason each changed.
 
 Names that drifted are held to one. **Sorting Box** is every sorting source wherever one is said: a
-question's answer, Move to…, the pick a paste or a drop asks, an act's line, a destination key's
-row in Settings › Keys and the lines of a move it makes, and where a search's file or folder sits
-("in Sorting Box", Sorting Box › Day 2). Where there are several, the source's own name follows
-in `small` `fg-dim`, cut before Sorting Box is. The pane's Where row says it as its one step and
-then goes on by the source's own folder, Sorting Box › Incoming › Day 2: the step opens the Sorting
-Box, and the names after it tell its sources apart even before there are two. Where a
-source's folder is stood in or written as one folder, it keeps the source's own name, because each
-has to lead or read back to that folder, and with several sorting sources "Sorting Box" would name
-none of them: a folder's header and its steps back, which open that folder and write its `path:`
-scope; a favourite kept on it, which opens that header; a search's text, `path:Incoming/Day 2`, with
-the list's rows and the path chip that write it; and Settings › Sources with its Move Its Files To
-dropdown, where sources are told apart, renamed and given a kind. A sentence about the source
-itself, "Incoming is offline", names it as Settings › Sources does. **Permanently** in a sentence
-("Permanently delete pyramid.jpg, 2 MB?"), never "for good"; Delete Permanently on a button.
-**Recycle Bin** in full,
+question's answer, Move to…, the pick a paste or a drop asks, an act's line, a destination key's row
+in Settings › Keys and the lines of a move it makes, and where a search's file or folder sits ("in
+Sorting Box", Sorting Box › Day 2). Where there are several, the source's own name follows in
+`small` `fg-dim`, cut before Sorting Box is. The pane's Where row says it as its one step and then
+goes on by the source's own folder, Sorting Box › Incoming › Day 2: the step opens the Sorting Box,
+and the names after it tell its sources apart even before there are two. Where a source's folder is
+stood in or written as one folder, it keeps the source's own name, because each has to lead or read
+back to that folder, and with several sorting sources "Sorting Box" would name none of them: a
+folder's header and its steps back, which open that folder and write its `path:` scope; a favourite
+kept on it, which opens that header; a search's text, `path:Incoming/Day 2`, with the list's rows
+and the path chip that write it; and Settings › Sources with its Move Its Files To dropdown, where
+sources are told apart, renamed and given a kind. A sentence about the source itself, "Incoming is
+offline", names it as Settings › Sources does. **Permanently** in a sentence ("Permanently delete
+pyramid.jpg, 2 MB?"), never "for good"; Delete Permanently on a button. **Recycle Bin** in full,
 never "the bin", and a file emptied from it elsewhere is "Emptied from the Recycle Bin outside
 Filmstrip". Delete's line says where the file went: "Moved sphinx.jpg to the Recycle Bin."
 **Remove Key** takes a destination key off a folder, in its menu as in Settings › Keys. The tags
-screen's keys are **label keys** ("214 tags · 4 label keys", Rename Label Key…), so "key" alone
-is always a destination key. A paste and a drop that ask which sorting source both ask **Copy
-3 Files Into**. A path written out is joined with " › ". Where Windows has a name, it is
+screen's keys are **label keys** ("214 tags · 4 label keys", Rename Label Key…), so "key" alone is
+always a destination key. A paste and a drop that ask which sorting source both ask
+**Copy 3 Files Into**. A path written out is joined with " › ". Where Windows has a name, it is
 Windows': **Restore Down**, **Copy as Path**, and the system pickers titled **Add Source** and
-**Export to Zip**, filtering **Zip files (\*.zip)**. A launch that fails says why in the
-system's message box, titled **Filmstrip Could Not Start**: what failed, then the reason's
-sentence. Apostrophes are typographic, "Filmstrip’s", and a row's line that reads as a sentence
-opens with a capital: "Backing up…".
+**Export to Zip**, filtering **Zip files (\*.zip)**. A launch that fails says why in the system's
+message box, titled **Filmstrip Could Not Start**: what failed, then the reason's sentence.
+Apostrophes are typographic, "Filmstrip’s", and a row's line that reads as a sentence opens with a
+capital: "Backing up…".
 
 What the person counts is files: the foot, Sources, a place that is offline, every act and every
 question say "files" for the same thing. "Item" is a word of the code and these docs; the person
@@ -752,12 +751,13 @@ toward the rest surface.
   `on-plate-dim`; a key whose folder has gone is `danger` in a `line-danger` ring. A menu row can
   lead with one in place of its glyph, as the list of keys does, or end with its digit alone in
   `small` mono `fg-dim`, as Assign Key… says the key its folder holds.
-- **Place button.** A folder as a button that picks another: `bar-field` tall at the `nested`
-  corner on `raised` in a `line-control` ring, the filled folder in `fg-dim`, the name in `ui` `fg`,
-  the folder it is in after it in `small` `fg-dim` as Move to… says it, and a caret at its end. With nothing chosen it
-  has no ground and reads Choose Folder… in `fg-dim` with the Move to… glyph; for a folder that has
-  gone it is `danger` in a `line-danger` ring with the dashed folder. A destination key's row in
-  Settings is the key chip, this, the count right-aligned in a `count` column, and a dismiss.
+- **Place button.** A folder as a button that picks another: `bar-field` tall at the `nested` corner
+  on `raised` in a `line-control` ring, the filled folder in `fg-dim`, the name in `ui` `fg`, the
+  folder it is in after it in `small` `fg-dim` as Move to… says it, and a caret at its end. With
+  nothing chosen it has no ground and reads Choose Folder… in `fg-dim` with the Move to… glyph; for
+  a folder that has gone it is `danger` in a `line-danger` ring with the dashed folder. A
+  destination key's row in Settings is the key chip, this, the count right-aligned in a `count`
+  column, and a dismiss.
 - **Search field.** The bar's field, `bar-field` tall at the `nested` corner. At rest it is the
   glass and the word Search centred in `fg-dim`, on `ground` in a `line-control` ring; with the
   caret in it, or a query held, it is left-aligned, on `well` in a `line-strong` ring while
