@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { benchSet, clock, framesIn, recordings, type Sample, tick } from "./set-bench";
+import { benchSet, clock, framesIn, judge, recordings, type Sample, tick } from "./set-bench";
 
 test("one recording serves a warm-up and the longer count after it", async () => {
   const asked: number[] = [];
@@ -147,4 +147,49 @@ test("a clip that loops once in the count reads one loop", () => {
 
 test("a clip sent back to the start every six seconds reads each time it went back", () => {
   expect(read(15_000, (at) => (at % 6000) / 1000).loops).toBe(2);
+});
+
+/** A count's spans, each `dropped/due` of the frames kept, at `pace`. */
+function count(spans: string, pace = [1, 1, 1], { playing = 4, loops = 1 } = {}) {
+  return {
+    playing,
+    loops,
+    spans: spans.split(" ").map((one, index) => {
+      const [dropped = 0, due = 0] = one.split("/").map(Number);
+      return { dropped, due, pace: pace[index] ?? 1, nearLoops: { dropped: 0, due: 0 } };
+    }),
+  };
+}
+
+test.for([
+  ["3/192 0/285 3/206", "4K30 at two clips, a few drops in a small sample"],
+  ["9/1473 17/1655 15/1062", "1080p60 at six clips, settled steadily at the pane's edge"],
+  ["20/1186 0/1200 40/1159", "1080p60 at four clips, bursty"],
+])("a count that dropped %s keeps time: %s", ([spans]) => {
+  expect(judge(count(spans ?? ""))).toEqual([]);
+});
+
+test("a count that drops a steady 4% in every span does not keep time", () => {
+  expect(judge(count("40/1000 41/1025 39/975"))).toEqual(["dropped 120 of 3000, 4.00%"]);
+});
+
+test("frames dropped are judged across every span, under 3% of those kept", () => {
+  expect(judge(count("29/1000 29/1000 31/1000"))).toEqual([]);
+  expect(judge(count("30/1000 29/1000 31/1000"))).toEqual(["dropped 90 of 3000, 3.00%"]);
+});
+
+test("a count whose middle span's pace is 0.90 does not keep time", () => {
+  expect(judge(count("0/600 0/600 0/600", [1, 0.9, 0.85]))).toEqual(["middle pace 0.900"]);
+  expect(judge(count("0/600 0/600 0/600", [0.9, 0.96, 1]))).toEqual([]);
+});
+
+test("a clip that looped twice in the count fails it", () => {
+  expect(judge(count("0/600 0/600 0/600", [1, 1, 1], { loops: 2 }))).toEqual([
+    "a clip looped 2 times",
+  ]);
+});
+
+test("a count with no clip playing, or a span with no frames due, fails it", () => {
+  expect(judge(count("0/600 0/600 0/600", [1, 1, 1], { playing: 0 }))).toEqual(["no clip played"]);
+  expect(judge(count("0/600 0/0 0/600"))).toEqual(["a span had no frames due"]);
 });

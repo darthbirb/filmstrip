@@ -1,0 +1,99 @@
+name: Perf
+
+# The frame-rate cases that measure the runner's decoder more than the pane, and the timing tests
+# beside them, daily on main and on dispatch. Outside Gates and the Nightly's gate.
+# DEVELOPMENT.md "Tests".
+on:
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+
+jobs:
+  perf:
+    name: Frame rate
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Has main moved since the last run?
+        id: moved
+        if: github.event_name == 'schedule'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/perf.yml/runs?branch=main&status=completed&per_page=20" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // ""')
+          if [ "$last" = "$GITHUB_SHA" ]; then
+            echo "main has not moved since the last run, at ${GITHUB_SHA::7}." >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.moved.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        if: steps.moved.outputs.skip != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install
+        if: steps.moved.outputs.skip != 'true'
+        run: npx --yes pnpm@12.4.1 install --frozen-lockfile
+
+      - name: Cached ffmpeg
+        if: steps.moved.outputs.skip != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src-tauri/target/tools
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.ps1') }}
+
+      - name: Fetch the ffmpeg the release carries
+        if: steps.moved.outputs.skip != 'true'
+        shell: pwsh
+        run: ./scripts/fetch-ffmpeg.ps1
+
+      # A failing case runs once more, and only a second failure fails the job: a regression
+      # persists, the runner's noise does not. No gate retries.
+      - name: Perf tests, a failing case confirmed once
+        id: perf
+        if: steps.moved.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          npx --yes pnpm@12.4.1 test:perf --retry=1 2>&1 | tee perf.log
+
+      - name: Timing tests, a failing case confirmed once
+        id: timing
+        if: ${{ !cancelled() && steps.moved.outputs.skip != 'true' }}
+        shell: bash
+        run: |
+          set -o pipefail
+          npx --yes pnpm@12.4.1 test:timing --retry=1 2>&1 | tee timing.log
+
+      - name: Every case's line
+        if: ${{ !cancelled() && steps.moved.outputs.skip != 'true' }}
+        shell: bash
+        run: |
+          for suite in perf timing; do
+            [ -f "$suite.log" ] || continue
+            {
+              echo "### test:$suite"
+              echo '```text'
+              sed 's/\x1b\[[0-9;]*m//g' "$suite.log" |
+                grep -E '^resize: |: [0-9]+ playing, window |: not played here$|^ +Tests +[0-9]' || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done

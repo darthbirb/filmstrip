@@ -2,7 +2,10 @@ import { expect, test } from "vitest";
 
 import { KEEP, type Keeper, keeper, observe, type Reading, restart } from "./keep-time";
 
-/** What each playing clip shows over a span, given which play and which span it is. */
+/**
+ * What the playing clips show over a span, given which play and which span it is: their pace, and
+ * the share of all their frames due that they drop.
+ */
 type Machine = (playing: readonly number[], tick: number) => { pace: number; dropped: number };
 
 /**
@@ -32,16 +35,19 @@ function run(
   for (let tick = 0; tick < ticks; tick++) {
     const playing = order.slice(0, held.limit);
     const shows = machine(playing, tick);
+    const dropped = Math.round(shows.dropped * FRAMES * playing.length);
     for (const id of order) {
       const was = clocks.get(id) ?? { time: 0, duration, dropped: 0, due: 0, paused: true };
       const seconds = (shows.pace * KEEP.span) / 1000;
+      const at = playing.indexOf(id);
+      const mine = Math.floor(dropped / playing.length) + (at < dropped % playing.length ? 1 : 0);
       clocks.set(
         id,
-        playing.includes(id)
+        at >= 0
           ? {
               time: (was.time + seconds) % duration,
               duration,
-              dropped: was.dropped + Math.round(shows.dropped * FRAMES),
+              dropped: was.dropped + mine,
               due: was.due + FRAMES,
               paused: false,
             }
@@ -211,4 +217,59 @@ test("hidden, the measure starts over and settles again once shown", () => {
   const next = observe(shown, FIVE, new Map(), 99_000);
   expect(next.age).toBe(0);
   expect(next.last).toBeNull();
+});
+
+/** Numbers in [0, 1) from `seed`, the same every run. */
+function seeded(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+/**
+ * A machine that keeps time with `most` clips: at most they drop under 1% of their frames, now and
+ * then a hitch of 1 to 1.5% but never two in three spans; one more drops 1 to 1.5% every span, and
+ * past that they slow alike as well. Drops are whole frames.
+ * DECISIONS.md "Several files in the pane".
+ */
+function edge(most: number, seed: number): Machine {
+  const random = seeded(seed);
+  let hitched = Number.NEGATIVE_INFINITY;
+  return (playing, tick) => {
+    const due = FRAMES * playing.length;
+    const over = () => Math.ceil((0.01 + 0.005 * random()) * due) / due;
+    if (playing.length > most) {
+      return { pace: Math.min(1, (most + 1) / playing.length), dropped: over() };
+    }
+    if (tick - hitched >= 3 && random() < 0.1) {
+      hitched = tick;
+      return { pace: 1, dropped: over() };
+    }
+    return { pace: 1, dropped: Math.floor(KEEP.dropped * random() * due) / due };
+  };
+}
+
+const TWELVE = Array.from({ length: 12 }, (_, at) => at + 1);
+const TEN_MINUTES = (10 * 60 * 1000) / KEEP.span;
+
+test("a machine that keeps time with N of twelve settles on N, for N from 1 to 12, and stays", () => {
+  for (let most = 1; most <= 12; most++) {
+    for (const seed of [1, 2, 3]) {
+      const { counts } = run(TWELVE, edge(most, seed * 100 + most), 2 * TEN_MINUTES);
+      const settled = counts.indexOf(most);
+      const why = `${most} clips, seed ${seed}`;
+      expect(settled, why).toBeGreaterThanOrEqual(0);
+      expect(settled, why).toBeLessThan(TEN_MINUTES / 10);
+      expect(Math.min(...counts.slice(settled)), why).toBe(most);
+      // Its tries of one more back off to the longest wait in the first ten minutes.
+      const later = counts.slice(TEN_MINUTES);
+      const falls = later.filter((count, at) => at > 0 && count < (later[at - 1] ?? count));
+      expect(falls.length, why).toBeLessThanOrEqual(1);
+      expect(counts.at(-1), why).toBe(most);
+    }
+  }
 });

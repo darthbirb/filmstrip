@@ -35,6 +35,9 @@ const DEPENDENCY = /^([+-])\s*"?(@?[\w./-]+)"?\s*[:=]\s*(\{|"[\^~=]?\d)/;
 const NODE = ["frontend", "frontend-timing", "worktree-script"];
 const PAGE = ["frontend", "frontend-timing"];
 const FFMPEG = /^scripts\/(fetch|check)-ffmpeg(\.test)?\.ps1$/;
+// What the frame-rate tests run on, beside ffmpeg and the install. DEVELOPMENT.md "Tests".
+const PANE =
+  /^src\/app\/pane\/|^src\/dev\/(set-bench|media)\.tsx?$|^src\/styles\/|^tests\/(footage|browser)\.ts$|^vitest\.config\.ts$/;
 const JOB_RULES = [
   [/^docs\/|^[^/]+\.md$|^LICENSE$/, []],
   [/^\.github\/(ISSUE_TEMPLATE\/|pull_request_template\.md$|labels\.json$)/, []],
@@ -42,10 +45,15 @@ const JOB_RULES = [
   [/^scripts\/pr-tier(\.test)?\.mjs$/, JOBS],
   [/^scripts\/check-docs\.mjs$|^scripts\/update-latest\.ps1$/, []],
   [/^biome\.json$|^lint\//, []],
-  [/^src\/ipc\/|^tests\/fixtures\//, [...PAGE, "rust"]],
-  [/^src\/.+\.timing\.test\.tsx?$|^vitest\.timing\.config\.ts$/, ["frontend-timing"]],
+  [/^src\/ipc\/|^tests\/fixtures\//, ["frontend", "rust"]],
+  [
+    /^src\/.+\.timing\.test\.tsx?$|^src\/dev\/frame-rate\.ts$|^vitest\.timing\.config\.ts$/,
+    ["frontend-timing"],
+  ],
+  [/^src\/.+\.perf\.test\.tsx?$|^vitest\.perf\.config\.ts$/, []],
   [/^src\/.+\.test\.tsx?$|^tests\/e2e\/|^playwright\.config\.ts$/, ["frontend"]],
-  [/^(src|tests)\/|^index\.html$|^tsconfig\.json$|^vitest\.config\.ts$/, PAGE],
+  [PANE, PAGE],
+  [/^(src|tests)\/|^index\.html$|^tsconfig\.json$/, ["frontend"]],
   [/^package\.json$/, [...NODE, "rust"]],
   [/^(pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|vite\.config\.ts)$/, NODE],
   [/^src-tauri\/|^\.cargo\//, ["rust"]],

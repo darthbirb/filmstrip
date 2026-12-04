@@ -6,12 +6,14 @@ import { footage, removeFootage } from "./tests/footage.ts";
 import viteConfig from "./vite.config.ts";
 
 const TIMING = "src/**/*.timing.test.{ts,tsx}";
+const PERF = "src/**/*.perf.test.{ts,tsx}";
 
 /**
- * Component tests run in a real browser, never jsdom; timing tests run apart, one file at a time.
- * DEVELOPMENT.md "Tests".
+ * Component tests run in a real browser, never jsdom; timing and perf tests run apart, one file at
+ * a time. DEVELOPMENT.md "Tests".
  */
-export function suite(timing: boolean) {
+export function suite(kind: "component" | "timing" | "perf") {
+  const apart = kind !== "component";
   return mergeConfig(
     viteConfig,
     defineConfig({
@@ -19,10 +21,11 @@ export function suite(timing: boolean) {
       // DEVELOPMENT.md "Gotchas".
       optimizeDeps: { include: ["react-dom/client", "@tauri-apps/api/webview"] },
       test: {
-        include: timing ? [TIMING] : ["src/**/*.test.{ts,tsx}"],
-        exclude: timing ? configDefaults.exclude : [...configDefaults.exclude, TIMING],
-        fileParallelism: !timing,
-        ...(timing ? { silent: false } : {}),
+        include:
+          kind === "timing" ? [TIMING] : kind === "perf" ? [PERF] : ["src/**/*.test.{ts,tsx}"],
+        exclude: apart ? configDefaults.exclude : [...configDefaults.exclude, TIMING, PERF],
+        fileParallelism: !apart,
+        ...(apart ? { silent: false } : {}),
         setupFiles: ["./src/dev/test-setup.ts"],
         browser: {
           enabled: true,
@@ -36,4 +39,4 @@ export function suite(timing: boolean) {
   );
 }
 
-export default suite(false);
+export default suite("component");

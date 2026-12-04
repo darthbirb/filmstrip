@@ -15,6 +15,7 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:timing": "vitest run --config vitest.timing.config.ts",
+    "test:perf": "vitest run --config vitest.perf.config.ts",
     "test:e2e": "playwright test",
     "test:scripts": "node --test scripts/*.test.mjs"
   },
