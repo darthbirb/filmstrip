@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import fixture from "../../../tests/fixtures/reason-sentences.json?raw";
 import type { Act } from "../../ipc/bindings/Act";
 import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
@@ -213,13 +214,14 @@ test("every reason is worded as a phrase and as a sentence with one full stop", 
     expect(phrase, reason.kind).toMatch(/^\S.*[^.\s]$/);
     expect(sentence, reason.kind).toMatch(/[^.]\.$/);
   }
-  expect(reasonSentence(EVERY.busy)).toBe("The index is busy. Try again in a moment.");
-  expect(reasonSentence(EVERY.permissionDenied)).toBe("Windows refused access.");
-  expect(reasonSentence(EVERY.diskFull)).toBe("The disk is full.");
-  expect(reasonSentence(EVERY.other)).toBe("Something went wrong.");
-  expect(reasonSentence(EVERY.nameClash)).toBe(
-    "Ägypten.jpg and ägypten.jpg are one name in Pictures › Trips.",
-  );
+});
+
+test("the sentences a launch's message box shares are worded as it words them", () => {
+  const shared = JSON.parse(fixture) as { reason: Reason; sentence: string }[];
+  expect(shared.length).toBeGreaterThan(0);
+  for (const { reason, sentence } of shared) {
+    expect(reasonSentence(reason), reason.kind).toBe(sentence);
+  }
 });
 
 test("what the foot says when the Recycle Bin would not take what Delete sent it", () => {
@@ -356,7 +358,9 @@ test("a name field says where the name is taken, or why else it was refused", ()
   expect(refusedName({ kind: "refused", reason: taken })).toBe(
     "Trips already has a folder named Cairo.",
   );
-  expect(refusedName({ kind: "refused", reason: { kind: "inUse" } })).toBe("Open in another app.");
+  expect(refusedName({ kind: "refused", reason: { kind: "inUse" } })).toBe(
+    "It is open in another app.",
+  );
   expect(refusedName({ kind: "refused", reason: { kind: "notIndexed" } })).toBe(
     "No longer in the index.",
   );

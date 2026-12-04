@@ -71,12 +71,13 @@ pub fn said(failure: &Failure) -> String {
     format!("{what} {}", sentence(&Reason::of(&failure.err)))
 }
 
-/// The reasons a launch can meet, worded as `reasonSentence` words them in the interface.
+/// The reasons a launch can meet, worded as `reasonSentence` words them in the interface: each is
+/// in `tests/fixtures/reason-sentences.json`, which both sides are tested against.
 fn sentence(reason: &Reason) -> String {
     match reason {
         Reason::Busy => "The index is busy. Try again in a moment.".into(),
         Reason::PermissionDenied => "Windows refused access.".into(),
-        Reason::InUse => "Open in another app.".into(),
+        Reason::InUse => "It is open in another app.".into(),
         Reason::DiskFull => "The disk is full.".into(),
         Reason::NameClash {
             path,
@@ -100,6 +101,8 @@ pub fn refuse(app: &AppHandle, failure: &Failure) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+
     use crate::db::{folders, sources};
 
     fn scratch(name: &str) -> std::path::PathBuf {
@@ -208,6 +211,37 @@ mod tests {
         assert_eq!(db::journal::batch(&conn, &acts[1]).unwrap().len(), 1);
     }
 
+    #[derive(serde::Deserialize)]
+    struct Shared {
+        reason: Reason,
+        sentence: String,
+    }
+
+    #[test]
+    fn a_launch_words_each_reason_as_the_interface_does() {
+        let text = include_str!("../../tests/fixtures/reason-sentences.json");
+        let shared: Vec<Shared> = serde_json::from_str(text).unwrap();
+        let kinds: BTreeSet<String> = shared
+            .iter()
+            .map(|one| {
+                let reason = serde_json::to_value(&one.reason).unwrap();
+                reason["kind"].as_str().unwrap().to_owned()
+            })
+            .collect();
+        let worded = [
+            "busy",
+            "permissionDenied",
+            "inUse",
+            "diskFull",
+            "nameClash",
+            "other",
+        ];
+        assert_eq!(kinds, worded.map(String::from).into());
+        for one in shared {
+            assert_eq!(sentence(&one.reason), one.sentence, "{:?}", one.reason);
+        }
+    }
+
     #[test]
     fn a_launch_failure_is_said_in_fixed_words_never_the_error_s_own() {
         let index = |err| Failure {
@@ -221,6 +255,11 @@ mod tests {
         assert_eq!(
             said(&index(busy)),
             "Filmstrip could not open its index. The index is busy. Try again in a moment."
+        );
+        let held = AppError::Io(std::io::Error::from_raw_os_error(32));
+        assert_eq!(
+            said(&index(held)),
+            "Filmstrip could not open its index. It is open in another app."
         );
         let denied = AppError::Io(std::io::Error::from_raw_os_error(5));
         assert_eq!(
