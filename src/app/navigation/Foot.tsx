@@ -32,6 +32,7 @@ import { failed } from "../failure";
 import { showInPane } from "../pane/pane-store";
 import { setPlace } from "../place";
 import { dirName, shownFailed } from "../undo/lines";
+import { isUndoNews, UndoNews } from "../undo/UndoNews";
 import { redo, undo } from "../undo/undo";
 import { refusalSentence } from "./add-source";
 import { type FootNews, setNews, useNews } from "./foot-slot";
@@ -304,59 +305,8 @@ function News({ news, rail }: { news: FootNews; rail: boolean }) {
       </div>
     );
   }
-  if (news.kind === "done") {
-    return (
-      <Line
-        glyph="done"
-        sentence={news.line}
-        action={
-          <Button glyph="undo" title="Undo · Ctrl+Z" onClick={() => void undo(news.batchId)}>
-            Undo
-          </Button>
-        }
-        onDismiss={dismiss}
-      />
-    );
-  }
-  if (news.kind === "undoFailed") {
-    return (
-      <Band
-        sentence={news.line}
-        action={
-          <Button glyph="undo" title="Undo · Ctrl+Z" onClick={() => void undo(news.batchId)}>
-            Undo
-          </Button>
-        }
-        onDismiss={dismiss}
-      />
-    );
-  }
-  if (news.kind === "redoFailed") {
-    return (
-      <Band
-        sentence={news.line}
-        action={
-          <Button glyph="redo" title="Redo · Ctrl+Y" onClick={() => void redo(news.batchId)}>
-            Redo
-          </Button>
-        }
-        onDismiss={dismiss}
-      />
-    );
-  }
-  if (news.kind === "undone") {
-    return (
-      <Line
-        glyph="undo"
-        sentence={news.line}
-        action={
-          <Button glyph="redo" title="Redo · Ctrl+Y" onClick={() => void redo(news.batchId)}>
-            Redo
-          </Button>
-        }
-        onDismiss={dismiss}
-      />
-    );
+  if (isUndoNews(news)) {
+    return <UndoNews news={news} onDismiss={dismiss} />;
   }
   if (news.kind === "exported") {
     return (

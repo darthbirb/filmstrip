@@ -29,13 +29,11 @@ import {
 } from "../../ipc/commands";
 import { files, formatCount, formatCounted } from "../../lib/format";
 import { fold, labelTerm, tagTerm } from "../../lib/queryTerm";
-import { Band } from "../../ui/Band";
 import { Button } from "../../ui/Button";
 import { Chip, KeyOnlyChip } from "../../ui/Chip";
 import { EmptyState, NothingMatches } from "../../ui/EmptyState";
 import { FilterField } from "../../ui/FilterField";
 import { Glyph } from "../../ui/Glyph";
-import { Line } from "../../ui/Line";
 import { ContextMenu, type MenuAnchor, type MenuGroups } from "../../ui/Menu";
 import type { OfferRow } from "../../ui/OfferList";
 import { TermField, TypedTerm } from "../../ui/TermField";
@@ -45,6 +43,7 @@ import { libraryChanged, whenLibraryChanges } from "../library";
 import { setNews, useNews } from "../navigation/foot-slot";
 import { addToSearch, searchFor } from "../search/search";
 import { filesAndFolders } from "../undo/lines";
+import { isUndoNews, UndoNews } from "../undo/UndoNews";
 import { afterAct, redo, undo, undoKeyOf } from "../undo/undo";
 import { closeSettings } from "./settings-store";
 
@@ -130,16 +129,7 @@ export function Tags() {
     back.current = null;
   });
 
-  const line =
-    news &&
-    (news.kind === "done" ||
-      news.kind === "undone" ||
-      news.kind === "undoFailed" ||
-      news.kind === "redoFailed") &&
-    news.batchId &&
-    mine.current.has(news.batchId)
-      ? news
-      : null;
+  const line = isUndoNews(news) && news.batchId && mine.current.has(news.batchId) ? news : null;
   const undoing = line?.kind === "done" || line?.kind === "undoFailed";
 
   const stop = () => {
@@ -848,52 +838,7 @@ export function Tags() {
           </div>
         )}
       </div>
-      {line?.kind === "done" && (
-        <Line
-          glyph="done"
-          sentence={line.line}
-          action={
-            <Button glyph="undo" title="Undo · Ctrl+Z" onClick={() => void undo(line.batchId)}>
-              Undo
-            </Button>
-          }
-          onDismiss={() => setNews(null)}
-        />
-      )}
-      {line?.kind === "undone" && (
-        <Line
-          glyph="undo"
-          sentence={line.line}
-          action={
-            <Button glyph="redo" title="Redo · Ctrl+Y" onClick={() => void redo(line.batchId)}>
-              Redo
-            </Button>
-          }
-          onDismiss={() => setNews(null)}
-        />
-      )}
-      {line?.kind === "undoFailed" && (
-        <Band
-          sentence={line.line}
-          action={
-            <Button glyph="undo" title="Undo · Ctrl+Z" onClick={() => void undo(line.batchId)}>
-              Undo
-            </Button>
-          }
-          onDismiss={() => setNews(null)}
-        />
-      )}
-      {line?.kind === "redoFailed" && (
-        <Band
-          sentence={line.line}
-          action={
-            <Button glyph="redo" title="Redo · Ctrl+Y" onClick={() => void redo(line.batchId)}>
-              Redo
-            </Button>
-          }
-          onDismiss={() => setNews(null)}
-        />
-      )}
+      {line && <UndoNews news={line} onDismiss={() => setNews(null)} />}
       {menu && (
         <ContextMenu
           label={menu.label}
