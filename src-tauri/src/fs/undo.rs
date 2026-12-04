@@ -19,7 +19,7 @@ use crate::error::{AppError, Reason, Result};
 use crate::fs::acts::{self, Batch};
 use crate::fs::paste::Halt;
 use crate::fs::relocate::{self, Control, Unwatched};
-use crate::fs::stayed::{self, Stayed, Thing};
+use crate::fs::stayed::{self, Stayed};
 use crate::fs::{folders, items, paths, trash};
 
 /// The act an undo or a redo carried, how much of it went, and what could not, each with where it
@@ -222,7 +222,7 @@ fn reverse_batch(conn: &Connection, batch_id: &str) -> Result<UndoReport> {
     let undo = journal::next_undo(conn)?;
     let mut carried = Carried::default();
     let mut stayed = Vec::new();
-    let brought = brought_in(&entries, &carried);
+    let brought = brought_in(&entries);
     for entry in &entries {
         let took = take_back(conn, entry, &brought, &Unwatched, &mut carried, &mut stayed)?;
         if let Took::Back(kept) = took {
@@ -283,7 +283,7 @@ fn take_back_each(
         .first()
         .map(|row| row.id);
     let mut dropped = carried.marked && held.is_none();
-    let brought = brought_in(&rows, carried);
+    let brought = brought_in(&rows);
     let mut undo = None;
     control.progress(done, whole);
     for id in rows.iter().map(|row| row.id) {
@@ -346,18 +346,12 @@ enum Took {
     Halted(Halt),
 }
 
-fn brought_in(rows: &[Entry], carried: &Carried) -> HashSet<i64> {
-    let copied = rows
-        .iter()
-        .filter(|row| row.op == journal::ITEM_COPY)
+fn brought_in(rows: &[Entry]) -> HashSet<i64> {
+    rows.iter()
+        .filter(|row| row.op == journal::ITEM_COPY && journal::gone(row).is_none())
         .filter_map(|row| inverse::<ItemCopied>(row).ok())
-        .map(|came| came.item_id);
-    let let_go = carried
-        .let_go
-        .iter()
-        .filter(|one| one.kind == Thing::File)
-        .map(|one| one.id);
-    copied.chain(let_go).collect()
+        .map(|came| came.item_id)
+        .collect()
 }
 
 fn take_back(

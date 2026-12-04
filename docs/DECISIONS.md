@@ -2056,10 +2056,11 @@ drive, so the send could only ever refuse it; asking is the one way such a file 
   the file to the Recycle Bin, which the drive has not got, so the row would fail every time and
   hold every Ctrl+Z on it, and every act before it, for good. Its row leaves the journal and the
   banner names it, still where it is, under the drive's reason, with no Retry; a folder the copy
-  made that still holds anything goes the same way. The copy is journalled all the same, rather
-  than left out with no Undo: its rows are what a copy the app's closing stops goes on from, and
-  are how it tidies a crash ("Bringing files in"), and a journal written before this keeps such
-  rows. Nothing is ever deleted outright to undo a copy; Delete asks for that, as above.
+  made that still holds a file the copy brought in goes the same way. The copy is journalled all
+  the same, rather than left out with no Undo: its rows are what a copy the app's closing stops
+  goes on from, and are how it tidies a crash ("Bringing files in"), and a journal written before
+  this keeps such rows. Nothing is ever deleted outright to undo a copy; Delete asks for that, as
+  above.
 - **Tests never delete outside their own folder.** The stand-in for the shell names folders of
   the test's own as drives with no bin, so what is deleted outright is a file the test wrote.
 

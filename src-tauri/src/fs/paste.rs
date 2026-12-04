@@ -1231,6 +1231,39 @@ mod tests {
     }
 
     #[test]
+    fn undo_on_a_drive_with_no_bin_does_not_take_a_file_of_theirs_for_a_forgotten_one() {
+        let (conn, dir, lisbon) = library("undo-no-bin-reused-id");
+        let mut fake = Fake::new(Stand::Recycles(dir.join("bin")));
+        fake.binless = vec![(dir.join("library/Trips"), "USB Drive (E:)".into())];
+        let _bin = stand_in_as(fake);
+        let came = write(&dir.join("Downloads/Alexandria/a.jpg"), "a");
+        let batch = journal::new_batch();
+        let entries = [came.parent().unwrap().to_path_buf()];
+        run(&conn, &batch, lisbon, &entries, &Script::default()).unwrap();
+        let alexandria = folders::child_id(&conn, lisbon, "Alexandria")
+            .unwrap()
+            .unwrap();
+        let pasted = rows::live_under(&conn, alexandria).unwrap()[0];
+        let landed = dir.join("library/Trips/Lisbon/Alexandria/a.jpg");
+        crate::fs::remove_once_let_go(&landed);
+        rows::forget(&conn, pasted, journal::Forgot::NotOnDisk).unwrap();
+        let theirs = write(&dir.join("library/Trips/Lisbon/Alexandria/theirs.jpg"), "t");
+        walk::reconcile(&conn).unwrap();
+        assert_eq!(rows::live_under(&conn, alexandria).unwrap(), [pasted]);
+
+        let back = undo::undo_batch(&conn, &batch).unwrap();
+        let stayed: Vec<_> = back
+            .stayed
+            .iter()
+            .map(|one| (one.name.as_str(), one.reason.clone()))
+            .collect();
+        assert_eq!(stayed, [("Alexandria", Reason::Other)]);
+        assert!(theirs.is_file(), "an undo never destroys");
+        assert!(folders::is_live(&conn, alexandria).unwrap());
+        assert!(undo::can_undo(&conn, &batch).unwrap());
+    }
+
+    #[test]
     fn undo_keeps_a_pasted_tree_whose_subfolder_it_could_not_remove_on_a_drive_with_no_bin() {
         let (conn, dir, lisbon) = library("undo-no-bin-held-tree");
         let mut fake = Fake::new(Stand::Recycles(dir.join("bin")));
