@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import fixture from "../../../tests/fixtures/reason-sentences.json?raw";
 import type { Act } from "../../ipc/bindings/Act";
 import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
@@ -46,7 +47,6 @@ import {
   undoneLine,
   whyFailed,
 } from "./lines";
-import shared from "./reason-sentences.json";
 
 const batch = (act: Act, files = 0, folders = 0) => ({ batchId: "b", act, files, folders });
 const undone = (act: Act, files: number, filesBack = files, stayed: Stayed[] = []): UndoReport => ({
@@ -217,7 +217,9 @@ test("every reason is worded as a phrase and as a sentence with one full stop", 
 });
 
 test("the sentences a launch's message box shares are worded as it words them", () => {
-  for (const { reason, sentence } of shared as { reason: Reason; sentence: string }[]) {
+  const shared = JSON.parse(fixture) as { reason: Reason; sentence: string }[];
+  expect(shared.length).toBeGreaterThan(0);
+  for (const { reason, sentence } of shared) {
     expect(reasonSentence(reason), reason.kind).toBe(sentence);
   }
 });

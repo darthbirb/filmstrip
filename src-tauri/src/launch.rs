@@ -72,7 +72,7 @@ pub fn said(failure: &Failure) -> String {
 }
 
 /// The reasons a launch can meet, worded as `reasonSentence` words them in the interface: each is
-/// in `src/app/undo/reason-sentences.json`, which both sides are tested against.
+/// in `tests/fixtures/reason-sentences.json`, which both sides are tested against.
 fn sentence(reason: &Reason) -> String {
     match reason {
         Reason::Busy => "The index is busy. Try again in a moment.".into(),
@@ -101,6 +101,8 @@ pub fn refuse(app: &AppHandle, failure: &Failure) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+
     use crate::db::{folders, sources};
 
     fn scratch(name: &str) -> std::path::PathBuf {
@@ -217,9 +219,24 @@ mod tests {
 
     #[test]
     fn a_launch_words_each_reason_as_the_interface_does() {
-        let shared: Vec<Shared> =
-            serde_json::from_str(include_str!("../../src/app/undo/reason-sentences.json")).unwrap();
-        assert_eq!(shared.len(), 6, "every reason `sentence` words");
+        let text = include_str!("../../tests/fixtures/reason-sentences.json");
+        let shared: Vec<Shared> = serde_json::from_str(text).unwrap();
+        let kinds: BTreeSet<String> = shared
+            .iter()
+            .map(|one| {
+                let reason = serde_json::to_value(&one.reason).unwrap();
+                reason["kind"].as_str().unwrap().to_owned()
+            })
+            .collect();
+        let worded = [
+            "busy",
+            "permissionDenied",
+            "inUse",
+            "diskFull",
+            "nameClash",
+            "other",
+        ];
+        assert_eq!(kinds, worded.map(String::from).into());
         for one in shared {
             assert_eq!(sentence(&one.reason), one.sentence, "{:?}", one.reason);
         }

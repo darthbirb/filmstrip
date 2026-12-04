@@ -650,7 +650,7 @@ export function favouriteFailed(what: string | number, was: boolean) {
 
 /**
  * Why, as the sentence after the one that says what failed. `launch::sentence` words those a
- * launch can meet again, as `reason-sentences.json` pins them.
+ * launch can meet again, as `tests/fixtures/reason-sentences.json` pins them.
  */
 export function reasonSentence(reason: Reason): string {
   switch (reason.kind) {

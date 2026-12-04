@@ -320,7 +320,7 @@ once it is closed. The box says what failed, "Filmstrip could not open its index
 could not start.", then the reason's sentence. The window never opened, so the backend words it
 (`launch::said`), in the sentences `reasonSentence` gives the reasons a launch can meet, and what
 the error said goes to the log as everywhere else. Both sides are tested against one list of those
-sentences, `src/app/undo/reason-sentences.json`, so a wording changed on one side alone fails.
+sentences, `tests/fixtures/reason-sentences.json`, so a wording changed on one side alone fails.
 
 **A migration that a unique index refuses names the two names.** An index written before names
 were compared as NTFS compares them can hold two in one folder that `NAME_FOLD` calls one, such as
