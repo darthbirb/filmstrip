@@ -1078,10 +1078,10 @@ pub fn enqueue_undo(conn: &Connection, batch: Batch, into: i64) -> Result<i64> {
 /// as it was asked, and returns the job that carries it out again.
 pub fn enqueue_redo(conn: &Connection, batch: Batch, into: i64) -> Result<i64> {
     let payload = kinds::RedoPayload {
+        carried: crate::fs::redo::Carried::asked(conn, &batch.batch_id)?,
         batch_id: batch.batch_id.clone(),
         batch,
         into,
-        carried: crate::fs::redo::Carried::default(),
     };
     table::enqueue(
         conn,

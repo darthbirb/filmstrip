@@ -27,6 +27,7 @@ import {
   redoBannerLine,
   redoCancelledLine,
   redoFailedLine,
+  redoStopped,
   redoStoppedLine,
   undoBannerLine,
   undoCancelledLine,
@@ -200,17 +201,23 @@ export async function redo(batchId?: string, earlier: readonly Stayed[] = []) {
 
 /**
  * What went again: the act's line with Undo, or the banner for what stayed. A cancelled redo
- * counts what went against what it held, and says nothing when nothing did.
+ * counts what went against what it held, and says nothing when nothing did; a redo on the queue a
+ * newer act stopped before anything went says so, where a key's says there was nothing to redo.
  */
-function answerRedo(report: UndoReport, earlier: readonly Stayed[], cancelled = false) {
+function answerRedo(
+  report: UndoReport,
+  earlier: readonly Stayed[],
+  ending: "asked" | "ended" | "cancelled" = "asked",
+) {
   const left = report.stayed.filter((row) => !letGo(row));
   const gone = [...earlier, ...report.stayed.filter(letGo)];
   const went = report.filesBack + report.foldersBack > 0;
   if (left.length + gone.length === 0) {
-    if (cancelled) {
+    if (ending === "cancelled") {
       if (went) afterAct(report.batch, 0, redoCancelledLine(report));
     } else if (!report.stopped) afterAct(report.batch);
     else if (went) afterAct(report.batch, 0, redoStoppedLine(report));
+    else if (ending === "ended") setNews({ kind: "said", line: redoStopped });
     else sayNothing(true);
     return;
   }
@@ -238,7 +245,7 @@ export async function afterRedid({ jobId, report, cancelled, stopped, redo }: Re
     setNews(redo ? { kind: "redoFailed", line, batchId } : { kind: "said", line });
     return;
   }
-  answerRedo(report, [], cancelled);
+  answerRedo(report, [], cancelled ? "cancelled" : "ended");
 }
 
 /** Hears how each redo on the queue ended. */

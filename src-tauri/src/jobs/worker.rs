@@ -324,7 +324,7 @@ pub fn redone_waiting(
     let _ = fs_redo::clear_parts(conn, &payload.batch.batch_id);
     (inner.redone)(&Redid {
         job_id,
-        report: fs_redo::redo_report(&payload.batch, &payload.carried),
+        report: fs_redo::redo_report(conn, &payload.batch, &payload.carried)?,
         cancelled: true,
         stopped: None,
         redo: redo_holds(conn, &payload.batch.batch_id)?,

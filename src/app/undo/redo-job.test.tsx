@@ -154,6 +154,11 @@ test("a redo on the queue a newer act overtook says what went and that it stoppe
   });
 });
 
+test("a redo on the queue a newer act dropped before anything went says the act stopped it", async () => {
+  await afterRedid({ ...ended, report: went(0, true) });
+  expect(getNews()).toEqual({ kind: "said", line: "A newer act stopped the redo." });
+});
+
 test("a redo on the queue that stopped on its own says why, with Redo while the redo holds any", async () => {
   await afterRedid({ ...ended, report: went(1), stopped: { kind: "diskFull" }, redo: true });
   expect(getNews()).toEqual({

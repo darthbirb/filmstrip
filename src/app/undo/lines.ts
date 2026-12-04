@@ -690,13 +690,15 @@ export function undoFailedLine(batch: Batch | null, error: unknown): string {
   return `Could not undo “${line}”. ${whyFailed(error)}`;
 }
 
+export const redoStopped = "A newer act stopped the redo.";
+
 /**
  * The line after a redo a newer act stopped before its end: what went, counted against what the
  * redo held, then that it stopped.
  */
 export function redoStoppedLine({ batch, filesBack, foldersBack }: UndoReport): string {
   const { act, files: whole } = batch;
-  const stop = "A newer act stopped the redo.";
+  const stop = redoStopped;
   const part = `${formatCount(filesBack)} of ${files(whole)}`;
   switch (act.kind) {
     case "move":

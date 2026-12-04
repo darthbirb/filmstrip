@@ -118,14 +118,36 @@ pub fn can_redo(conn: &Connection, batch_id: &str) -> Result<bool> {
     Ok(!journal::unended(conn, batch_id)? && !journal::undone_batch(conn, batch_id)?.is_empty())
 }
 
-/// What a redo has done as it went, which a redo on the queue carries across a restart: what went
-/// again, and what it let go of, whose rows the journal no longer holds.
+/// What a redo on the queue carries across a restart: what its batch held as an act as it was
+/// asked, so all it holds beyond that went again, whichever run it went in; and what it let go of,
+/// whose rows the journal no longer holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Carried {
-    pub files: u32,
-    pub folders: u32,
+    pub files_before: u32,
+    pub folders_before: u32,
     pub let_go: Vec<Stayed>,
+}
+
+impl Carried {
+    /// What a redo of `batch_id` asked now carries before it begins.
+    pub fn asked(conn: &Connection, batch_id: &str) -> Result<Carried> {
+        let (files_before, folders_before) = acts::count(conn, &journal::batch(conn, batch_id)?)?;
+        Ok(Carried {
+            files_before,
+            folders_before,
+            let_go: Vec::new(),
+        })
+    }
+
+    /// The files and folders that went again since it was asked, as the journal counts them.
+    fn went(&self, conn: &Connection, batch_id: &str) -> Result<(u32, u32)> {
+        let (files, folders) = acts::count(conn, &journal::batch(conn, batch_id)?)?;
+        Ok((
+            files.saturating_sub(self.files_before),
+            folders.saturating_sub(self.folders_before),
+        ))
+    }
 }
 
 /// How a row reads once it has gone again.
@@ -146,7 +168,8 @@ fn replay(conn: &Connection, batch_id: &str) -> Result<UndoReport> {
         return Err(AppError::invalid("there is nothing left to redo here"));
     }
     let batch = acts::describe_undone(conn, batch_id)?;
-    let mut carried = Carried::default();
+    let mut let_go = Vec::new();
+    let mut went = (0, 0);
     let mut stayed = Vec::new();
     let mut stopped = false;
     for entry in &entries {
@@ -155,9 +178,17 @@ fn replay(conn: &Connection, batch_id: &str) -> Result<UndoReport> {
             stopped = true;
             break;
         }
-        go_again(conn, batch_id, entry, &Unwatched, &mut carried, &mut stayed)?;
+        go_again(
+            conn,
+            batch_id,
+            entry,
+            &Unwatched,
+            &mut let_go,
+            &mut went,
+            &mut stayed,
+        )?;
     }
-    Ok(report(batch, &carried, stayed, stopped))
+    Ok(report(batch, went, stayed, stopped))
 }
 
 /// How a redo on the queue ended: what went again and what stayed, and why it ended before its
@@ -181,28 +212,33 @@ pub fn redo_watched(
 ) -> RedoOutcome {
     let before = carried.let_go.clone();
     let mut stayed = Vec::new();
-    let (halted, overtaken, stopped) = match again_each(conn, batch, carried, &mut stayed, control)
-    {
-        Ok((halted, overtaken)) => (halted, overtaken, None),
-        Err(err) => (None, false, Some(Reason::of(&err))),
-    };
+    let (halted, overtaken, mut stopped) =
+        match again_each(conn, batch, &mut carried.let_go, &mut stayed, control) {
+            Ok((halted, overtaken)) => (halted, overtaken, None),
+            Err(err) => (None, false, Some(Reason::of(&err))),
+        };
+    let went = carried.went(conn, &batch.batch_id).unwrap_or_else(|err| {
+        stopped.get_or_insert(Reason::of(&err));
+        (0, 0)
+    });
     RedoOutcome {
-        report: report(batch.clone(), carried, [before, stayed].concat(), overtaken),
+        report: report(batch.clone(), went, [before, stayed].concat(), overtaken),
         halted,
         stopped,
     }
 }
 
-/// What a redo on the queue had carried out again when it was taken off it, as `carried` says.
-pub fn redo_report(batch: &Batch, carried: &Carried) -> UndoReport {
-    report(batch.clone(), carried, carried.let_go.clone(), false)
+/// What a redo on the queue had carried out again when it was taken off it.
+pub fn redo_report(conn: &Connection, batch: &Batch, carried: &Carried) -> Result<UndoReport> {
+    let went = carried.went(conn, &batch.batch_id)?;
+    Ok(report(batch.clone(), went, carried.let_go.clone(), false))
 }
 
 /// Each row the redo still holds, a turn each; whether a halt or a newer act stopped it.
 fn again_each(
     conn: &Connection,
     batch: &Batch,
-    carried: &mut Carried,
+    let_go: &mut Vec<Stayed>,
     stayed: &mut Vec<Stayed>,
     control: &impl Control,
 ) -> Result<(Option<Halt>, bool)> {
@@ -222,7 +258,16 @@ fn again_each(
             return Ok((None, true));
         };
         let (files, _) = acts::count(conn, std::slice::from_ref(&entry))?;
-        if let Some(halt) = go_again(conn, &batch.batch_id, &entry, control, carried, stayed)? {
+        let mut went = (0, 0);
+        if let Some(halt) = go_again(
+            conn,
+            &batch.batch_id,
+            &entry,
+            control,
+            let_go,
+            &mut went,
+            stayed,
+        )? {
             return Ok((Some(halt), false));
         }
         done = (done + files).min(whole);
@@ -231,10 +276,10 @@ fn again_each(
     Ok((None, false))
 }
 
-fn report(batch: Batch, carried: &Carried, stayed: Vec<Stayed>, stopped: bool) -> UndoReport {
+fn report(batch: Batch, went: (u32, u32), stayed: Vec<Stayed>, stopped: bool) -> UndoReport {
     UndoReport {
-        files_back: carried.files,
-        folders_back: carried.folders,
+        files_back: went.0,
+        folders_back: went.1,
         batch,
         stayed,
         stopped,
@@ -248,13 +293,14 @@ fn go_again(
     batch_id: &str,
     entry: &Entry,
     control: &impl Control,
-    carried: &mut Carried,
+    let_go: &mut Vec<Stayed>,
+    went: &mut (u32, u32),
     stayed: &mut Vec<Stayed>,
 ) -> Result<Option<Halt>> {
     if let Some(forgotten) = journal::gone(entry) {
         journal::drop_entry(conn, entry.id)?;
         let one = stayed::forgotten(conn, &forgotten)?;
-        carried.let_go.push(one.clone());
+        let_go.push(one.clone());
         stayed.push(one);
         return Ok(None);
     }
@@ -265,8 +311,8 @@ fn go_again(
         }
     });
     let (files, folders) = acts::count(conn, std::slice::from_ref(entry))?;
-    let went = match again(conn, batch_id, entry, control) {
-        Ok(went) => went,
+    let row = match again(conn, batch_id, entry, control) {
+        Ok(row) => row,
         Err(err) if undo::tagging(entry) => return Err(err),
         Err(err) => {
             let one = undo::stayed_of(conn, entry, &err)?;
@@ -275,20 +321,20 @@ fn go_again(
                 Reason::GoneFromBin { .. } | Reason::NoBin { .. }
             ) {
                 journal::drop_entry(conn, entry.id)?;
-                carried.let_go.push(one.clone());
+                let_go.push(one.clone());
             }
             stayed.push(one);
             return Ok(None);
         }
     };
-    match went {
+    match row {
         Again::Halted(halt) => return Ok(Some(halt)),
         Again::Same => journal::redone(conn, batch_id, entry, None)?,
         Again::As(now) => journal::redone(conn, batch_id, entry, Some(&now))?,
         Again::Journalled => journal::drop_entry(conn, entry.id)?,
     }
-    carried.files += files;
-    carried.folders += folders;
+    went.0 += files;
+    went.1 += folders;
     Ok(None)
 }
 
@@ -991,6 +1037,46 @@ mod tests {
         assert_eq!(second.halted, None);
         assert_eq!(second.report.files_back, 2, "both runs, against the act");
         assert_eq!(heard.take(), [(1, 2), (2, 2)]);
+        assert_eq!(homes(&lib), [Some(lib.people), Some(lib.people)]);
+    }
+
+    #[test]
+    fn a_redo_a_crash_cut_short_counts_what_the_killed_run_moved() {
+        let lib = library("crashed");
+        let described = moved_and_undone(&lib);
+        let asked = Carried::asked(&lib.conn, &described.batch_id).unwrap();
+        let first = redo_watched(
+            &lib.conn,
+            &described,
+            &mut asked.clone(),
+            &relocate::HaltAfter::new(1, Halt::Stop),
+        );
+        assert_eq!(first.halted, Some(Halt::Stop));
+
+        let conn = db::open(&lib.dir.join("library.db")).unwrap();
+        let second = redo_watched(&conn, &described, &mut { asked }, &Unwatched);
+        assert_eq!(second.halted, None);
+        assert_eq!(second.report.files_back, 2, "the killed run's file counts");
+        assert_eq!(homes(&lib), [Some(lib.people), Some(lib.people)]);
+    }
+
+    #[test]
+    fn a_redo_of_an_act_an_undo_took_back_part_of_counts_only_what_went_again() {
+        let lib = library("part-undone");
+        let batch = journal::new_batch();
+        items::move_items(&lib.conn, &lib.files, lib.people, &batch).unwrap();
+        std::fs::write(lib.at("Trips/Cairo/sphinx.jpg"), "a new one").unwrap();
+        let undone = undo_last(&lib.conn).unwrap().unwrap();
+        assert_eq!((undone.files_back, undone.stayed.len()), (1, 1));
+        let described = acts::describe_undone(&lib.conn, &batch).unwrap();
+        assert_eq!(described.files, 1);
+
+        let mut carried = Carried::asked(&lib.conn, &batch).unwrap();
+        let outcome = redo_watched(&lib.conn, &described, &mut carried, &Unwatched);
+        assert_eq!(
+            outcome.report.files_back, 1,
+            "the file the undo left is not counted"
+        );
         assert_eq!(homes(&lib), [Some(lib.people), Some(lib.people)]);
     }
 

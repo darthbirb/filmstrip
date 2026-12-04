@@ -243,7 +243,8 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   no bin is no act however many runs it takes. A restore of the index cancels it as Cancel would.
   A run whose carry cannot be written still pauses and goes on from what it carried before,
   rather than failing and, after a second time, leaving the rest undone: a delete's carry only
-  feeds its Line, which then counts less than went, and an undo's costs what its bullet says.
+  feeds its Line, which then counts less than went, and an undo's or a redo's costs what its
+  bullet says.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
   has no dismiss and its description says why; only the app's closing stops it, between two files,
   and it goes on at the next launch from the next file, carrying what went and what stayed: a file
@@ -282,8 +283,12 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   cancelled, the Line counts what went against what the redo held, with Undo for it, and the rest
   is still Ctrl+Y's. Its act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over what it
   has carried out. A newer act stops it as it stops a redo inside the command, and its end says
-  so. It carries what went across a restart, its files are going until it ends, and taken off the
-  queue as it waits, it clears the parts a crash left in the folders they were going to.
+  so. Its files are going until it ends, and taken off the queue as it waits, it clears the parts
+  a crash left in the folders they were going to.
+  - **It counts what went from the journal**, against what the act held as it was asked, so a run
+    a crash killed is counted with the next. Its job carries only the files it let go, gone from
+    the bin or bound for a drive with none, whose rows the journal no longer holds: a carry that
+    cannot be written, or a crash, leaves them out of its banner, never out of its Line.
 
 ## Reasons, never raw errors
 
@@ -1510,19 +1515,19 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
   `fs::take_away`; a delete also looks again, for as long, while it finds a file it does not
   show, and names the file that kept the folder when one stays. A directory around one where
   something stayed cannot empty, so it is tried once and not waited on.
-- **One change to the disk at a time, and a walk's turn is one directory** (#249). A walk that
-  read a directory while a verb renamed it would find the old name gone and retire everything
-  under it, so they take turns: a verb holds the turn for its whole change, a job on the queue one
-  file at a time (DECISIONS.md "Background work"), an undo or a redo for its whole replay, an undo
-  or a redo on the queue one row at a time, and the walk for one directory, or 256 of a
-  directory's files, at a time. A rename, move or delete made while a 100,000-file source is first
-  read waits for one directory, never the walk. **The turn goes in the order it was asked for**, a ticket each: a plain lock
-  lets the thread that just let go take it straight back, so a walk letting go between
+- **One change to the disk at a time, and a walk's turn is one directory** (#249). A walk that read
+  a directory while a verb renamed it would find the old name gone and retire everything under it,
+  so they take turns: a verb holds the turn for its whole change, a job on the queue one file at a
+  time (DECISIONS.md "Background work"), an undo or a redo for its whole replay, an undo or a redo
+  on the queue one row at a time, and the walk for one directory, or 256 of a directory's files, at
+  a time. A rename, move or delete made while a 100,000-file source is first read waits for one
+  directory, never the walk. **The turn goes in the order it was asked for**, a ticket each: a
+  plain lock lets the thread that just let go take it straight back, so a walk letting go between
   directories would still keep a verb waiting for the whole source. Between two of its turns the
-  walk follows what a verb changed, as "A walk only judges what it read" says. It writes nothing
-  to the journal, so it never drops the redo, and never lands between the rows of one replay
-  inside a command, whose turn it waits for like any verb; between two rows of an undo on the
-  queue it finds each file back or where the act put it, as between two files of a move.
+  walk follows what a verb changed, as "A walk only judges what it read" says. It writes nothing to
+  the journal, so it never drops the redo, and never lands between the rows of one replay inside a
+  command, whose turn it waits for like any verb; between two rows of an undo on the queue it finds
+  each file back or where the act put it, as between two files of a move.
 - **The journal is found by what it is about, never read whole** (#220). Each row's files and
   folders are kept in `journal_subject` beside it, indexed, so letting go of a file emptied from
   the bin reads the few rows about it, not every row's JSON: emptying 10,000 files against a

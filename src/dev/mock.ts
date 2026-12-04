@@ -358,8 +358,11 @@ type Step =
 const journal: { batchId: string; steps: Step[] }[] = [];
 let nextBatch = 1;
 
-/** What each undo took back, the last undone last, and how to carry each step out again. */
-const undone: { batch: Batch; steps: Step[]; again: (() => void)[] }[] = [];
+/**
+ * What each undo took back, the last undone last, how to carry each step out again, and the folder
+ * a file it moved back goes to again.
+ */
+const undone: { batch: Batch; steps: Step[]; again: (() => void)[]; into: number }[] = [];
 
 const folderName = (id: number) => crumbs(id).folders.at(-1)?.title ?? "";
 
@@ -579,6 +582,7 @@ function takeBack(at: number): UndoReport {
   const stayed: Stayed[] = [];
   const back: Step[] = [];
   const again: (() => void)[] = [];
+  let into = 0;
   const came = (step: Step, redo: () => void) => {
     back.unshift(step);
     again.unshift(redo);
@@ -587,6 +591,7 @@ function takeBack(at: number): UndoReport {
     switch (step.op) {
       case "move": {
         const to = step.item.folderId;
+        into = to;
         relocate(step.item, step.from);
         came(step, () => relocate(step.item, to));
         break;
@@ -693,7 +698,9 @@ function takeBack(at: number): UndoReport {
     }
   }
   const filesBack = batch.files - stayed.length;
-  if (back.length > 0) undone.push({ batch: { ...batch, files: filesBack }, steps: back, again });
+  if (back.length > 0) {
+    undone.push({ batch: { ...batch, files: filesBack }, steps: back, again, into });
+  }
   return { batch, filesBack, foldersBack: batch.folders, stayed, stopped: false };
 }
 
@@ -1670,15 +1677,17 @@ function startRedoJob(at: number): Undoing {
   const jobId = nextMoveJob++;
   const whole = entry.steps.length;
   const to = batch.act.kind === "move" ? batch.act.to : "";
-  moving.set(jobId, { jobId, folderId: 0, to, done: 0, whole, back: false, redo: true });
+  const folderId = entry.into;
+  moving.set(jobId, { jobId, folderId, to, done: 0, whole, back: false, redo: true });
   const ended = (cancelled: boolean) => {
     moving.delete(jobId);
     cancelMoves.delete(jobId);
-    undone.push(entry);
+    const kept = Math.min(at, undone.length);
+    undone.splice(kept, 0, entry);
     sendExports();
     const report: UndoReport = cancelled
       ? { batch, filesBack: 0, foldersBack: 0, stayed: [], stopped: false }
-      : carryOutAgain(undone.length - 1);
+      : carryOutAgain(kept);
     const redid: Redid = { jobId, report, cancelled, stopped: null, redo: cancelled };
     void emit("redo-done", redid);
   };
