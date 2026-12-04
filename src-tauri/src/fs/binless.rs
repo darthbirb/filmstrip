@@ -481,12 +481,11 @@ mod tests {
         let (conn, root, _) = library("folder-resumed");
         let lisbon = lisbon(&conn);
         let batch = journal::new_batch();
-        let contents = crate::fs::folders::Contents::Permanently;
+        let discard = crate::fs::folders::Discard::Permanently;
         let stopped = crate::fs::relocate::HaltAfter::new(2, crate::fs::paste::Halt::Stop);
 
-        let first =
-            crate::fs::folders::delete_watched(&conn, lisbon, contents, &batch, 2, &stopped)
-                .unwrap();
+        let first = crate::fs::folders::delete_watched(&conn, lisbon, discard, &batch, 2, &stopped)
+            .unwrap();
         assert_eq!(first.halted, Some(crate::fs::paste::Halt::Stop));
         assert_eq!(first.report.outright, 2);
         assert!(folders::is_live(&conn, lisbon).unwrap());
@@ -494,7 +493,7 @@ mod tests {
         let rest = crate::fs::folders::delete_watched(
             &conn,
             lisbon,
-            contents,
+            discard,
             &batch,
             2,
             &crate::fs::relocate::Unwatched,

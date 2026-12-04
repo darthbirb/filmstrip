@@ -22,7 +22,7 @@ use crate::fs::acts::Batch;
 use crate::fs::binless::GoneReport;
 use crate::fs::empty::{Counted, Emptied};
 use crate::fs::export::{self, End, Naming, Scope};
-use crate::fs::folders::{Contents, DeleteReport};
+use crate::fs::folders::{Contents, DeleteReport, Discard};
 use crate::fs::stayed::Stayed;
 use crate::fs::trash::TrashReport;
 use crate::fs::undo::UndoReport;
@@ -923,18 +923,18 @@ pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64]) -> Result<i64> {
     )
 }
 
-/// Queues a folder's delete under a batch of its own, its `held` files going as `contents` says,
+/// Queues a folder's delete under a batch of its own, its `held` files going as `discard` says,
 /// and returns the job that deletes it.
 pub fn enqueue_delete_folder(
     conn: &Connection,
     folder_id: i64,
-    contents: Contents,
+    discard: Discard,
     held: usize,
 ) -> Result<i64> {
     let payload = kinds::DeleteFolderPayload {
         batch_id: crate::db::journal::new_batch(),
         folder_id,
-        contents,
+        contents: discard,
         name: crate::db::folders::title(conn, folder_id)?.unwrap_or_default(),
         whole: u32::try_from(held).unwrap_or(u32::MAX),
         outright: 0,
@@ -954,9 +954,12 @@ pub fn enqueue_empty(conn: &Connection, counted: Vec<Counted>) -> Result<i64> {
         kinds::EMPTY,
         &serde_json::to_string(&kinds::EmptyPayload {
             counted,
+            tried: 0,
             deleted: 0,
             bytes: 0,
             gone: 0,
+            kept: 0,
+            stayed: Vec::new(),
         })?,
         kinds::PRIORITY_COPY,
     )
@@ -1716,6 +1719,33 @@ mod tests {
     }
 
     #[test]
+    fn an_undo_whose_carry_cannot_be_written_still_pauses_and_goes_on_at_the_next_launch() {
+        let (conn, dir, trips, _, batch, job_id, ids) = undo_queued("undo-uncarried");
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_undos(&dir, said));
+        stop_at_turn(&inner, 1);
+
+        let paused = refusing_carry(&conn, || run_here(&inner, &dir));
+        assert!(matches!(paused, worker::Done::Paused));
+        assert!(heard.try_recv().is_err());
+        assert_eq!(in_folder(&conn, &ids, trips), 1);
+        waits_unspent(&conn, job_id);
+
+        inner.stop.store(false, Ordering::Relaxed);
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        let undid = heard.try_recv().unwrap();
+        assert_eq!(
+            (undid.job_id, undid.report.files_back, undid.cancelled),
+            (job_id, 2, false)
+        );
+        assert!(undid.report.stayed.is_empty(), "{:?}", undid.report.stayed);
+        assert!(undid.redo);
+        assert_eq!(in_folder(&conn, &ids, trips), 2);
+        let again = crate::fs::redo::redo_last(&conn).unwrap().unwrap();
+        assert_eq!((again.batch.batch_id, again.files_back), (batch, 2));
+    }
+
+    #[test]
     fn an_undo_cancelled_as_it_waits_ends_with_nothing_back_and_the_act_still_undoable() {
         let (conn, dir, _, people, batch, job_id, ids) = undo_queued("undo-cancel-waiting");
         let (said, heard) = mpsc::channel();
@@ -2022,7 +2052,7 @@ mod tests {
     fn a_hold_takes_each_waiting_delete_off_the_queue_and_ends_its_line() {
         let (conn, dir, trips, ids) = library_to_delete("delete-held", kinds::AT_ONCE + 1);
         let trash = enqueue_trash(&conn, &ids).unwrap();
-        enqueue_delete_folder(&conn, trips, Contents::Trash, ids.len()).unwrap();
+        enqueue_delete_folder(&conn, trips, Discard::Trash, ids.len()).unwrap();
         enqueue_empty(&conn, Vec::new()).unwrap();
         enqueue_for_good(&conn, &ids).unwrap();
         let (said, heard) = mpsc::channel();
@@ -2086,7 +2116,7 @@ mod tests {
         let mut bin = Fake::new(Stand::Recycles(dir.join("bin")));
         bin.binless = vec![(dir.join("library/Trips"), "USB Drive (E:)".into())];
         stand_in_as(bin);
-        enqueue_delete_folder(&conn, trips, Contents::Permanently, ids.len()).unwrap();
+        enqueue_delete_folder(&conn, trips, Discard::Permanently, ids.len()).unwrap();
         let (said, heard) = mpsc::channel();
         let inner = Arc::new(hearing_deletes(&dir, said));
         stop_at_turn(&inner, 3);
@@ -2103,6 +2133,123 @@ mod tests {
         assert!(report.deleted, "{report:?}");
         assert_eq!((report.outright, batch), (4, None));
         assert!(!dir.join("library/Trips").exists());
+    }
+
+    /// Refuses every rewrite of a job's payload, on every connection to the library, while
+    /// `run` runs.
+    fn refusing_carry<T>(conn: &Connection, run: impl FnOnce() -> T) -> T {
+        conn.execute_batch(
+            "CREATE TRIGGER refuse_carry BEFORE UPDATE OF payload ON job
+             BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+        )
+        .unwrap();
+        let ran = run();
+        conn.execute_batch("DROP TRIGGER refuse_carry").unwrap();
+        ran
+    }
+
+    fn waits_unspent(conn: &Connection, job_id: i64) {
+        let (status, attempts): (String, i64) = conn
+            .query_row(
+                "SELECT status, attempts FROM job WHERE id = ?1",
+                [job_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((status.as_str(), attempts), ("pending", 0));
+    }
+
+    #[test]
+    fn a_folder_delete_whose_carry_cannot_be_written_still_pauses_and_goes_on_at_the_next_launch() {
+        let (conn, dir, trips, ids) = library_to_delete("delete-folder-uncarried", 4);
+        trips_on_a_stick(&dir);
+        let job_id = enqueue_delete_folder(&conn, trips, Discard::Permanently, ids.len()).unwrap();
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_deletes(&dir, said));
+        stop_at_turn(&inner, 3);
+
+        let paused = refusing_carry(&conn, || run_here(&inner, &dir));
+        assert!(matches!(paused, worker::Done::Paused));
+        assert!(heard.try_recv().is_err());
+        waits_unspent(&conn, job_id);
+
+        inner.stop.store(false, Ordering::Relaxed);
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        let Deleted::Folder { report, .. } = heard.try_recv().unwrap() else {
+            panic!("a folder was deleted");
+        };
+        assert!(report.deleted, "{report:?}");
+        assert_eq!(report.outright, 2, "what the first run did was not carried");
+        assert!(!dir.join("library/Trips").exists());
+    }
+
+    /// Sends the files to the Trash and queues Empty Trash… over them, the first it counts in the
+    /// bin of a drive that is away, so it stays; its id.
+    fn empty_with_one_away(conn: &Connection, ids: &[i64]) -> i64 {
+        crate::fs::trash::trash_items(conn, ids, &crate::db::journal::new_batch()).unwrap();
+        let away = crate::fs::empty::to_empty(conn).unwrap().files[0].item_id;
+        let (_, itself) = crate::db::items::binned(conn, away).unwrap().unwrap();
+        let letter = ('D'..='Z')
+            .rev()
+            .find(|letter| !Path::new(&format!(r"{letter}:\")).is_dir())
+            .unwrap();
+        let binned = format!(r"{letter}:\$Recycle.Bin\$RAWAY.jpg");
+        crate::db::items::set_binned(conn, away, &binned, &itself).unwrap();
+        let asked = crate::fs::empty::to_empty(conn).unwrap();
+        assert_eq!(asked.files[0].item_id, away);
+        enqueue_empty(conn, asked.files).unwrap();
+        away
+    }
+
+    #[test]
+    fn an_empty_trash_going_on_after_a_restart_still_names_what_its_first_run_kept() {
+        let (conn, dir, _, ids) = library_to_delete("empty-kept-resumed", 4);
+        let away = empty_with_one_away(&conn, &ids);
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_deletes(&dir, said));
+        stop_at_turn(&inner, 2);
+
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+        inner.stop.store(false, Ordering::Relaxed);
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        let Deleted::Empty { emptied, .. } = heard.try_recv().unwrap() else {
+            panic!("the Trash was emptied");
+        };
+        assert_eq!((emptied.deleted, emptied.gone, emptied.kept), (3, 0, 1));
+        assert_eq!(
+            emptied.stayed.iter().map(|row| row.id).collect::<Vec<_>>(),
+            [away]
+        );
+    }
+
+    #[test]
+    fn an_empty_trash_taken_off_the_queue_after_a_restart_still_names_what_its_first_run_kept() {
+        let (conn, dir, _, ids) = library_to_delete("empty-kept-held", 4);
+        let away = empty_with_one_away(&conn, &ids);
+        let (said, heard) = mpsc::channel();
+        let queue = JobQueue {
+            inner: Arc::new(hearing_deletes(&dir, said)),
+            threads: Mutex::new(Vec::new()),
+        };
+        stop_at_turn(&queue.inner, 2);
+        assert!(matches!(run_here(&queue.inner, &dir), worker::Done::Paused));
+        queue.inner.stop.store(false, Ordering::Relaxed);
+
+        let hold = queue.hold().unwrap();
+        let Deleted::Empty {
+            emptied, cancelled, ..
+        } = heard.try_recv().unwrap()
+        else {
+            panic!("the Trash was emptied");
+        };
+        assert!(cancelled);
+        assert_eq!((emptied.deleted, emptied.gone, emptied.kept), (1, 0, 1));
+        assert_eq!(
+            emptied.stayed.iter().map(|row| row.id).collect::<Vec<_>>(),
+            [away]
+        );
+        assert_eq!(table::counts(&conn).unwrap().pending, 0);
+        drop(hold);
     }
 
     /// Puts Trips on a drive with no Recycle Bin, for this thread.
@@ -2277,6 +2424,55 @@ mod tests {
                 .map(|one| (one.id, &one.reason))
                 .collect::<Vec<_>>(),
             [(ids[1], &Reason::PermissionDenied)]
+        );
+        assert!(kept.is_file());
+        assert_eq!(on_disk(&dir, count), 1);
+    }
+
+    #[test]
+    fn delete_permanently_whose_carry_cannot_be_written_still_pauses_and_goes_on_from_the_first() {
+        let count = kinds::AT_ONCE + 2;
+        let (conn, dir, _, ids) = library_to_delete("for-good-uncarried", count);
+        trips_on_a_stick(&dir);
+        let kept = dir.join("library/Trips/IMG_1.jpg");
+        set_readonly(&kept, true);
+        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_deletes(&dir, said));
+        stop_at_turn(&inner, 3);
+
+        let paused = refusing_carry(&conn, || run_here(&inner, &dir));
+        assert!(matches!(paused, worker::Done::Paused));
+        assert!(heard.try_recv().is_err());
+        assert_eq!(on_disk(&dir, count), 10);
+        waits_unspent(&conn, job_id);
+
+        inner.stop.store(false, Ordering::Relaxed);
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        set_readonly(&kept, false);
+        let Deleted::ForGood {
+            job_id: ended,
+            report,
+            whole,
+            cancelled,
+            stopped,
+        } = heard.try_recv().unwrap()
+        else {
+            panic!("files were deleted permanently");
+        };
+        assert_eq!(
+            (ended, report.deleted, whole, cancelled, stopped),
+            (job_id, 9, 12, false, None),
+            "what the first run deleted was not carried"
+        );
+        assert_eq!(
+            report
+                .refused
+                .iter()
+                .map(|one| (one.id, &one.reason))
+                .collect::<Vec<_>>(),
+            [(ids[1], &Reason::PermissionDenied)],
+            "tried again from the first, the file that stayed is named once"
         );
         assert!(kept.is_file());
         assert_eq!(on_disk(&dir, count), 1);

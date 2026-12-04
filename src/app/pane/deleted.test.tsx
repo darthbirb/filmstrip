@@ -254,16 +254,19 @@ test("a folder's delete cancelled partway says what went and that the folder sta
 test("a folder put in the pane while the folder above it is deleted leaves the pane once it has gone", async () => {
   showInPane(null);
   updatePreferences({ deleteInto: 2 });
-  await recording(
-    async () => {
-      await deleteFolderAsking({ id: 4, name: "Trips" }, await listSources());
-    },
-    (cmd) => (cmd === "delete_folder" ? { kind: "started", jobId: 77 } : undefined),
-  );
-  showFolderInPane(6, 1);
-  await afterDeleted({ ...folder, jobId: 77, folderId: 4, name: "Trips" });
-  expect(getPaneFolder()).toBeNull();
-  updatePreferences({ deleteInto: undefined });
+  try {
+    await recording(
+      async () => {
+        await deleteFolderAsking({ id: 4, name: "Trips" }, await listSources());
+      },
+      (cmd) => (cmd === "delete_folder" ? { kind: "started", jobId: 77 } : undefined),
+    );
+    showFolderInPane(6, 1);
+    await afterDeleted({ ...folder, jobId: 77, folderId: 4, name: "Trips" });
+    expect(getPaneFolder()).toBeNull();
+  } finally {
+    updatePreferences({ deleteInto: undefined });
+  }
 });
 
 test("emptying the Trash on the queue ends the head's count and says what went", async () => {

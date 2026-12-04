@@ -64,6 +64,18 @@ pub fn execute(inner: &QueueInner, conn: &mut Connection, job: &QueuedJob) -> Re
     }
 }
 
+/// A job the app's closing stopped, what it did carried into its next run. It pauses even when
+/// that cannot be written, going on from what it carried before. DECISIONS.md "Background work".
+fn pause(conn: &Connection, job_id: i64, carried: &impl serde::Serialize) -> Done {
+    let written = serde_json::to_string(carried)
+        .map_err(AppError::from)
+        .and_then(|payload| table::carry(conn, job_id, &payload));
+    if let Err(err) = written {
+        eprintln!("job {job_id}: what its run did is not carried: {err}");
+    }
+    Done::Paused
+}
+
 /// A copy into a folder, its line kept while it runs, and how it ended said once it has.
 fn copy_in(
     inner: &QueueInner,
@@ -226,8 +238,7 @@ fn undo_back(
             carried,
             ..payload.clone()
         };
-        table::carry(conn, job_id, &serde_json::to_string(&carried)?)?;
-        return Ok(Done::Paused);
+        return Ok(pause(conn, job_id, &carried));
     }
     (inner.undone)(&Undid {
         job_id,
@@ -366,8 +377,7 @@ fn delete_folder(
             outright: report.outright,
             ..payload.clone()
         };
-        table::carry(conn, job_id, &serde_json::to_string(&carried)?)?;
-        return Ok(Done::Paused);
+        return Ok(pause(conn, job_id, &carried));
     }
     announce_folder(
         inner,
@@ -393,7 +403,7 @@ fn announce_folder(
         job_id,
         folder_id: payload.folder_id,
         name: payload.name.clone(),
-        contents: payload.contents,
+        contents: payload.contents.into(),
         batch: batch_of(conn, &payload.batch_id)?,
         report,
         whole: payload.whole,
@@ -413,7 +423,7 @@ fn empty(
 ) -> Result<Done> {
     let whole = u32::try_from(payload.counted.len()).unwrap_or(u32::MAX);
     let control = DeleteControl::start(inner, job_id, DeleteKind::Empty, "", whole);
-    let emptied = crate::fs::empty::empty(conn, &payload.counted, &control);
+    let emptied = crate::fs::empty::empty(conn, &payload.counted, payload.tried, &control);
     drop(control);
     let (mut emptied, stopped) = match emptied {
         Ok(emptied) => (emptied, None),
@@ -422,15 +432,19 @@ fn empty(
     emptied.deleted += payload.deleted;
     emptied.bytes += payload.bytes;
     emptied.gone += payload.gone;
+    emptied.kept += payload.kept;
+    emptied.stayed.splice(0..0, payload.stayed.iter().cloned());
     if emptied.stopped {
         let carried = EmptyPayload {
             counted: payload.counted.clone(),
+            tried: emptied.tried,
             deleted: emptied.deleted,
             bytes: emptied.bytes,
             gone: emptied.gone,
+            kept: emptied.kept,
+            stayed: emptied.stayed,
         };
-        table::carry(conn, job_id, &serde_json::to_string(&carried)?)?;
-        return Ok(Done::Paused);
+        return Ok(pause(conn, job_id, &carried));
     }
     (inner.deleted)(&Deleted::Empty {
         job_id,
@@ -466,8 +480,7 @@ fn for_good(
             refused: report.refused,
             ..payload.clone()
         };
-        table::carry(conn, job_id, &serde_json::to_string(&carried)?)?;
-        return Ok(Done::Paused);
+        return Ok(pause(conn, job_id, &carried));
     }
     (inner.deleted)(&Deleted::ForGood {
         job_id,
@@ -534,6 +547,8 @@ pub fn deleted_waiting(
                     deleted: payload.deleted,
                     bytes: payload.bytes,
                     gone: payload.gone,
+                    kept: payload.kept,
+                    stayed: payload.stayed,
                     ..Emptied::default()
                 },
                 cancelled: true,

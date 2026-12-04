@@ -124,7 +124,7 @@ pub struct TrashPayload {
 pub struct DeleteFolderPayload {
     pub batch_id: String,
     pub folder_id: i64,
-    pub contents: crate::fs::folders::Contents,
+    pub contents: crate::fs::folders::Discard,
     /// Its title as it was asked, for its line once it has gone.
     pub name: String,
     /// The files it held as it was asked.
@@ -150,17 +150,23 @@ pub struct ForGoodPayload {
 }
 
 /// The files Empty Trash… counted, and what runs before a restart did with them, which no journal
-/// row counts.
+/// row counts: how many of them they went over, what went, and what stayed.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EmptyPayload {
     pub counted: Vec<crate::fs::empty::Counted>,
+    #[serde(default)]
+    pub tried: u32,
     #[serde(default)]
     pub deleted: u32,
     #[serde(default)]
     pub bytes: i64,
     #[serde(default)]
     pub gone: u32,
+    #[serde(default)]
+    pub kept: u32,
+    #[serde(default)]
+    pub stayed: Vec<crate::fs::stayed::Stayed>,
 }
 
 /// The act an undo on the queue takes back, described as it was asked, and the folder its line
