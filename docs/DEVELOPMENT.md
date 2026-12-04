@@ -280,7 +280,8 @@ never drops below an earlier one, and a path no rule names is never below `stand
 
 - **The review and CI machinery:** `.github/workflows/`, `.github/labels.json`,
   `.claude/agents/`, the `queue`, `deliver`, `review` and `steward` skills,
-  `.claude/settings.json`, `scripts/review-worktree.sh` and `scripts/pr-tier.mjs`.
+  `.claude/settings.json`, `scripts/review-worktree.sh`, `scripts/pr-tier.mjs`, and
+  `.githooks/commit-msg`, which the Title check runs.
 - **A migration**, anything under `src-tauri/src/db/migrations/`.
 - **More than 20 changed lines outside tests, or a file added, removed or renamed**, under
   `src-tauri/src/fs/`, `src-tauri/src/jobs/` or `src-tauri/src/db/`. A smaller edit there is
@@ -320,9 +321,15 @@ ffmpeg script's test and the bindings check) and `worktree-script` the changed p
 path no rule names needs them all, and so does a change to the classifier. A file a Rust test
 reads from outside `src-tauri/`, such as `src/ipc/commands.ts`, `tests/fixtures/` or
 `package.json`, needs `rust`. Push, scheduled and manual runs run every job. `Gates`, the
-one check `main`'s ruleset requires, waits for all of them and fails on any that failed or was
-cancelled, or was skipped while its paths changed. Follow-ups filed from a review:
+one check of `ci.yml` that `main`'s ruleset requires, waits for all of them and fails on any
+that failed or was cancelled, or was skipped while its paths changed. The Git hooks and the
+script tests need no job but `docs`, which runs `test:scripts`. Follow-ups filed from a review:
 CONTRIBUTING.md "Pull requests".
+
+**Title.** `title.yml` runs main's copy of `.githooks/commit-msg` on the pull request's title, to
+the rule in CONTRIBUTING.md "Commits". It runs when the title is edited too, so a retitle with
+`gh pr edit <n> --title "…"` reruns Title with no push, and nothing else reruns. Dependabot's
+pull requests skip it. Why: DECISIONS.md "The Title check".
 
 ## Testing main
 

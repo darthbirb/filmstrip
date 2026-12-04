@@ -17,6 +17,7 @@ const MACHINERY = [
   /^\.claude\/settings\.json$/,
   /^scripts\/review-worktree\.sh$/,
   /^scripts\/pr-tier\.mjs$/,
+  /^\.githooks\/commit-msg$/,
 ];
 const POLICY = /^(docs\/DEVELOPMENT\.md|CONTRIBUTING\.md)$/;
 const MIGRATION = /^src-tauri\/src\/db\/migrations\//;
@@ -43,6 +44,7 @@ const JOB_RULES = [
   [/^\.github\/(ISSUE_TEMPLATE\/|pull_request_template\.md$|labels\.json$)/, []],
   [/^\.claude\/.+\.md$/, []],
   [/^scripts\/pr-tier(\.test)?\.mjs$/, JOBS],
+  [/^\.githooks\/|^scripts\/[^/]+\.test\.mjs$/, []],
   [/^scripts\/check-docs\.mjs$|^scripts\/update-latest\.ps1$/, []],
   [/^biome\.json$|^lint\//, []],
   [/^src\/ipc\/|^tests\/fixtures\//, ["frontend", "rust"]],
