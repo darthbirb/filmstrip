@@ -52,7 +52,15 @@ afterEach(() => {
 
 test("an undo moving files back has the move's line at the foot, and its dismiss cancels it", async () => {
   const screen = await render(<Foot />);
-  const back = { jobId: 9, folderId: 4, to: "Trips", done: 30, whole: 120, back: true };
+  const back = {
+    jobId: 9,
+    folderId: 4,
+    to: "Trips",
+    done: 30,
+    whole: 120,
+    back: true,
+    redo: false,
+  };
   await emit("job-progress", { ...IDLE, moves: [back] });
   await expect.element(screen.getByText("Moving back to Trips…")).toBeVisible();
   await expect.element(screen.getByText("25%")).toBeVisible();
@@ -143,7 +151,7 @@ test("an undo on the queue a newer act overtook says what came back, without Red
 });
 
 test("the files an undo on the queue moved back are free as soon as its end is heard", async () => {
-  const back = { jobId: 21, folderId: 4, to: "Trips", done: 0, whole: 3, back: true };
+  const back = { jobId: 21, folderId: 4, to: "Trips", done: 0, whole: 3, back: true, redo: false };
   const listed = { ...IDLE, moves: [back] };
   const free = async () => (await once([401], async () => "sent")) === "sent";
   await recording(

@@ -426,11 +426,17 @@ function OutOfRail({
   );
 }
 
-/** What a copy's or a move's line says it is doing: an undo's moves files back. */
+/** What a copy's or a move's line says it is doing: an undo's moves files back, a redo's on. */
 function carrying(job: Extract<Job, { kind: "copy" | "move" }>) {
   if (job.kind === "copy") return `Copying to ${job.to}`;
   if (!job.back) return `Moving to ${job.to}`;
   return job.to ? `Moving back to ${job.to}` : `Moving ${files(job.whole)} back`;
+}
+
+function cancelLabel(job: Extract<Job, { kind: "copy" | "move" }>) {
+  if (job.kind === "copy") return "Cancel Copy";
+  if (job.back) return "Cancel Undo";
+  return job.redo ? "Cancel Redo" : "Cancel Move";
 }
 
 /**
@@ -456,7 +462,7 @@ function CarryLine({ job, rail }: { job: Extract<Job, { kind: "copy" | "move" }>
         <span className="text-fg tabular-nums">{percent}%</span>
         <GlyphButton
           glyph="close"
-          label={job.kind === "copy" ? "Cancel Copy" : job.back ? "Cancel Undo" : "Cancel Move"}
+          label={cancelLabel(job)}
           onClick={() => void cancel(job.jobId).catch(() => false)}
         />
       </span>

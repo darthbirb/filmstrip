@@ -23,8 +23,8 @@ copies: Array<Copying>,
  */
 exports: Array<Exporting>, 
 /**
- * Each move between drives running or waiting to, an undo moving files back included, oldest
- * first.
+ * Each move between drives running or waiting to, an undo or a redo moving files included,
+ * oldest first.
  */
 moves: Array<Moving>, 
 /**

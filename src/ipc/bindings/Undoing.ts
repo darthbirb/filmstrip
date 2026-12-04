@@ -2,11 +2,11 @@
 import type { UndoReport } from "./UndoReport";
 
 /**
- * What came of asking for an undo: done inside the command, or, for an act that moves files back
- * between drives, started as a job.
+ * What came of asking for an undo or a redo: done inside the command, or, for an act that moves
+ * files between drives, started as a job.
  */
 export type Undoing = { "kind": "done", report: UndoReport, } | { "kind": "started", jobId: number, 
 /**
- * The files it brings back, which nothing else sends until it ends.
+ * The files it moves, which nothing else sends until it ends.
  */
 itemIds: Array<number>, };

@@ -184,6 +184,7 @@ fn start(app: &mut tauri::App) -> Result<(), launch::Failure> {
     let mover = app.handle().clone();
     let deleter = app.handle().clone();
     let undoer = app.handle().clone();
+    let redoer = app.handle().clone();
     let queue = jobs::JobQueue::start(
         db_path.clone(),
         thumbs.clone(),
@@ -205,6 +206,9 @@ fn start(app: &mut tauri::App) -> Result<(), launch::Failure> {
         }),
         Box::new(move |undid| {
             let _ = undoer.emit(jobs::UNDONE_EVENT, undid);
+        }),
+        Box::new(move |redid| {
+            let _ = redoer.emit(jobs::REDONE_EVENT, redid);
         }),
     );
     back_up_at_launch(app.handle().clone(), &backups, db_path.clone());

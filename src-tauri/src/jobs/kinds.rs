@@ -25,8 +25,10 @@ pub const EMPTY: &str = "empty";
 pub const FOR_GOOD: &str = "for_good";
 /// An undo that moves files back between drives, which counts them on a move's line.
 pub const UNDO: &str = "undo";
+/// A redo that moves files between drives again, which counts them on a move's line too.
+pub const REDO: &str = "redo";
 /// The kinds that count themselves on a line of their own, never in the walk's.
-pub const OWN_LINES: [&str; 8] = [
+pub const OWN_LINES: [&str; 9] = [
     COPY_IN,
     EXPORT,
     MOVE,
@@ -35,9 +37,10 @@ pub const OWN_LINES: [&str; 8] = [
     EMPTY,
     FOR_GOOD,
     UNDO,
+    REDO,
 ];
 /// The kinds that write a batch as they run, or take one back, which is no act until they end.
-pub const ACTS: [&str; 5] = [COPY_IN, MOVE, TRASH, DELETE_FOLDER, UNDO];
+pub const ACTS: [&str; 6] = [COPY_IN, MOVE, TRASH, DELETE_FOLDER, UNDO, REDO];
 /// The kinds that delete, each with its line.
 pub const DELETES: [&str; 4] = [TRASH, DELETE_FOLDER, EMPTY, FOR_GOOD];
 
@@ -187,4 +190,16 @@ pub struct UndoPayload {
     pub to: String,
     #[serde(default)]
     pub carried: crate::fs::undo::Carried,
+}
+
+/// What of an act a redo on the queue carries out again, described as it was asked, and the folder
+/// its line says the files go to; what runs before a restart did is carried for its end.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RedoPayload {
+    pub batch_id: String,
+    pub batch: crate::fs::acts::Batch,
+    pub into: i64,
+    #[serde(default)]
+    pub carried: crate::fs::redo::Carried,
 }

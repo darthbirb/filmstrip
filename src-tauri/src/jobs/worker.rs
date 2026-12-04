@@ -16,14 +16,14 @@ use crate::fs::folders::DeleteReport;
 use crate::fs::paste::{self, Halt};
 use crate::fs::stayed::Stayed;
 use crate::fs::trash::TrashReport;
-use crate::fs::{items as fs_items, paths, relocate, undo as fs_undo, walk};
+use crate::fs::{items as fs_items, paths, redo as fs_redo, relocate, undo as fs_undo, walk};
 use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
-    ForGoodPayload, ItemPayload, MovePayload, TrashPayload, UndoPayload,
+    ForGoodPayload, ItemPayload, MovePayload, RedoPayload, TrashPayload, UndoPayload,
 };
 use crate::jobs::{
-    Copied, Copying, DeleteKind, Deleted, Deleting, Exporting, Moved, Moving, QueueInner, Undid,
-    enqueue_scrub, enqueue_thumb, exported, lock, thumbed,
+    Copied, Copying, DeleteKind, Deleted, Deleting, Exporting, Moved, Moving, QueueInner, Redid,
+    Undid, enqueue_scrub, enqueue_thumb, exported, lock, thumbed,
 };
 use crate::media::ffmpeg::Ffmpeg;
 use crate::media::probe::Probe;
@@ -50,6 +50,7 @@ pub fn execute(inner: &QueueInner, conn: &mut Connection, job: &QueuedJob) -> Re
         kinds::COPY_IN => copy_in(inner, conn, job.id, serde_json::from_str(&job.payload)?),
         kinds::MOVE => move_across(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::UNDO => undo_back(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
+        kinds::REDO => redo_again(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::TRASH => trash(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::DELETE_FOLDER => {
             delete_folder(inner, conn, job.id, &serde_json::from_str(&job.payload)?)
@@ -137,6 +138,7 @@ fn move_across(
         done: 0,
         whole: payload.whole,
         back: false,
+        redo: false,
     };
     lock(&inner.moves).insert(job_id, line);
     let control = MoveControl { inner, job_id };
@@ -180,7 +182,7 @@ pub fn moved_waiting(
     job_id: i64,
     payload: &MovePayload,
 ) -> Result<()> {
-    // Its job is already gone and its line ends, so a tidy that cannot run is left for the walk.
+    // Its job is already gone and its line ends, so a tidy that cannot run leaves the part hidden.
     let _ = fs_items::clear_parts(conn, &payload.item_ids, payload.into);
     let ended = Ended {
         whole: payload.whole,
@@ -226,6 +228,7 @@ fn undo_back(
         done: 0,
         whole: payload.batch.files,
         back: true,
+        redo: false,
     };
     lock(&inner.moves).insert(job_id, line);
     let control = MoveControl { inner, job_id };
@@ -258,7 +261,7 @@ pub fn undone_waiting(
     job_id: i64,
     payload: &UndoPayload,
 ) -> Result<()> {
-    // Its job is already gone and its line ends, so a tidy that cannot run is left for the walk.
+    // Its job is already gone and its line ends, so a tidy that cannot run leaves the part hidden.
     let _ = fs_undo::clear_parts(conn, &payload.batch.batch_id);
     (inner.undone)(&Undid {
         job_id,
@@ -270,8 +273,67 @@ pub fn undone_waiting(
     Ok(())
 }
 
-/// Whether the redo holds what an undo on the queue brought back, which a newer act drops; asked
-/// while its job is still on the queue, where `redo::can_redo` would hold it back.
+/// A redo moving files between drives again, on a move's line while it runs, and what went said
+/// once it has ended. One the app's closing stopped goes on at the next launch.
+fn redo_again(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &RedoPayload,
+) -> Result<Done> {
+    let line = Moving {
+        job_id,
+        folder_id: payload.into,
+        to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
+        done: 0,
+        whole: payload.batch.files,
+        back: false,
+        redo: true,
+    };
+    lock(&inner.moves).insert(job_id, line);
+    let control = MoveControl { inner, job_id };
+    let mut carried = payload.carried.clone();
+    let outcome = fs_redo::redo_watched(conn, &payload.batch, &mut carried, &control);
+    drop(control);
+    if outcome.halted == Some(Halt::Stop) {
+        let carried = RedoPayload {
+            carried,
+            ..payload.clone()
+        };
+        return Ok(pause(conn, job_id, &carried));
+    }
+    (inner.redone)(&Redid {
+        job_id,
+        report: outcome.report,
+        cancelled: outcome.halted == Some(Halt::Cancel),
+        stopped: outcome.stopped,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
+    });
+    Ok(Done::Finished)
+}
+
+/// A redo taken off the queue as it waited, ending as one cancelled while running does, with what
+/// a run before a restart carried out again, if any did.
+pub fn redone_waiting(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &RedoPayload,
+) -> Result<()> {
+    // Its job is already gone and its line ends, so a tidy that cannot run leaves the part hidden.
+    let _ = fs_redo::clear_parts(conn, &payload.batch.batch_id);
+    (inner.redone)(&Redid {
+        job_id,
+        report: fs_redo::redo_report(conn, &payload.batch, &payload.carried)?,
+        cancelled: true,
+        stopped: None,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
+    });
+    Ok(())
+}
+
+/// Whether the redo holds any of a batch an undo or a redo on the queue moved, which a newer act
+/// drops; asked while its job is still on the queue, where `redo::can_redo` would hold it back.
 fn redo_holds(conn: &Connection, batch_id: &str) -> Result<bool> {
     Ok(!journal::undone_batch(conn, batch_id)?.is_empty())
 }
@@ -1016,6 +1078,7 @@ mod tests {
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
+            Box::new(|_| {}),
         )
     }
 
@@ -1159,6 +1222,7 @@ mod tests {
             dir.join("library.db"),
             dir.join("thumbs"),
             None,
+            Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),

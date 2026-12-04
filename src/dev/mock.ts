@@ -52,6 +52,7 @@ import type { Progress } from "../ipc/bindings/Progress";
 import type { QueryTerm } from "../ipc/bindings/QueryTerm";
 import type { Reading } from "../ipc/bindings/Reading";
 import type { Reason } from "../ipc/bindings/Reason";
+import type { Redid } from "../ipc/bindings/Redid";
 import type { Restored } from "../ipc/bindings/Restored";
 import type { Scope } from "../ipc/bindings/Scope";
 import type { SearchOutcome } from "../ipc/bindings/SearchOutcome";
@@ -357,8 +358,11 @@ type Step =
 const journal: { batchId: string; steps: Step[] }[] = [];
 let nextBatch = 1;
 
-/** What each undo took back, the last undone last, and how to carry each step out again. */
-const undone: { batch: Batch; steps: Step[]; again: (() => void)[] }[] = [];
+/**
+ * What each undo took back, the last undone last, how to carry each step out again, and the folder
+ * a file it moved back goes to again.
+ */
+const undone: { batch: Batch; steps: Step[]; again: (() => void)[]; into: number }[] = [];
 
 const folderName = (id: number) => crumbs(id).folders.at(-1)?.title ?? "";
 
@@ -578,6 +582,7 @@ function takeBack(at: number): UndoReport {
   const stayed: Stayed[] = [];
   const back: Step[] = [];
   const again: (() => void)[] = [];
+  let into = 0;
   const came = (step: Step, redo: () => void) => {
     back.unshift(step);
     again.unshift(redo);
@@ -586,6 +591,7 @@ function takeBack(at: number): UndoReport {
     switch (step.op) {
       case "move": {
         const to = step.item.folderId;
+        into = to;
         relocate(step.item, step.from);
         came(step, () => relocate(step.item, to));
         break;
@@ -692,7 +698,9 @@ function takeBack(at: number): UndoReport {
     }
   }
   const filesBack = batch.files - stayed.length;
-  if (back.length > 0) undone.push({ batch: { ...batch, files: filesBack }, steps: back, again });
+  if (back.length > 0) {
+    undone.push({ batch: { ...batch, files: filesBack }, steps: back, again, into });
+  }
   return { batch, filesBack, foldersBack: batch.folders, stayed, stopped: false };
 }
 
@@ -1560,7 +1568,15 @@ function startMoveJob(going: ItemRow[], to: number): ItemsMoved {
   const whole = going.length;
   const steps: Step[] = [];
   const refused: Stayed[] = [];
-  moving.set(jobId, { jobId, folderId: to, to: placeName(to), done: 0, whole, back: false });
+  moving.set(jobId, {
+    jobId,
+    folderId: to,
+    to: placeName(to),
+    done: 0,
+    whole,
+    back: false,
+    redo: false,
+  });
   const ended = (cancelled: boolean) => {
     moving.delete(jobId);
     cancelMoves.delete(jobId);
@@ -1615,7 +1631,7 @@ function startUndoJob(at: number): Undoing {
   const to = batch.act.kind === "move" ? (batch.act.from ?? "") : "";
   const [first] = entry.steps;
   const folderId = first?.op === "move" ? first.from : 0;
-  moving.set(jobId, { jobId, folderId, to, done: 0, whole, back: true });
+  moving.set(jobId, { jobId, folderId, to, done: 0, whole, back: true, redo: false });
   const ended = (cancelled: boolean) => {
     moving.delete(jobId);
     cancelMoves.delete(jobId);
@@ -1626,6 +1642,54 @@ function startUndoJob(at: number): Undoing {
       : takeBack(journal.length - 1);
     const undid: Undid = { jobId, report, cancelled, stopped: null, redo: !cancelled };
     void emit("undo-done", undid);
+  };
+  const step = () => {
+    const line = moving.get(jobId);
+    if (!line) return;
+    if (line.done >= whole) return ended(false);
+    moving.set(jobId, { ...line, done: line.done + 1 });
+    sendExports();
+    setTimeout(step, MOVE_STEP_MS);
+  };
+  setTimeout(() => {
+    sendExports();
+    setTimeout(step, MOVE_STEP_MS);
+  });
+  cancelMoves.set(jobId, () => ended(true));
+  const itemIds = entry.steps.flatMap((one) => (one.op === "move" ? [one.item.id] : []));
+  return { kind: "started", jobId, itemIds };
+}
+
+/** A redo, which under `?across` moves files between drives again as a job with its line. */
+function redoNow(at: number): Undoing {
+  const one = undone[at];
+  if (movesAcross() && one?.steps.some((step) => step.op === "move")) return startRedoJob(at);
+  return { kind: "done", report: carryOutAgain(at) };
+}
+
+/**
+ * A redo moving files again, a file a step, ending as the Rust job ends: what went, or,
+ * cancelled, nothing, the act still for Ctrl+Y.
+ */
+function startRedoJob(at: number): Undoing {
+  const [entry] = undone.splice(at, 1) as [(typeof undone)[number]];
+  const { batch } = entry;
+  const jobId = nextMoveJob++;
+  const whole = entry.steps.length;
+  const to = batch.act.kind === "move" ? batch.act.to : "";
+  const folderId = entry.into;
+  moving.set(jobId, { jobId, folderId, to, done: 0, whole, back: false, redo: true });
+  const ended = (cancelled: boolean) => {
+    moving.delete(jobId);
+    cancelMoves.delete(jobId);
+    const kept = Math.min(at, undone.length);
+    undone.splice(kept, 0, entry);
+    sendExports();
+    const report: UndoReport = cancelled
+      ? { batch, filesBack: 0, foldersBack: 0, stayed: [], stopped: false }
+      : carryOutAgain(kept);
+    const redid: Redid = { jobId, report, cancelled, stopped: null, redo: cancelled };
+    void emit("redo-done", redid);
   };
   const step = () => {
     const line = moving.get(jobId);
@@ -2367,12 +2431,12 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   can_undo: ({ batchId }) => journal.some((batch) => batch.batchId === batchId),
   redo_last: () => {
     if (undone.length === 0) return null;
-    return redoFailing ? diskFull() : carryOutAgain(undone.length - 1);
+    return redoFailing ? diskFull() : redoNow(undone.length - 1);
   },
   redo_batch: ({ batchId }) => {
     const at = undone.findIndex((one) => one.batch.batchId === batchId);
     if (at < 0) return invalid();
-    return redoFailing ? diskFull() : carryOutAgain(at);
+    return redoFailing ? diskFull() : redoNow(at);
   },
   can_redo: ({ batchId }) => undone.some((one) => one.batch.batchId === batchId),
   act_to_redo: ({ batchId }) => {

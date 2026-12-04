@@ -455,9 +455,18 @@ pub fn undone_batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
 
 /// One row, as it reads now, while it is still in its batch and not the redo's.
 pub fn pending_entry(conn: &Connection, entry_id: i64) -> Result<Option<Entry>> {
+    entry_where(conn, entry_id, "undone IS NULL")
+}
+
+/// One row, as it reads now, while the redo still holds it.
+pub fn undone_entry(conn: &Connection, entry_id: i64) -> Result<Option<Entry>> {
+    entry_where(conn, entry_id, "undone IS NOT NULL")
+}
+
+fn entry_where(conn: &Connection, entry_id: i64, held: &str) -> Result<Option<Entry>> {
     Ok(conn
         .query_row(
-            "SELECT id, op, forward, inverse FROM journal WHERE id = ?1 AND undone IS NULL",
+            &format!("SELECT id, op, forward, inverse FROM journal WHERE id = ?1 AND {held}"),
             params![entry_id],
             |r| {
                 let json = |raw: String| serde_json::from_str(&raw).unwrap_or(Value::Null);
@@ -505,11 +514,16 @@ pub struct Kept {
     pub retired_at: Option<i64>,
 }
 
-/// The number the next undo marks its rows with, above every row the redo holds.
+/// The number the next undo marks its rows with, above every row the redo holds and every number
+/// an undo on the queue took as it was asked.
 pub fn next_undo(conn: &Connection) -> Result<i64> {
     Ok(conn.query_row(
-        "SELECT COALESCE(MAX(undone), 0) + 1 FROM journal WHERE undone IS NOT NULL",
-        [],
+        "SELECT MAX(
+             (SELECT COALESCE(MAX(undone), 0) FROM journal WHERE undone IS NOT NULL),
+             (SELECT COALESCE(MAX(json_extract(payload, '$.carried.undo')), 0) FROM job
+               WHERE kind = ?1 AND status IN ('pending', 'running') AND json_valid(payload))
+         ) + 1",
+        params![crate::jobs::kinds::UNDO],
         |r| r.get(0),
     )?)
 }

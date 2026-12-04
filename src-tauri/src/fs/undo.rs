@@ -2,7 +2,8 @@
 //! nothing to the journal, and each row leaves the batch for the redo as it comes back, so a retry
 //! takes back only what stayed. DECISIONS.md "Undo".
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;
@@ -36,8 +37,8 @@ pub struct UndoReport {
     pub stopped: bool,
 }
 
-/// What came of asking for an undo: done inside the command, or, for an act that moves files back
-/// between drives, started as a job.
+/// What came of asking for an undo or a redo: done inside the command, or, for an act that moves
+/// files between drives, started as a job.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export)]
@@ -48,7 +49,7 @@ pub enum Undoing {
     Started {
         #[serde(rename = "jobId")]
         job_id: i64,
-        /// The files it brings back, which nothing else sends until it ends.
+        /// The files it moves, which nothing else sends until it ends.
         #[serde(rename = "itemIds")]
         item_ids: Vec<i64>,
     },
@@ -103,8 +104,11 @@ fn undo_or_queue(
     batch_id: &str,
     queue: impl FnOnce(Batch, i64) -> Result<i64>,
 ) -> Result<Undoing> {
-    let going = going_back(conn, &journal::batch(conn, batch_id)?)?;
-    if let Some(into) = back_between_drives(conn, &going) {
+    let going = going(
+        conn,
+        item_moves(&journal::batch(conn, batch_id)?, |row| &row.inverse),
+    )?;
+    if let Some(into) = between_drives(conn, &going) {
         let job_id = queue(acts::describe(conn, batch_id)?, into)?;
         let item_ids = going.iter().map(|one| one.item_id).collect();
         return Ok(Undoing::Started { job_id, item_ids });
@@ -112,52 +116,64 @@ fn undo_or_queue(
     reverse_batch(conn, batch_id).map(|report| Undoing::Done { report })
 }
 
-/// A file a row moves back, and where it is now.
-struct GoingBack {
-    item_id: i64,
+/// A file a row moves, where it is now, and where the row takes it.
+pub(super) struct Going {
+    pub item_id: i64,
     file: ItemFile,
     to_folder_id: i64,
 }
 
-/// The files these rows move back that are not back already.
-fn going_back(conn: &Connection, entries: &[Entry]) -> Result<Vec<GoingBack>> {
+/// The file moves these rows make, read from the half `side` names, the forward or the inverse.
+pub(super) fn item_moves(
+    entries: &[Entry],
+    side: impl Fn(&Entry) -> &serde_json::Value,
+) -> Vec<ItemMoved> {
+    entries
+        .iter()
+        .filter(|row| row.op == journal::ITEM_MOVE && journal::gone(row).is_none())
+        .filter_map(|row| serde_json::from_value(side(row).clone()).ok())
+        .collect()
+}
+
+/// The files these moves take somewhere they are not already.
+pub(super) fn going(conn: &Connection, moves: Vec<ItemMoved>) -> Result<Vec<Going>> {
     let mut going = Vec::new();
-    for entry in entries {
-        if entry.op != journal::ITEM_MOVE || journal::gone(entry).is_some() {
-            continue;
-        }
-        let Ok(back) = inverse::<ItemMoved>(entry) else {
+    for one in moves {
+        let Some(file) = crate::db::items::file_of(conn, one.item_id)? else {
             continue;
         };
-        let Some(file) = crate::db::items::file_of(conn, back.item_id)? else {
-            continue;
-        };
-        if file.folder_id != back.to_folder_id {
-            going.push(GoingBack {
-                item_id: back.item_id,
+        if file.folder_id != one.to_folder_id {
+            going.push(Going {
+                item_id: one.item_id,
                 file,
-                to_folder_id: back.to_folder_id,
+                to_folder_id: one.to_folder_id,
             });
         }
     }
     Ok(going)
 }
 
-/// A folder one of these files goes back to from another drive or share, when any does.
-fn back_between_drives(conn: &Connection, going: &[GoingBack]) -> Option<i64> {
+/// A folder one of these files goes to from another drive or share, when any does; each folder's
+/// path is looked up once.
+pub(super) fn between_drives(conn: &Connection, going: &[Going]) -> Option<i64> {
+    let mut dirs: HashMap<i64, Option<PathBuf>> = HashMap::new();
+    let mut dir = |folder_id: i64| {
+        dirs.entry(folder_id)
+            .or_insert_with(|| paths::folder_dir(conn, folder_id).ok())
+            .clone()
+    };
     going.iter().find_map(|one| {
-        let from = paths::folder_dir(conn, one.file.folder_id).ok()?;
-        let to = paths::folder_dir(conn, one.to_folder_id).ok()?;
+        let from = dir(one.file.folder_id)?;
+        let to = dir(one.to_folder_id)?;
         relocate::crosses_drives(&from, &to).then_some(one.to_folder_id)
     })
 }
 
-/// Clears the part each file an undo on the queue had still to bring back has in its folder, left
-/// by a crash that cut its copy short, for an undo that will not run again. A file whose paths
-/// cannot be told is passed over.
-pub fn clear_parts(conn: &Connection, batch_id: &str) -> Result<()> {
-    let _turn = super::turn();
-    for one in going_back(conn, &journal::batch(conn, batch_id)?)? {
+/// Clears the part each of these files has in the folder it was going to, left by a crash that
+/// cut its copy short, for a job that will not run again. A file whose paths cannot be told is
+/// passed over.
+pub(super) fn clear_parts_of(conn: &Connection, going: &[Going]) {
+    for one in going {
         let (Ok(from), Ok(to)) = (
             paths::item_path(conn, one.file.folder_id, &one.file.disk_name),
             paths::folder_dir(conn, one.to_folder_id),
@@ -166,6 +182,14 @@ pub fn clear_parts(conn: &Connection, batch_id: &str) -> Result<()> {
         };
         relocate::clear_part_of(&from, &to.join(&one.file.disk_name));
     }
+}
+
+/// Clears the part each file an undo on the queue had still to bring back has in its folder, for
+/// an undo that will not run again.
+pub fn clear_parts(conn: &Connection, batch_id: &str) -> Result<()> {
+    let _turn = super::turn();
+    let rows = journal::batch(conn, batch_id)?;
+    clear_parts_of(conn, &going(conn, item_moves(&rows, |row| &row.inverse))?);
     Ok(())
 }
 
@@ -210,6 +234,10 @@ pub struct Carried {
     pub let_go: Vec<Stayed>,
     /// Whether a run before marked a row it took back as the redo's.
     pub marked: bool,
+    /// The number its rows are marked with, taken as it was asked, so an undo asked after it is
+    /// redone before it however the two end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<i64>,
 }
 
 fn reverse_batch(conn: &Connection, batch_id: &str) -> Result<UndoReport> {
@@ -284,7 +312,6 @@ fn take_back_each(
         .map(|row| row.id);
     let mut dropped = carried.marked && held.is_none();
     let brought = brought_in(&rows);
-    let mut undo = None;
     control.progress(done, whole);
     for id in rows.iter().map(|row| row.id) {
         if let Some(halt) = control.halt() {
@@ -304,9 +331,9 @@ fn take_back_each(
             Took::Halted(halt) => return Ok(Some(halt)),
             Took::Back(_) if dropped => journal::drop_entry(conn, entry.id)?,
             Took::Back(kept) => {
-                let undo = match undo {
+                let undo = match carried.undo {
                     Some(undo) => undo,
-                    None => *undo.insert(journal::next_undo(conn)?),
+                    None => *carried.undo.insert(journal::next_undo(conn)?),
                 };
                 journal::set_undone(conn, entry.id, undo, &kept)?;
                 held.get_or_insert(entry.id);
@@ -469,7 +496,9 @@ fn reverse(
         }
         journal::ITEM_MOVE => {
             let back: ItemMoved = inverse(entry)?;
-            if let Some(halt) = items::move_back(conn, back.item_id, back.to_folder_id, control)? {
+            if let Some(halt) =
+                items::move_unjournalled_watched(conn, back.item_id, back.to_folder_id, control)?
+            {
                 return Ok(Took::Halted(halt));
             }
             Kept::default()
