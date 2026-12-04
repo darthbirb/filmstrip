@@ -1747,10 +1747,7 @@ pub(crate) mod tests {
                 walking.load(std::sync::atomic::Ordering::SeqCst),
                 "the walk had ended"
             );
-            assert!(
-                waited < std::time::Duration::from_secs(1),
-                "waited {waited:?}"
-            );
+            crate::within("waiting", waited, std::time::Duration::from_secs(1));
             assert_eq!(walk.join().unwrap().indexed, 100_000);
             assert!(folders::child_id(&conn, top, "Lisbon").unwrap().is_some());
             assert_eq!(count(), 100_000);

@@ -804,7 +804,7 @@ mod tests {
 
             assert_eq!(emptied.deleted, 10_000);
             assert!(to_empty(&lib.conn).unwrap().files.is_empty());
-            assert!(took < std::time::Duration::from_secs(10), "took {took:?}");
+            crate::within("emptying", took, std::time::Duration::from_secs(10));
         }
     }
 }

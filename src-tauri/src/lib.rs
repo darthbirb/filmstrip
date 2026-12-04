@@ -267,8 +267,36 @@ fn back_up_at_launch(
     });
 }
 
+/// Holds a timing test's elapsed time under its bound, and prints both, so a pass shows its margin.
+#[cfg(test)]
+pub(crate) fn within(what: &str, took: std::time::Duration, bound: std::time::Duration) {
+    println!("{what}: {took:?} of {bound:?}");
+    assert!(took < bound, "{what} took {took:?}, over {bound:?}");
+}
+
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    #[test]
+    fn a_timing_test_passes_under_its_bound() {
+        crate::within(
+            "a call",
+            Duration::from_millis(499),
+            Duration::from_millis(500),
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "a call took 500ms, over 500ms")]
+    fn a_timing_test_fails_at_its_bound() {
+        crate::within(
+            "a call",
+            Duration::from_millis(500),
+            Duration::from_millis(500),
+        );
+    }
+
     fn minor(version: &str) -> &str {
         let end = version
             .match_indices('.')

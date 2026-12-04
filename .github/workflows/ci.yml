@@ -225,7 +225,7 @@ jobs:
           Write-Output "$(@($listed).Count) timing tests found"
 
       - name: Rust timing tests, one at a time
-        run: 'cargo test --manifest-path src-tauri/Cargo.toml --locked -- --ignored --test-threads=1 ::timing::'
+        run: 'cargo test --manifest-path src-tauri/Cargo.toml --locked -- --ignored --test-threads=1 --nocapture ::timing::'
 
       - name: Rust tests that need ffmpeg
         run: 'cargo test --manifest-path src-tauri/Cargo.toml --locked -- --ignored --skip ::timing::'

@@ -21,6 +21,7 @@ version through `npx`:
 | `npx --yes pnpm@12.4.1 check` | TypeScript |
 | `npx --yes pnpm@12.4.1 test` | component tests |
 | `npx --yes pnpm@12.4.1 test:timing` | component timing tests, one file at a time |
+| `npx --yes pnpm@12.4.1 test:perf` | the frame-rate cases no gate runs, one file at a time |
 | `npx --yes pnpm@12.4.1 test:e2e` | end-to-end tests |
 | `npx --yes pnpm@12.4.1 check:docs` | doc pointers resolve, comments stay short |
 | `npx --yes pnpm@12.4.1 test:scripts` | tests of the scripts in `scripts/`, in Node |
@@ -33,8 +34,8 @@ version through `npx`:
 
 Every script is in `package.json`, and the tools they call are in `node_modules/.bin`, so where
 `npx --yes pnpm@12.4.1` cannot run, npm runs the same scripts from what is already installed:
-`npm run lint`, `check`, `check:docs`, `test`, `test:timing`, `test:e2e`, `test:scripts`, `dev`
-and `tauri`.
+`npm run lint`, `check`, `check:docs`, `test`, `test:timing`, `test:perf`, `test:e2e`,
+`test:scripts`, `dev` and `tauri`.
 Flags for the script go after `--`: `npm run dev -- --port 1422 --strictPort`,
 `npm run tauri -- dev`.
 
@@ -83,20 +84,40 @@ Three ways, cheapest first.
   is `#[ignore]`d. After the plain run,
   `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --test-threads=1 ::timing::`
   runs them one at a time; CI does both on every pull request, and fails if that selects
-  nothing. Its bound is never loosened to make it pass. A limit that only guards against a hang,
-  many times longer than the work, does not bound the code, so its test stays in the plain run.
+  nothing. CI runs them with `--nocapture`, and each prints how long it took against its bound,
+  so a pass shows its margin. Its bound is never loosened to make it pass. A limit that only
+  guards against a hang, many times longer than the work, does not bound the code, so its test
+  stays in the plain run.
   **The frontend's are `*.timing.test.tsx`**, which `test` leaves out and `test:timing` runs one
-  file at a time (`vitest.timing.config.ts`); CI runs it after the component tests, and it fails
-  when it finds no file. The pane's frame-rate tests measure with `src/dev/set-bench.tsx`, and
-  those that play phone footage need ffmpeg: `pwsh scripts/fetch-ffmpeg.ps1` first, as CI does
-  before the step. `tests/footage.ts` makes each clip in `src-tauri/target/footage` as the test
-  asks for it and removes them all after. By hand, in a headed browser on the dev server, the
-  console runs `(await import("/src/dev/set-bench.tsx")).benchSet(24, { motion: "resize" })`.
-  **On CI the timing step passes every run, and fails only on the code.** The clips count their
-  own dropped frames, of a clip paced no faster than the window and longer than the count, and the
-  test takes the middle of three spans, so a hitch on the shared runner is not what fails it; the
-  step prints each span's count, passing or not. A
-  red timing step is root-caused like any other test, never rerun until it goes green.
+  file at a time (`vitest.timing.config.ts`), failing when it finds no file. The pane's
+  frame-rate tests measure with `src/dev/set-bench.tsx`, and those that play phone footage need
+  ffmpeg: `pwsh scripts/fetch-ffmpeg.ps1` first, as CI does before the step. `tests/footage.ts`
+  makes each clip in `src-tauri/target/footage` as the test asks for it and removes them all
+  after. By hand, in a headed browser on the dev server, the console runs
+  `(await import("/src/dev/set-bench.tsx")).benchSet(24, { motion: "resize" })`.
+  **The resize case, the recorded WebM and H.264 1080p30 gate.** CI's `frontend-timing` job runs
+  them on every run of `main`, and on a pull request only when it changes what they run on:
+  `src/app/pane/`, `src/dev/set-bench.tsx`, `src/dev/media.ts`, `src/dev/frame-rate.ts`,
+  `src/styles/`, `tests/footage.ts`, `tests/browser.ts`, `vitest.config.ts`,
+  `vitest.timing.config.ts`, the ffmpeg scripts, `package.json`, `pnpm-lock.yaml`,
+  `pnpm-workspace.yaml`, `.npmrc`, `vite.config.ts` and `.nvmrc`. A slowdown from anywhere else
+  shows on `main`'s run. **H.264 1080p60, 4K30 and both HEVC cases are scheduled**, in
+  `phone-footage.perf.test.tsx`, which `test` and `test:timing` leave out and `test:perf` runs
+  (`vitest.perf.config.ts`): at the runner's software-decode edge, they measure its decoder more
+  than the pane. `.github/workflows/perf.yml` runs `test:perf` and `test:timing` at 02:47 UTC
+  when `main` has moved since its last run, and whenever it is dispatched; a failing case runs
+  once more, only a second failure fails the run, and every case's line goes to its summary. It
+  is not part of Gates or the Nightly's gate, and GitHub mails its failure to the owner. A pull
+  request that changes how the pane plays clips dispatches it on its branch before it merges:
+  `gh workflow run perf.yml --ref <branch>`.
+  **Every case is judged by `judge` in `set-bench.tsx`**: frames dropped across the three spans,
+  of those kept, under 3%; the middle span's pace over 0.95; no clip looping twice; a clip
+  playing, and frames due in every span. That bound is the test's, not the pane's own measure:
+  DECISIONS.md "Several files in the pane". The check that all twelve 1080p30 clips play runs
+  only where they decode in hardware, which CI's runner does not. Each case prints its counts,
+  passing or not. **A red required timing step is root-caused like any other test, never rerun
+  until it goes green**; only `perf.yml` confirms a failure, once, because what it measures is
+  the runner as much as the code.
 - **A test that needs ffmpeg is `#[ignore]`d**, so a plain `cargo test` needs nothing
   downloaded. `pwsh scripts/fetch-ffmpeg.ps1` puts the build the release carries in
   `src-tauri/target/tools`, where those tests look before PATH, and
@@ -290,7 +311,7 @@ skill has its form.
 
 **CI by path.** `ci.yml` runs `docs` (lint, `check:docs`, `check`, `test:scripts`) on every
 run, so every TypeScript change is typechecked. On a pull request a `changes` job asks
-`node scripts/pr-tier.mjs --jobs <n>` which of `frontend` (`test`, `test:e2e`), `frontend-timing` (`test:timing`), `rust` (every Rust gate, the
+`node scripts/pr-tier.mjs --jobs <n>` which of `frontend` (`test`, `test:e2e`), `frontend-timing` (`test:timing`, for the paths "Tests" lists), `rust` (every Rust gate, the
 ffmpeg script's test and the bindings check) and `worktree-script` the changed paths need; a
 path no rule names needs them all, and so does a change to the classifier. A file a Rust test
 reads from outside `src-tauri/`, such as `src/ipc/commands.ts`, `tests/fixtures/` or
@@ -311,8 +332,9 @@ schedule, the owner, as it mails a failed push run to the owner who merged. The 
 builds the Nightly only from a commit a run has passed on; otherwise it keeps the last one and
 says so in its summary, and the next day's runs try again. So a Release run by hand builds only
 once the Gates have passed on `main`'s latest commit: wait for that commit's push run to finish
-green first. To test `main` sooner, run CI by hand from the Actions tab. Why a schedule:
-DECISIONS.md "Testing main on a schedule".
+green first. To test `main` sooner, run CI by hand from the Actions tab. `perf.yml` runs the
+frame-rate cases no gate runs at 02:47, between the two, and the Nightly never waits on it
+("Tests" above). Why a schedule: DECISIONS.md "Testing main on a schedule".
 
 ## Porting from ggallery
 

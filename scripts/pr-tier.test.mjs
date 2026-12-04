@@ -177,12 +177,47 @@ describe("jobsOf", () => {
     assert.deepEqual(jobsOf([one("scripts/pr-tier.test.mjs")]), every);
   });
 
-  it("needs both frontend jobs for interface code", () => {
-    assert.deepEqual(jobsOf([one("src/app/grid/Grid.tsx")]), {
-      ...none,
-      frontend: true,
-      "frontend-timing": true,
-    });
+  it("needs frontend for interface code, and frontend-timing only for the pane's", () => {
+    assert.deepEqual(jobsOf([one("src/app/grid/Grid.tsx")]), { ...none, frontend: true });
+    assert.deepEqual(jobsOf([one("tests/clock.ts")]), { ...none, frontend: true });
+    const page = { ...none, frontend: true, "frontend-timing": true };
+    for (const path of [
+      "src/app/pane/keep-time.ts",
+      "src/app/pane/PaneSet.tsx",
+      "src/dev/set-bench.tsx",
+      "src/dev/media.ts",
+      "src/styles/app.css",
+      "tests/footage.ts",
+      "tests/browser.ts",
+      "vitest.config.ts",
+    ]) {
+      assert.deepEqual(jobsOf([one(path)]), page, path);
+    }
+  });
+
+  it("needs frontend-timing for every path DEVELOPMENT.md lists for it", () => {
+    const docs = readFileSync(join(import.meta.dirname, "../docs/DEVELOPMENT.md"), "utf8");
+    const list = docs.match(/changes what they run on:([\s\S]+?)A slowdown from anywhere else/);
+    assert.ok(list, 'the list in DEVELOPMENT.md "Tests"');
+    const paths = [...list[1].matchAll(/`([^`]+)`/g)].map(([, path]) => path);
+    assert.ok(paths.length >= 10, paths.join(", "));
+    for (const path of paths) {
+      const sample = path.endsWith("/") ? `${path}x.ts` : path;
+      assert.equal(jobsOf([one(sample)])["frontend-timing"], true, path);
+    }
+  });
+
+  it("needs frontend-timing for what the timing tests run on, the install and ffmpeg among it", () => {
+    for (const path of [
+      "src/dev/frame-rate.ts",
+      "package.json",
+      "pnpm-lock.yaml",
+      "vite.config.ts",
+      ".nvmrc",
+      "scripts/fetch-ffmpeg.ps1",
+    ]) {
+      assert.equal(jobsOf([one(path)])["frontend-timing"], true, path);
+    }
   });
 
   it("needs only the job that runs a test file, as the docs job typechecks every one", () => {
@@ -192,23 +227,30 @@ describe("jobsOf", () => {
       ...none,
       "frontend-timing": true,
     });
+    assert.deepEqual(jobsOf([one("src/app/pane/set-frame-rate.timing.test.tsx")]), {
+      ...none,
+      "frontend-timing": true,
+    });
   });
 
-  it("needs rust for Rust, and every job that reads the bindings for them", () => {
+  it("needs no job for the perf tests, which no gate runs", () => {
+    assert.deepEqual(jobsOf([one("src/app/pane/phone-footage.perf.test.tsx")]), none);
+    assert.deepEqual(jobsOf([one("vitest.perf.config.ts")]), none);
+  });
+
+  it("needs rust for Rust, and frontend and rust for the bindings", () => {
     assert.deepEqual(jobsOf([one("src-tauri/src/fs/trash.rs")]), { ...none, rust: true });
     assert.deepEqual(jobsOf([one("src/ipc/bindings/Item.ts")]), {
-      ...every,
-      "worktree-script": false,
+      ...none,
+      frontend: true,
+      rust: true,
     });
   });
 
   it("needs rust for the files Rust tests read outside src-tauri", () => {
-    const page = { ...none, frontend: true, "frontend-timing": true };
-    assert.deepEqual(jobsOf([one("src/ipc/commands.ts")]), { ...page, rust: true });
-    assert.deepEqual(jobsOf([one("tests/fixtures/reason-sentences.json")]), {
-      ...page,
-      rust: true,
-    });
+    const both = { ...none, frontend: true, rust: true };
+    assert.deepEqual(jobsOf([one("src/ipc/commands.ts")]), both);
+    assert.deepEqual(jobsOf([one("tests/fixtures/reason-sentences.json")]), both);
     assert.deepEqual(jobsOf([one("package.json")]), every);
   });
 

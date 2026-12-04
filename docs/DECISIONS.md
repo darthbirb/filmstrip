@@ -1022,10 +1022,10 @@ and one height in justified rows is equal cells by another measure.
   those due, from `getVideoPlaybackQuality`, and its pace, how far its clock moved against the
   window's.
   - **It measures in two-second spans and judges by the last three.** A span is behind when the
-    clips' pace is under 0.95 or they dropped 1% of their frames, the timing test's bounds. Two
-    behind of the last three is a fall, so one hitch never is, as the test never takes one span
-    either. The first span after any change is not measured, since a clip starting up is slow on
-    any machine. A clip that looped in a span, or that runs under two spans, is left out of it,
+    clips' pace is under 0.95 or they dropped 1% of their frames, the bounds the edge counts below
+    set. Two behind of the last three is a fall, so one hitch never is. The timing test's own bound
+    on dropped frames is looser, below. The first span after any change is not measured, since a
+    clip starting up is slow on any machine. A clip that looped in a span, or that runs under two spans, is left out of it,
     because its clock cannot tell a loop from a stall.
   - **A fall pauses as many as the measure says cannot hold.** The clips showed a share of the
     frames due at their pace: their pace times the share not dropped. That budget keeps the
@@ -1088,15 +1088,45 @@ and one height in justified rows is equal cells by another measure.
     those a loop's hold fell in dropped 236 of 46687. Two clips that loop in different spans put
     a loop in two of three, so the middle span held one: 4K at two clips is due about 300 frames
     a span, and its three drops at a restart made 1.02 to 1.06% in runs 45734049941 and
-    45877907463, over the bound with no clip behind. Frames are read at every frame the window
-    draws, so only those near a loop are left out, and a loop just outside the count is placed
-    by the clip's clock. Each clip loops at most once in a count, so at least a second of it
-    stays in every span, and a pane playing too many, which drops throughout, still fails. The
+    45877907463, over the 1% the test then held a span to, with no clip behind. Frames are read
+    at every frame the window draws, so only those near a loop are left out, and a loop just
+    outside the count is placed by the clip's clock. Each clip loops at most once in a count,
+    so at least a second of it stays in every span, and a pane playing too many, which drops throughout, still fails. The
     test checks that: every clip is longer than the count, the recorded WebM by a second, and a
     clip whose clock went back twice fails it, since a pane that restarts clips would otherwise
     hide its own drops as loops. Not every drop is a loop's: a runner's hitch drops in one span
-    now and then, as 18 of 1092 did at 1080p60 in run 45884619678, and the middle of three
-    absorbs it.
+    now and then, as 18 of 1092 did at 1080p60 in run 45884619678, and pooled over three spans
+    it stays under the bound.
+  - **The test bounds the drops on its own terms, not the measure's.** The counts the bench
+    times are those the pane rests on, and those drop up to about 1%, sometimes over. Holding
+    their middle five-second span under 1%, the pane's own line, made the test a coin flip at the
+    edge: from 14 to 28 November 2026 the step went red in about 10 of 211 attempts on pull
+    requests that never touched the pane, every time on drops and never on pace. 4K30 at two
+    clips dropped 3/192 0/285 3/206 (#313); 1080p60 at six, 9/1473 17/1655 15/1062, steady at the
+    edge (#316); 1080p60 at four, 20/1186 0/1200 40/1159, the worst at 1.7% pooled. A count past
+    the edge drops far more: 1080p60 at five 7.3% on CI, 4K30 at four 13%. So `judge` in
+    `src/dev/set-bench.tsx` sums the frames dropped across the three spans, of those kept, and
+    holds them under 3%: 1.8 times the worst noise seen, 2.4 times under the least overload, and
+    three times the sample of one span, so 4K's few drops at two clips read 6 of 683. Pace stays
+    the middle span's, over 0.95, where it never failed on noise. A steady drop of 1 to 3% passes
+    the test; the pane's measure still pauses clips at 1%. Hysteresis in the measure, resuming
+    only under 0.5%, would let the test keep 1%, but it changes when clips pause, which is the
+    owner's call under #175.
+  - **Only the cases that test the pane gate.** The resize case, the recorded WebM and H.264
+    1080p30 gate pull requests that touch the pane's paths, and every run of `main`. H.264
+    1080p60 and 4K30 settle on one to six clips at CI's software-decode edge, so they measure the
+    runner's decoder more than the code, and with the HEVC cases they run daily in `perf.yml`,
+    outside the gates, where a failing case runs once more before it fails: a regression
+    persists, the runner's noise does not. Wide-margin bounds gate and capacity measures are
+    scheduled, as Chromium, Firefox and the Rust compiler keep theirs after landing.
+  - **The pane's settling is held without a browser.** `keep-time.test.ts` runs the measure on a
+    seeded machine that keeps time with N clips, for N from 1 to 12, starting from twelve: it
+    settles on N within a minute, never plays fewer, and over its second ten minutes falls once at
+    most, a try of N + 1 on its longest wait. The machine drops under 1% at N, with a hitch up to
+    1.5% now and then but never two in three spans, and 1 to 1.5% at N + 1. Spans at N that cross
+    1% two times in three are a fall by the rule above, so with every span at N drawn from 0 to
+    1.5% the pane falls from N within seconds and rests on N − 1: holding N there would be a
+    change to the measure, again #175's.
 
 - **The bounds were set from the test clip's edge.** Counted on 2 November 2026, before the pane
   measured itself, with the 37ms clip among twelve originals in a 1500 × 900 pane. These were runs
@@ -1126,8 +1156,8 @@ and one height in justified rows is equal cells by another measure.
   **One noisy span does not set the edge.** Three dropped 8 of 392 in one span of one run, and
   none in the rest. Four dropped in 3 of its 27 spans, 15 of 520 at most, while five above them
   dropped none in six runs, and six dropped in every span of every run. So a count is judged
-  across spans, never by one, and the test takes the middle of three spans for both its bounds.
-  One hitch on a shared runner then fails neither. **The dropped share alone does not see six:**
+  across spans, never by one: the test pools the drops of three spans and takes the middle one's
+  pace, and one hitch on a shared runner fails neither. **The dropped share alone does not see six:**
   its middle span dropped 0.84%, under the bound of one in a hundred, with the clips at 0.90. So
   pace is bounded too, at 0.95, halfway between 0.998, the slowest that held, and 0.902, the
   fastest that fell. No span is near the line: six's 30 spans here were due 694 to 719 frames,
@@ -2197,7 +2227,9 @@ it failed. A personal access token would fix both, but no long-lived secret is k
 daily scheduled run has none of these problems: it covers a merge made any way, its failure
 mails the owner, and run two hours before the Nightly it settles whether that commit is fit to
 build. The cost is up to a day between a merge and its test, which Dependabot's weekly updates
-can bear.
+can bear. `perf.yml`, the frame-rate cases no gate runs, keeps its own schedule between CI's and
+the Nightly's, and the Nightly reads only CI's runs, so a slow day on the runner never holds a
+build back.
 
 ## Review tiers
 

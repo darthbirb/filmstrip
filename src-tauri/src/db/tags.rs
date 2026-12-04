@@ -2060,7 +2060,7 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(carrying, 100_000);
-            assert!(took < std::time::Duration::from_secs(5), "took {took:?}");
+            crate::within("tagging", took, std::time::Duration::from_secs(5));
         }
     }
 }
