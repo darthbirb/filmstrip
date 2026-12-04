@@ -18,5 +18,22 @@
     "color": "6e7781",
     "description": "Waits on another issue, named in its body"
   },
-  { "name": "dependencies", "color": "0366d6", "description": "Dependabot's updates" }
+  { "name": "dependencies", "color": "0366d6", "description": "Dependabot's updates" },
+  {
+    "name": "follow-up",
+    "color": "c5def5",
+    "description": "Filed from a pull request's review; its own review files only blocking findings"
+  },
+  { "name": "tier:docs", "color": "e6f4ea", "description": "Review tier: docs only" },
+  {
+    "name": "tier:light",
+    "color": "c2e7cb",
+    "description": "Review tier: a small interface change"
+  },
+  { "name": "tier:standard", "color": "f9d0a8", "description": "Review tier: the default" },
+  {
+    "name": "tier:deep",
+    "color": "d4a72c",
+    "description": "Review tier: the user's files, a migration, or the review and CI machinery"
+  }
 ]

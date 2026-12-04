@@ -6,8 +6,13 @@ description: Review a Filmstrip pull request, or the current branch's diff again
 # Review
 
 The bar is **excellent, not acceptable**. A pull request passes when a careful senior engineer
-who owns this codebase would merge it without a follow-up. Anything they would ask to change
-first is a finding.
+who owns this codebase would merge it as is. Anything they would ask to change first is a
+finding. Report what affects correctness, safety, tests or the design system; skip style the
+linters own.
+
+The depth follows the pull request's tier, `docs`, `light`, `standard` or `deep`
+(DEVELOPMENT.md "Review tiers"); "By tier" below says what each changes. A self-review reviews at
+the issue's `tier:<t>` label, `standard` without one, and never escalates.
 
 ## Gather
 
@@ -59,6 +64,26 @@ exist.
 **One outcome.** Nothing unrelated rides along. A new dependency is named in the description
 with its reason.
 
+## By tier
+
+- **`docs`** checks "Docs true" and "One outcome" only: every statement is true of the code,
+  every doc pointer resolves, nothing contradicts `docs/PRD.md` or `DECISIONS.md`, and a sheet
+  agrees with `docs/DESIGN.md`. The other headings have nothing to check.
+- **`light`** and **`standard`** check every heading.
+- **`deep`** checks every heading, and walks "Keeps the user's files safe" case by case for
+  anything that moves, renames, deletes or writes a file: across drives, a failure halfway, the
+  undo journal, and refusing rather than overwriting. The plan in the pull request's body is
+  checked against the code. A change to the machinery (workflows, agents, skills, scripts the
+  queue runs) is walked through what it does when a step fails, is skipped or is cancelled.
+- **Escalate.** Below `deep`, a change to how a file is moved, renamed, deleted or written, to
+  what a migration does, or to how review, CI or merging works is not yours to judge. Stop and
+  report only an escalation: one line on what you found, ending in `<!-- review: escalate -->`.
+- **A re-review after a fix round** reviews the delta: the findings of the last verdict, the
+  latest review ending in `<!-- review: pass -->` or `<!-- review: fail -->` (never a shadow
+  review or an escalation), and `git diff <reviewed>..<head>` from the commit it covered. Check
+  each finding is fixed, and that the delta brings no new one. Review in full when the delta
+  touches a file no finding named, or the tier has risen since that verdict.
+
 ## Verify before reporting
 
 Run the gates that bear on a finding (`AGENTS.md` "Commands") or reproduce it in the browser.
@@ -68,7 +93,10 @@ Drop any finding you cannot show. Do not report style that the linters already o
 
 Rank findings **blocking** (wrong, unsafe, untested, or off the design system), **should fix**
 (the owner would ask for it before merging), **nit** (optional). The verdict is **pass** only
-with no blocking and no should-fix findings.
+with no blocking and no should-fix findings. A fault found in passing that this change neither
+made nor touches goes under **Out of scope**, marked `small edit` or `larger`, and `blocking`
+when it is wrong or unsafe; it does not change the verdict. CONTRIBUTING.md "Pull requests"
+says which findings are filed as issues.
 
 Return the review body in this shape; the last line is the verdict the Review status follows:
 
@@ -84,7 +112,13 @@ Return the review body in this shape; the last line is the verdict the Review st
 ### Nits
 - …
 
+### Out of scope
+- `path:line` — small edit: finding, and the fix.
+
+Tier light · model <the model you run on> · effort medium
 <!-- review: pass -->
 ```
 
-Omit empty sections. For a fail, the last line is `<!-- review: fail -->`.
+Omit empty sections. For a fail, the last line is `<!-- review: fail -->`. The line above it
+names the tier, the model your own instructions say you run on, and the effort you were started
+at; a self-review leaves it out.

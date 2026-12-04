@@ -2199,6 +2199,51 @@ mails the owner, and run two hours before the Nightly it settles whether that co
 build. The cost is up to a day between a merge and its test, which Dependabot's weekly updates
 can bear.
 
+## Review tiers
+
+Every pull request used to get the same treatment: built and reviewed at the session's top model
+and effort, and tested by one serial Windows job of 13 to 18 minutes, from a one-word tooltip to
+a move across drives. Over 28 merged pull requests, 71% failed their first review, and each
+failure re-ran a full review and a full CI; a docs change of eight lines took two of each. The
+two timing suites took 8.4 of CI's 13.3 minutes on changes that could not move them. And the
+queue fed itself: nearly every ready issue was a follow-up filed from an earlier review.
+
+**The blast radius sets the tier, not the size.** What breaks if the change is wrong is a
+question of where it lands: the user's files, the index, the machinery that reviews and merges.
+Size only counts below a floor, where a small edit in a risky place is still `standard`, as five
+one-line string edits in `src-tauri/src/fs/` were. A script decides the tier, not a model, so the
+same diff always lands in the same tier, and labels only raise it. The script and its path lists
+are a deep path themselves, so loosening them gets the strictest review.
+
+**The model steps down only where nothing touches Rust.** `docs` and `light` run on Sonnet,
+which Anthropic measured matching Opus on defect search for about a third less; every Rust change
+keeps the session's model, and the user's files, migrations and the machinery keep it at higher
+effort than before. Haiku reviews nothing: it is for mechanical work, and the measured drop in
+pass rate is the kind a review exists to catch.
+
+**Escalation is the fail-safe.** A cheaper reviewer that finds it is looking at file safety or
+the machinery stops and hands the pull request up, rather than judging it. Re-running only what
+fails at a higher setting is cheap when the failure signal is reliable, and a reviewer saying
+"this is not mine to judge" is that signal. The shadow reviews measure the rest: until ten
+`light` pull requests have had a `deep` review beside their own, the cheaper tier is on trial.
+
+**A fix round is reviewed as a delta.** It reviews what changed since the failed review against
+that review's findings, and in full only when the fix wandered beyond them. Most fix rounds are a
+few lines; re-reading the whole change each time cost as much as the first review.
+
+**Follow-ups are capped at their worth.** Nits fold into a fix round when there is one and are
+otherwise grouped or dropped; one review files at most one issue of small edits, and an issue of
+its own only for a finding bigger than that. A review of a follow-up files only what blocks. A
+reviewer asked for findings always finds some, and filing each one made the queue its own
+largest source of work.
+
+**CI runs what the paths need, behind one required check.** A workflow skipped by a path filter
+leaves its required check pending, and a skipped job reads as passed. So the jobs are gated by an
+always-running `changes` job, and `Gates`, still the one check the ruleset requires, runs always
+and judges every job itself. A path no rule names runs everything, and `main` always runs every
+job, so a break that crosses areas without crossing paths is caught on its push run, before the
+Nightly is built from it.
+
 ## The mark
 
 The mark is a filmstrip: an opaque dark body, and five colour frames parted by dark gaps, each
