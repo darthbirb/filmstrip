@@ -46,6 +46,7 @@ pub fn open_index(path: &Path) -> Result<Connection, Failure> {
         db::migrate(&mut conn)?;
         jobs::abandon_exports(&conn)?;
         db::jobs::requeue_running(&conn)?;
+        jobs::forget_asked(&conn)?;
         jobs::enqueue_index(&conn)?;
         fs::trash::settle_unfinished_send(&conn)?;
         if let Err(err) = db::journal::prune(&conn) {
@@ -214,6 +215,27 @@ mod tests {
         assert_eq!(left, db::journal::KEPT_ACTS);
         assert!(db::journal::batch(&conn, &acts[0]).unwrap().is_empty());
         assert_eq!(db::journal::batch(&conn, &acts[1]).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_launch_forgets_what_a_delete_left_to_a_question_in_the_window_before() {
+        let path = scratch("forget-asked");
+        let conn = open_index(&path).unwrap();
+        let job_id = jobs::enqueue_trash(&conn, &[1, 2], 2).unwrap();
+        drop(conn);
+
+        let conn = open_index(&path).unwrap();
+        let asked = |conn: &Connection| -> i64 {
+            conn.query_row(
+                "SELECT json_extract(payload, '$.asked') FROM job WHERE id = ?1",
+                [job_id],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(asked(&conn), 0);
+        db::jobs::enqueue(&conn, jobs::kinds::TRASH, "not json", 0).unwrap();
+        assert_eq!(jobs::forget_asked(&conn).unwrap(), 0);
     }
 
     #[test]

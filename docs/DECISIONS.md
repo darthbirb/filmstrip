@@ -2049,6 +2049,8 @@ drive, so the send could only ever refuse it; asking is the one way such a file 
   on the queue carries the drives the question named, and each comes back with the job's end,
   so its line counts and names them rather than the app keeping them by job id: the end can be
   heard before the start is answered, and the queue can drop the job before its end is heard.
+  The question goes with the window, so a launch takes that count from a delete queued before it,
+  whose line then says nothing of a banner; the drives stay, since they still name the files.
 - **Asking leaves full screen.** The question is drawn above the grid, which full screen hides
   and makes inert, and Delete is reachable there from the pane's bar and the file's menu; the
   sheet draws no question over the pane, so the pane docks again to ask.

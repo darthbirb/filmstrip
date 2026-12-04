@@ -174,7 +174,7 @@ test("deleting a set the pane was showing part of moves the pane past the last o
 
 test("in the Trash the bar holds the way back and nothing else", async () => {
   const ids = [await idOf("pyramid.jpg"), await idOf("sphinx.jpg")];
-  await trashItems(ids);
+  await trashItems(ids, 0);
   setPlace({ kind: "trash" });
   await renderGrid();
   await userEvent.click(box("pyramid.jpg"));
@@ -270,7 +270,7 @@ test("right-clicking a tile with no check opens its own menu, and the set stays 
 });
 
 test("in the Trash the set's menu holds the way back under its count", async () => {
-  await trashItems([await idOf("pyramid.jpg"), await idOf("sphinx.jpg")]);
+  await trashItems([await idOf("pyramid.jpg"), await idOf("sphinx.jpg")], 0);
   setPlace({ kind: "trash" });
   await renderGrid();
   await userEvent.click(box("pyramid.jpg"));

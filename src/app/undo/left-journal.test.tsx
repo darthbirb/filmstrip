@@ -62,7 +62,7 @@ test("opening the Trash takes Undo off the line of an act whose files were all e
 
 test("Empty Trash… leaves no Undo on the foot for an act whose files it found emptied", async () => {
   const files = (await folderItems(4)).map((row) => row.id);
-  const trashed = await trashItems(files);
+  const trashed = await trashItems(files, 0);
   if (trashed.kind !== "done" || !trashed.batch) throw new Error("the mock deleted nothing");
   emptyOutside(files);
   await refreshIndex();

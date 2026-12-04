@@ -910,6 +910,17 @@ pub fn enqueue_trash(conn: &Connection, item_ids: &[i64], asked: u32) -> Result<
     )
 }
 
+/// Takes from each delete a launch before queued the files it left to a question, which went with
+/// that launch's window, so its line no longer counts them as waiting in the banner.
+pub fn forget_asked(conn: &Connection) -> Result<usize> {
+    Ok(conn.execute(
+        "UPDATE job SET payload = json_set(payload, '$.asked', 0)
+         WHERE kind = ?1
+           AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.asked') > 0 ELSE 0 END",
+        [kinds::TRASH],
+    )?)
+}
+
 /// Queues files on `drives`, which have no Recycle Bin, deleted outright, and returns the job that
 /// deletes them.
 pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) -> Result<i64> {
@@ -1939,6 +1950,30 @@ mod tests {
             !dir.join(format!("library/Trips/IMG_{}.jpg", kinds::AT_ONCE))
                 .exists()
         );
+    }
+
+    #[test]
+    fn a_delete_going_on_after_a_restart_ends_with_nothing_asked() {
+        let (conn, dir, _, ids) = library_to_delete("delete-resumed-asked", kinds::AT_ONCE + 1);
+        let job_id = enqueue_trash(&conn, &ids, 2).unwrap();
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_deletes(&dir, said));
+        stop_at_turn(&inner, 3);
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+        inner.stop.store(false, Ordering::Relaxed);
+
+        assert_eq!(forget_asked(&conn).unwrap(), 1);
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        let Deleted::Files {
+            job_id: ended,
+            asked,
+            cancelled,
+            ..
+        } = heard.try_recv().unwrap()
+        else {
+            panic!("files were deleted");
+        };
+        assert_eq!((ended, asked, cancelled), (job_id, 0, false));
     }
 
     #[test]

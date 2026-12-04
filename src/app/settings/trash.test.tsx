@@ -36,7 +36,7 @@ test("Trash keeps no limits: what the library has in the Recycle Bin, and where 
 
 test("its head counts the files in the Trash and the space they take", async () => {
   const ids = (await folderItems(6)).map((row) => row.id).slice(0, 2);
-  await trashItems(ids);
+  await trashItems(ids, 0);
   await refreshIndex();
   const screen = await opened();
   await expect.element(screen.getByText(`2 files · ${formatBytes(4_800_000)}`)).toBeVisible();

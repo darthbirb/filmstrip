@@ -103,7 +103,7 @@ export const moveItems = (itemIds: number[], folderId: number) =>
 export const renameItem = (itemId: number, name: string) =>
   invoke<Batch | null>("rename_item", { itemId, name });
 
-export const trashItems = (itemIds: number[], asked = 0) =>
+export const trashItems = (itemIds: number[], asked: number) =>
   invoke<ItemsTrashed>("trash_items", { itemIds, asked });
 
 export const binlessItems = (itemIds: number[]) =>
