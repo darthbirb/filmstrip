@@ -151,14 +151,28 @@ pub fn waiting(conn: &Connection, kind: &str) -> Result<Vec<(i64, String)>> {
     Ok(rows)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Queued {
+    pub id: i64,
+    pub payload: String,
+    /// Claimed by a worker, rather than waiting its turn.
+    pub running: bool,
+}
+
 /// Each job of a kind waiting or running, oldest first, with its payload.
-pub fn queued(conn: &Connection, kind: &str) -> Result<Vec<(i64, String)>> {
+pub fn queued(conn: &Connection, kind: &str) -> Result<Vec<Queued>> {
     let mut stmt = conn.prepare(
-        "SELECT id, payload FROM job
+        "SELECT id, payload, status = 'running' FROM job
           WHERE kind = ?1 AND status IN ('pending', 'running') ORDER BY id",
     )?;
     let rows = stmt
-        .query_map([kind], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .query_map([kind], |r| {
+            Ok(Queued {
+                id: r.get(0)?,
+                payload: r.get(1)?,
+                running: r.get(2)?,
+            })
+        })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(rows)
 }
