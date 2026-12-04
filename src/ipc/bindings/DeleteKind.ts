@@ -3,4 +3,4 @@
 /**
  * What a delete on the queue is deleting.
  */
-export type DeleteKind = "files" | "folder" | "empty";
+export type DeleteKind = "files" | "folder" | "empty" | "forGood";

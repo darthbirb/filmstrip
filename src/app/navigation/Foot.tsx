@@ -552,6 +552,7 @@ function ExportLine({ job, rail }: { job: Exporting; rail: boolean }) {
 function deletingWhat(job: Extract<Job, { kind: "delete" }>) {
   if (job.deleting === "empty") return "Emptying the Trash";
   if (job.deleting === "folder") return `Deleting ${job.name}`;
+  if (job.deleting === "forGood") return `Deleting ${files(job.whole)} permanently`;
   return `Deleting ${files(job.whole)}`;
 }
 

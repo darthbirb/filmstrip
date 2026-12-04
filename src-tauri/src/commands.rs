@@ -379,10 +379,36 @@ pub async fn binless_under(
     run(&state, move |conn| binless::under(conn, folder_id)).await
 }
 
-/// Files on a drive with no Recycle Bin deleted outright, once asked; nothing can undo it.
+/// What deleting files outright did; or, for more than a delete sends at once, the job that
+/// deletes them.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum ItemsGone {
+    Done {
+        report: GoneReport,
+    },
+    Started {
+        #[serde(rename = "jobId")]
+        job_id: i64,
+    },
+}
+
+/// Files on a drive with no Recycle Bin deleted outright, once asked; nothing can undo it. More
+/// than a delete sends at once go as a job.
 #[tauri::command]
-pub async fn delete_for_good(state: State<'_, AppState>, item_ids: Vec<i64>) -> Result<GoneReport> {
-    run(&state, move |conn| binless::delete_items(conn, &item_ids)).await
+pub async fn delete_for_good(state: State<'_, AppState>, item_ids: Vec<i64>) -> Result<ItemsGone> {
+    run(&state, move |conn| start_for_good(conn, &item_ids)).await
+}
+
+pub fn start_for_good(conn: &Connection, item_ids: &[i64]) -> Result<ItemsGone> {
+    if item_ids.len() > crate::jobs::kinds::AT_ONCE {
+        let job_id = jobs::enqueue_for_good(conn, item_ids)?;
+        return Ok(ItemsGone::Started { job_id });
+    }
+    Ok(ItemsGone::Done {
+        report: binless::delete_items(conn, item_ids)?,
+    })
 }
 
 /// The files in the Trash as Empty Trash… asks about them, and what they weigh.

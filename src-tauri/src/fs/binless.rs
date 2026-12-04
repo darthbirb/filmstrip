@@ -10,9 +10,10 @@ use ts_rs::TS;
 
 use crate::db::{folders, items, journal};
 use crate::error::{AppError, Reason, Result};
-use crate::fs::paths;
+use crate::fs::paste::Halt;
 use crate::fs::recycle::{Bin, Shell};
 use crate::fs::stayed::{self, Stayed};
+use crate::fs::{paths, relocate};
 
 /// A drive with no Recycle Bin, as Explorer names it, and the files asked about on it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -110,6 +111,51 @@ pub fn delete_items(conn: &Connection, item_ids: &[i64]) -> Result<GoneReport> {
         }
     }
     Ok(report)
+}
+
+/// How far deleting files outright on the queue got: what this run did, how many of the files
+/// every run has gone over, and what stopped it before the end.
+#[derive(Debug, Default)]
+pub struct GoneOutcome {
+    pub report: GoneReport,
+    pub tried: u32,
+    pub halted: Option<Halt>,
+}
+
+/// Deletes files outright one to a turn of the disk, from the first of them `tried` has not gone
+/// over, until `control` stops it after the file in hand. A file no longer in the index when its
+/// turn comes, gone already or by an earlier run, is passed over and counted neither way.
+pub fn delete_watched(
+    conn: &Connection,
+    item_ids: &[i64],
+    tried: u32,
+    control: &impl relocate::Control,
+) -> Result<GoneOutcome> {
+    let whole = u32::try_from(item_ids.len()).unwrap_or(u32::MAX);
+    let mut outcome = GoneOutcome {
+        tried: tried.min(whole),
+        ..GoneOutcome::default()
+    };
+    control.progress(outcome.tried, whole);
+    for &item_id in &item_ids[outcome.tried as usize..] {
+        if let Some(halt) = control.halt() {
+            outcome.halted = Some(halt);
+            break;
+        }
+        let _turn = super::turn();
+        if items::is_live(conn, item_id)? {
+            match delete_unjournalled(conn, item_id) {
+                Ok(()) => outcome.report.deleted += 1,
+                Err(err) => outcome
+                    .report
+                    .refused
+                    .push(stayed::file(conn, item_id, &err)?),
+            }
+        }
+        outcome.tried += 1;
+        control.progress(outcome.tried, whole);
+    }
+    Ok(outcome)
 }
 
 /// Whether a live file is on a drive with no Recycle Bin.
@@ -288,6 +334,41 @@ mod tests {
         assert!(!items::is_trashed(&conn, tram).unwrap());
         assert_eq!(journal::latest_batch(&conn).unwrap(), None);
         assert!(trash::listing(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn deleting_on_the_queue_counts_each_file_and_passes_over_one_gone_from_the_index() {
+        let (conn, root, _) = library("watched");
+        let pyramid = id_of(&conn, &["Trips", "Cairo"], "pyramid.jpg");
+        let tram = id_of(&conn, &["Stick", "Lisbon"], "tram.jpg");
+        let fado = id_of(&conn, &["Stick", "Lisbon"], "fado.mov");
+        std::fs::remove_file(root.join("Stick/Lisbon/fado.mov")).unwrap();
+        walk::reconcile(&conn).unwrap();
+        let heard = std::cell::RefCell::new(Vec::new());
+
+        let outcome = delete_watched(
+            &conn,
+            &[pyramid, fado, tram],
+            1,
+            &relocate::Hearing(|done, whole| heard.borrow_mut().push((done, whole))),
+        )
+        .unwrap();
+
+        assert_eq!(heard.into_inner(), [(1, 3), (2, 3), (3, 3)]);
+        assert_eq!((outcome.tried, outcome.halted), (3, None));
+        assert_eq!(
+            outcome.report,
+            GoneReport {
+                deleted: 1,
+                refused: vec![]
+            }
+        );
+        assert!(
+            root.join("Trips/Cairo/pyramid.jpg").is_file(),
+            "gone over before"
+        );
+        settles_to(&root.join("Stick/Lisbon"), &[]);
+        assert!(!items::is_live(&conn, tram).unwrap());
     }
 
     #[test]

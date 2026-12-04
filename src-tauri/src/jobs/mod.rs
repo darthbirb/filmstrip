@@ -19,6 +19,7 @@ use ts_rs::TS;
 use crate::db::{self, jobs as table};
 use crate::error::{Reason, Result};
 use crate::fs::acts::Batch;
+use crate::fs::binless::GoneReport;
 use crate::fs::empty::{Counted, Emptied};
 use crate::fs::export::{self, End, Naming, Scope};
 use crate::fs::folders::{Contents, DeleteReport};
@@ -166,6 +167,7 @@ pub enum DeleteKind {
     Files,
     Folder,
     Empty,
+    ForGood,
 }
 
 /// A delete in progress: what it deletes, the folder's name for a folder, and how many of its files
@@ -217,6 +219,16 @@ pub enum Deleted {
         job_id: i64,
         emptied: Emptied,
         /// Taken off the queue before it started, as a restore of the index does.
+        cancelled: bool,
+        stopped: Option<Reason>,
+    },
+    ForGood {
+        #[serde(rename = "jobId")]
+        job_id: i64,
+        /// What every run deleted outright, and each file that stayed.
+        report: GoneReport,
+        /// Every file it was asked to delete.
+        whole: u32,
         cancelled: bool,
         stopped: Option<Reason>,
     },
@@ -888,6 +900,24 @@ pub fn enqueue_trash(conn: &Connection, item_ids: &[i64]) -> Result<i64> {
     table::enqueue(
         conn,
         kinds::TRASH,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+/// Queues files on drives with no Recycle Bin deleted outright, and returns the job that deletes
+/// them.
+pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64]) -> Result<i64> {
+    let payload = kinds::ForGoodPayload {
+        item_ids: item_ids.to_vec(),
+        whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
+        tried: 0,
+        deleted: 0,
+        refused: Vec::new(),
+    };
+    table::enqueue(
+        conn,
+        kinds::FOR_GOOD,
         &serde_json::to_string(&payload)?,
         kinds::PRIORITY_COPY,
     )
@@ -1994,6 +2024,7 @@ mod tests {
         let trash = enqueue_trash(&conn, &ids).unwrap();
         enqueue_delete_folder(&conn, trips, Contents::Trash, ids.len()).unwrap();
         enqueue_empty(&conn, Vec::new()).unwrap();
+        enqueue_for_good(&conn, &ids).unwrap();
         let (said, heard) = mpsc::channel();
         let queue = JobQueue {
             inner: Arc::new(hearing_deletes(&dir, said)),
@@ -2007,10 +2038,11 @@ mod tests {
             .map(|deleted| match deleted {
                 Deleted::Files { cancelled, .. }
                 | Deleted::Folder { cancelled, .. }
-                | Deleted::Empty { cancelled, .. } => cancelled,
+                | Deleted::Empty { cancelled, .. }
+                | Deleted::ForGood { cancelled, .. } => cancelled,
             })
             .collect();
-        assert_eq!(ended, [true, true, true]);
+        assert_eq!(ended, [true, true, true, true]);
         assert!(inner.progress(&conn).unwrap().deletes.is_empty());
         assert!(
             ids.iter()
@@ -2074,6 +2106,182 @@ mod tests {
     }
 
     /// Starting the queue on a fresh library walks it and thumbnails its pictures, off this thread.
+    /// Puts Trips on a drive with no Recycle Bin, for this thread.
+    fn trips_on_a_stick(dir: &Path) -> std::rc::Rc<crate::fs::recycle::tests::Fake> {
+        use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
+        let mut bin = Fake::new(Stand::Recycles(dir.join("bin")));
+        bin.binless = vec![(dir.join("library/Trips"), "USB Drive (E:)".into())];
+        stand_in_as(bin)
+    }
+
+    fn on_disk(dir: &Path, count: usize) -> usize {
+        (0..count)
+            .filter(|n| dir.join(format!("library/Trips/IMG_{n}.jpg")).exists())
+            .count()
+    }
+
+    #[test]
+    fn delete_permanently_of_more_files_than_go_at_once_runs_as_a_job_and_drops_the_redo() {
+        let count = kinds::AT_ONCE + 2;
+        let (conn, dir, _, ids) = library_to_delete("for-good-job", count);
+        let bin = trips_on_a_stick(&dir);
+        let few = crate::commands::start_for_good(&conn, &ids[..1]).unwrap();
+        let crate::commands::ItemsGone::Done { report } = few else {
+            panic!("a few go at once");
+        };
+        assert_eq!(report.deleted, 1);
+        let renamed = crate::db::journal::new_batch();
+        crate::fs::items::rename(&conn, ids[1], "renamed.jpg", &renamed).unwrap();
+        crate::fs::undo::undo_last(&conn).unwrap().unwrap();
+        assert!(crate::fs::redo::can_redo(&conn, &renamed).unwrap());
+
+        let rest = &ids[1..];
+        let crate::commands::ItemsGone::Started { job_id } =
+            crate::commands::start_for_good(&conn, rest).unwrap()
+        else {
+            panic!("more are a job");
+        };
+        let (said, heard) = mpsc::channel();
+        let inner = hearing_deletes(&dir, said);
+        let waiting = Deleting {
+            job_id,
+            kind: DeleteKind::ForGood,
+            name: String::new(),
+            done: 0,
+            whole: 11,
+        };
+        assert_eq!(inner.progress(&conn).unwrap().deletes, [waiting]);
+        assert_eq!(table::counts(&conn).unwrap().pending, 0);
+        assert_eq!(on_disk(&dir, count), 11, "nothing goes until it runs");
+
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        let ended = heard.try_recv().unwrap();
+        assert_eq!(
+            ended,
+            Deleted::ForGood {
+                job_id,
+                report: GoneReport {
+                    deleted: 11,
+                    refused: Vec::new(),
+                },
+                whole: 11,
+                cancelled: false,
+                stopped: None,
+            }
+        );
+        assert_eq!(on_disk(&dir, count), 0);
+        assert!(
+            rest.iter()
+                .all(|id| !crate::db::items::is_live(&conn, *id).unwrap())
+        );
+        assert!(bin.asked.borrow().is_empty());
+        assert!(!crate::fs::redo::can_redo(&conn, &renamed).unwrap());
+        assert!(inner.progress(&conn).unwrap().deletes.is_empty());
+    }
+
+    #[test]
+    fn delete_permanently_cancelled_stops_after_the_file_in_hand_and_counts_what_went() {
+        let count = kinds::AT_ONCE + 2;
+        let (conn, dir, _, ids) = library_to_delete("for-good-cancelled", count);
+        trips_on_a_stick(&dir);
+        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_deletes(&dir, said));
+        let cancelling = Arc::clone(&inner);
+        let db_path = dir.join("library.db");
+        let mut asked = 0;
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let seeing = Arc::clone(&seen);
+        crate::fs::just_after_queueing(move || {
+            asked += 1;
+            let line = cancelling.progress(&db::open(&db_path).unwrap()).unwrap();
+            lock(&seeing).push(line.deletes[0].done);
+            if asked == 3 {
+                let conn = db::open(&db_path).unwrap();
+                assert!(cancelling.cancel_delete(&conn, job_id).unwrap());
+            }
+        });
+
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        assert_eq!(*lock(&seen), [0, 1, 2], "each file counted as it goes");
+        let Deleted::ForGood {
+            report,
+            whole,
+            cancelled,
+            stopped,
+            ..
+        } = heard.try_recv().unwrap()
+        else {
+            panic!("files were deleted permanently");
+        };
+        assert_eq!(
+            (report.deleted, whole, cancelled, stopped),
+            (3, 12, true, None)
+        );
+        assert!(report.refused.is_empty());
+        assert_eq!(on_disk(&dir, count), 9);
+        let live = ids
+            .iter()
+            .filter(|id| crate::db::items::is_live(&conn, **id).unwrap())
+            .count();
+        assert_eq!(live, 9);
+        assert!(inner.progress(&conn).unwrap().deletes.is_empty());
+    }
+
+    #[test]
+    fn delete_permanently_going_on_after_a_restart_counts_both_runs_and_what_stayed() {
+        let count = kinds::AT_ONCE + 2;
+        let (conn, dir, _, ids) = library_to_delete("for-good-resumed", count);
+        trips_on_a_stick(&dir);
+        let kept = dir.join("library/Trips/IMG_1.jpg");
+        let set_readonly = |readonly: bool| {
+            let mut permissions = std::fs::metadata(&kept).unwrap().permissions();
+            permissions.set_readonly(readonly);
+            std::fs::set_permissions(&kept, permissions).unwrap();
+        };
+        set_readonly(true);
+        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_deletes(&dir, said));
+        stop_at_turn(&inner, 3);
+
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+        assert!(heard.try_recv().is_err());
+        assert_eq!(on_disk(&dir, count), 10);
+        let (_, carried) = table::queued(&conn, kinds::FOR_GOOD).unwrap().remove(0);
+        let carried: kinds::ForGoodPayload = serde_json::from_str(&carried).unwrap();
+        assert_eq!((carried.tried, carried.deleted), (3, 2));
+        assert_eq!(carried.refused.len(), 1);
+
+        inner.stop.store(false, Ordering::Relaxed);
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        set_readonly(false);
+        let Deleted::ForGood {
+            job_id: ended,
+            report,
+            whole,
+            cancelled,
+            stopped,
+        } = heard.try_recv().unwrap()
+        else {
+            panic!("files were deleted permanently");
+        };
+        assert_eq!(
+            (ended, report.deleted, whole, cancelled, stopped),
+            (job_id, 11, 12, false, None)
+        );
+        assert_eq!(
+            report
+                .refused
+                .iter()
+                .map(|one| (one.id, &one.reason))
+                .collect::<Vec<_>>(),
+            [(ids[1], &Reason::PermissionDenied)]
+        );
+        assert!(kept.is_file());
+        assert_eq!(on_disk(&dir, count), 1);
+    }
+
     #[test]
     fn a_walk_indexes_a_library_and_its_pictures_get_thumbnails() {
         let dir = scratch("walk-and-thumbs");

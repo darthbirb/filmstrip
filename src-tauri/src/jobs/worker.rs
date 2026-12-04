@@ -9,6 +9,7 @@ use rusqlite::Connection;
 use crate::db::jobs::{self as table, QueuedJob};
 use crate::db::{self, items, journal, sources};
 use crate::error::{AppError, Reason, Result};
+use crate::fs::binless::{self, GoneReport};
 use crate::fs::empty::Emptied;
 use crate::fs::export as fs_export;
 use crate::fs::folders::DeleteReport;
@@ -18,7 +19,7 @@ use crate::fs::trash::TrashReport;
 use crate::fs::{items as fs_items, paths, relocate, undo as fs_undo, walk};
 use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
-    ItemPayload, MovePayload, TrashPayload, UndoPayload,
+    ForGoodPayload, ItemPayload, MovePayload, TrashPayload, UndoPayload,
 };
 use crate::jobs::{
     Copied, Copying, DeleteKind, Deleted, Deleting, Exporting, Moved, Moving, QueueInner, Undid,
@@ -54,6 +55,7 @@ pub fn execute(inner: &QueueInner, conn: &mut Connection, job: &QueuedJob) -> Re
             delete_folder(inner, conn, job.id, &serde_json::from_str(&job.payload)?)
         }
         kinds::EMPTY => empty(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
+        kinds::FOR_GOOD => for_good(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::EXPORT => {
             export(inner, conn, job.id, &serde_json::from_str(&job.payload)?);
             Ok(Done::Finished)
@@ -439,6 +441,48 @@ fn empty(
     Ok(Done::Finished)
 }
 
+/// Files deleted outright one to a turn, the line kept while it runs, and how it ended said once it
+/// has. One the app's closing stopped carries what it did, and goes on at the next launch from the
+/// first file it had not reached.
+fn for_good(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &ForGoodPayload,
+) -> Result<Done> {
+    let control = DeleteControl::start(inner, job_id, DeleteKind::ForGood, "", payload.whole);
+    let outcome = binless::delete_watched(conn, &payload.item_ids, payload.tried, &control);
+    drop(control);
+    let (ran, stopped) = match outcome {
+        Ok(ran) => (ran, None),
+        Err(err) => (binless::GoneOutcome::default(), Some(Reason::of(&err))),
+    };
+    let mut refused = payload.refused.clone();
+    refused.extend(ran.report.refused);
+    let report = GoneReport {
+        deleted: payload.deleted + ran.report.deleted,
+        refused,
+    };
+    if ran.halted == Some(Halt::Stop) {
+        let carried = ForGoodPayload {
+            tried: ran.tried,
+            deleted: report.deleted,
+            refused: report.refused,
+            ..payload.clone()
+        };
+        table::carry(conn, job_id, &serde_json::to_string(&carried)?)?;
+        return Ok(Done::Paused);
+    }
+    (inner.deleted)(&Deleted::ForGood {
+        job_id,
+        report,
+        whole: payload.whole,
+        cancelled: ran.halted == Some(Halt::Cancel),
+        stopped,
+    });
+    Ok(Done::Finished)
+}
+
 /// A delete taken off the queue as it waited, ending as one cancelled while running does, with
 /// what a run before a restart did, if any did.
 pub fn deleted_waiting(
@@ -459,6 +503,19 @@ pub fn deleted_waiting(
                     refused: Vec::new(),
                 },
                 batch,
+                whole: payload.whole,
+                cancelled: true,
+                stopped: None,
+            }
+        }
+        kinds::FOR_GOOD => {
+            let payload: ForGoodPayload = serde_json::from_str(payload)?;
+            Deleted::ForGood {
+                job_id,
+                report: GoneReport {
+                    deleted: payload.deleted,
+                    refused: payload.refused,
+                },
                 whole: payload.whole,
                 cancelled: true,
                 stopped: None,
@@ -502,6 +559,10 @@ pub fn waiting_line(job_id: i64, kind: &str, payload: &str) -> Option<Deleting> 
         kinds::DELETE_FOLDER => {
             let payload: DeleteFolderPayload = serde_json::from_str(payload).ok()?;
             (DeleteKind::Folder, payload.name, payload.whole)
+        }
+        kinds::FOR_GOOD => {
+            let payload: ForGoodPayload = serde_json::from_str(payload).ok()?;
+            (DeleteKind::ForGood, String::new(), payload.whole)
         }
         _ => {
             let payload: EmptyPayload = serde_json::from_str(payload).ok()?;

@@ -1,5 +1,6 @@
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Deleted } from "../../ipc/bindings/Deleted";
+import type { GoneReport } from "../../ipc/bindings/GoneReport";
 import type { TrashReport } from "../../ipc/bindings/TrashReport";
 import { binlessItems, deleteForGood, trashItems } from "../../ipc/commands";
 import { sayFailed } from "../failure";
@@ -13,6 +14,7 @@ import {
   deleteStoppedLine,
   forGoodKeptLine,
   forGoodLine,
+  forGoodPartLine,
   reasonSentence,
 } from "../undo/lines";
 import { showReport } from "../undo/report-store";
@@ -131,7 +133,8 @@ export async function afterTrashed(deleted: Extract<Deleted, { kind: "files" }>)
 
 /**
  * Deletes files on drives with no Recycle Bin outright, once asked, and says so at the foot with
- * no Undo; one that would not go stays where it was, and the foot names it.
+ * no Undo; one that would not go stays where it was, and the foot names it. More than a delete
+ * sends at once go as a job, which says so when it ends, and the pane moves on as it starts.
  */
 async function deleteFilesForGood(
   files: readonly { id: number; name: string }[],
@@ -140,18 +143,50 @@ async function deleteFilesForGood(
   const itemIds = files.map((file) => file.id);
   await once(itemIds, async () => {
     const pane = await moveOnFrom(itemIds);
-    const report = await deleteForGood(itemIds).catch((error: unknown) => {
+    const done = await deleteForGood(itemIds).catch((error: unknown) => {
       sayFailed(deletedFailed(itemIds.length), error);
       return null;
     });
-    if (!report) return;
-    const [first] = report.refused;
-    if (first) setNews({ kind: "kept", line: forGoodKeptLine(report.refused, report.deleted) });
-    else {
-      const one = files.length === 1 ? files[0]?.name : undefined;
-      setNews({ kind: "said", line: forGoodLine(report.deleted, drives, one) });
+    if (!done) return;
+    if (done.kind === "started") {
+      void goingUntilEnd(done.jobId, itemIds);
+      deletingForGood.set(done.jobId, drives);
+      moveOn(pane, []);
+      return;
     }
+    const { report } = done;
+    sayForGood(report, files.length, drives, files.length === 1 ? files[0]?.name : undefined);
     moveOn(pane, report.refused);
     await libraryChanged();
   });
+}
+
+// Permanent deletes on the queue, by job, with the drives their files were on.
+const deletingForGood = new Map<number, readonly string[]>();
+
+function sayForGood(report: GoneReport, whole: number, drives: readonly string[], one?: string) {
+  const { deleted, refused } = report;
+  if (refused.length > 0) setNews({ kind: "kept", line: forGoodKeptLine(refused, deleted, whole) });
+  else if (deleted < whole) setNews({ kind: "said", line: forGoodPartLine(deleted, whole) });
+  else setNews({ kind: "said", line: forGoodLine(deleted, drives, one) });
+}
+
+/**
+ * How a permanent delete on the queue ended: as one inside the command does, counting what went
+ * against what it was asked when it was cancelled or passed over files gone meanwhile. One that
+ * stopped on its own says why.
+ */
+export async function afterForGood(gone: Extract<Deleted, { kind: "forGood" }>) {
+  jobEnded(gone.jobId);
+  await libraryChanged();
+  const drives = deletingForGood.get(gone.jobId) ?? [];
+  deletingForGood.delete(gone.jobId);
+  const { report, whole, stopped } = gone;
+  if (!stopped && report.deleted === 0 && report.refused.length === 0) return;
+  if (stopped) {
+    const line = report.deleted > 0 ? forGoodPartLine(report.deleted, whole) : deletedFailed(whole);
+    setNews({ kind: "keyRefused", line, detail: reasonSentence(stopped) });
+    return;
+  }
+  sayForGood(report, whole, drives);
 }

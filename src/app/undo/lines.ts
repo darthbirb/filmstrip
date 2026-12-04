@@ -466,8 +466,22 @@ export function forGoodLine(deleted: number, drives: readonly string[], one?: st
     : `Permanently deleted ${what}.`;
 }
 
-/** The line at the foot when files would not go permanently: what went, then where the rest stay. */
-export function forGoodKeptLine(rows: readonly Stayed[], deleted: number) {
+/**
+ * The line at the foot after a permanent delete on the queue that did not reach every file it was
+ * asked for: what went against what was asked.
+ */
+export const forGoodPartLine = (deleted: number, whole: number) =>
+  `Permanently deleted ${formatCount(deleted)} of ${files(whole)}.`;
+
+/**
+ * The line at the foot when files would not go permanently: what went, then where the rest stay.
+ * `whole` is what was asked, when more than those two.
+ */
+export function forGoodKeptLine(
+  rows: readonly Stayed[],
+  deleted: number,
+  whole = deleted + rows.length,
+) {
   const [first] = rows;
   const places = new Set(rows.map(folderOf));
   const [place] = places;
@@ -476,8 +490,8 @@ export function forGoodKeptLine(rows: readonly Stayed[], deleted: number) {
     rows.length === 1 && first
       ? `${first.name} could not be deleted and stays${place ? ` in ${place}` : " where it was"}.`
       : `${files(rows.length)} could not be deleted and stay${where}.`;
-  if (deleted === 0) return kept;
-  return `Permanently deleted ${formatCount(deleted)} of ${files(deleted + rows.length)}. ${kept}`;
+  if (deleted === 0 && whole === rows.length) return kept;
+  return `${forGoodPartLine(deleted, whole)} ${kept}`;
 }
 
 /** How many of a folder's gone files went permanently, when some went to the Trash instead. */

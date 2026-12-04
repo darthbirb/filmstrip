@@ -22,9 +22,9 @@ import type { FolderMade } from "./bindings/FolderMade";
 import type { FolderNode } from "./bindings/FolderNode";
 import type { FolderStatus } from "./bindings/FolderStatus";
 import type { Forgets } from "./bindings/Forgets";
-import type { GoneReport } from "./bindings/GoneReport";
 import type { ItemDetail } from "./bindings/ItemDetail";
 import type { ItemRow } from "./bindings/ItemRow";
+import type { ItemsGone } from "./bindings/ItemsGone";
 import type { ItemsMoved } from "./bindings/ItemsMoved";
 import type { ItemsRestored } from "./bindings/ItemsRestored";
 import type { ItemsTrashed } from "./bindings/ItemsTrashed";
@@ -112,7 +112,7 @@ export const binlessUnder = (folderId: number) =>
   invoke<BinlessDrive[]>("binless_under", { folderId });
 
 export const deleteForGood = (itemIds: number[]) =>
-  invoke<GoneReport>("delete_for_good", { itemIds });
+  invoke<ItemsGone>("delete_for_good", { itemIds });
 
 export const restoreItems = (itemIds: number[], folderId: number | null) =>
   invoke<ItemsRestored>("restore_items", { itemIds, folderId });

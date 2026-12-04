@@ -36,6 +36,7 @@ import type { GoneReport } from "../ipc/bindings/GoneReport";
 import type { Hit } from "../ipc/bindings/Hit";
 import type { ItemDetail } from "../ipc/bindings/ItemDetail";
 import type { ItemRow } from "../ipc/bindings/ItemRow";
+import type { ItemsGone } from "../ipc/bindings/ItemsGone";
 import type { ItemsMoved } from "../ipc/bindings/ItemsMoved";
 import type { ItemsTrashed } from "../ipc/bindings/ItemsTrashed";
 import type { KeyBelow } from "../ipc/bindings/KeyBelow";
@@ -2193,18 +2194,36 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   binless_items: ({ itemIds }) =>
     binlessAmong((itemIds as number[]).flatMap((id) => everyItem().filter((one) => one.id === id))),
   binless_under: ({ folderId }) => binlessAmong(under(folderId as number)),
-  delete_for_good: ({ itemIds }): GoneReport => {
-    const refused: Stayed[] = [];
-    let deleted = 0;
-    for (const item of everyItem().filter((one) => (itemIds as number[]).includes(one.id))) {
+  delete_for_good: ({ itemIds }): ItemsGone => {
+    const report: GoneReport = { deleted: 0, refused: [] };
+    const going = everyItem().filter((one) => (itemIds as number[]).includes(one.id));
+    const each = (item: ItemRow) => {
       if (!binless.has(item.id) || undeletable.has(item.id)) {
-        refused.push(stayedIn(item, { kind: "inUse" }));
-        continue;
+        report.refused.push(stayedIn(item, { kind: "inUse" }));
+        return;
       }
       deleteOutright(item);
-      deleted += 1;
+      report.deleted += 1;
+    };
+    if (going.length > AT_ONCE) {
+      const jobId = startDeleteJob(
+        "forGood",
+        "",
+        going,
+        each,
+        (jobId, cancelled): Deleted => ({
+          kind: "forGood",
+          jobId,
+          report,
+          whole: going.length,
+          cancelled,
+          stopped: null,
+        }),
+      );
+      return { kind: "started", jobId };
     }
-    return { deleted, refused };
+    for (const item of going) each(item);
+    return { kind: "done", report };
   },
   look_in_bin: () => lookInBin(),
   trash_to_empty: () => toEmpty(),

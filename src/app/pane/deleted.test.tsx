@@ -6,6 +6,7 @@ import { recording } from "../../dev/recording";
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Deleted } from "../../ipc/bindings/Deleted";
 import type { Progress } from "../../ipc/bindings/Progress";
+import type { Stayed } from "../../ipc/bindings/Stayed";
 import { listSources } from "../../ipc/commands";
 import { afterDeleted } from "../deleted";
 import { deleteFolderAsking } from "../navigation/delete-folder";
@@ -62,6 +63,28 @@ test("a delete on the queue has its own line at the foot, and its dismiss cancel
   await recording(async (calls) => {
     await screen.getByRole("button", { name: "Cancel Delete" }).first().click();
     expect(calls).toContainEqual(["cancel_delete", { jobId: 10 }]);
+  });
+  await emit("job-progress", IDLE);
+  await expect.poll(() => document.body.textContent).not.toContain("Deleting");
+});
+
+test("a permanent delete on the queue has its own line at the foot, and its dismiss cancels it", async () => {
+  const screen = await render(<Foot />);
+  await emit("job-progress", {
+    ...IDLE,
+    deletes: [{ jobId: 12, kind: "forGood", name: "", done: 301, whole: 1204 }],
+  });
+  await expect.element(screen.getByText("Deleting 1,204 files permanently…")).toBeVisible();
+  await expect
+    .element(
+      screen.getByTitle("Deleting 1,204 files permanently · 903 of 1,204 left", { exact: true }),
+    )
+    .toBeInTheDocument();
+  await expect.element(screen.getByText("25%", { exact: true })).toBeVisible();
+
+  await recording(async (calls) => {
+    await screen.getByRole("button", { name: "Cancel Delete" }).click();
+    expect(calls).toContainEqual(["cancel_delete", { jobId: 12 }]);
   });
   await emit("job-progress", IDLE);
   await expect.poll(() => document.body.textContent).not.toContain("Deleting");
@@ -133,6 +156,52 @@ test("a delete that stopped on its own says why, with what went and its Undo", a
     kind: "done",
     line: "Moved 40 of 120 files to the Recycle Bin. The disk is full.",
   });
+});
+
+const forGood: Extract<Deleted, { kind: "forGood" }> = {
+  kind: "forGood",
+  jobId: 12,
+  report: { deleted: 1204, refused: [] },
+  whole: 1204,
+  cancelled: false,
+  stopped: null,
+};
+
+test("a permanent delete on the queue says what went with no Undo, and cancelled, against what it was asked", async () => {
+  await afterDeleted(forGood);
+  expect(getNews()).toEqual({ kind: "said", line: "Permanently deleted 1,204 files." });
+
+  await afterDeleted({ ...forGood, report: { deleted: 300, refused: [] }, cancelled: true });
+  expect(getNews()).toEqual({ kind: "said", line: "Permanently deleted 300 of 1,204 files." });
+
+  const kept: Stayed = {
+    kind: "file",
+    id: 5,
+    name: "DSC_0102.jpg",
+    at: { kind: "folder", folderId: 1, path: ["Stick", "Lisbon"] },
+    reason: { kind: "inUse" },
+  };
+  await afterDeleted({ ...forGood, report: { deleted: 300, refused: [kept] }, cancelled: true });
+  expect(getNews()).toEqual({
+    kind: "kept",
+    line: "Permanently deleted 300 of 1,204 files. DSC_0102.jpg could not be deleted and stays in Lisbon.",
+  });
+
+  setNews(null);
+  await afterDeleted({ ...forGood, report: { deleted: 0, refused: [] }, cancelled: true });
+  expect(getNews(), "nothing went, so nothing is said").toBeNull();
+});
+
+test("a permanent delete that stopped on its own says why, with what went", async () => {
+  const stopped = { kind: "diskFull" } as const;
+  await afterDeleted({ ...forGood, report: { deleted: 40, refused: [] }, stopped });
+  expect(getNews()).toEqual({
+    kind: "keyRefused",
+    line: "Permanently deleted 40 of 1,204 files.",
+    detail: "The disk is full.",
+  });
+  await afterDeleted({ ...forGood, report: { deleted: 0, refused: [] }, stopped });
+  expect(getNews()).toMatchObject({ kind: "keyRefused", line: "Could not delete 1,204 files." });
 });
 
 const folder: Extract<Deleted, { kind: "folder" }> = {
