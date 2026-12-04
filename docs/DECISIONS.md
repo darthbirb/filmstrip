@@ -1692,7 +1692,9 @@ arrive, and the originals stay as Explorer left them.
   Trash still names them as where their files came from. A file the copy brought in that is
   gone from the index and the disk since is passed over: there is nothing left to send, and
   failing on it would hold the copy's Undo, and every Undo before it, for good. One on a drive
-  with no Recycle Bin stays where it is and lets the act go ("A drive with no Recycle Bin").
+  with no Recycle Bin stays where it is and lets the act go ("A drive with no Recycle Bin"), and
+  so does a folder the copy made only while a file it brought in is still under it: one holding
+  only the person's own files stays and keeps its row, as it would on a drive with a bin.
 - **Refused whole, before anything is queued**: a folder carried into itself or below itself, a
   drive that is away, and files that are all already where they would go. A mix copies the rest,
   and the banner names the ones already there.

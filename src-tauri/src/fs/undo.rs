@@ -2,6 +2,8 @@
 //! nothing to the journal, and each row leaves the batch for the redo as it comes back, so a retry
 //! takes back only what stayed. DECISIONS.md "Undo".
 
+use std::collections::HashSet;
+
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -17,7 +19,7 @@ use crate::error::{AppError, Reason, Result};
 use crate::fs::acts::{self, Batch};
 use crate::fs::paste::Halt;
 use crate::fs::relocate::{self, Control, Unwatched};
-use crate::fs::stayed::{self, Stayed};
+use crate::fs::stayed::{self, Stayed, Thing};
 use crate::fs::{folders, items, paths, trash};
 
 /// The act an undo or a redo carried, how much of it went, and what could not, each with where it
@@ -220,8 +222,10 @@ fn reverse_batch(conn: &Connection, batch_id: &str) -> Result<UndoReport> {
     let undo = journal::next_undo(conn)?;
     let mut carried = Carried::default();
     let mut stayed = Vec::new();
+    let brought = brought_in(&entries, &carried);
     for entry in &entries {
-        if let Took::Back(kept) = take_back(conn, entry, &Unwatched, &mut carried, &mut stayed)? {
+        let took = take_back(conn, entry, &brought, &Unwatched, &mut carried, &mut stayed)?;
+        if let Took::Back(kept) = took {
             journal::set_undone(conn, entry.id, undo, &kept)?;
         }
     }
@@ -279,6 +283,7 @@ fn take_back_each(
         .first()
         .map(|row| row.id);
     let mut dropped = carried.marked && held.is_none();
+    let brought = brought_in(&rows, carried);
     let mut undo = None;
     control.progress(done, whole);
     for id in rows.iter().map(|row| row.id) {
@@ -295,7 +300,7 @@ fn take_back_each(
         {
             dropped = true;
         }
-        match take_back(conn, &entry, control, carried, stayed)? {
+        match take_back(conn, &entry, &brought, control, carried, stayed)? {
             Took::Halted(halt) => return Ok(Some(halt)),
             Took::Back(_) if dropped => journal::drop_entry(conn, entry.id)?,
             Took::Back(kept) => {
@@ -341,9 +346,24 @@ enum Took {
     Halted(Halt),
 }
 
+fn brought_in(rows: &[Entry], carried: &Carried) -> HashSet<i64> {
+    let copied = rows
+        .iter()
+        .filter(|row| row.op == journal::ITEM_COPY)
+        .filter_map(|row| inverse::<ItemCopied>(row).ok())
+        .map(|came| came.item_id);
+    let let_go = carried
+        .let_go
+        .iter()
+        .filter(|one| one.kind == Thing::File)
+        .map(|one| one.id);
+    copied.chain(let_go).collect()
+}
+
 fn take_back(
     conn: &Connection,
     entry: &Entry,
+    brought: &HashSet<i64>,
     control: &impl Control,
     carried: &mut Carried,
     stayed: &mut Vec<Stayed>,
@@ -360,7 +380,7 @@ fn take_back(
     }
     // What failed stays in the journal, or it could never be tried again; a file emptied from
     // the Recycle Bin, or bound for one on a drive with none, never could be.
-    match reverse(conn, entry, control) {
+    match reverse(conn, entry, brought, control) {
         Ok(took) => Ok(took),
         Err(err) if tagging(entry) => Err(err),
         Err(err) => {
@@ -429,7 +449,12 @@ pub(super) fn tagging(entry: &Entry) -> bool {
 }
 
 /// Reverses one row, and keeps what its redo needs that the reversal takes away.
-fn reverse(conn: &Connection, entry: &Entry, control: &impl Control) -> Result<Took> {
+fn reverse(
+    conn: &Connection,
+    entry: &Entry,
+    brought: &HashSet<i64>,
+    control: &impl Control,
+) -> Result<Took> {
     let kept = match entry.op.as_str() {
         journal::FOLDER_CREATE => {
             let made: FolderCreated = inverse(entry)?;
@@ -442,7 +467,7 @@ fn reverse(conn: &Connection, entry: &Entry, control: &impl Control) -> Result<T
         }
         journal::FOLDER_COPY => {
             let made: FolderCopied = inverse(entry)?;
-            let retired_at = folders::unmake_copy(conn, made.folder_id)?;
+            let retired_at = folders::unmake_copy(conn, made.folder_id, brought)?;
             Kept {
                 retired_at,
                 ..Kept::default()
