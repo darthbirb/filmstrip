@@ -1679,8 +1679,10 @@ mod tests {
     }
 
     #[test]
-    fn pruning_leaves_the_redo_a_running_job_and_an_unsettled_send_their_acts() {
+    fn pruning_leaves_the_redo_a_waiting_or_failed_job_and_an_unsettled_send_their_acts() {
         let conn = conn();
+        let failed = new_batch();
+        record_item_move(&conn, &failed, 6, 1, 2).unwrap();
         let acts = five_acts(&conn);
         let undone = batch(&conn, &acts[0]).unwrap()[0].id;
         set_undone(&conn, undone, next_undo(&conn).unwrap(), &Kept::default()).unwrap();
@@ -1691,6 +1693,14 @@ mod tests {
             0,
         )
         .unwrap();
+        let job = crate::db::jobs::enqueue(
+            &conn,
+            crate::jobs::kinds::MOVE,
+            &serde_json::json!({ "batchId": failed }).to_string(),
+            0,
+        )
+        .unwrap();
+        crate::db::jobs::fail(&conn, job, &crate::error::Reason::Busy, false).unwrap();
         crate::db::recycling::add(
             &conn,
             &crate::db::recycling::Sending::new(
@@ -1708,6 +1718,7 @@ mod tests {
         assert!(still_undone(&conn, undone).unwrap());
         assert_eq!(batch(&conn, &acts[1]).unwrap().len(), 1);
         assert_eq!(batch(&conn, &acts[2]).unwrap().len(), 1);
+        assert_eq!(batch(&conn, &failed).unwrap().len(), 1);
         assert!(batch(&conn, &acts[3]).unwrap().is_empty());
         assert_eq!(latest_batch(&conn).unwrap(), Some(acts[4].clone()));
     }
