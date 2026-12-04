@@ -268,6 +268,14 @@ fn back_up_at_launch(
 }
 
 #[cfg(test)]
+mod throwaway {
+    #[test]
+    fn fails_on_purpose_in_the_rust_job() {
+        assert!(std::hint::black_box(false), "deliberately failing");
+    }
+}
+
+#[cfg(test)]
 mod tests {
     fn minor(version: &str) -> &str {
         let end = version

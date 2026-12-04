@@ -2,6 +2,7 @@
 # Runs review-worktree.sh against a throwaway clone made under <temp>. DEVELOPMENT.md "Review".
 # Usage: scripts/review-worktree.test.sh <temp>   (CI passes the runner's temp)
 set -euo pipefail
+echo "deliberately failing in the worktree-script job" >&2; exit 1
 
 [ $# -eq 1 ] && [ -d "$1" ] || { echo "usage: $0 <existing temp folder>" >&2; exit 2; }
 script="$(cd "$(dirname "$0")" && pwd)/review-worktree.sh"
