@@ -1121,7 +1121,7 @@ and one height in justified rows is equal cells by another measure.
     scheduled, as Chromium, Firefox and the Rust compiler keep theirs after landing.
   - **The pane's settling is held without a browser.** `keep-time.test.ts` runs the measure on a
     seeded machine that keeps time with N clips, for N from 1 to 12, starting from twelve: it
-    settles on N within a minute, never plays fewer, and in the next ten minutes falls once at
+    settles on N within a minute, never plays fewer, and over its second ten minutes falls once at
     most, a try of N + 1 on its longest wait. The machine drops under 1% at N, with a hitch up to
     1.5% now and then but never two in three spans, and 1 to 1.5% at N + 1. Spans at N that cross
     1% two times in three are a fall by the rule above, so with every span at N drawn from 0 to

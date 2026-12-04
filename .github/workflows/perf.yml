@@ -31,7 +31,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/perf.yml/runs?branch=main&status=completed&per_page=20" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // ""')
+            --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // ""' || true)
           if [ "$last" = "$GITHUB_SHA" ]; then
             echo "main has not moved since the last run, at ${GITHUB_SHA::7}." >> "$GITHUB_STEP_SUMMARY"
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -77,14 +77,14 @@ jobs:
 
       - name: Timing tests, a failing case confirmed once
         id: timing
-        if: ${{ !cancelled() && steps.moved.outputs.skip != 'true' }}
+        if: ${{ !cancelled() && (steps.perf.outcome == 'success' || steps.perf.outcome == 'failure') }}
         shell: bash
         run: |
           set -o pipefail
           npx --yes pnpm@12.4.1 test:timing --retry=1 2>&1 | tee timing.log
 
       - name: Every case's line
-        if: ${{ !cancelled() && steps.moved.outputs.skip != 'true' }}
+        if: ${{ !cancelled() && (steps.perf.outcome == 'success' || steps.perf.outcome == 'failure') }}
         shell: bash
         run: |
           for suite in perf timing; do
@@ -93,7 +93,7 @@ jobs:
               echo "### test:$suite"
               echo '```text'
               sed 's/\x1b\[[0-9;]*m//g' "$suite.log" |
-                grep -E '^resize: |: [0-9]+ playing, window |: not played here$|^ +Tests +[0-9]' || true
+                grep -E '^resize: |: [0-9]+ playing, window |: not played here|^ +Tests +[0-9]' || true
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           done

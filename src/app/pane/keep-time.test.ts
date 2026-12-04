@@ -231,9 +231,9 @@ function seeded(seed: number) {
 }
 
 /**
- * A machine that keeps time with `most` clips: at most they drop under 1% of their frames, now and
- * then a hitch of 1 to 1.5% but never two in three spans; one more drops 1 to 1.5% every span, and
- * past that they slow alike as well. Drops are whole frames.
+ * A machine that keeps time with `most` clips: with that many or fewer they drop under 1% of their
+ * frames, now and then a hitch of 1 to 1.5% but never two in three spans; one more drops 1 to 1.5%
+ * every span, and past that they slow alike as well. Drops are whole frames.
  * DECISIONS.md "Several files in the pane".
  */
 function edge(most: number, seed: number): Machine {

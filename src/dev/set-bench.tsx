@@ -115,7 +115,7 @@ export type Bench = {
  * of those kept, under `dropped`; the middle span's pace over `pace`; no clip looping more than
  * `loops` times. Not the pane's own measure, `KEEP`. DECISIONS.md "Several files in the pane".
  */
-export const BOUNDS = { dropped: 0.03, pace: 0.95, loops: 1 } as const;
+const BOUNDS = { dropped: 0.03, pace: 0.95, loops: 1 } as const;
 
 /** The bounds a count missed; none when its clips kept time. */
 export function judge({ spans, playing, loops }: Pick<Bench, "spans" | "playing" | "loops">) {
