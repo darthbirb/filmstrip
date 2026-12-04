@@ -164,3 +164,32 @@ test("what waits on a job already gone when its start is answered runs then", as
     (cmd) => (cmd === "index_progress" ? empty : undefined),
   );
 });
+
+test("a job whose start could not be checked lets its files go on the next report without it", async () => {
+  const empty = await listing();
+  jobEnded(15);
+  await recording(
+    async () => {
+      await goingUntilEnd(15, [112]);
+      expect(await free(112)).toBe(false);
+      jobsListed(empty);
+      expect(await free(112)).toBe(true);
+    },
+    (cmd) => (cmd === "index_progress" ? Promise.reject(new Error("busy")) : undefined),
+  );
+});
+
+test("a job whose start could not be checked holds its files while a report lists it", async () => {
+  const listed = await listing(16);
+  const empty = await listing();
+  await recording(
+    async () => {
+      await goingUntilEnd(16, [113]);
+      jobsListed(listed);
+      expect(await free(113)).toBe(false);
+      jobsListed(empty);
+      expect(await free(113)).toBe(true);
+    },
+    (cmd) => (cmd === "index_progress" ? Promise.reject(new Error("busy")) : undefined),
+  );
+});

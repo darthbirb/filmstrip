@@ -4,10 +4,16 @@ import { unasked } from "../failure";
 
 // How many sends hold each file; one held by any is going, and a second press on it sends nothing.
 const going = new Map<number, number>();
-// Each job on the queue holding files, whether the queue has listed it yet, and what waits on it.
+// Each job on the queue holding files, whether the queue has listed it yet, whether its start
+// could not be checked, and what waits on it.
 const byJob = new Map<
   number,
-  { itemIds: readonly number[]; listed: boolean; ended: (() => void) | undefined }
+  {
+    itemIds: readonly number[];
+    listed: boolean;
+    unchecked: boolean;
+    ended: (() => void) | undefined;
+  }
 >();
 
 function take(itemIds: readonly number[]) {
@@ -39,15 +45,18 @@ export async function once<T>(itemIds: readonly number[], work: () => Promise<T>
 /**
  * Keeps files going while the job on the queue that sends them is there: until its end is heard,
  * or the queue no longer lists it, however it left; then `ended` runs. One already gone lets them
- * go at once, and a job given the id of one that ended unheard takes its place.
+ * go at once, and a job given the id of one that ended unheard takes its place. One whose check
+ * fails goes on the next report that does not list it.
  */
 export async function goingUntilEnd(jobId: number, itemIds: readonly number[], ended?: () => void) {
   jobEnded(jobId);
   take(itemIds);
-  byJob.set(jobId, { itemIds, listed: false, ended });
+  const job = { itemIds, listed: false, unchecked: false, ended };
+  byJob.set(jobId, job);
   const asked = new Set(byJob.keys());
   const now = await indexProgress().catch(unasked);
   if (now) jobsListed(now, asked);
+  else job.unchecked = true;
 }
 
 /**
@@ -65,7 +74,7 @@ export function jobEnded(jobId: number) {
 /**
  * What the queue lists: a job it listed before and lists no more has left it. A report sent
  * before a job was listed says nothing of it, except one asked for after the jobs in `started`
- * had started.
+ * had started, or any once its own check has failed.
  */
 export function jobsListed(
   progress: Pick<Progress, "moves" | "deletes">,
@@ -74,6 +83,6 @@ export function jobsListed(
   const there = new Set([...progress.moves, ...progress.deletes].map((one) => one.jobId));
   for (const [jobId, job] of byJob) {
     if (there.has(jobId)) job.listed = true;
-    else if (job.listed || started.has(jobId)) jobEnded(jobId);
+    else if (job.listed || job.unchecked || started.has(jobId)) jobEnded(jobId);
   }
 }
