@@ -19,7 +19,7 @@ import { setNews } from "../navigation/foot-slot";
 import { getIndex, refreshIndex, useIndex } from "../navigation/index-store";
 import type { Place } from "../place";
 import { getPreferences, RECENT, updatePreferences, usePreferences } from "../preferences";
-import { SORTING_BOX, sortingDetail } from "../sorting-box";
+import { saidPath, sortingDetail } from "../sorting-box";
 import { movedBannerLine, movedFailed, moveStoppedLine, reasonSentence } from "../undo/lines";
 import { showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
@@ -111,7 +111,9 @@ function MovePicker({ request }: { request: MoveRequest }) {
       .map((one) => [one.rootFolderId, sortingDetail(one, every)]),
   );
   const named = folders.map((folder) =>
-    sorting.has(folder.id) ? { ...folder, title: SORTING_BOX } : folder,
+    folder.parentId === null
+      ? { ...folder, title: saidPath([folder], folder.sourceId, every)[0] ?? folder.title }
+      : folder,
   );
   const byId = new Map(named.map((folder) => [folder.id, folder]));
   const reachable = new Set(every.filter((one) => one.reachable).map((one) => one.id));

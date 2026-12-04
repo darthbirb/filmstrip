@@ -36,7 +36,7 @@ import { type Place, setPlace, usePlace } from "../place";
 import { usePreferences } from "../preferences";
 import { useSearchOutcome } from "../search/results";
 import { scopeTo } from "../search/search";
-import { saidAbove } from "../sorting-box";
+import { saidPath } from "../sorting-box";
 import { pressTile } from "./drag";
 import { EmptyPlace } from "./EmptyPlace";
 import { rowOf, step } from "./keys";
@@ -288,7 +288,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
                     title={folder.title}
                     own={folder.ownCount}
                     count={folder.count}
-                    above={saidAbove(folder.path, folder.sourceId, sources ?? [])}
+                    above={saidPath(folder.path, folder.sourceId, sources ?? []).slice(0, -1)}
                     matched={folder.matched}
                     cover={folder.cover ? convertFileSrc(folder.cover) : undefined}
                     onOpen={() =>
