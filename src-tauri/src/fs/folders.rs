@@ -2,6 +2,7 @@
 //! row second, so a disk that refuses never leaves a row claiming what is not there; and each
 //! change is journalled, so it can be undone. DECISIONS.md "Undo".
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -654,7 +655,11 @@ pub(super) fn unmake(conn: &Connection, folder_id: i64) -> Result<()> {
 /// Takes back a folder a copy made, once what came into it has gone: its directory while still
 /// empty, then its row, which is retired rather than forgotten since the trash still names it as
 /// where its files came from. When it was retired, for a redo to make it again.
-pub(super) fn unmake_copy(conn: &Connection, folder_id: i64) -> Result<Option<i64>> {
+pub(super) fn unmake_copy(
+    conn: &Connection,
+    folder_id: i64,
+    brought: &HashSet<i64>,
+) -> Result<Option<i64>> {
     if !folders::is_live(conn, folder_id)? {
         return Ok(None);
     }
@@ -663,7 +668,11 @@ pub(super) fn unmake_copy(conn: &Connection, folder_id: i64) -> Result<Option<i6
     let holds = || AppError::invalid(format!("{title} holds something now, so it stays"));
     if folders::holds_anything(conn, folder_id)? {
         return Err(match Shell.binless(&dir) {
-            Some(drive) if !items::live_under(conn, folder_id)?.is_empty() => {
+            Some(drive)
+                if items::live_under(conn, folder_id)?
+                    .iter()
+                    .any(|id| brought.contains(id)) =>
+            {
                 AppError::refused(Reason::NoBin { drive })
             }
             _ => holds(),
