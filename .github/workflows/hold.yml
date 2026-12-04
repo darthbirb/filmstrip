@@ -4,8 +4,9 @@ name: Hold
 # until the owner takes the label off and a fresh passing review replaces the mark.
 # DEVELOPMENT.md "Review".
 on:
-  # The base repository's workflow and token; nothing from the pull request is checked out or run.
-  pull_request_target:
+  # The pull request's own copy of this file runs; nothing else from it is checked out or run.
+  # DECISIONS.md "Hold and Dependabot on pull_request".
+  pull_request:
     types: [labeled, synchronize]
 
 permissions:

@@ -2276,6 +2276,32 @@ and judges every job itself. A path no rule names runs everything, and `main` al
 job, so a break that crosses areas without crossing paths is caught on its push run, before the
 Nightly is built from it.
 
+## Hold and Dependabot on pull_request
+
+The Hold workflow and the Dependabot workflow ran on `pull_request_target`, for the base
+branch's copy of the workflow and a token that could write. GitHub now blocks that event on
+public repositories unless an Actions event policy allows it, and from 4 December 2026 every run
+of both failed before it started. Allowing it again would be a repository setting, kept outside
+the code, for an event GitHub is steering everyone off. Both run on `pull_request` instead, which
+asks nothing of the repository's settings. Four things differ, and none matters to how pull
+requests reach this repository:
+
+- **The pull request's own copy of the workflow runs**, from its merge commit, so a branch that
+  edits `hold.yml` runs its edit. That opens nothing new: a branch in this repository could
+  already add a workflow that sets a status, which is why Review is only as trustworthy as the
+  accounts and workflows that can set it (DEVELOPMENT.md "Review"), and an edit to a workflow is
+  reviewed at `deep`. Neither workflow checks out or runs anything else from the pull request.
+- **A fork's pull request gets a read-only token**, so Hold cannot mark one and its run fails
+  where the owner sees it. Pull requests here come from branches in the repository and from
+  Dependabot.
+- **Dependabot's runs are treated as a fork's**, with a read-only token by default, but unlike a
+  fork's, GitHub lets a workflow's `permissions:` raise that token, and its own auto-merge example
+  for Dependabot runs on `pull_request` with write access. So the Dependabot workflow still sets
+  Review and arms the merge.
+- **A pull request with a merge conflict starts no `pull_request` run.** Labelled `needs-human`
+  while it conflicts, it is held by the push that resolves the conflict, through `synchronize`;
+  until then it cannot merge anyway.
+
 ## The mark
 
 The mark is a filmstrip: an opaque dark body, and five colour frames parted by dark gaps, each
