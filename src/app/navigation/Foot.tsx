@@ -288,7 +288,8 @@ function News({ news, rail }: { news: FootNews; rail: boolean }) {
         ) : news.kind === "exported" ? (
           <GlyphButton
             glyph="folderOpen"
-            label={`Show in Explorer · ${news.line}`}
+            label="Show in Explorer"
+            description={news.line}
             onClick={() =>
               void revealPath(news.path).catch(failed(shownFailed(dirName(news.path))))
             }

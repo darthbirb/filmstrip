@@ -1151,8 +1151,9 @@ toward the rest surface.
   Export on its dismiss, and the bar, its tooltip the whole path and what is left. Copies and
   exports stack together, the newest highest. It ends with the Line and Show in Explorer where
   Undo would be, a raised button with the open folder glyph; folded, the rail keeps that glyph
-  button, and a Line with nothing to show leaves the rail. A zip that could not be written is the
-  Band, its folder under the sentence in the mono a path takes.
+  button, its tooltip "Show in Explorer" alone and the export's sentence in its
+  `aria-description`, as Undo's is, and a Line with nothing to show leaves the rail. A zip that
+  could not be written is the Band, its folder under the sentence in the mono a path takes.
 - **Segmented.** A value with few enough answers to show them all at once, the one it is on filled
   on `raised-hi` inside an `inset` trough. Real radios, so the arrow keys move between them. Its
   segments sit flush in the trough, so the keyboard's ring is drawn inside the segment. In a
