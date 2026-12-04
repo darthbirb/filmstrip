@@ -54,9 +54,9 @@ label. Labels only raise it.
    Neither: stop, and say the queue is empty.
 3. **Build.** Start a `general-purpose` subagent in the foreground at the issue's tier: "Use the
    deliver skill on issue #n at tier <t>, up to and including opening its pull request. Return
-   the pull request number, its head commit, and a five-line summary of what changed and how it
-   was checked." Wait for it. If it labelled the pull request `needs-human`, log it and go to
-   the next issue.
+   the pull request number and title, its head commit, and a five-line summary of what changed
+   and how it was checked." Wait for it. If it labelled the pull request `needs-human`, log it
+   and go to the next issue. A title that reads oddly is a review finding like any other.
 4. **Review.** Set the pull request's tier label (Tiers, above), then start the `reviewer`
    subagent in the foreground at that tier: "Review pull request #n at tier <t>, started at
    effort <e>." After a fix round add: "This is a re-review; the last verdict covered <sha>."
@@ -88,8 +88,8 @@ label. Labels only raise it.
    - each `larger` out-of-scope finding as an issue of its own;
    - for a pull request that closed a `follow-up` issue, only the findings marked `blocking`.
 
-   Each is labelled `follow-up` and `ready`, with the `tier:<t>` its paths would get, and names
-   the pull request it came from.
+   Each is titled as CONTRIBUTING.md "Issues" says, labelled `follow-up` and `ready`, with the
+   `tier:<t>` its paths would get, and names the pull request it came from.
 7. **Log.** Append one line to `.queue/log.md` (git-ignored): the time, the issue, the pull
    request, the outcome (merged, needs-human, stopped), the tier and any escalation, the model
    and effort each subagent ran at as their final messages report them, the review rounds, the

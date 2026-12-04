@@ -1,5 +1,7 @@
 name: Bug
-description: Something that does not work as docs/PRD.md says it should.
+description: >-
+  Something that does not work as docs/PRD.md says it should. Title it with the symptom: where it
+  happens and what goes wrong, in the present tense.
 labels: [bug]
 body:
   - type: textarea
