@@ -46,7 +46,7 @@ async function cairo(count: number) {
 }
 
 async function trashed(ids: number[]) {
-  await trashItems(ids);
+  await trashItems(ids, 0);
   await refreshIndex();
 }
 

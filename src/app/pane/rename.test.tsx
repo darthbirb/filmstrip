@@ -129,7 +129,7 @@ test("Shift+F2 on a tile, or F2 on a trashed one, renames nothing", async () => 
   await userEvent.keyboard("{Shift>}{F2}{/Shift}");
   expect(getPaneItem()).toBe(pyramid);
 
-  await trashItems([sphinx]);
+  await trashItems([sphinx], 0);
   setPlace({ kind: "trash" });
   await expect.element(tile()).toBeVisible();
   (tile().element() as HTMLElement).focus();

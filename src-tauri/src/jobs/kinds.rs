@@ -116,6 +116,9 @@ pub struct TrashPayload {
     pub batch_id: String,
     pub item_ids: Vec<i64>,
     pub whole: u32,
+    /// Files of the same selection left to the question about a drive with no Recycle Bin.
+    #[serde(default)]
+    pub asked: u32,
 }
 
 /// A folder deleted, where its files go, and the batch its journal rows go under.
@@ -147,6 +150,9 @@ pub struct ForGoodPayload {
     pub deleted: u32,
     #[serde(default)]
     pub refused: Vec<crate::fs::stayed::Stayed>,
+    /// The drives its files are on, as the question named them.
+    #[serde(default)]
+    pub drives: Vec<String>,
 }
 
 /// The files Empty Trash… counted, and what runs before a restart did with them, which no journal

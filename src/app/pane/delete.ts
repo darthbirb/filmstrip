@@ -66,14 +66,13 @@ async function askOrSend(itemIds: number[]) {
  */
 async function sendToBin(itemIds: number[], asked: number) {
   const pane = await moveOnFrom(itemIds);
-  const done = await trashItems(itemIds).catch((error: unknown) => {
+  const done = await trashItems(itemIds, asked).catch((error: unknown) => {
     sayFailed(deletedFailed(itemIds.length), error);
     return null;
   });
   if (!done) return 0;
   if (done.kind === "started") {
     void goingUntilEnd(done.jobId, itemIds);
-    sending.set(done.jobId, asked);
     moveOn(pane, []);
     return 0;
   }
@@ -83,9 +82,6 @@ async function sendToBin(itemIds: number[], asked: number) {
   await libraryChanged();
   return report.trashed;
 }
-
-// Deletes on the queue, by job, with how many of the same selection waited on the question.
-const sending = new Map<number, number>();
 
 function settleTrashed(batch: Batch | null, report: TrashReport, asked: number) {
   const binOnly =
@@ -115,9 +111,7 @@ function settleTrashed(batch: Batch | null, report: TrashReport, asked: number) 
 export async function afterTrashed(deleted: Extract<Deleted, { kind: "files" }>) {
   jobEnded(deleted.jobId);
   await libraryChanged();
-  const asked = sending.get(deleted.jobId) ?? 0;
-  sending.delete(deleted.jobId);
-  const { batch, report, whole, stopped } = deleted;
+  const { batch, report, whole, asked, stopped } = deleted;
   if (stopped) {
     const why = reasonSentence(stopped);
     if (batch) afterAct(batch, 0, `${deleteStoppedLine(batch, whole)} ${why}`);
@@ -143,14 +137,13 @@ async function deleteFilesForGood(
   const itemIds = files.map((file) => file.id);
   await once(itemIds, async () => {
     const pane = await moveOnFrom(itemIds);
-    const done = await deleteForGood(itemIds).catch((error: unknown) => {
+    const done = await deleteForGood(itemIds, drives).catch((error: unknown) => {
       sayFailed(deletedFailed(itemIds.length), error);
       return null;
     });
     if (!done) return;
     if (done.kind === "started") {
       void goingUntilEnd(done.jobId, itemIds);
-      deletingForGood.set(done.jobId, drives);
       moveOn(pane, []);
       return;
     }
@@ -160,9 +153,6 @@ async function deleteFilesForGood(
     await libraryChanged();
   });
 }
-
-// Permanent deletes on the queue, by job, with the drives their files were on.
-const deletingForGood = new Map<number, readonly string[]>();
 
 function sayForGood(report: GoneReport, whole: number, drives: readonly string[], one?: string) {
   const { deleted, refused } = report;
@@ -179,9 +169,7 @@ function sayForGood(report: GoneReport, whole: number, drives: readonly string[]
 export async function afterForGood(gone: Extract<Deleted, { kind: "forGood" }>) {
   jobEnded(gone.jobId);
   await libraryChanged();
-  const drives = deletingForGood.get(gone.jobId) ?? [];
-  deletingForGood.delete(gone.jobId);
-  const { report, whole, stopped } = gone;
+  const { report, whole, drives, stopped } = gone;
   if (!stopped && report.deleted === 0 && report.refused.length === 0) return;
   if (stopped) {
     const line = report.deleted > 0 ? forGoodPartLine(report.deleted, whole) : deletedFailed(whole);

@@ -19,7 +19,11 @@ batch: Batch | null, report: TrashReport,
 /**
  * Every file it was asked to send.
  */
-whole: number, cancelled: boolean, stopped: Reason | null, } | { "kind": "folder", jobId: number, folderId: number, name: string, contents: Contents, batch: Batch | null, report: DeleteReport, 
+whole: number, 
+/**
+ * Files of the same selection left to the question about a drive with no Recycle Bin.
+ */
+asked: number, cancelled: boolean, stopped: Reason | null, } | { "kind": "folder", jobId: number, folderId: number, name: string, contents: Contents, batch: Batch | null, report: DeleteReport, 
 /**
  * Every file it held as it was asked.
  */
@@ -35,4 +39,8 @@ report: GoneReport,
 /**
  * Every file it was asked to delete.
  */
-whole: number, cancelled: boolean, stopped: Reason | null, };
+whole: number, 
+/**
+ * The drives its files are on, as the question named them.
+ */
+drives: Array<string>, cancelled: boolean, stopped: Reason | null, };

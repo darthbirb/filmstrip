@@ -261,7 +261,7 @@ test("a search that finds only folders says no files, and one that finds nothing
 
 test("a trashed file among results says where it came from and goes only by Restore", async () => {
   const [felucca] = await folderItems(6);
-  await trashItems([felucca?.id ?? -1]);
+  await trashItems([felucca?.id ?? -1], 0);
   setPlace(searching("is:trashed"));
   const screen = await renderPlace();
   const tile = screen.getByRole("button", { name: "felucca.mp4" });

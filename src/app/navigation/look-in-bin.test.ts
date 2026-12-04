@@ -21,7 +21,7 @@ const inTrash = async () => (await trashListing()).map((one) => one.diskName);
 
 test("opening the Trash retires what was emptied from the Recycle Bin outside the app", async () => {
   const [felucca, pyramid] = (await folderItems(6)).map((row) => row.id);
-  await trashItems([felucca as number, pyramid as number]);
+  await trashItems([felucca as number, pyramid as number], 0);
   emptyOutside([pyramid as number]);
   stop = watchTrashOpening();
   expect(await inTrash()).toEqual(expect.arrayContaining(["felucca.mp4", "pyramid.jpg"]));
@@ -32,7 +32,7 @@ test("opening the Trash retires what was emptied from the Recycle Bin outside th
 
 test("Ctrl+Z after the Trash found a file emptied from the bin passes over it", async () => {
   const [felucca, pyramid] = (await folderItems(6)).map((row) => row.id);
-  await trashItems([felucca as number, pyramid as number]);
+  await trashItems([felucca as number, pyramid as number], 0);
   emptyOutside([pyramid as number]);
   stop = watchTrashOpening();
   setPlace({ kind: "trash" });
@@ -49,7 +49,7 @@ test("Ctrl+Z after the Trash found a file emptied from the bin passes over it", 
 
 test("only opening the Trash looks, not each change of place inside it or elsewhere", async () => {
   const [felucca] = (await folderItems(6)).map((row) => row.id);
-  await trashItems([felucca as number]);
+  await trashItems([felucca as number], 0);
   stop = watchTrashOpening();
   setPlace({ kind: "trash" });
   emptyOutside([felucca as number]);

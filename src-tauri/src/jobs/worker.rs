@@ -336,6 +336,7 @@ fn trash(
         batch: batch_of(conn, &payload.batch_id)?,
         report,
         whole: payload.whole,
+        asked: payload.asked,
         cancelled: halted == Some(Halt::Cancel),
         stopped,
     });
@@ -486,6 +487,7 @@ fn for_good(
         job_id,
         report,
         whole: payload.whole,
+        drives: payload.drives.clone(),
         cancelled: ran.halted == Some(Halt::Cancel),
         stopped: ran.stopped,
     });
@@ -513,6 +515,7 @@ pub fn deleted_waiting(
                 },
                 batch,
                 whole: payload.whole,
+                asked: payload.asked,
                 cancelled: true,
                 stopped: None,
             }
@@ -526,6 +529,7 @@ pub fn deleted_waiting(
                     refused: payload.refused,
                 },
                 whole: payload.whole,
+                drives: payload.drives,
                 cancelled: true,
                 stopped: None,
             }

@@ -261,7 +261,7 @@ test("a file already in the folder the rest are sent to keeps the pane on it", a
 test("Restore to… in the Trash moves the pane on, the focus on Restore to… again", async () => {
   const pyramid = await id(6, "pyramid.jpg");
   const sphinx = await id(6, "sphinx.jpg");
-  await trashItems([pyramid, sphinx]);
+  await trashItems([pyramid, sphinx], 0);
   const { screen, bar } = await showing(pyramid, TRASH);
   await moveTo(screen, "Restore to…", /People/);
 

@@ -29,7 +29,7 @@ test("the counts move the moment a move, a delete or a restore lands, with nothi
   expect(row("Trash")).toBe("0");
 
   const cairo = (await folderItems(6)).map((item) => item.id);
-  await trashItems(cairo.slice(0, 2));
+  await trashItems(cairo.slice(0, 2), 0);
   await libraryChanged();
   await expect.poll(() => foot.element().lastElementChild?.textContent).toBe(line(4));
   await expect.poll(() => row("Trash")).toBe("2");
