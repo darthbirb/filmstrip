@@ -13,10 +13,11 @@ import {
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
 import { formatCounted } from "../../lib/format";
 import { BadgeButton } from "../../ui/BadgeButton";
-import { autoPopoverOpen, useContextMenu } from "../../ui/Menu";
+import { useContextMenu } from "../../ui/Menu";
 import { unasked } from "../failure";
 import { dragging } from "../grid/drag";
 import { getSelection } from "../grid/selection";
+import { keyIsFree } from "../key-free";
 import { itemMenu } from "../menus/item-menu";
 import { usePreferences } from "../preferences";
 import { getFullScreen } from "./full-screen";
@@ -344,18 +345,17 @@ function useRoom(
 
 /**
  * Escape with the focus in the pane shows the first file alone, once nothing else is left to
- * close: a menu, a drag, full screen, the pane open over the grid and a checked set all take it
- * first, whichever order their listeners were added in.
+ * close: whatever owns the key, a drag, full screen, the pane open over the grid and a checked set
+ * all take it first, whichever order their listeners were added in.
  */
 function useEscapeShowsFirst(first: number | null) {
   useEffect(() => {
     if (first === null) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== "Escape" || !keyIsFree(event)) return;
       const pane = document.activeElement?.closest<HTMLElement>('[aria-label="Pane"]');
       if (!pane || pane.dataset.overGrid !== undefined) return;
-      if (autoPopoverOpen() || getFullScreen() || dragging()) return;
+      if (getFullScreen() || dragging()) return;
       if (getSelection().ids.length > 0) return;
       event.preventDefault();
       focusNextPicture();
