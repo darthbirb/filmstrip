@@ -797,7 +797,9 @@ function searchFor(query: string, sort?: unknown): SearchOutcome {
       const path = lower(above.map((crumb) => crumb.title));
       return terms.every(({ shape, text }) => {
         if (shape.kind === "path") return within(path, shape);
-        if (shape.kind === "place") return shape.place === "trash" || hit.folderId === 2;
+        if (shape.kind === "place") {
+          return shape.place === "trash" || crumbs(hit.folderId).home?.kind === "sorting";
+        }
         if (shape.kind === "tag") {
           const value = fold(shape.value);
           // A file carries every tag its folders do, a band's as well as their names.
@@ -2051,6 +2053,14 @@ function renameSource(id: number, title: string) {
   return null;
 }
 
+/** Makes a source a library or a sorting one, as `sources::set_kind` does. */
+function setSourceKind(id: number, kind: SourceKind) {
+  const one = SOURCES.find((candidate) => candidate.id === id);
+  if (!one) return invalid();
+  one.kind = kind;
+  return null;
+}
+
 /** Forgets a source and its files in the Trash, which stay in the Recycle Bin. Its folders stay. */
 function removeSource(id: number) {
   for (const item of (ITEMS[TRASH] ?? []).filter((one) => trashed.get(one.id)?.home.id === id))
@@ -2103,7 +2113,7 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   // The picker is the system's, so outside Tauri there is nothing to open and nothing chosen.
   pick_folder: () => null,
   rename_source: ({ id, title }) => renameSource(id as number, title as string),
-  set_source_kind: () => null,
+  set_source_kind: ({ id, kind }) => setSourceKind(id as number, kind as SourceKind),
   reveal_source: () => null,
   remove_source: ({ id }) => removeSource(id as number),
   reveal_folder: () => null,

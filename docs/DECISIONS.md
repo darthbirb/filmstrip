@@ -78,6 +78,13 @@ renamed, the breadcrumb says the new name; gone, you are in the nearest folder a
 there. The pane's file went with a folder that went, so the pane empties rather than showing a
 file as gone that the person has just deleted.
 
+**A kind changed takes the place to where that kind is shown.** A source made sorting in
+Settings › Sources leaves the tree for the Sorting Box, so a folder open in it goes to the Sorting
+Box, which now holds its files; one made a library again goes to the source's own folder, the
+row it comes back as, rather than to a folder the person last saw as part of the Sorting Box. The
+Sorting Box itself stays open either way, gaining or losing the source's files. The kind is set
+as a rename is, through `libraryChanged`, so the pane's file and the grid read it again as well.
+
 ## Renames made while the app was closed
 
 A directory renamed or moved while the app is closed reads, on the next walk, as one folder

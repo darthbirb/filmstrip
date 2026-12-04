@@ -123,6 +123,32 @@ test("a rename that fails still says so, and the pane keeps the source's name", 
       .poll(getNews)
       .toEqual({ kind: "failed", line: "Could not rename Pictures. Windows refused access." });
     expect(where()).toBe("PicturesTripsCairo");
+    expect(tags()).toContain("pictures");
+    expect(tags()).not.toContain("summer");
+  } finally {
+    failCommand("rename_source", null);
+  }
+});
+
+test("a rename from its row that fails says so, and the pane keeps the source's name", async () => {
+  const screen = await inPane();
+  failCommand("rename_source", { kind: "permissionDenied" });
+  try {
+    await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click({ button: "right" });
+    await screen
+      .getByRole("menu", { name: "Pictures" })
+      .getByRole("menuitem", { name: "Rename" })
+      .click();
+    await expect.element(screen.getByRole("textbox", { name: "Rename Pictures" })).toHaveFocus();
+    await userEvent.keyboard("{Control>}a{/Control}Holidays{Enter}");
+
+    await expect
+      .poll(getNews)
+      .toEqual({ kind: "failed", line: "Could not rename Pictures. Windows refused access." });
+    expect(where()).toBe("PicturesTripsCairo");
+    expect(tags()).toContain("pictures");
+    expect(tags()).not.toContain("holidays");
+    await expect.element(screen.getByRole("treeitem", { name: "Pictures 1 of 6" })).toBeVisible();
   } finally {
     failCommand("rename_source", null);
   }
