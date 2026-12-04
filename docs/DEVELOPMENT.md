@@ -24,7 +24,7 @@ version through `npx`:
 | `npx --yes pnpm@12.4.1 test:perf` | the frame-rate cases no gate runs, one file at a time |
 | `npx --yes pnpm@12.4.1 test:e2e` | end-to-end tests |
 | `npx --yes pnpm@12.4.1 check:docs` | doc pointers resolve, comments stay short |
-| `npx --yes pnpm@12.4.1 test:scripts` | tests of the scripts in `scripts/`, in Node |
+| `npx --yes pnpm@12.4.1 test:scripts` | tests of the scripts in `scripts/` and of the workflows' triggers, in Node |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Rust format |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | Rust lint |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust tests; also writes `src/ipc/bindings` |
@@ -229,10 +229,14 @@ and Title. A push makes a new head with no status, so every change after a revie
 again. Labelling a pull request `needs-human` holds it: the Hold workflow marks its head
 Review = failure, and only a fresh passing review after the label comes off replaces it. The
 Dependabot workflow sets it for Dependabot's grouped patch and minor updates, which the gates
-review. The ruleset takes Review from any source, so it is as trustworthy as the account and
-workflows that can set it, as Gates is. The reviewer runs the branch in a worktree of its own
-under the main checkout's git-ignored `.claude/worktrees/`, never in the author's checkout or a
-folder beside it, and removes it when the review ends, both with `scripts/review-worktree.sh`.
+review. Both run on `pull_request`, never `pull_request_target`, which GitHub blocks on public
+repositories unless a repository setting allows it: each pull request runs its own copy of them,
+checking out nothing, and the Dependabot workflow's `permissions:` raises the read-only token
+Dependabot's runs get. Why: DECISIONS.md "Hold and Dependabot on pull_request". The ruleset
+takes Review from any source, so it is as trustworthy as the account and workflows that can set
+it, as Gates is. The reviewer runs the branch in a worktree of its own under the main checkout's
+git-ignored `.claude/worktrees/`, never in the author's checkout or a folder beside it, and removes
+it when the review ends, both with `scripts/review-worktree.sh`.
 
 A review worktree has no `node_modules` of its own. It sits inside the main checkout, so Node,
 TypeScript and `npm run` find the checkout's packages by walking up, and `vite.config.ts` lets
