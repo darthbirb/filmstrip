@@ -137,3 +137,5 @@ drawn. **Not started** — neither.
 | The app's own right-click menus | Built | on a tile, a set of checked tiles, a frame, the pane's picture, a folder and a source, every verb included |
 | A scrubber for very large folders | Backlogged | |
 | Compression review, duplicate detection, a storage screen | Not started | PRODUCT.md "Later" |
+
+Throwaway line: Gates on a docs-only change.
