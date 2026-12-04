@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 
 import type { Batch } from "../../ipc/bindings/Batch";
+import type { Redid } from "../../ipc/bindings/Redid";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import type { Undid } from "../../ipc/bindings/Undid";
 import type { Undoing } from "../../ipc/bindings/Undoing";
@@ -24,6 +25,7 @@ import {
   actLine,
   letGo,
   redoBannerLine,
+  redoCancelledLine,
   redoFailedLine,
   redoStoppedLine,
   undoBannerLine,
@@ -172,37 +174,76 @@ export async function redo(batchId?: string, earlier: readonly Stayed[] = []) {
   if (redoing || undoing) return;
   redoing = true;
   try {
-    let report: UndoReport | null;
+    let redone: Undoing | null;
     try {
-      report = batchId ? await redoBatch(batchId) : await redoLast();
+      redone = batchId ? await redoBatch(batchId) : await redoLast();
     } catch (error) {
       await redoFailed(batchId, error);
       return;
     }
-    if (!report) {
+    if (!redone) {
       sayNothing(true);
       return;
     }
-    await libraryChanged();
-    const left = report.stayed.filter((row) => !letGo(row));
-    const gone = [...earlier, ...report.stayed.filter(letGo)];
-    if (left.length + gone.length === 0) {
-      if (!report.stopped) afterAct(report.batch);
-      else if (report.filesBack + report.foldersBack > 0)
-        afterAct(report.batch, 0, redoStoppedLine(report));
-      else sayNothing(true);
+    // Moving files between drives again is a job, whose line at the foot takes the undo's place.
+    if (redone.kind === "started") {
+      setNews(null);
+      void goingUntilEnd(redone.jobId, redone.itemIds);
       return;
     }
-    setNews(null);
-    const again = report.batch.batchId;
-    showReport({
-      sentence: redoBannerLine(report),
-      rows: [...left, ...gone],
-      retry: left.length > 0 && !report.stopped ? () => void redo(again, gone) : undefined,
-    });
+    await libraryChanged();
+    answerRedo(redone.report, earlier);
   } finally {
     redoing = false;
   }
+}
+
+/**
+ * What went again: the act's line with Undo, or the banner for what stayed. A cancelled redo
+ * counts what went against what it held, and says nothing when nothing did.
+ */
+function answerRedo(report: UndoReport, earlier: readonly Stayed[], cancelled = false) {
+  const left = report.stayed.filter((row) => !letGo(row));
+  const gone = [...earlier, ...report.stayed.filter(letGo)];
+  const went = report.filesBack + report.foldersBack > 0;
+  if (left.length + gone.length === 0) {
+    if (cancelled) {
+      if (went) afterAct(report.batch, 0, redoCancelledLine(report));
+    } else if (!report.stopped) afterAct(report.batch);
+    else if (went) afterAct(report.batch, 0, redoStoppedLine(report));
+    else sayNothing(true);
+    return;
+  }
+  setNews(null);
+  const again = report.batch.batchId;
+  showReport({
+    sentence: redoBannerLine(report),
+    rows: [...left, ...gone],
+    retry: left.length > 0 && !report.stopped ? () => void redo(again, gone) : undefined,
+  });
+}
+
+/**
+ * How a redo moving files between drives ended: as a redo inside the command does, or, cancelled,
+ * counting what went with Undo, the rest still for Ctrl+Y. One that stopped on its own fails as a
+ * redo does, its Redo kept while the redo holds any of the act. Its files are free once its end is
+ * heard. DECISIONS.md "Background work".
+ */
+export async function afterRedid({ jobId, report, cancelled, stopped, redo }: Redid) {
+  jobEnded(jobId);
+  await libraryChanged();
+  if (stopped) {
+    const line = redoFailedLine(report.batch, { reason: stopped });
+    const { batchId } = report.batch;
+    setNews(redo ? { kind: "redoFailed", line, batchId } : { kind: "said", line });
+    return;
+  }
+  answerRedo(report, [], cancelled);
+}
+
+/** Hears how each redo on the queue ended. */
+export async function watchRedos() {
+  await listen<Redid>("redo-done", ({ payload }) => void afterRedid(payload)).catch(unasked);
 }
 
 async function redoFailed(batchId: string | undefined, error: unknown) {

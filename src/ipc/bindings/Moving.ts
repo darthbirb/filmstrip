@@ -12,4 +12,8 @@ to: string, done: number, whole: number,
 /**
  * Whether it is an undo, moving files back where they came from.
  */
-back: boolean, };
+back: boolean, 
+/**
+ * Whether it is a redo, moving files again where an act took them.
+ */
+redo: boolean, };

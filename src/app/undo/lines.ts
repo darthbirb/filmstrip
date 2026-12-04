@@ -715,6 +715,17 @@ export function redoStoppedLine({ batch, filesBack, foldersBack }: UndoReport): 
   }
 }
 
+/**
+ * The line after a redo moving files between drives that was cancelled: what went again, counted
+ * against what the redo held.
+ */
+export function redoCancelledLine({ batch, filesBack }: UndoReport): string {
+  const { act, files: whole } = batch;
+  if (act.kind === "move")
+    return `Moved ${formatCount(filesBack)} of ${files(whole)} to ${act.to}.`;
+  return `Redid part of “${actLine(batch).replace(/\.$/, "")}”.`;
+}
+
 /** What the foot says when a redo failed, its Redo kept to try again, as an undo's failure is. */
 export function redoFailedLine(batch: Batch | null, error: unknown): string {
   if (!batch) return `Could not redo. ${whyFailed(error)}`;

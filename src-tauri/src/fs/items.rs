@@ -100,7 +100,7 @@ fn move_each(
 }
 
 /// Clears the part each of these files that has not gone into `folder_id` has there, left by a
-/// move a crash cut short that will not run again.
+/// move a crash cut short that will not run again. A file whose path cannot be told is passed over.
 pub fn clear_parts(conn: &Connection, item_ids: &[i64], folder_id: i64) -> Result<()> {
     let _turn = super::turn();
     let dir = paths::folder_dir(conn, folder_id)?;
@@ -108,10 +108,13 @@ pub fn clear_parts(conn: &Connection, item_ids: &[i64], folder_id: i64) -> Resul
         let Some(file) = items::file_of(conn, item_id)? else {
             continue;
         };
-        if file.folder_id != folder_id {
-            let from = paths::item_path(conn, file.folder_id, &file.disk_name)?;
-            relocate::clear_part_of(&from, &dir.join(&file.disk_name));
+        if file.folder_id == folder_id {
+            continue;
         }
+        let Ok(from) = paths::item_path(conn, file.folder_id, &file.disk_name) else {
+            continue;
+        };
+        relocate::clear_part_of(&from, &dir.join(&file.disk_name));
     }
     Ok(())
 }
@@ -152,9 +155,9 @@ pub(super) fn move_unjournalled(
     Ok(matches!(went, Went::Moved))
 }
 
-/// The move undo uses to put an item back, answering to `control` within a copy between drives;
-/// it says why it stopped when it did, the file left where it was.
-pub(super) fn move_back(
+/// The move an undo or a redo makes without journalling it again, answering to `control` within a
+/// copy between drives; it says why it stopped when it did, the file left where it was.
+pub(super) fn move_unjournalled_watched(
     conn: &Connection,
     item_id: i64,
     folder_id: i64,
@@ -613,6 +616,30 @@ mod tests {
         let (conn, _, cairo, people) = library("one-drive");
         let pyramid = id_of(&conn, cairo, "pyramid.jpg");
         assert!(!cross_drives(&conn, &[pyramid], people).unwrap());
+    }
+
+    #[test]
+    fn clearing_a_move_s_parts_passes_over_a_file_whose_path_cannot_be_told() {
+        let (conn, root, cairo, people) = library("parts-past-unknown");
+        let trips = folders::parent(&conn, cairo).unwrap().unwrap();
+        let pyramid = id_of(&conn, cairo, "pyramid.jpg");
+        let theirs = id_of(&conn, people, "sphinx.jpg");
+        conn.execute("UPDATE folder SET parent_id = NULL WHERE id = ?1", [cairo])
+            .unwrap();
+        let part = |name: &str| root.join("Trips").join(format!(".{name}.filmstrip-part"));
+        for name in ["pyramid.jpg", "sphinx.jpg"] {
+            std::fs::write(part(name), "half").unwrap();
+        }
+
+        clear_parts(&conn, &[pyramid, theirs], trips).unwrap();
+        assert!(
+            part("pyramid.jpg").is_file(),
+            "its way there cannot be told"
+        );
+        assert!(
+            !part("sphinx.jpg").exists(),
+            "the next file's part still goes"
+        );
     }
 
     #[test]

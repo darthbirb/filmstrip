@@ -36,7 +36,7 @@ use crate::fs::items::{self as fs_items, MoveReport};
 use crate::fs::paste::{self, Carried, CopyRefusal};
 use crate::fs::redo;
 use crate::fs::trash::{self, Looked, Origin, RestoreReport, TrashReport, Trashed};
-use crate::fs::undo::{self, UndoReport, Undoing};
+use crate::fs::undo::{self, Undoing};
 use crate::fs::{paths, sanitize};
 use crate::jobs::{self, JobQueue, Progress};
 use crate::media::scrub;
@@ -556,16 +556,26 @@ pub async fn act_to_undo(
     .await
 }
 
-/// Carries out again what the last undo took back, until a new act is journalled.
+/// Carries out again what the last undo took back, until a new act is journalled; one that moves
+/// files between drives is a job.
 #[tauri::command]
-pub async fn redo_last(state: State<'_, AppState>) -> Result<Option<UndoReport>> {
-    run(&state, redo::redo_last).await
+pub async fn redo_last(state: State<'_, AppState>) -> Result<Option<Undoing>> {
+    run(&state, |conn| {
+        redo::redo_last_or_queue(conn, |batch, into| jobs::enqueue_redo(conn, batch, into))
+    })
+    .await
 }
 
-/// Carries out again one batch an undo took back, as the line after that undo names it.
+/// Carries out again one batch an undo took back, as the line after that undo names it; one that
+/// moves files between drives is a job.
 #[tauri::command]
-pub async fn redo_batch(state: State<'_, AppState>, batch_id: String) -> Result<UndoReport> {
-    run(&state, move |conn| redo::redo_batch(conn, &batch_id)).await
+pub async fn redo_batch(state: State<'_, AppState>, batch_id: String) -> Result<Undoing> {
+    run(&state, move |conn| {
+        redo::redo_batch_or_queue(conn, &batch_id, |batch, into| {
+            jobs::enqueue_redo(conn, batch, into)
+        })
+    })
+    .await
 }
 
 /// The act a redo would carry out again, the one named or the last undone, while any is left.

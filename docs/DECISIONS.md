@@ -272,6 +272,18 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **Its files are going until it ends**, as a move's are, so a key that would send one of them
     elsewhere sends nothing; and taken off the queue as it waits, it clears the parts a crash
     left in the folders its files were going back to.
+  - **It takes its undo number as it is asked**, never as its first file comes back, and keeps it
+    across a restart, so an older act undone while it waits, or between its runs, is redone
+    first, and its own rows are one redo however many runs it took.
+- **A redo that moves files between drives again is a job too** (#354), the same way and for the
+  same reason, decided by the same drives: a redo copied the act's files again inside the command,
+  and the line after an undo on the queue offers Redo for exactly such an act. Its line is the
+  move's, "Moving to Lisbon…" with Cancel Redo on its dismiss. Rows go oldest first, one to a turn;
+  cancelled, the Line counts what went against what the redo held, with Undo for it, and the rest
+  is still Ctrl+Y's. Its act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over what it
+  has carried out. A newer act stops it as it stops a redo inside the command, and its end says
+  so. It carries what went across a restart, its files are going until it ends, and taken off the
+  queue as it waits, it clears the parts a crash left in the folders they were going to.
 
 ## Reasons, never raw errors
 
@@ -1502,10 +1514,9 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
   read a directory while a verb renamed it would find the old name gone and retire everything
   under it, so they take turns: a verb holds the turn for its whole change, a job on the queue one
   file at a time (DECISIONS.md "Background work"), an undo or a redo for its whole replay, an undo
-  on the queue one row at a time, and the walk for one directory, or 256 of a directory's files,
-  at a time. A
-  rename, move or delete made while a 100,000-file source is first read waits for one directory,
-  never the walk. **The turn goes in the order it was asked for**, a ticket each: a plain lock
+  or a redo on the queue one row at a time, and the walk for one directory, or 256 of a
+  directory's files, at a time. A rename, move or delete made while a 100,000-file source is first
+  read waits for one directory, never the walk. **The turn goes in the order it was asked for**, a ticket each: a plain lock
   lets the thread that just let go take it straight back, so a walk letting go between
   directories would still keep a verb waiting for the whole source. Between two of its turns the
   walk follows what a verb changed, as "A walk only judges what it read" says. It writes nothing

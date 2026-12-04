@@ -34,6 +34,7 @@ import {
   reasonSentence,
   reasonText,
   redoBannerLine,
+  redoCancelledLine,
   redoFailedLine,
   redoStoppedLine,
   refusedName,
@@ -106,6 +107,13 @@ test("a cancelled undo on the queue counts what came back against its act", () =
   );
   expect(undoCancelledLine(undone(INTO_INBOX, 3, 0)), "the folder came back first").toBe(
     "Lisbon is back in Trips.",
+  );
+});
+
+test("a cancelled redo on the queue counts what went again against what the redo held", () => {
+  expect(redoCancelledLine(undone(MOVE, 3, 1))).toBe("Moved 1 of 3 files to Cairo.");
+  expect(redoCancelledLine(undone(INTO_INBOX, 3, 2))).toBe(
+    "Redid part of “Deleted Lisbon. Its 3 files are in Inbox”.",
   );
 });
 

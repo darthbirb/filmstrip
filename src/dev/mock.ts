@@ -52,6 +52,7 @@ import type { Progress } from "../ipc/bindings/Progress";
 import type { QueryTerm } from "../ipc/bindings/QueryTerm";
 import type { Reading } from "../ipc/bindings/Reading";
 import type { Reason } from "../ipc/bindings/Reason";
+import type { Redid } from "../ipc/bindings/Redid";
 import type { Restored } from "../ipc/bindings/Restored";
 import type { Scope } from "../ipc/bindings/Scope";
 import type { SearchOutcome } from "../ipc/bindings/SearchOutcome";
@@ -1560,7 +1561,15 @@ function startMoveJob(going: ItemRow[], to: number): ItemsMoved {
   const whole = going.length;
   const steps: Step[] = [];
   const refused: Stayed[] = [];
-  moving.set(jobId, { jobId, folderId: to, to: placeName(to), done: 0, whole, back: false });
+  moving.set(jobId, {
+    jobId,
+    folderId: to,
+    to: placeName(to),
+    done: 0,
+    whole,
+    back: false,
+    redo: false,
+  });
   const ended = (cancelled: boolean) => {
     moving.delete(jobId);
     cancelMoves.delete(jobId);
@@ -1615,7 +1624,7 @@ function startUndoJob(at: number): Undoing {
   const to = batch.act.kind === "move" ? (batch.act.from ?? "") : "";
   const [first] = entry.steps;
   const folderId = first?.op === "move" ? first.from : 0;
-  moving.set(jobId, { jobId, folderId, to, done: 0, whole, back: true });
+  moving.set(jobId, { jobId, folderId, to, done: 0, whole, back: true, redo: false });
   const ended = (cancelled: boolean) => {
     moving.delete(jobId);
     cancelMoves.delete(jobId);
@@ -1626,6 +1635,52 @@ function startUndoJob(at: number): Undoing {
       : takeBack(journal.length - 1);
     const undid: Undid = { jobId, report, cancelled, stopped: null, redo: !cancelled };
     void emit("undo-done", undid);
+  };
+  const step = () => {
+    const line = moving.get(jobId);
+    if (!line) return;
+    if (line.done >= whole) return ended(false);
+    moving.set(jobId, { ...line, done: line.done + 1 });
+    sendExports();
+    setTimeout(step, MOVE_STEP_MS);
+  };
+  setTimeout(() => {
+    sendExports();
+    setTimeout(step, MOVE_STEP_MS);
+  });
+  cancelMoves.set(jobId, () => ended(true));
+  const itemIds = entry.steps.flatMap((one) => (one.op === "move" ? [one.item.id] : []));
+  return { kind: "started", jobId, itemIds };
+}
+
+/** A redo, which under `?across` moves files between drives again as a job with its line. */
+function redoNow(at: number): Undoing {
+  const one = undone[at];
+  if (movesAcross() && one?.steps.some((step) => step.op === "move")) return startRedoJob(at);
+  return { kind: "done", report: carryOutAgain(at) };
+}
+
+/**
+ * A redo moving files again, a file a step, ending as the Rust job ends: what went, or,
+ * cancelled, nothing, the act still for Ctrl+Y.
+ */
+function startRedoJob(at: number): Undoing {
+  const [entry] = undone.splice(at, 1) as [(typeof undone)[number]];
+  const { batch } = entry;
+  const jobId = nextMoveJob++;
+  const whole = entry.steps.length;
+  const to = batch.act.kind === "move" ? batch.act.to : "";
+  moving.set(jobId, { jobId, folderId: 0, to, done: 0, whole, back: false, redo: true });
+  const ended = (cancelled: boolean) => {
+    moving.delete(jobId);
+    cancelMoves.delete(jobId);
+    undone.push(entry);
+    sendExports();
+    const report: UndoReport = cancelled
+      ? { batch, filesBack: 0, foldersBack: 0, stayed: [], stopped: false }
+      : carryOutAgain(undone.length - 1);
+    const redid: Redid = { jobId, report, cancelled, stopped: null, redo: cancelled };
+    void emit("redo-done", redid);
   };
   const step = () => {
     const line = moving.get(jobId);
@@ -2367,12 +2422,12 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   can_undo: ({ batchId }) => journal.some((batch) => batch.batchId === batchId),
   redo_last: () => {
     if (undone.length === 0) return null;
-    return redoFailing ? diskFull() : carryOutAgain(undone.length - 1);
+    return redoFailing ? diskFull() : redoNow(undone.length - 1);
   },
   redo_batch: ({ batchId }) => {
     const at = undone.findIndex((one) => one.batch.batchId === batchId);
     if (at < 0) return invalid();
-    return redoFailing ? diskFull() : carryOutAgain(at);
+    return redoFailing ? diskFull() : redoNow(at);
   },
   can_redo: ({ batchId }) => undone.some((one) => one.batch.batchId === batchId),
   act_to_redo: ({ batchId }) => {

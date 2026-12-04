@@ -49,7 +49,6 @@ import type { TagOffer } from "./bindings/TagOffer";
 import type { ToEmpty } from "./bindings/ToEmpty";
 import type { Trashed } from "./bindings/Trashed";
 import type { Undoing } from "./bindings/Undoing";
-import type { UndoReport } from "./bindings/UndoReport";
 import type { Vocabulary } from "./bindings/Vocabulary";
 import type { ZipPick } from "./bindings/ZipPick";
 import { FIRST_SORT } from "./sort";
@@ -133,9 +132,9 @@ export const canUndo = (batchId: string) => invoke<boolean>("can_undo", { batchI
 export const actToUndo = (batchId: string | null) =>
   invoke<Batch | null>("act_to_undo", { batchId });
 
-export const redoLast = () => invoke<UndoReport | null>("redo_last");
+export const redoLast = () => invoke<Undoing | null>("redo_last");
 
-export const redoBatch = (batchId: string) => invoke<UndoReport>("redo_batch", { batchId });
+export const redoBatch = (batchId: string) => invoke<Undoing>("redo_batch", { batchId });
 
 export const actToRedo = (batchId: string | null) =>
   invoke<Batch | null>("act_to_redo", { batchId });

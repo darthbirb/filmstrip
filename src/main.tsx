@@ -12,7 +12,7 @@ import { watchMoves } from "./app/pane/move-picker";
 import { watchClipboard } from "./app/paste/clipboard";
 import { watchCopies } from "./app/paste/copy";
 import { loadPreferences } from "./app/preferences";
-import { watchUndos } from "./app/undo/undo";
+import { watchRedos, watchUndos } from "./app/undo/undo";
 import "./styles/app.css";
 
 // Outside Tauri, the app renders against Tauri's own mocks. DEVELOPMENT.md "Seeing the app".
@@ -26,6 +26,7 @@ void watchWork();
 void watchCopies();
 void watchMoves();
 void watchUndos();
+void watchRedos();
 void watchDeletes();
 void watchExports();
 void settleTrash();

@@ -1140,7 +1140,9 @@ toward the rest surface.
   An undo moving files back between drives has the same line, "Moving back to Trips…", or
   "Moving 1,204 files back…" when they go back to more than one place, with Cancel Undo on its
   dismiss; it ends as an undo does, with the Line and Redo, and cancelled, the Line counts what
-  came back against the act.
+  came back against the act. A redo moving them between drives again has the move's line,
+  "Moving to Lisbon…", with Cancel Redo on its dismiss; it ends as a redo does, with the act's Line
+  and Undo, and cancelled, the Line counts what went against what the redo held.
 - **Delete line.** A delete on the queue has the move's line: "Deleting 1,204 files…", "Deleting
   1,204 files permanently…" or "Deleting Lisbon…", its figure, Cancel Delete on its dismiss, and the
   bar; Empty Trash's is "Emptying the Trash…" with no dismiss, its description saying it cannot be
