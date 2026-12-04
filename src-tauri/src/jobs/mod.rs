@@ -301,8 +301,8 @@ pub struct QueueInner {
     exports: Mutex<BTreeMap<i64, Exporting>>,
     moves: Mutex<BTreeMap<i64, Moving>>,
     deletes: Mutex<BTreeMap<i64, Deleting>>,
-    /// Moves and deletes whose line has ended while their row still runs, so no report lists them
-    /// again. DECISIONS.md "One press, one act".
+    /// Moves and deletes whose line has ended, so no report lists them while their row still runs.
+    /// DECISIONS.md "One press, one act".
     ended: Mutex<HashSet<i64>>,
     cancelled: Mutex<HashSet<i64>>,
 }
@@ -540,15 +540,15 @@ fn moves(
     ended: &HashSet<i64>,
 ) -> Result<Vec<Moving>> {
     let mut moves: Vec<Moving> = running.values().cloned().collect();
-    for (job_id, payload) in table::queued(conn, kinds::MOVE)? {
-        if running.contains_key(&job_id) || ended.contains(&job_id) {
+    for row in table::queued(conn, kinds::MOVE)? {
+        if passed_over(&row, running, ended) {
             continue;
         }
-        let Ok(payload) = serde_json::from_str::<kinds::MovePayload>(&payload) else {
+        let Ok(payload) = serde_json::from_str::<kinds::MovePayload>(&row.payload) else {
             continue;
         };
         moves.push(Moving {
-            job_id,
+            job_id: row.id,
             folder_id: payload.into,
             to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
             done: 0,
@@ -556,15 +556,15 @@ fn moves(
             back: false,
         });
     }
-    for (job_id, payload) in table::queued(conn, kinds::UNDO)? {
-        if running.contains_key(&job_id) || ended.contains(&job_id) {
+    for row in table::queued(conn, kinds::UNDO)? {
+        if passed_over(&row, running, ended) {
             continue;
         }
-        let Ok(payload) = serde_json::from_str::<kinds::UndoPayload>(&payload) else {
+        let Ok(payload) = serde_json::from_str::<kinds::UndoPayload>(&row.payload) else {
             continue;
         };
         moves.push(Moving {
-            job_id,
+            job_id: row.id,
             folder_id: payload.into,
             to: payload.to,
             done: 0,
@@ -585,17 +585,23 @@ fn deletes(
 ) -> Result<Vec<Deleting>> {
     let mut deletes: Vec<Deleting> = running.values().cloned().collect();
     for kind in kinds::DELETES {
-        for (job_id, payload) in table::queued(conn, kind)? {
-            if running.contains_key(&job_id) || ended.contains(&job_id) {
+        for row in table::queued(conn, kind)? {
+            if passed_over(&row, running, ended) {
                 continue;
             }
-            if let Some(line) = worker::waiting_line(job_id, kind, &payload) {
+            if let Some(line) = worker::waiting_line(row.id, kind, &row.payload) {
                 deletes.push(line);
             }
         }
     }
     deletes.sort_by_key(|one| one.job_id);
     Ok(deletes)
+}
+
+/// A row whose line is already listed, or whose line has ended while the row still runs.
+/// DECISIONS.md "One press, one act".
+fn passed_over<T>(row: &table::Queued, lines: &BTreeMap<i64, T>, ended: &HashSet<i64>) -> bool {
+    lines.contains_key(&row.id) || (row.running && ended.contains(&row.id))
 }
 
 /// A poisoned lock still holds what it held: one panicking copy must not stop the others' lines.
@@ -755,19 +761,25 @@ fn work(inner: &QueueInner) {
         // A decoder that panics on one malformed file costs that job, never the app.
         let outcome =
             std::panic::catch_unwind(AssertUnwindSafe(|| worker::execute(inner, &mut conn, &job)));
-        settle(inner, &conn, &job, &outcome);
+        if let Err(err) = settle(inner, &conn, &job, &outcome) {
+            eprintln!(
+                "job {}: its row could not be taken out of running: {err}",
+                job.id
+            );
+        }
         drop(open);
     }
 }
 
-/// Takes a job's row out of running as it went, and only then forgets that its line ended.
+/// Takes a job's row out of running as it went, and only then forgets that its line ended. A row
+/// left running keeps its mark, so no report lists it at none settled until the next launch.
 fn settle(
     inner: &QueueInner,
     conn: &Connection,
     job: &table::QueuedJob,
     outcome: &std::thread::Result<Result<worker::Done>>,
-) {
-    let _ = match outcome {
+) -> Result<()> {
+    let settled = match outcome {
         Ok(Ok(worker::Done::Finished)) => {
             inner.completed.fetch_add(1, Ordering::Relaxed);
             table::complete(conn, job.id)
@@ -782,7 +794,9 @@ fn settle(
             table::fail(conn, job.id, &Reason::Unreadable, false)
         }
     };
+    settled?;
     lock(&inner.ended).remove(&job.id);
+    Ok(())
 }
 
 /// Sends progress once per tick, and only when it changed — which is also what makes a queue that
@@ -1570,9 +1584,97 @@ mod tests {
             inner.progress(&conn).unwrap().moves.is_empty(),
             "ended, its row still running"
         );
-        settle(&inner, &worker, &job, &outcome);
+        settle(&inner, &worker, &job, &outcome).unwrap();
         assert!(inner.progress(&conn).unwrap().moves.is_empty());
         assert!(lock(&inner.ended).is_empty());
+    }
+
+    struct Ended {
+        conn: Connection,
+        worker: Connection,
+        inner: QueueInner,
+        job: table::QueuedJob,
+        trips: i64,
+        ids: [i64; 2],
+    }
+
+    /// Trips' two files moved to People on this thread, the job's row still running.
+    fn move_ended(name: &str) -> Ended {
+        let (conn, dir, trips, people, ids) = library_to_move(name);
+        enqueue_move_items(&conn, &ids, people).unwrap();
+        let (said, _heard) = mpsc::channel();
+        let inner = hearing_moves(&dir, said);
+        let mut worker = db::open(&dir.join("library.db")).unwrap();
+        let job = table::claim(&mut worker).unwrap().unwrap();
+        worker::execute(&inner, &mut worker, &job).unwrap();
+        assert!(inner.progress(&conn).unwrap().moves.is_empty());
+        Ended {
+            conn,
+            worker,
+            inner,
+            job,
+            trips,
+            ids,
+        }
+    }
+
+    #[test]
+    fn a_new_move_given_an_ended_moves_id_is_listed_before_that_one_settles() {
+        let Ended {
+            conn,
+            worker,
+            inner,
+            job,
+            trips,
+            ids,
+        } = move_ended("move-id-reused");
+        table::complete(&worker, job.id).unwrap();
+        let again = enqueue_move_items(&conn, &ids, trips).unwrap();
+        assert_eq!(again, job.id, "SQLite gives the freed id to the next row");
+        let listed: Vec<(i64, u32)> = inner
+            .progress(&conn)
+            .unwrap()
+            .moves
+            .iter()
+            .map(|one| (one.job_id, one.done))
+            .collect();
+        assert_eq!(listed, [(job.id, 0)]);
+    }
+
+    #[test]
+    fn a_move_tried_again_is_listed_as_waiting_before_it_settles() {
+        let Ended {
+            conn,
+            worker,
+            inner,
+            job,
+            ..
+        } = move_ended("move-retried");
+        table::fail(&worker, job.id, &Reason::Unreadable, true).unwrap();
+        let listed: Vec<i64> = inner
+            .progress(&conn)
+            .unwrap()
+            .moves
+            .iter()
+            .map(|one| one.job_id)
+            .collect();
+        assert_eq!(listed, [job.id]);
+    }
+
+    #[test]
+    fn a_move_whose_row_cannot_leave_running_is_an_error_and_stays_unlisted() {
+        let Ended {
+            conn,
+            worker,
+            inner,
+            job,
+            ..
+        } = move_ended("move-unsettled");
+        worker.pragma_update(None, "query_only", true).unwrap();
+        let outcome = Ok(Ok(worker::Done::Finished));
+        assert!(settle(&inner, &worker, &job, &outcome).is_err());
+        assert!(lock(&inner.ended).contains(&job.id));
+        assert!(inner.progress(&conn).unwrap().moves.is_empty());
     }
 
     #[test]
@@ -1865,7 +1967,7 @@ mod tests {
         let mut conn = db::open(&dir.join("library.db")).unwrap();
         let job = table::claim(&mut conn).unwrap().unwrap();
         let outcome = Ok(worker::execute(inner, &mut conn, &job));
-        settle(inner, &conn, &job, &outcome);
+        settle(inner, &conn, &job, &outcome).unwrap();
         let Ok(Ok(done)) = outcome else {
             panic!("job {} failed", job.id);
         };
@@ -2001,7 +2103,7 @@ mod tests {
         let outcome = Ok(worker::execute(&inner, &mut worker, &job));
         assert!(matches!(heard.try_recv().unwrap(), Deleted::Files { .. }));
         assert!(listed(&inner).is_empty(), "ended, its row still running");
-        settle(&inner, &worker, &job, &outcome);
+        settle(&inner, &worker, &job, &outcome).unwrap();
         assert!(listed(&inner).is_empty());
         assert!(lock(&inner.ended).is_empty());
     }
@@ -2449,7 +2551,10 @@ mod tests {
         assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
         assert!(heard.try_recv().is_err());
         assert_eq!(on_disk(&dir, count), 10);
-        let (_, carried) = table::queued(&conn, kinds::FOR_GOOD).unwrap().remove(0);
+        let carried = table::queued(&conn, kinds::FOR_GOOD)
+            .unwrap()
+            .remove(0)
+            .payload;
         let carried: kinds::ForGoodPayload = serde_json::from_str(&carried).unwrap();
         assert_eq!((carried.tried, carried.deleted), (3, 2));
         assert_eq!(carried.refused.len(), 1);

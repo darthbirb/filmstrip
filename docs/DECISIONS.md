@@ -1329,14 +1329,18 @@ the same files, with its own line and Cancel. It has left once its end is heard,
 stopped too, or once the queue's report no longer lists it after listing it, which also covers a
 job that failed or panicked and said nothing. A job already gone when its start is answered lets
 its files go at once, and one whose check then fails lets them go on the next report that does not
-list it, rather than holding them until the window reloads. A job id, which the queue reuses, is
-remembered only while its job holds files. A worker claims a job a moment before its line starts,
-so the queue lists a move or a delete it has claimed at none settled until its line does, and
-never lists one again once its line has ended, though its row runs a moment longer: no report
-leaves out a job still running, or brings back one that has ended at none settled. The one early
-release is a job that fails and is tried again: its line ends before its row goes back to waiting,
-and a report in that moment lets its files go; the cost is a second job, which the pass-over below
-keeps quiet. A held Delete or digit acts on its first press alone, or Windows' repeat would go on
+list it, rather than holding them until the window reloads. A report heard while that check is
+still in flight does not count, and an idle queue sends no report until something next changes, so
+such a hold can last until then. A job id, which the queue reuses, is remembered only while its
+job holds files. A worker claims a job a moment before its line starts, so the queue lists a move
+or a delete it has claimed at none settled until its line does. Once its line has ended, the queue
+leaves its id out while the row still runs, which it does a moment longer, and lists the id again
+only on a row waiting its turn: a new job given that id, or the same job tried again. So no report
+leaves out a job still running, or brings back one that has ended at none settled, but for that
+retry: its line ends before its row goes back to waiting, so a report in that moment lets its files
+go, and the next lists it as waiting; the cost is a second job, which the pass-over below keeps
+quiet. A row the worker could not take out of running is logged with its id and stays left out
+until the next launch puts it back to waiting. A held Delete or digit acts on its first press alone, or Windows' repeat would go on
 to the file that took the pane's place. Behind that, a file already in the Trash when a delete
 reaches it is passed over, neither sent nor refused, since the act that sent it already said so,
 with its Undo.
