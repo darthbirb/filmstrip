@@ -1514,7 +1514,7 @@ mod tests {
 
             assert_eq!(found.len(), 20_001);
             assert!(found.iter().all(|folder| folder.cover_uuid.is_some()));
-            assert!(took < std::time::Duration::from_secs(2), "took {took:?}");
+            crate::within("search", took, std::time::Duration::from_secs(2));
         }
     }
 }

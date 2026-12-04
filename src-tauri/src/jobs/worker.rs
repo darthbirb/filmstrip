@@ -1459,7 +1459,7 @@ mod tests {
             let held = started.elapsed();
 
             assert_eq!(queued(&conn).len(), 100_000);
-            assert!(held < std::time::Duration::from_secs(2), "held it {held:?}");
+            crate::within("the write lock", held, std::time::Duration::from_secs(2));
         }
     }
 }

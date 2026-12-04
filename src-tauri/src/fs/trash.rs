@@ -2096,7 +2096,7 @@ mod tests {
             assert_eq!(held.len(), 10_000);
             assert_eq!(held.iter().filter(|one| one.from.gone).count(), 2_500);
             assert_eq!(held[0].from.path, ["Library", "Trips", "Cairo", "Day 999"]);
-            assert!(took < std::time::Duration::from_secs(1), "took {took:?}");
+            crate::within("listing", took, std::time::Duration::from_secs(1));
         }
 
         #[test]
@@ -2135,7 +2135,7 @@ mod tests {
 
             assert_eq!(looked.retired, 10_000);
             assert!(listing(&conn).unwrap().is_empty());
-            assert!(took < std::time::Duration::from_secs(5), "took {took:?}");
+            crate::within("looking", took, std::time::Duration::from_secs(5));
         }
     }
 }

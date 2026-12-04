@@ -2135,7 +2135,7 @@ mod tests {
             let took = started.elapsed();
 
             assert_eq!(listed.tags.len(), before + 36_000);
-            assert!(took < std::time::Duration::from_secs(2), "took {took:?}");
+            crate::within("listing", took, std::time::Duration::from_secs(2));
         }
     }
 }

@@ -2827,10 +2827,7 @@ mod tests {
                 20_000
             );
             assert_eq!(rows.iter().filter(|row| row.scrub.is_some()).count(), 4_000);
-            assert!(
-                took < std::time::Duration::from_millis(500),
-                "took {took:?}"
-            );
+            crate::within("listing", took, std::time::Duration::from_millis(500));
         }
     }
 }

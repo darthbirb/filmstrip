@@ -1775,7 +1775,7 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(left, 0);
-            assert!(took < std::time::Duration::from_secs(1), "took {took:?}");
+            crate::within("dropping", took, std::time::Duration::from_secs(1));
         }
 
         #[test]
@@ -1831,7 +1831,7 @@ mod tests {
                 .filter(|entry| gone(entry).is_some_and(|mark| !mark.places.is_empty()))
                 .count();
             assert_eq!(marked, 4_000);
-            assert!(took < std::time::Duration::from_secs(1), "took {took:?}");
+            crate::within("forgetting", took, std::time::Duration::from_secs(1));
         }
     }
 }
