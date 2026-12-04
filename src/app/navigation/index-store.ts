@@ -54,17 +54,19 @@ export async function loadIndex() {
     favouritePlaces().catch(() => []),
     destinationKeys().catch(() => []),
   ]);
+  const was = snapshot.sources;
   publish({ sources, unopened: null, children: new Map(), totals, favourites, keys });
   ensureChildren(sources.map((source) => source.rootFolderId));
-  await settle(sources);
+  await settle(sources, was);
 }
 
 /**
  * A place follows its folder: moved, it goes with it, opened down to; gone, it is the nearest
  * folder above it still there; and with its source gone it is left, so nothing waits on a folder
- * that no longer exists. Then an empty window settles on the first library. DECISIONS.md "Places, not queries".
+ * that no longer exists. A source of another kind takes it to where that kind is shown. Then an
+ * empty window settles on the first library. DECISIONS.md "Places, not queries".
  */
-async function settle(sources: SourceSummary[]) {
+async function settle(sources: SourceSummary[], was: SourceSummary[] | null) {
   const folders = await listFolders().catch(unasked);
   const held = (place: Place | null) =>
     place?.kind !== "folder" || sources.some((source) => source.id === place.sourceId);
@@ -72,7 +74,7 @@ async function settle(sources: SourceSummary[]) {
     folders ? follow(place, folders) : held(place) ? place : null;
 
   const place = getPlace();
-  const here = now(place);
+  const here = regrouped(now(place), sources, was);
   if (here !== place) {
     setPlace(here);
     const moved = here?.kind === "folder" && place?.kind === "folder" && !samePlace(place, here);
@@ -144,8 +146,27 @@ export async function refreshIndex() {
     const list = lists[at];
     if (list) children.set(id, list);
   });
+  const was = snapshot.sources;
   publish({ sources, unopened: null, children, totals, favourites, keys });
-  await settle(sources);
+  await settle(sources, was);
+}
+
+/** A folder place in a source whose kind changed: the Sorting Box, or the source's own folder. */
+function regrouped(
+  place: Place | null,
+  sources: readonly SourceSummary[],
+  was: readonly SourceSummary[] | null,
+): Place | null {
+  if (place?.kind !== "folder") return place;
+  const source = sources.find((one) => one.id === place.sourceId);
+  const before = was?.find((one) => one.id === place.sourceId);
+  if (!source || !before || before.kind === source.kind) return place;
+  if (source.kind === "sorting") return { kind: "sorting" };
+  return {
+    kind: "folder",
+    sourceId: source.id,
+    path: [{ id: source.rootFolderId, title: source.title }],
+  };
 }
 
 /** Where a place is now, read off every live folder; the same object when nothing changed. */

@@ -292,7 +292,7 @@ async function restoreIndex(backup: Backup) {
       };
     } else {
       setNews(null);
-      await libraryChanged().catch(unasked);
+      await libraryChanged();
       ended = {
         kind: "line",
         sentence: `Restored the index from ${when}.`,

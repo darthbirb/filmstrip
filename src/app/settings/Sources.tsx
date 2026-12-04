@@ -11,10 +11,10 @@ import { EmptyState } from "../../ui/EmptyState";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Segmented } from "../../ui/Segmented";
-import { failed, unasked } from "../failure";
+import { failed } from "../failure";
 import { libraryChanged } from "../library";
 import { addFolder, refusalSentence } from "../navigation/add-source";
-import { loadIndex, useIndex } from "../navigation/index-store";
+import { useIndex } from "../navigation/index-store";
 import { setRefused, useRefused } from "../navigation/refusal-store";
 import { useWork } from "../navigation/work-store";
 import { updatePreferences, usePreferences } from "../preferences";
@@ -148,7 +148,7 @@ function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => 
       await renameSource(source.id, title.trim()).catch(
         failed(`Could not rename ${source.title}.`),
       );
-      await libraryChanged().catch(unasked);
+      await libraryChanged();
     }
   };
 
@@ -196,7 +196,7 @@ function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => 
             value={source.kind}
             onChange={(kind) => {
               void setSourceKind(source.id, kind)
-                .then(() => loadIndex())
+                .then(libraryChanged)
                 .catch(failed(kindFailed(source.title, kind)));
             }}
           />
@@ -296,7 +296,7 @@ async function removeNow(source: SourceSummary, onKept: () => void) {
   } catch (error) {
     ended = { sentence: `${source.title} was not removed. ${whyFailed(error)}` };
   }
-  await libraryChanged().catch(unasked);
+  await libraryChanged();
   if (ended) onKept();
   else await settleLine();
   finishRemove(ended);
