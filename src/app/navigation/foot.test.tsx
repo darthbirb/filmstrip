@@ -422,6 +422,24 @@ test("a line for an act that changed nothing has a check and no Undo, and leaves
   setNews(null);
 });
 
+test("the line's button keeps the focus as the line turns to an undo's", async () => {
+  const screen = await render(<Foot />);
+  try {
+    setNews({
+      kind: "exported",
+      line: "Exported 3 files to Trips.zip.",
+      path: "C:\\Users\\ada\\Downloads\\Trips.zip",
+    });
+    const show = screen.getByRole("button", { name: "Show in Explorer", exact: true });
+    await expect.element(show).toBeVisible();
+    (show.element() as HTMLElement).focus();
+    setNews({ kind: "undone", line: "Moved 2 files back to Trips.", batchId: "b" });
+    await expect.element(screen.getByRole("button", { name: "Redo", exact: true })).toHaveFocus();
+  } finally {
+    setNews(null);
+  }
+});
+
 test("folded, the rail's Undo is a label and its key, the act's line read out as its description", async () => {
   const line = "Moved 2 files to People.";
   const failure = "Could not undo “Moved 2 files to People”. The disk is full.";
