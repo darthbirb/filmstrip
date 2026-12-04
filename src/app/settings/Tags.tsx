@@ -43,8 +43,8 @@ import { libraryChanged, whenLibraryChanges } from "../library";
 import { setNews, useNews } from "../navigation/foot-slot";
 import { addToSearch, searchFor } from "../search/search";
 import { filesAndFolders } from "../undo/lines";
-import { isUndoNews, UndoNews } from "../undo/UndoNews";
 import { afterAct, redo, undo, undoKeyOf } from "../undo/undo";
+import { isUndoNews, undoNews } from "../undo/undo-news";
 import { closeSettings } from "./settings-store";
 
 // The library's vocabulary, renamed, merged and deleted where each row stands. Artboards › Tags;
@@ -838,7 +838,7 @@ export function Tags() {
           </div>
         )}
       </div>
-      {line && <UndoNews news={line} onDismiss={() => setNews(null)} />}
+      {line && undoNews(line, () => setNews(null))}
       {menu && (
         <ContextMenu
           label={menu.label}

@@ -102,9 +102,22 @@ test("Rename… renames a tag everywhere, its line has Undo, and Undo puts it ba
     .toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Undo" }));
   await expect.poll(values).toContain("egypt");
-  (page.getByRole("button", { name: "Redo", exact: true }).element() as HTMLElement).focus();
   await userEvent.keyboard("{Control>}y{/Control}");
   await expect.poll(values).toContain("nile valley");
+});
+
+test("Enter on the line's Undo leaves the focus on its Redo", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Rename…"));
+  await userEvent.keyboard("nile{Enter}");
+  await expect.poll(values).toContain("nile");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect.element(undo).toBeVisible();
+  (undo.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(values).toContain("egypt");
+  await expect.element(page.getByRole("button", { name: "Redo", exact: true })).toHaveFocus();
 });
 
 test("a failed Undo or Redo here says why in the section, with the button to try again", async () => {

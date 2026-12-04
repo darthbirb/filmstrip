@@ -32,8 +32,8 @@ import { failed } from "../failure";
 import { showInPane } from "../pane/pane-store";
 import { setPlace } from "../place";
 import { dirName, shownFailed } from "../undo/lines";
-import { isUndoNews, UndoNews } from "../undo/UndoNews";
 import { redo, undo } from "../undo/undo";
+import { isUndoNews, undoNews } from "../undo/undo-news";
 import { refusalSentence } from "./add-source";
 import { type FootNews, setNews, useNews } from "./foot-slot";
 import { useIndex } from "./index-store";
@@ -306,7 +306,7 @@ function News({ news, rail }: { news: FootNews; rail: boolean }) {
     );
   }
   if (isUndoNews(news)) {
-    return <UndoNews news={news} onDismiss={dismiss} />;
+    return undoNews(news, dismiss);
   }
   if (news.kind === "exported") {
     return (
