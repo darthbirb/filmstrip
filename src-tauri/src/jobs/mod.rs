@@ -2105,13 +2105,18 @@ mod tests {
         assert!(!dir.join("library/Trips").exists());
     }
 
-    /// Starting the queue on a fresh library walks it and thumbnails its pictures, off this thread.
     /// Puts Trips on a drive with no Recycle Bin, for this thread.
     fn trips_on_a_stick(dir: &Path) -> std::rc::Rc<crate::fs::recycle::tests::Fake> {
         use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
         let mut bin = Fake::new(Stand::Recycles(dir.join("bin")));
         bin.binless = vec![(dir.join("library/Trips"), "USB Drive (E:)".into())];
         stand_in_as(bin)
+    }
+
+    fn set_readonly(file: &Path, readonly: bool) {
+        let mut permissions = std::fs::metadata(file).unwrap().permissions();
+        permissions.set_readonly(readonly);
+        std::fs::set_permissions(file, permissions).unwrap();
     }
 
     fn on_disk(dir: &Path, count: usize) -> usize {
@@ -2234,12 +2239,7 @@ mod tests {
         let (conn, dir, _, ids) = library_to_delete("for-good-resumed", count);
         trips_on_a_stick(&dir);
         let kept = dir.join("library/Trips/IMG_1.jpg");
-        let set_readonly = |readonly: bool| {
-            let mut permissions = std::fs::metadata(&kept).unwrap().permissions();
-            permissions.set_readonly(readonly);
-            std::fs::set_permissions(&kept, permissions).unwrap();
-        };
-        set_readonly(true);
+        set_readonly(&kept, true);
         let job_id = enqueue_for_good(&conn, &ids).unwrap();
         let (said, heard) = mpsc::channel();
         let inner = Arc::new(hearing_deletes(&dir, said));
@@ -2255,7 +2255,7 @@ mod tests {
 
         inner.stop.store(false, Ordering::Relaxed);
         assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
-        set_readonly(false);
+        set_readonly(&kept, false);
         let Deleted::ForGood {
             job_id: ended,
             report,
@@ -2282,6 +2282,90 @@ mod tests {
         assert_eq!(on_disk(&dir, count), 1);
     }
 
+    #[test]
+    fn delete_permanently_cancelled_as_it_waits_after_a_restart_says_what_its_first_run_did() {
+        let count = kinds::AT_ONCE + 2;
+        let (conn, dir, _, ids) = library_to_delete("for-good-waiting", count);
+        trips_on_a_stick(&dir);
+        let kept = dir.join("library/Trips/IMG_1.jpg");
+        set_readonly(&kept, true);
+        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_deletes(&dir, said));
+        stop_at_turn(&inner, 3);
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+        inner.stop.store(false, Ordering::Relaxed);
+
+        assert!(inner.cancel_delete(&conn, job_id).unwrap());
+        set_readonly(&kept, false);
+        let Deleted::ForGood {
+            job_id: ended,
+            report,
+            whole,
+            cancelled,
+            stopped,
+        } = heard.try_recv().unwrap()
+        else {
+            panic!("files were deleted permanently");
+        };
+        assert_eq!(
+            (ended, report.deleted, whole, cancelled, stopped),
+            (job_id, 2, 12, true, None)
+        );
+        assert_eq!(
+            report
+                .refused
+                .iter()
+                .map(|one| (one.id, &one.reason))
+                .collect::<Vec<_>>(),
+            [(ids[1], &Reason::PermissionDenied)]
+        );
+        assert_eq!(on_disk(&dir, count), 10);
+        assert!(table::queued(&conn, kinds::FOR_GOOD).unwrap().is_empty());
+        assert!(inner.progress(&conn).unwrap().deletes.is_empty());
+    }
+
+    #[test]
+    fn delete_permanently_stopped_by_an_unreadable_index_still_counts_what_went() {
+        let count = kinds::AT_ONCE + 2;
+        let (conn, dir, _, ids) = library_to_delete("for-good-unreadable", count);
+        trips_on_a_stick(&dir);
+        let job_id = enqueue_for_good(&conn, &ids).unwrap();
+        let (said, heard) = mpsc::channel();
+        let inner = hearing_deletes(&dir, said);
+        let db_path = dir.join("library.db");
+        let mut asked = 0;
+        crate::fs::just_after_queueing(move || {
+            asked += 1;
+            if asked == 4 {
+                db::open(&db_path)
+                    .unwrap()
+                    .execute_batch("ALTER TABLE item RENAME TO item_unreadable")
+                    .unwrap();
+            }
+        });
+
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        let Deleted::ForGood {
+            job_id: ended,
+            report,
+            whole,
+            cancelled,
+            stopped,
+        } = heard.try_recv().unwrap()
+        else {
+            panic!("files were deleted permanently");
+        };
+        assert_eq!(
+            (ended, report.deleted, whole, cancelled),
+            (job_id, 3, 12, false)
+        );
+        assert!(report.refused.is_empty());
+        assert!(stopped.is_some(), "it says why it stopped");
+        assert_eq!(on_disk(&dir, count), 9);
+    }
+
+    /// Starting the queue on a fresh library walks it and thumbnails its pictures, off this thread.
     #[test]
     fn a_walk_indexes_a_library_and_its_pictures_get_thumbnails() {
         let dir = scratch("walk-and-thumbs");

@@ -211,15 +211,15 @@ own folder goes by the source's name. Copies, moves, deletes and exports count t
 own lines, so they are left out of the list as they are out of its count.
 
 **A delete of more than ten files is a job** (#252), as a move between drives is: Delete on a
-selection, Delete Permanently on files on a drive with no bin (#300), Delete Folder whose files
-go to the Recycle Bin or outright, and every Empty Trash.
-The shell takes tens of milliseconds a file, so a card's worth sent inside the command held the
-window and every other verb with no progress and no Cancel. Ten or fewer go at once, inside the
-command and in one turn of the disk, as before. A folder whose files go to a sorting source still
-moves them inside the command, as a folder's move does. Each has a line at the foot, "Deleting
-1,204 files…", "Deleting 1,204 files permanently…", "Deleting Lisbon…" or "Emptying the Trash…",
-and ends as the command's delete did: the Line and Undo for what went, the banner for what stayed,
-and for a permanent delete the line with no Undo, naming what would not go.
+selection, Delete Permanently on files on a drive with no bin (#300), Delete Folder whose files go
+to the Recycle Bin or outright, and every Empty Trash. The shell takes tens of milliseconds a file,
+so a card's worth sent inside the command held the window and every other verb with no progress and
+no Cancel. Ten or fewer go at once, inside the command and in one turn of the disk, as before. A
+folder whose files go to a sorting source still moves them inside the command, as a folder's move
+does. Each has a line at the foot, "Deleting 1,204 files…", "Deleting 1,204 files permanently…",
+"Deleting Lisbon…" or "Emptying the Trash…", and ends as the command's delete did: the Line and Undo
+for what went, the banner for what stayed, and for a permanent delete the line with no Undo, naming
+what would not go.
 
 - **Files go one to a turn of the disk**, each in the Recycle Bin, gone from a drive with no bin,
   or where it was, so a walk or another verb waits for one file, never the selection, and Cancel
@@ -228,12 +228,12 @@ and for a permanent delete the line with no Undo, naming what would not go.
   a turn of its own once its last file has: a file moved out of it meanwhile stays where it went,
   and one moved in keeps the folder and is named, as any file that keeps a folder is.
 - **Its batch is no act until it ends**, as a move's is: Ctrl+Z passes over it while it runs. One
-  the app's closing stops goes on at the next launch under the same batch, passing over what
-  already went, and its job carries what no journal row counts, the files gone for good, so its
-  Line counts both runs. A permanent delete carries how far it got, what went and what stayed,
-  and goes on from the next file; one a crash killed starts over, passing over each file no
-  longer in the index, and its line counts what went against what was asked. A folder whose files go for good on a drive with no bin is no act however
-  many runs it takes. A restore of the index cancels it as Cancel would.
+  the app's closing stops goes on at the next launch under the same batch, passing over what already
+  went, and its job carries what no journal row counts, the files gone for good, so its Line counts
+  both runs. A permanent delete carries how far it got, what went and what stayed, and goes on from
+  the next file; one a crash killed starts over, passing over each file no longer in the index, and
+  its line counts what went against what was asked. A folder whose files go for good on a drive with
+  no bin is no act however many runs it takes. A restore of the index cancels it as Cancel would.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
   has no dismiss and its description says why; only the app's closing stops it, between two files, and
   it goes on at the next launch. One still waiting when the index is restored is taken off the

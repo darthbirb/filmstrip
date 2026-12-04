@@ -451,12 +451,8 @@ fn for_good(
     payload: &ForGoodPayload,
 ) -> Result<Done> {
     let control = DeleteControl::start(inner, job_id, DeleteKind::ForGood, "", payload.whole);
-    let outcome = binless::delete_watched(conn, &payload.item_ids, payload.tried, &control);
+    let ran = binless::delete_watched(conn, &payload.item_ids, payload.tried, &control);
     drop(control);
-    let (ran, stopped) = match outcome {
-        Ok(ran) => (ran, None),
-        Err(err) => (binless::GoneOutcome::default(), Some(Reason::of(&err))),
-    };
     let mut refused = payload.refused.clone();
     refused.extend(ran.report.refused);
     let report = GoneReport {
@@ -478,7 +474,7 @@ fn for_good(
         report,
         whole: payload.whole,
         cancelled: ran.halted == Some(Halt::Cancel),
-        stopped,
+        stopped: ran.stopped,
     });
     Ok(Done::Finished)
 }

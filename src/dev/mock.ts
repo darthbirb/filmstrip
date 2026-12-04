@@ -2205,7 +2205,7 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
       deleteOutright(item);
       report.deleted += 1;
     };
-    if (going.length > AT_ONCE) {
+    if ((itemIds as number[]).length > AT_ONCE) {
       const jobId = startDeleteJob(
         "forGood",
         "",
@@ -2215,7 +2215,7 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
           kind: "forGood",
           jobId,
           report,
-          whole: going.length,
+          whole: (itemIds as number[]).length,
           cancelled,
           stopped: null,
         }),

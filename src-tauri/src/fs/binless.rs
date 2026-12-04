@@ -114,23 +114,25 @@ pub fn delete_items(conn: &Connection, item_ids: &[i64]) -> Result<GoneReport> {
 }
 
 /// How far deleting files outright on the queue got: what this run did, how many of the files
-/// every run has gone over, and what stopped it before the end.
+/// every run has gone over, and what stopped it before the end: its control, or why it could not
+/// go on.
 #[derive(Debug, Default)]
 pub struct GoneOutcome {
     pub report: GoneReport,
     pub tried: u32,
     pub halted: Option<Halt>,
+    pub stopped: Option<Reason>,
 }
 
-/// Deletes files outright one to a turn of the disk, from the first of them `tried` has not gone
-/// over, until `control` stops it after the file in hand. A file no longer in the index when its
-/// turn comes, gone already or by an earlier run, is passed over and counted neither way.
+/// Deletes files outright one to a turn of the disk from the first `tried` has not gone over, until
+/// `control` or an unreadable index stops it, keeping what it did. A file no longer in the index
+/// when its turn comes, gone already or by an earlier run, is passed over and counted neither way.
 pub fn delete_watched(
     conn: &Connection,
     item_ids: &[i64],
     tried: u32,
     control: &impl relocate::Control,
-) -> Result<GoneOutcome> {
+) -> GoneOutcome {
     let whole = u32::try_from(item_ids.len()).unwrap_or(u32::MAX);
     let mut outcome = GoneOutcome {
         tried: tried.min(whole),
@@ -143,19 +145,26 @@ pub fn delete_watched(
             break;
         }
         let _turn = super::turn();
-        if items::is_live(conn, item_id)? {
+        let live = match items::is_live(conn, item_id) {
+            Ok(live) => live,
+            Err(err) => {
+                outcome.stopped = Some(Reason::of(&err));
+                break;
+            }
+        };
+        if live {
             match delete_unjournalled(conn, item_id) {
                 Ok(()) => outcome.report.deleted += 1,
-                Err(err) => outcome
-                    .report
-                    .refused
-                    .push(stayed::file(conn, item_id, &err)?),
+                Err(err) => match stayed::file(conn, item_id, &err) {
+                    Ok(row) => outcome.report.refused.push(row),
+                    Err(unread) => eprintln!("binless: item {item_id} stays: {err}; {unread}"),
+                },
             }
         }
         outcome.tried += 1;
         control.progress(outcome.tried, whole);
     }
-    Ok(outcome)
+    outcome
 }
 
 /// Whether a live file is on a drive with no Recycle Bin.
@@ -351,11 +360,13 @@ mod tests {
             &[pyramid, fado, tram],
             1,
             &relocate::Hearing(|done, whole| heard.borrow_mut().push((done, whole))),
-        )
-        .unwrap();
+        );
 
         assert_eq!(heard.into_inner(), [(1, 3), (2, 3), (3, 3)]);
-        assert_eq!((outcome.tried, outcome.halted), (3, None));
+        assert_eq!(
+            (outcome.tried, outcome.halted, outcome.stopped),
+            (3, None, None)
+        );
         assert_eq!(
             outcome.report,
             GoneReport {
