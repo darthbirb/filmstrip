@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 
-import { checkPointers, DOCS, PROSE_DIRS, SOURCE } from "./check-docs.mjs";
+import { checkDesignTokens, checkPointers, DOCS, PROSE_DIRS, SOURCE } from "./check-docs.mjs";
 
 const DIRS = [];
 after(() => {
   for (const dir of DIRS) rmSync(dir, { recursive: true, force: true });
 });
 
-function repo(files) {
+function fixture(files, docs = DOCS) {
   const root = mkdtempSync(join(tmpdir(), "check-docs-"));
   DIRS.push(root);
   for (const dir of [...SOURCE, ...PROSE_DIRS.map(([d]) => d)]) {
@@ -21,15 +21,16 @@ function repo(files) {
     "CLAUDE.md": "",
     "README.md": "",
     "src-tauri/clippy.toml": "",
-    ...Object.fromEntries(Object.values(DOCS).map((path) => [path, "# Doc\n\n## Live\n"])),
+    ...Object.fromEntries(Object.values(docs).map((path) => [path, "# Doc\n\n## Live\n"])),
     ...files,
   };
   for (const [file, text] of Object.entries(all)) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), text);
   }
-  return checkPointers(root);
+  return root;
 }
+const repo = (files, docs = DOCS) => checkPointers(fixture(files, docs), docs);
 
 const LOCATIONS = [
   "docs/FEATURES.md",
@@ -72,9 +73,9 @@ describe("check:docs pointers", () => {
 
   for (const [form, pointer] of Object.entries(FORMS)) {
     it(`checks the ${form} form`, () => {
-      const dead = repo({ "src/a.ts": `// ${pointer("DEVELOPMENT", "Gone")}\n` });
-      assert.deepEqual(dead.failures, [noHeading("src/a.ts:1", "DEVELOPMENT", "Gone")]);
-      const live = repo({ "src/a.ts": `// ${pointer("DEVELOPMENT", "Live")}\n` });
+      const dead = repo({ "README.md": `${pointer("DEVELOPMENT", "Gone")}\n` });
+      assert.deepEqual(dead.failures, [noHeading("README.md:1", "DEVELOPMENT", "Gone")]);
+      const live = repo({ "README.md": `${pointer("DEVELOPMENT", "Live")}\n` });
       assert.deepEqual(live.failures, []);
       assert.equal(live.pointers, 1);
     });
@@ -89,12 +90,65 @@ describe("check:docs pointers", () => {
     });
   }
 
-  it("reads a doc's headings from the path the map gives", () => {
-    const { failures } = repo({
-      [DOCS.SCHEMA]: "## Lifecycle\n",
-      "src/a.ts": `// ${FORMS.plain("SCHEMA", "Lifecycle")} ${FORMS.plain("SCHEMA", "Live")}\n`,
-    });
-    assert.deepEqual(failures, [noHeading("src/a.ts:1", "SCHEMA", "Live")]);
+  it("follows a doc moved by its line in the map", () => {
+    const doc = "SCHEMA";
+    const docs = { ...DOCS, [doc]: "db/SCHEMA.md" };
+    const { failures } = repo(
+      {
+        "db/SCHEMA.md": "## Moved\n",
+        [DOCS[doc]]: "## Stale\n",
+        "src/a.ts": [
+          `// ${FORMS.plain(doc, "Moved")}`,
+          `// ${FORMS.plain(doc, "Stale")}`,
+          `// ${FORMS.plain(`db/${doc}`, "Moved")}`,
+          `// ${FORMS.plain(`docs/${doc}`, "Moved")}`,
+          "",
+        ].join("\n"),
+      },
+      docs,
+    );
+    assert.deepEqual(failures, [
+      noHeading("src/a.ts:2", doc, "Stale"),
+      `src/a.ts:4  ${doc}.md is db/SCHEMA.md, not docs/SCHEMA.md`,
+    ]);
+  });
+
+  describe("a pointer that carries a path", () => {
+    const doc = "DECISIONS";
+    const wrongPath = (where, path) => `${where}  ${doc}.md is ${DOCS[doc]}, not ${path}`;
+    const cases = [
+      ["plain", "README.md", `docs/${doc}.md "Live"`, []],
+      ["plain", "README.md", `src/${doc}.md "Live"`, [`src/${doc}.md`]],
+      ["backticked", "README.md", `\`docs/${doc}.md\` "Live"`, []],
+      ["backticked", "README.md", `\`./docs/${doc}.md\` "Live"`, []],
+      ["backticked", "README.md", `\`src/${doc}.md\` "Live"`, [`src/${doc}.md`]],
+      ["linked", "README.md", `[${doc}.md](docs/${doc}.md) "Live"`, []],
+      ["linked", "README.md", `[${doc}.md](docs/${doc}.md#undo) "Live"`, []],
+      ["linked", "docs/PRD.md", `[${doc}.md](${doc}.md) "Live"`, []],
+      ["linked", "README.md", `[${doc}.md](docs/DESIGN.md) "Live"`, ["docs/DESIGN.md"]],
+      ["linked", "docs/PRD.md", `[${doc}.md](docs/${doc}.md) "Live"`, [`docs/docs/${doc}.md`]],
+    ];
+    for (const [form, file, pointer, wrong] of cases) {
+      it(`${wrong.length ? "fails" : "passes"} ${form}: ${pointer} in ${file}`, () => {
+        const { pointers, failures } = repo({ [file]: `## Live\n\nsee ${pointer}.\n` });
+        assert.equal(pointers, 1);
+        assert.deepEqual(
+          failures,
+          wrong.map((path) => wrongPath(`${file}:3`, path)),
+        );
+      });
+    }
+  });
+
+  it("checks the design tokens against the design doc where the map puts it", () => {
+    const css = ":root {\n  --color-ink: #111;\n}\n";
+    const design = (ink) => `---\ncolors:\n  ink: "${ink}"\n---\n\n## Colors\n`;
+    const at = "look/DESIGN.md";
+    const root = (ink) => fixture({ "src/styles/app.css": css, [at]: design(ink) });
+    assert.deepEqual(checkDesignTokens(root("#111"), at), []);
+    assert.deepEqual(checkDesignTokens(root("#222"), at), [
+      `${at}  colors.ink is #222, but app.css says #111`,
+    ]);
   });
 
   it("leaves the vendored skills and the drawn sheets alone", () => {

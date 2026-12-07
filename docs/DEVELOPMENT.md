@@ -401,7 +401,8 @@ DECISIONS.md, DEVELOPMENT.md, SCHEMA.md and DESIGN.md **by exact title**, each p
 line: `DECISIONS.md "Undo"`, the name in backticks or a link where the sentence needs one, the
 quotes escaped inside a string. Renaming a heading orphans its callers, so rename and fix them in
 the same commit. The script finds each doc through one name-to-path map, so a doc moves by
-changing its line there.
+changing its line there. A pointer that also gives the doc's path, written before the name or
+as a link, must give the path in the map, so after a move every stale path fails.
 
 **SCHEMA.md never moves, and the headings the migrations cite are never renamed.** A migration
 is never edited once shipped, SCHEMA.md "Migrations", so its pointer could not follow.
