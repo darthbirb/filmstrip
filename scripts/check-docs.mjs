@@ -5,35 +5,84 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
-const DOCS = ["PRD", "PRODUCT", "DECISIONS", "DEVELOPMENT", "SCHEMA", "DESIGN"];
+export const DOCS = {
+  AGENTS: "AGENTS.md",
+  CONTRIBUTING: "CONTRIBUTING.md",
+  PRD: "docs/PRD.md",
+  PRODUCT: "docs/PRODUCT.md",
+  FEATURES: "docs/FEATURES.md",
+  DECISIONS: "docs/DECISIONS.md",
+  DEVELOPMENT: "docs/DEVELOPMENT.md",
+  SCHEMA: "docs/SCHEMA.md",
+  DESIGN: "docs/DESIGN.md",
+};
 const MAX_COMMENT_LINES = 3;
-const SCANNED = ["src", "src-tauri/src", "tests", "scripts"];
+export const SOURCE = ["src", "src-tauri/src", "tests", "scripts"];
 const GENERATED = ["src/ipc/bindings"];
-const PROSE = ["AGENTS.md", "CLAUDE.md", "README.md", ...DOCS.map((d) => `docs/${d}.md`)];
-const read = (file) => readFileSync(join(ROOT, file), "utf8").replaceAll("\r\n", "\n");
+const VENDORED = [".claude/skills/design-taste", ".claude/skills/web-design-guidelines"];
+export const PROSE_DIRS = [
+  [".github", () => true],
+  [".githooks", () => true],
+  [".claude/agents", () => true],
+  [".claude/skills", (file) => !VENDORED.some((v) => file.startsWith(`${v}/`))],
+  ["docs/design", (file) => file.endsWith(".md")],
+];
+const PROSE = ["CLAUDE.md", "README.md", "src-tauri/clippy.toml", ...Object.values(DOCS)];
 
-const headings = new Map(
-  DOCS.map((doc) => {
-    const titles = [...read(`docs/${doc}.md`).matchAll(/^#{2,3} (.+)$/gm)].map((m) => m[1].trim());
-    return [doc, new Set(titles)];
-  }),
+const POINTER = new RegExp(
+  String.raw`\b(${Object.keys(DOCS).join("|")})\.md(?:\`|\]\([^)\s]*\))? \\?"([^"\\\n]*)(\\?"|)`,
+  "g",
 );
 
-const POINTER = new RegExp(String.raw`\b(${DOCS.join("|")})\.md "([^"\n]*)("?)`, "g");
-const failures = [];
-let pointers = 0;
-
-function checkPointers(file, text) {
-  text.split("\n").forEach((line, index) => {
-    for (const [, doc, title, closed] of line.matchAll(POINTER)) {
-      pointers++;
-      const where = `${file}:${index + 1}`;
-      if (!closed) failures.push(`${where}  pointer wraps onto the next line: ${doc}.md "${title}`);
-      else if (!headings.get(doc).has(title))
-        failures.push(`${where}  no heading ${doc}.md "${title}"`);
-    }
-  });
+function filesIn(root, dir) {
+  return readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
 }
+
+function sourceFiles(root) {
+  return SOURCE.flatMap((dir) => filesIn(root, dir)).filter(
+    (file) => !GENERATED.some((g) => file.startsWith(`${g}/`)),
+  );
+}
+
+const reader = (root) => (file) => readFileSync(join(root, file), "utf8").replaceAll("\r\n", "\n");
+
+/** Every doc pointer under `root` that names no heading, and how many pointers were read. */
+export function checkPointers(root = ROOT) {
+  const read = reader(root);
+  const headings = new Map(
+    Object.entries(DOCS).map(([doc, path]) => {
+      const titles = [...read(path).matchAll(/^#{2,3} (.+)$/gm)].map((m) => m[1].trim());
+      return [doc, new Set(titles)];
+    }),
+  );
+  const files = [
+    ...sourceFiles(root),
+    ...PROSE_DIRS.flatMap(([dir, keep]) => filesIn(root, dir).filter(keep)),
+    ...PROSE,
+  ];
+  const failures = [];
+  let pointers = 0;
+  for (const file of files) {
+    read(file)
+      .split("\n")
+      .forEach((line, index) => {
+        for (const [, doc, title, closed] of line.matchAll(POINTER)) {
+          pointers++;
+          const where = `${file}:${index + 1}`;
+          if (!closed)
+            failures.push(`${where}  pointer wraps onto the next line: ${doc}.md "${title}`);
+          else if (!headings.get(doc).has(title))
+            failures.push(`${where}  no heading ${doc}.md "${title}"`);
+        }
+      });
+  }
+  return { pointers, failures };
+}
+
+const read = reader(ROOT);
+const failures = [];
 
 function commentMarker(file) {
   if (file.endsWith(".sql")) return /^\s*--/;
@@ -174,20 +223,14 @@ function checkBiomeSchema() {
   }
 }
 
-for (const dir of SCANNED) {
-  for (const entry of readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    const file = relative(ROOT, join(entry.parentPath, entry.name)).replaceAll("\\", "/");
-    if (GENERATED.some((g) => file.startsWith(`${g}/`))) continue;
-    const text = read(file);
-    checkPointers(file, text);
-    checkCommentLength(file, text);
-  }
-}
-for (const file of PROSE) checkPointers(file, read(file));
-checkDesignTokens();
-checkBiomeSchema();
+if (import.meta.main) {
+  const checked = checkPointers();
+  failures.push(...checked.failures);
+  for (const file of sourceFiles(ROOT)) checkCommentLength(file, read(file));
+  checkDesignTokens();
+  checkBiomeSchema();
 
-for (const failure of failures) console.error(failure);
-console.log(`${pointers} pointers checked, ${failures.length} problems`);
-process.exit(failures.length ? 1 : 0);
+  for (const failure of failures) console.error(failure);
+  console.log(`${checked.pointers} pointers checked, ${failures.length} problems`);
+  process.exit(failures.length ? 1 : 0);
+}

@@ -396,16 +396,26 @@ Its interface is never read for the look, which comes from Claude Design (DECISI
 
 ## Keeping the docs true
 
-Comments cite headings in PRODUCT.md, DECISIONS.md, DEVELOPMENT.md, SCHEMA.md and DESIGN.md
-**by exact title**, each pointer on one line. Renaming a heading orphans its callers, so rename and fix
-them in the same commit.
+Comments and docs cite headings in AGENTS.md, CONTRIBUTING.md, PRD.md, PRODUCT.md, FEATURES.md,
+DECISIONS.md, DEVELOPMENT.md, SCHEMA.md and DESIGN.md **by exact title**, each pointer on one
+line: `DECISIONS.md "Undo"`, the name in backticks or a link where the sentence needs one, the
+quotes escaped inside a string. Renaming a heading orphans its callers, so rename and fix them in
+the same commit. The script finds each doc through one name-to-path map, so a doc moves by
+changing its line there.
+
+**SCHEMA.md never moves, and the headings the migrations cite are never renamed.** A migration
+is never edited once shipped, SCHEMA.md "Migrations", so its pointer could not follow.
 
 **A comment runs three lines at most.** What a future edit would break silently stays in the
 source; the reasoning goes in DECISIONS.md, and the comment names the section.
 
-`check:docs` enforces both, over the source and the prose docs, and CI runs it. It also holds
-DESIGN.md's front matter to `src/styles/app.css`: every colour, radius, spacing and text token
-of the base look, at the same value, and every component reference pointing at a real token.
+`check:docs` enforces both, and CI runs it. It checks pointers in `src`, `src-tauri/src`,
+`tests` and `scripts`; in every doc in the map, `CLAUDE.md`, `README.md`, `docs/design/*.md` and
+`src-tauri/clippy.toml`; and in `.github/`, `.githooks/`, `.claude/agents/` and the project's own
+skills in `.claude/skills/`, not the vendored `design-taste` and `web-design-guidelines`. Comment
+length it checks in the four source folders only. It also holds DESIGN.md's front matter to
+`src/styles/app.css`: every colour, radius, spacing and text token of the base look, at the same
+value, and every component reference pointing at a real token.
 Last, it holds `biome.json`'s `$schema` to the Biome version `package.json` pins, so a bump that
 moves Biome stays red until the schema follows: `npx biome migrate --write` rewrites it.
 
