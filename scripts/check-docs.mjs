@@ -31,7 +31,7 @@ const PROSE = ["CLAUDE.md", "README.md", "src-tauri/clippy.toml"];
 
 const pointerPattern = (docs) =>
   new RegExp(
-    String.raw`(?<![\w./-])((?:[\w.-]+/)*)(${Object.keys(docs).join("|")})\.md(?:\`|\]\(([^)\s]*)\))? \\?"([^"\\\n]*)(\\?"|)`,
+    String.raw`(?:(?<![\w./-])((?:[\w.-]+/)+)|\b)(${Object.keys(docs).join("|")})\.md(?:\`|\]\(([^)\s]*)\))? \\?"([^"\\\n]*)(\\?"|)`,
     "g",
   );
 

@@ -138,6 +138,22 @@ describe("check:docs pointers", () => {
         );
       });
     }
+
+    const unclean = [
+      "https://github.com/darthbirb/filmstrip/blob/main/docs/",
+      "~/",
+      `\${ROOT}/docs/`,
+    ];
+    for (const prefix of unclean) {
+      it(`still checks the heading after ${prefix}`, () => {
+        const pointer = (title) => `see ${prefix}${doc}.md "${title}".\n`;
+        const dead = repo({ "README.md": pointer("Gone") });
+        assert.deepEqual(dead.failures, [noHeading("README.md:1", doc, "Gone")]);
+        const live = repo({ "README.md": pointer("Live") });
+        assert.deepEqual(live.failures, []);
+        assert.equal(live.pointers, 1);
+      });
+    }
   });
 
   it("checks the design tokens against the design doc where the map puts it", () => {
