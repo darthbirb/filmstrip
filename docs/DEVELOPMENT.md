@@ -153,9 +153,9 @@ Three ways, cheapest first.
 
 ## The command boundary
 
-The frontend reaches Rust only through the commands in `src-tauri/src/commands.rs`. Each one
-opens its own connection on a blocking thread, calls a plain function, and returns — so the
-logic is tested without Tauri.
+The frontend reaches Rust only through the commands in `src-tauri/src/commands/`, one file per
+area, each registered in `lib.rs` by its full path. Each one opens its own connection on a
+blocking thread, calls a plain function, and returns — so the logic is tested without Tauri.
 
 - **Types cross by generation.** A Rust type with `#[ts(export)]` is written to
   `src/ipc/bindings/` whenever `cargo test` runs. Never edit those files; commit them. CI fails
