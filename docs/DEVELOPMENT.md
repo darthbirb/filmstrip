@@ -323,7 +323,8 @@ reads from outside `src-tauri/`, such as `src/ipc/commands.ts`, `tests/fixtures/
 `package.json`, needs `rust`. Push, scheduled and manual runs run every job. `Gates`, the
 one check of `ci.yml` that `main`'s ruleset requires, waits for all of them and fails on any
 that failed or was cancelled, or was skipped while its paths changed. The Git hooks and the
-script tests need no job but `docs`, which runs `test:scripts`. Follow-ups filed from a review:
+other script tests need no job but `docs`, which runs `test:scripts`. Follow-ups filed from a
+review:
 CONTRIBUTING.md "Pull requests".
 
 **Title.** `title.yml` runs main's copy of `.githooks/commit-msg` on the pull request's title, to

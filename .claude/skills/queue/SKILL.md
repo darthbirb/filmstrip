@@ -73,7 +73,7 @@ label. Labels only raise it.
 5. **Fix, at most three rounds.** A fail: start a `general-purpose` subagent at the pull
    request's tier: "Use the deliver skill to address the latest verdict on pull request #n at
    tier <t>: fix every blocking and should-fix finding, and fold in the nits that are plainly
-   right, run the gates, push, and return the new head commit." Then **Review** again, as a
+   right, run the gates, push, and return the head commit." Then **Review** again, as a
    re-review. Count the rounds by verdicts, never by reviews posted: still failing at the third
    `<!-- review: fail -->`, label the pull request `needs-human`, comment with what remains in
    dispute, and go on to the next issue.

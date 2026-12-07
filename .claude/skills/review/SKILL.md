@@ -70,9 +70,10 @@ behaviour in words a developer new to the project would know, with no house term
 foot, for good), no other pull request's number, no mechanism, and no vague verb (improve,
 update, handle) left without an object. It describes this diff, not the issue's wording;
 a type that does not fit the diff (`fix` on a refactor) is wrong. If it needs "and", either
-the change is two outcomes or the title should name what they share. The description opens
-with the main change in plain words. A title finding is **should fix**, and the finding gives
-the replacement title.
+the change is two outcomes or the title should name what they share. Its "What changes"
+opens with the main change in plain words. A title finding is **should fix**, and the finding
+gives the replacement title. A pull request Dependabot opened keeps its own title and
+description, as Title skips it (DECISIONS.md "The Title check"); neither is a finding.
 
 ## By tier
 

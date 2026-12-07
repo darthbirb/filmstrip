@@ -261,8 +261,9 @@ jobs:
         run: bash scripts/review-worktree.test.sh "$RUNNER_TEMP"
 
   gates:
-    # The one check main's ruleset requires. A skipped need reads as passed, so this runs always
-    # and fails on a need that failed, was cancelled, or was skipped while its paths changed.
+    # The one check of this workflow main's ruleset requires. A skipped need reads as passed, so
+    # this runs always and fails on a need that failed, was cancelled, or was skipped while its
+    # paths changed.
     name: Gates
     needs: [passed, changes, docs, frontend, frontend-timing, rust, worktree-script]
     if: always()

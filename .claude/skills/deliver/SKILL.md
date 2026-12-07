@@ -62,11 +62,11 @@ for the gates.
    Write it fresh from what changed. Don't adapt the issue's title, and don't copy the style
    of older subjects in `git log`, which predate the rule. Before opening, read it back as
    "If applied, this commit will …"; if it needs "and", name what the parts share and list
-   them in the body. The body follows `.github/pull_request_template.md`, says `Closes #n`,
-   and opens with the main change in a sentence.
-3. Stop there and return the pull request number and its head commit. The independent review,
-   the fix rounds and the merge are the `queue` skill's, steps 4 to 6; a session working one
-   issue on its own follows them for its pull request.
+   them in the body. The body follows `.github/pull_request_template.md` and says
+   `Closes #n`; its "What changes" opens with the main change in a sentence.
+3. Stop there and return the pull request's number, title and head commit. The independent
+   review, the fix rounds and the merge are the `queue` skill's, steps 4 to 6; a session
+   working one issue on its own follows them for its pull request.
 
 ## 7. Address a review
 
@@ -74,7 +74,7 @@ Asked to address the latest review on a pull request, the latest ending in
 `<!-- review: fail -->` (never a shadow review or an escalation): check out its branch, fix
 every blocking and should-fix finding and fold in the nits that are plainly right, each fix with
 the test that fails without it; run the gates of the pull request's tier (§5), push, and return
-the new head commit. Out-of-scope findings stay out: the queue files them. A finding you judge wrong is
+the head commit. Out-of-scope findings stay out: the queue files them. A finding you judge wrong is
 answered in one comment on the pull request with the evidence, not silently skipped. A red
 check is root-caused and fixed the same way, never skipped. A finding on the title is fixed with
 `gh pr edit <n> --title "…"`; the Title check reruns on the edit.
