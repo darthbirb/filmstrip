@@ -55,11 +55,13 @@ turn.
 
 Three ways, cheapest first.
 
-1. **A browser, against mocks.** `dev` serves the app, and `src/dev/mock.ts` installs Tauri's
+1. **A browser, against mocks.** `dev` serves the app, and `src/dev/mock/` installs Tauri's
    own `mockIPC` and `mockWindows` when `__TAURI_INTERNALS__` is absent and the build is a dev
    build. It answers every command from a small library typed by the Rust bindings — good
    enough for layout, states and copy. It is dev-only, and the production bundle
-   is checked to contain none of it.
+   is checked to contain none of it. Each area's commands live in their own file, merged in
+   `index.ts`; `state.ts` holds what more than one file sets, `library.ts` the fixtures, and
+   `controls.ts` the URL toggles and the controls tests import.
 2. **The Playwright MCP.** It drives a headed browser, so time actually passes there and its
    screenshots come back as images that can be looked at. **The editor's Browser pane cannot
    do this**: it never draws, so it takes no screenshots, fires no animation frames, and a CSS
