@@ -2243,8 +2243,8 @@ mod tests {
     #[test]
     fn a_delete_of_a_few_files_goes_at_once_and_of_more_runs_as_a_job_with_its_line() {
         let (conn, dir, _, ids) = library_to_delete("delete-job", kinds::AT_ONCE + 1);
-        let few = crate::commands::start_trash(&conn, &ids[..kinds::AT_ONCE], 0).unwrap();
-        let crate::commands::ItemsTrashed::Done {
+        let few = crate::commands::trash::start_trash(&conn, &ids[..kinds::AT_ONCE], 0).unwrap();
+        let crate::commands::trash::ItemsTrashed::Done {
             report,
             batch: Some(went),
         } = few
@@ -2254,8 +2254,8 @@ mod tests {
         assert_eq!(report.trashed as usize, kinds::AT_ONCE);
 
         let rest = [ids[kinds::AT_ONCE], ids[0]];
-        let crate::commands::ItemsTrashed::Started { job_id } =
-            crate::commands::start_trash(&conn, &[&ids[..], &rest[..]].concat(), 2).unwrap()
+        let crate::commands::trash::ItemsTrashed::Started { job_id } =
+            crate::commands::trash::start_trash(&conn, &[&ids[..], &rest[..]].concat(), 2).unwrap()
         else {
             panic!("more are a job");
         };
@@ -2364,8 +2364,9 @@ mod tests {
     #[test]
     fn a_folder_holding_more_files_than_go_at_once_is_deleted_as_a_job_with_its_line() {
         let (conn, dir, trips, _) = library_to_delete("delete-folder-job", kinds::AT_ONCE + 1);
-        let few = crate::commands::start_folder_delete(&conn, trips, Some(Contents::Trash));
-        let Ok(crate::commands::FolderDeleted::Started { job_id }) = few else {
+        let few =
+            crate::commands::folders::start_folder_delete(&conn, trips, Some(Contents::Trash));
+        let Ok(crate::commands::folders::FolderDeleted::Started { job_id }) = few else {
             panic!("a job: {few:?}");
         };
         let (said, heard) = mpsc::channel();
@@ -2685,8 +2686,8 @@ mod tests {
         let count = kinds::AT_ONCE + 2;
         let (conn, dir, _, ids) = library_to_delete("for-good-job", count);
         let bin = trips_on_a_stick(&dir);
-        let few = crate::commands::start_for_good(&conn, &ids[..1], &stick()).unwrap();
-        let crate::commands::ItemsGone::Done { report } = few else {
+        let few = crate::commands::trash::start_for_good(&conn, &ids[..1], &stick()).unwrap();
+        let crate::commands::trash::ItemsGone::Done { report } = few else {
             panic!("a few go at once");
         };
         assert_eq!(report.deleted, 1);
@@ -2696,8 +2697,8 @@ mod tests {
         assert!(crate::fs::redo::can_redo(&conn, &renamed).unwrap());
 
         let rest = &ids[1..];
-        let crate::commands::ItemsGone::Started { job_id } =
-            crate::commands::start_for_good(&conn, rest, &stick()).unwrap()
+        let crate::commands::trash::ItemsGone::Started { job_id } =
+            crate::commands::trash::start_for_good(&conn, rest, &stick()).unwrap()
         else {
             panic!("more are a job");
         };

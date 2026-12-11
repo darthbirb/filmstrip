@@ -820,7 +820,7 @@ mod tests {
         trash_items(&conn, &[pyramid], &journal::new_batch()).unwrap();
 
         let thumbs = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-trash/no-thumbs");
-        let detail = crate::commands::detail_of(&conn, pyramid, &thumbs)
+        let detail = crate::commands::items::detail_of(&conn, pyramid, &thumbs)
             .unwrap()
             .unwrap();
         assert!(detail.trashed_at.is_some());
@@ -829,7 +829,9 @@ mod tests {
             Some("Cairo")
         );
         assert_eq!(Path::new(&detail.path), bin_file(&conn, pyramid));
-        let path = crate::commands::last_path(&conn, pyramid).unwrap().unwrap();
+        let path = crate::commands::items::last_path(&conn, pyramid)
+            .unwrap()
+            .unwrap();
         assert_eq!(Path::new(&path), bin_file(&conn, pyramid));
     }
 
