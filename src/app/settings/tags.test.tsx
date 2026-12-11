@@ -18,7 +18,7 @@ import { loadIndex, resetIndex } from "../navigation/index-store";
 import { getPlace, setPlace } from "../place";
 import { Settings } from "./Settings";
 import { getSettingsRequest, openSettings } from "./settings-store";
-import { clashLine } from "./Tags";
+import { clashLine } from "./tags/KeyRow";
 
 // Against the dev mock: Pictures holds People and Trips, Trips holds Cairo with three files.
 // Trips carries travel and `trip: egypt 2024`, Cairo egypt and `location: cairo`, and winter is a

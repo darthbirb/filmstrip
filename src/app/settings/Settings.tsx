@@ -14,8 +14,8 @@ import { Keys } from "./Keys";
 import { Caption, type Row, Rows } from "./Rows";
 import { Sources } from "./Sources";
 import { settingsHeld, useSettingsHeld } from "./settings-store";
-import { Tags } from "./Tags";
 import { Trash } from "./Trash";
+import { Tags } from "./tags/Tags";
 
 type Section = {
   id: string;

@@ -1,0 +1,227 @@
+import { createContext, type KeyboardEvent, type ReactNode, useContext } from "react";
+
+import type { Batch } from "../../../ipc/bindings/Batch";
+import { files, formatCounted } from "../../../lib/format";
+import { Button } from "../../../ui/Button";
+import type { MenuGroups } from "../../../ui/Menu";
+import { RowQuestion, TermRow, type TermSort } from "../../../ui/TermTable";
+
+export type Mode = "rename" | "merge" | "askMerge" | "askDelete";
+/** The row being acted on, for a merge the term it goes into, and what a rename onto it typed. */
+export type Editing = { row: string; mode: Mode; into?: string; typed?: string };
+
+export type Edit = {
+  editing: Editing | null;
+  set: (editing: Editing) => void;
+  stop: () => void;
+  act: (run: () => Promise<Batch | null>, what: string) => Promise<void>;
+  search: (query: string) => (adding: boolean) => void;
+  moreFor: (row: string, label: string, groups: MenuGroups) => ReactNode;
+  moreOf: (row: string) => HTMLButtonElement | undefined;
+};
+
+export const EditContext = createContext<Edit | null>(null);
+
+export function useEdit(): Edit {
+  const edit = useContext(EditContext);
+  if (!edit) throw new Error("A tags row needs its screen.");
+  return edit;
+}
+
+export const byName = (a: string, b: string) => a.localeCompare(b);
+
+export const Term = ({ children }: { children: ReactNode }) => (
+  <span className="text-fg">{children}</span>
+);
+
+/** What is said after a chip: whose name it is, how many values, or that nothing carries it. */
+export function Said({ children }: { children: ReactNode }) {
+  return <span className="min-w-0 truncate text-fg-dim text-small">{children}</span>;
+}
+
+/** "2 folders and the 38 files that carry it", or either alone. */
+export function comesOff(folders: number, fileCount: number, carry: string) {
+  const parts = [
+    ...(folders > 0 ? [formatCounted(folders, "folder")] : []),
+    ...(fileCount > 0 ? [`the ${files(fileCount)} ${carry}`] : []),
+  ];
+  return parts.join(" and ");
+}
+
+/** What the name field does on Enter, the same for a tag, a key and a value. */
+export function useCommit(row: string) {
+  const { stop, set, act } = useEdit();
+  return (options: {
+    current: string;
+    exists: (to: string) => unknown;
+    merging?: boolean;
+    run: (to: string) => Promise<Batch | null>;
+    failed: (to: string) => string;
+  }) =>
+    (to: string, typed?: string) => {
+      if (to === options.current) return stop();
+      if (options.exists(to)) {
+        return set({
+          row,
+          mode: "askMerge",
+          into: to,
+          typed: options.merging ? undefined : typed,
+        });
+      }
+      void act(() => options.run(to), options.failed(to));
+    };
+}
+
+type Ask = {
+  /** The row's question, and the act its button runs. */
+  question: ReactNode;
+  run: () => Promise<Batch | null>;
+  failed: string;
+};
+
+type Props = {
+  row: string;
+  nested?: boolean;
+  name: ReactNode;
+  files: number;
+  folders: number;
+  /** "Tag", "Label Key" or "Value": the menu's and the buttons' words. */
+  noun: string;
+  nouns: string;
+  moreLabel: string;
+  renameLabel: string;
+  onMerge: () => void;
+  onRename?: () => void;
+  /** Nothing to ask: the row goes at once. */
+  unused: boolean;
+  merge: Ask | null;
+  remove: Ask;
+  /** A row whose only reason is a folder's name has no menu and no keys. */
+  fixed?: boolean;
+};
+
+/** The rename → merge → ask-merge → ask-delete flow, and its menu and keys, for every row. */
+export function EditRow(props: Props) {
+  const { editing, stop, set, act, moreFor, moreOf } = useEdit();
+  const { row, noun } = props;
+  const mine = editing?.row === row ? editing : null;
+  const rename = props.onRename ?? (() => set({ row, mode: "rename" }));
+  const remove = () =>
+    props.unused
+      ? void act(props.remove.run, props.remove.failed)
+      : set({ row, mode: "askDelete" });
+
+  const cancel = (
+    <Button tone="quiet" onClick={stop}>
+      Cancel
+    </Button>
+  );
+  let asking: ReactNode = null;
+  if (mine?.mode === "askMerge" && props.merge) {
+    const { run, failed, question } = props.merge;
+    asking = (
+      <RowQuestion
+        answers={
+          <>
+            <Button glyph="merge" onClick={() => void act(run, failed)}>
+              Merge {props.nouns}
+            </Button>
+            {cancel}
+          </>
+        }
+      >
+        {question}
+      </RowQuestion>
+    );
+  } else if (mine?.mode === "askDelete") {
+    asking = (
+      <RowQuestion
+        answers={
+          <>
+            <Button
+              tone="danger"
+              glyph="trash"
+              onClick={() => void act(props.remove.run, props.remove.failed)}
+            >
+              Delete {noun}
+            </Button>
+            {cancel}
+          </>
+        }
+      >
+        {props.remove.question}
+      </RowQuestion>
+    );
+  }
+
+  /** F2 renames, Delete asks, and the menu key opens ⋯, from anywhere on the row but a field. */
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.target instanceof HTMLInputElement) return;
+    if (event.key === "Escape" && mine) {
+      event.preventDefault();
+      event.stopPropagation();
+      stop();
+    } else if (mine) return;
+    else if (event.key === "F2") {
+      event.preventDefault();
+      rename();
+    } else if (event.key === "Delete") {
+      event.preventDefault();
+      remove();
+    } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      const more = moreOf(row);
+      if (!more) return;
+      event.preventDefault();
+      more.click();
+    }
+  };
+
+  return (
+    <TermRow
+      nested={props.nested}
+      name={props.name}
+      files={props.files}
+      folders={props.folders}
+      asking={asking}
+      onKeyDown={props.fixed ? undefined : onKeyDown}
+      more={
+        props.fixed
+          ? undefined
+          : moreFor(row, props.moreLabel, [
+              [
+                { id: "rename", label: props.renameLabel, glyph: "rename", onSelect: rename },
+                {
+                  id: "merge",
+                  label: "Merge Into…",
+                  glyph: "merge",
+                  onSelect: props.onMerge,
+                },
+              ],
+              [
+                {
+                  id: "delete",
+                  label: `Delete ${noun}`,
+                  glyph: "trash",
+                  tone: "danger",
+                  onSelect: remove,
+                },
+              ],
+            ])
+      }
+    />
+  );
+}
+
+/** Rows in the heading's order, a tie between two counts by name. */
+export function order<T extends { files: number; folders: number }>(
+  rows: readonly T[],
+  name: (row: T) => string,
+  sort: TermSort,
+): T[] {
+  const way = sort.dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) =>
+    sort.by === "name"
+      ? way * byName(name(a), name(b))
+      : way * (a[sort.by] - b[sort.by]) || byName(name(a), name(b)),
+  );
+}
