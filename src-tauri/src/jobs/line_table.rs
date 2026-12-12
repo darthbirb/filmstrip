@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::Ordering;
 
@@ -55,20 +55,28 @@ impl<T: Line> LineTable<T> {
 
     /// Stops a running job after the file in hand. `false` when it has no line, or one Cancel does
     /// not stop.
-    pub(super) fn cancel(&self, job_id: i64, cancelled: &Mutex<HashSet<i64>>) -> bool {
-        if !lock(&self.0).get(&job_id).is_some_and(T::cancellable) {
+    pub(super) fn cancel(&self, inner: &QueueInner, job_id: i64) -> bool {
+        let running = lock(&self.0);
+        if !running.get(&job_id).is_some_and(T::cancellable) {
             return false;
         }
-        lock(cancelled).insert(job_id);
+        // Marked before the lines are let go, or the job's guard can drop in between and leave
+        // the mark to the next job given its id.
+        lock(&inner.cancelled).insert(job_id);
+        drop(running);
+        #[cfg(test)]
+        if let Some(then) = LET_GO.take() {
+            then();
+        }
         true
     }
 
     /// Each line running, and at none settled each job of its kinds whose line has not begun,
     /// oldest first: one claimed only when the kind lists it.
-    pub(super) fn listed(&self, conn: &Connection, ended: &Mutex<HashSet<i64>>) -> Result<Vec<T>> {
+    pub(super) fn listed(&self, inner: &QueueInner, conn: &Connection) -> Result<Vec<T>> {
         let running = lock(&self.0);
         // Read after the lines and before the table, or a line ending in between shows at 0%.
-        let ended = lock(ended);
+        let ended = lock(&inner.ended);
         let mut listed: Vec<(i64, T)> = running
             .iter()
             .map(|(job_id, line)| (*job_id, line.clone()))
@@ -87,6 +95,19 @@ impl<T: Line> LineTable<T> {
         listed.sort_by_key(|(job_id, _)| *job_id);
         Ok(listed.into_iter().map(|(_, line)| line).collect())
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    static LET_GO: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `then` the next time this thread's Cancel finds a line it stops, as soon as it lets go of
+/// the lines: the first moment another thread's job could end.
+#[cfg(test)]
+pub(super) fn just_after_letting_go(then: impl FnOnce() + 'static) {
+    LET_GO.set(Some(Box::new(then)));
 }
 
 /// A running job's line, which goes with its Cancel as this drops, however the job ends: a panic
