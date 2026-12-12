@@ -316,7 +316,7 @@ mod tests {
         assert!(job_table::is_pending(&conn, "index", "{}").unwrap());
 
         // The first walk starts, having listed only the first source.
-        job_table::claim(&mut conn).unwrap().unwrap();
+        job_table::claim(&mut conn, |_, _| ()).unwrap().unwrap();
         added(register(&conn, &second, &app).unwrap());
         assert!(job_table::is_pending(&conn, "index", "{}").unwrap());
     }

@@ -11,7 +11,7 @@ use rusqlite::Connection;
 use crate::db::{self, jobs as table};
 use crate::error::{Reason, Result};
 use crate::fs::export::{self, End};
-use crate::jobs::line_table::LineTable;
+use crate::jobs::line_table::{Claim, LineTable};
 use crate::jobs::lines::{
     Copied, Copying, Deleted, Deleting, Exported, Exporting, Moved, Moving, Phase, Progress, Redid,
     Undid,
@@ -138,6 +138,21 @@ impl QueueInner {
 }
 
 impl QueueInner {
+    /// Takes the most urgent waiting job, as `table::claim` does, held in its line's table when it
+    /// has a line, so Cancel finds it from the moment its row reads as running.
+    pub(super) fn claim(
+        &self,
+        conn: &mut Connection,
+    ) -> Result<Option<(table::QueuedJob, Option<Claim<'_>>)>> {
+        table::claim(conn, |conn, job| {
+            self.copies
+                .claim(self, conn, job)
+                .or_else(|| self.exports.claim(self, conn, job))
+                .or_else(|| self.moves.claim(self, conn, job))
+                .or_else(|| self.deletes.claim(self, conn, job))
+        })
+    }
+
     pub(super) fn cancel_copy(&self, conn: &Connection, job_id: i64) -> Result<bool> {
         if let Some(payload) = table::cancel_pending(conn, job_id, kinds::COPY_IN)? {
             let payload: kinds::CopyPayload = serde_json::from_str(&payload)?;
@@ -367,8 +382,8 @@ fn work(inner: &QueueInner) {
         if inner.held.load(Ordering::Relaxed) {
             continue;
         }
-        let job = match table::claim(&mut conn) {
-            Ok(Some(job)) => job,
+        let (job, claim) = match inner.claim(&mut conn) {
+            Ok(Some(claimed)) => claimed,
             Ok(None) => {
                 drop(open);
                 std::thread::sleep(IDLE);
@@ -384,6 +399,9 @@ fn work(inner: &QueueInner) {
         // A decoder that panics on one malformed file costs that job, never the app.
         let outcome =
             std::panic::catch_unwind(AssertUnwindSafe(|| worker::execute(inner, &mut conn, &job)));
+        // Before its row leaves running: from then its id can be claimed again, and this would
+        // take that claim out of the table.
+        drop(claim);
         if let Err(err) = settle(inner, &conn, &job, &outcome) {
             eprintln!(
                 "job {}: its row could not be taken out of running: {err}",

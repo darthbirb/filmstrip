@@ -217,6 +217,15 @@ name in different folders read apart, with a way to go and look at it; a failed 
 own folder goes by the source's name. Copies, moves, deletes and exports count themselves on their
 own lines, so they are left out of the list as they are out of its count.
 
+**Cancel reaches a job from the moment a worker claims it.** A worker claims a job a moment before
+it reads it and begins its line, and the foot can still show its line with Cancel then; a Cancel
+that found neither a row waiting nor a line running would do nothing while the job ran to its end.
+So the claim holds the job in its line's table before it commits, and a Cancel that finds its row
+running finds the job there too and stops it at its first halt, with nothing done; Empty Trash still
+has no Cancel. The mark a Cancel leaves goes with whatever ends the claim, the line or the claim
+itself, and the claim lets go before the row leaves running: the queue gives a finished job's id
+to the next job, and a mark or a claim left behind would be that job's.
+
 **A delete of more than ten files is a job** (#252), as a move between drives is: Delete on a
 selection, Delete Permanently on files on a drive with no bin (#300), Delete Folder whose files go
 to the Recycle Bin or outright, and every Empty Trash. The shell takes tens of milliseconds a file,
