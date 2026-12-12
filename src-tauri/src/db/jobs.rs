@@ -54,9 +54,13 @@ pub fn is_pending(conn: &Connection, kind: &str, payload: &str) -> Result<bool> 
         .query_row(params![kind, payload], |r| r.get(0))?)
 }
 
-/// Takes the most urgent waiting job and marks it running. The immediate transaction stops two
+/// Takes the most urgent waiting job and marks it running, with what `hold` keeps of it, in place
+/// before any other connection reads the row as running. The immediate transaction stops two
 /// workers from taking the same one, and a walk waits while another walk runs.
-pub fn claim(conn: &mut Connection) -> Result<Option<QueuedJob>> {
+pub fn claim<H>(
+    conn: &mut Connection,
+    hold: impl FnOnce(&Connection, &QueuedJob) -> H,
+) -> Result<Option<(QueuedJob, H)>> {
     let tx = begin(conn)?;
     let job = tx
         .query_row(
@@ -77,14 +81,17 @@ pub fn claim(conn: &mut Connection) -> Result<Option<QueuedJob>> {
             },
         )
         .optional()?;
-    if let Some(job) = &job {
-        tx.execute(
-            "UPDATE job SET status = 'running', attempts = ?1 WHERE id = ?2",
-            params![job.attempt, job.id],
-        )?;
-    }
+    let Some(job) = job else {
+        tx.commit()?;
+        return Ok(None);
+    };
+    tx.execute(
+        "UPDATE job SET status = 'running', attempts = ?1 WHERE id = ?2",
+        params![job.attempt, job.id],
+    )?;
+    let held = hold(&tx, &job);
     tx.commit()?;
-    Ok(job)
+    Ok(Some((job, held)))
 }
 
 pub fn complete(conn: &Connection, id: i64) -> Result<()> {
@@ -292,6 +299,11 @@ mod tests {
     use crate::testing::conn;
     use std::path::Path;
 
+    /// Claims a job with nothing kept beside its row.
+    fn claim_row(conn: &mut Connection) -> Result<Option<QueuedJob>> {
+        Ok(claim(conn, |_, _| ())?.map(|(job, ())| job))
+    }
+
     #[test]
     fn the_most_urgent_job_goes_first_then_the_oldest() {
         let mut conn = conn();
@@ -300,7 +312,7 @@ mod tests {
         let later = enqueue(&conn, "thumb", "{\"n\":2}", 20).unwrap();
 
         let order: Vec<i64> =
-            std::iter::from_fn(|| claim(&mut conn).unwrap().map(|job| job.id)).collect();
+            std::iter::from_fn(|| claim_row(&mut conn).unwrap().map(|job| job.id)).collect();
         assert_eq!(order, [urgent, routine, later]);
         assert_eq!(counts(&conn).unwrap().running, 3);
     }
@@ -312,28 +324,51 @@ mod tests {
         let folder = enqueue(&conn, "index_folder", "{\"folderId\":4}", 100).unwrap();
         let thumb = enqueue(&conn, "thumb", "{}", 20).unwrap();
 
-        assert_eq!(claim(&mut conn).unwrap().map(|job| job.id), Some(whole));
-        assert_eq!(claim(&mut conn).unwrap().map(|job| job.id), Some(thumb));
-        assert_eq!(claim(&mut conn).unwrap(), None);
+        assert_eq!(claim_row(&mut conn).unwrap().map(|job| job.id), Some(whole));
+        assert_eq!(claim_row(&mut conn).unwrap().map(|job| job.id), Some(thumb));
+        assert_eq!(claim_row(&mut conn).unwrap(), None);
         complete(&conn, whole).unwrap();
-        assert_eq!(claim(&mut conn).unwrap().map(|job| job.id), Some(folder));
+        assert_eq!(
+            claim_row(&mut conn).unwrap().map(|job| job.id),
+            Some(folder)
+        );
+    }
+
+    #[test]
+    fn what_a_claim_keeps_is_kept_before_another_connection_reads_its_row_as_running() {
+        let path = crate::testing::scratch("db-jobs", "claim-holds").join("library.db");
+        let mut conn = crate::db::open(&path).unwrap();
+        crate::db::migrate(&mut conn).unwrap();
+        let id = enqueue(&conn, "move", "{}", 50).unwrap();
+        let other = crate::db::open(&path).unwrap();
+        let status = |job_id: i64| -> String {
+            other
+                .query_row("SELECT status FROM job WHERE id = ?1", [job_id], |r| {
+                    r.get(0)
+                })
+                .unwrap()
+        };
+
+        let (job, seen) = claim(&mut conn, |_, job| status(job.id)).unwrap().unwrap();
+        assert_eq!((job.id, seen.as_str()), (id, "pending"));
+        assert_eq!(status(id), "running");
     }
 
     #[test]
     fn a_claimed_job_is_not_claimed_again() {
         let mut conn = conn();
         enqueue(&conn, "thumb", "{}", 20).unwrap();
-        assert!(claim(&mut conn).unwrap().is_some());
-        assert!(claim(&mut conn).unwrap().is_none());
+        assert!(claim_row(&mut conn).unwrap().is_some());
+        assert!(claim_row(&mut conn).unwrap().is_none());
     }
 
     #[test]
     fn attempts_count_from_one_and_survive_a_retry() {
         let mut conn = conn();
         let id = enqueue(&conn, "thumb", "{}", 20).unwrap();
-        assert_eq!(claim(&mut conn).unwrap().unwrap().attempt, 1);
+        assert_eq!(claim_row(&mut conn).unwrap().unwrap().attempt, 1);
         fail(&conn, id, &Reason::InUse, true).unwrap();
-        assert_eq!(claim(&mut conn).unwrap().unwrap().attempt, 2);
+        assert_eq!(claim_row(&mut conn).unwrap().unwrap().attempt, 2);
     }
 
     #[test]
@@ -341,8 +376,8 @@ mod tests {
         let mut conn = conn();
         let done = enqueue(&conn, "thumb", "{}", 20).unwrap();
         let broken = enqueue(&conn, "thumb", "{\"n\":2}", 20).unwrap();
-        claim(&mut conn).unwrap();
-        claim(&mut conn).unwrap();
+        claim_row(&mut conn).unwrap();
+        claim_row(&mut conn).unwrap();
         complete(&conn, done).unwrap();
         fail(&conn, broken, &Reason::Unsupported, false).unwrap();
 
@@ -356,7 +391,7 @@ mod tests {
         );
         assert_eq!(retry_failed(&conn).unwrap(), 1);
         assert_eq!(
-            claim(&mut conn).unwrap().unwrap().attempt,
+            claim_row(&mut conn).unwrap().unwrap().attempt,
             1,
             "a retry starts over"
         );
@@ -366,7 +401,7 @@ mod tests {
     fn jobs_left_running_go_back_to_waiting() {
         let mut conn = conn();
         enqueue(&conn, "index", "{}", 100).unwrap();
-        claim(&mut conn).unwrap();
+        claim_row(&mut conn).unwrap();
         assert_eq!(requeue_running(&conn).unwrap(), 1);
         assert_eq!(counts(&conn).unwrap().pending, 1);
     }
@@ -424,7 +459,7 @@ mod tests {
         .unwrap();
         let whole = enqueue(&conn, "index", "{}", 100).unwrap();
         for _ in 0..3 {
-            claim(&mut conn).unwrap();
+            claim_row(&mut conn).unwrap();
         }
         fail(&conn, thumb, &Reason::Unsupported, false).unwrap();
         fail(&conn, walk, &Reason::PermissionDenied, false).unwrap();

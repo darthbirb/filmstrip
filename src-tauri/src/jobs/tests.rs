@@ -137,7 +137,8 @@ fn a_copy_claimed_and_not_yet_begun_is_left_out_until_its_line_begins() {
         Listeners::default(),
     );
     let mut worker = db::open(&dir.join("library.db")).unwrap();
-    assert_eq!(table::claim(&mut worker).unwrap().unwrap().id, job_id);
+    let (job, _claim) = inner.claim(&mut worker).unwrap().unwrap();
+    assert_eq!(job.id, job_id);
     assert!(inner.progress(&conn).unwrap().copies.is_empty());
 
     let line = Copying {
@@ -287,7 +288,8 @@ fn an_export_claimed_and_not_yet_begun_is_left_out_until_its_line_begins() {
         Listeners::default(),
     );
     let mut worker = db::open(&dir.join("library.db")).unwrap();
-    assert_eq!(table::claim(&mut worker).unwrap().unwrap().id, job_id);
+    let (job, _claim) = inner.claim(&mut worker).unwrap().unwrap();
+    assert_eq!(job.id, job_id);
     assert!(inner.progress(&conn).unwrap().exports.is_empty());
 
     let line = Exporting {
@@ -339,7 +341,7 @@ fn an_export_a_crash_left_is_never_taken_up_again_and_what_it_wrote_goes() {
     let payload: kinds::ExportPayload =
         serde_json::from_str(&table::queued(&conn, kinds::EXPORT).unwrap()[0].payload).unwrap();
     std::fs::write(&payload.part, "half a zip").unwrap();
-    assert!(table::claim(&mut conn).unwrap().is_some());
+    assert!(table::claim(&mut conn, |_, _| ()).unwrap().is_some());
 
     abandon_exports(&conn).unwrap();
     assert!(!Path::new(&payload.part).exists());
@@ -530,7 +532,7 @@ fn a_move_claimed_and_not_yet_begun_is_listed_and_one_ended_is_never_listed_agai
     let (said, heard) = mpsc::channel();
     let inner = hearing_moves(&dir, said);
     let mut worker = db::open(&dir.join("library.db")).unwrap();
-    let job = table::claim(&mut worker).unwrap().unwrap();
+    let (job, claim) = inner.claim(&mut worker).unwrap().unwrap();
     assert_eq!(job.id, job_id);
     assert_eq!(
         inner.progress(&conn).unwrap().moves,
@@ -548,6 +550,7 @@ fn a_move_claimed_and_not_yet_begun_is_listed_and_one_ended_is_never_listed_agai
 
     let outcome = Ok(worker::execute(&inner, &mut worker, &job));
     assert!(!heard.try_recv().unwrap().cancelled);
+    drop(claim);
     assert!(
         inner.progress(&conn).unwrap().moves.is_empty(),
         "ended, its row still running"
@@ -573,8 +576,9 @@ fn move_ended(name: &str) -> Ended {
     let (said, _heard) = mpsc::channel();
     let inner = hearing_moves(&dir, said);
     let mut worker = db::open(&dir.join("library.db")).unwrap();
-    let job = table::claim(&mut worker).unwrap().unwrap();
+    let (job, claim) = inner.claim(&mut worker).unwrap().unwrap();
     worker::execute(&inner, &mut worker, &job).unwrap();
+    drop(claim);
     assert!(inner.progress(&conn).unwrap().moves.is_empty());
     Ended {
         conn,
@@ -727,6 +731,39 @@ fn a_cancel_landing_as_a_copy_ends_does_not_stop_the_next_copy_given_its_id() {
 }
 
 #[test]
+fn a_cancel_on_a_claim_whose_line_never_began_goes_with_the_claim() {
+    let (conn, dir, _, people, ids) = library_to_move("cancel-claim-dropped");
+    let job_id = enqueue_move_items(&conn, &ids, people).unwrap();
+    let inner = QueueInner::new(
+        dir.join("library.db"),
+        dir.join("thumbs"),
+        None,
+        Listeners::default(),
+    );
+    let mut worker = db::open(&dir.join("library.db")).unwrap();
+    let (_, claim) = inner.claim(&mut worker).unwrap().unwrap();
+    assert!(inner.cancel_move(&conn, job_id).unwrap());
+    drop(claim);
+
+    assert!(!lock(&inner.cancelled).contains(&job_id));
+    assert!(
+        !inner.cancel_move(&conn, job_id).unwrap(),
+        "nothing is left to stop"
+    );
+    let line = Moving {
+        job_id,
+        folder_id: people,
+        to: "People".into(),
+        done: 0,
+        whole: 2,
+        back: false,
+        redo: false,
+    };
+    let next = inner.moves.begin(&inner, job_id, line);
+    assert_eq!(next.halt(), None, "the next move given its id runs");
+}
+
+#[test]
 fn a_move_waiting_after_a_crash_is_no_act_until_it_ends_and_cancel_ends_it_with_what_went() {
     let (conn, dir, trips, people, ids) = library_to_move("move-cancel-waiting");
     let job = enqueue_move_items(&conn, &ids, people).unwrap();
@@ -782,6 +819,29 @@ fn cancel_on_a_waiting_move_whose_part_cannot_be_cleared_still_ends_it() {
     let inner = hearing_moves(&dir, said);
     assert!(inner.cancel_move(&conn, job).unwrap());
     assert!(heard.try_recv().unwrap().cancelled);
+}
+
+#[test]
+fn a_move_cancelled_between_its_claim_and_its_line_stops_at_its_first_halt() {
+    let (conn, dir, trips, people, ids) = library_to_move("move-cancel-claimed");
+    let job_id = enqueue_move_items(&conn, &ids, people).unwrap();
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_moves(&dir, said);
+    let mut stopped = false;
+    let done = run_claimed(&inner, &dir, |claimed| {
+        stopped = inner.cancel_move(&conn, claimed).unwrap();
+    });
+
+    assert!(matches!(done, worker::Done::Finished));
+    let moved = heard.try_recv().unwrap();
+    assert_eq!(
+        (stopped, moved.job_id, moved.cancelled),
+        (true, job_id, true),
+        "Cancel found it claimed"
+    );
+    assert_eq!(moved.batch, None, "nothing went");
+    assert_eq!(in_folder(&conn, &ids, trips), 2);
+    assert!(lock(&inner.cancelled).is_empty());
 }
 
 fn hearing_undos(dir: &Path, said: mpsc::Sender<Undid>) -> QueueInner {
@@ -1177,9 +1237,16 @@ fn library_to_delete(name: &str, count: usize) -> (Connection, PathBuf, i64, Vec
 
 /// Claims the job waiting and runs it on this thread, whose stand-in is the Recycle Bin.
 fn run_here(inner: &QueueInner, dir: &Path) -> worker::Done {
+    run_claimed(inner, dir, |_| {})
+}
+
+/// As `run_here`, telling `meanwhile` the job's id once it is claimed, before its line begins.
+fn run_claimed(inner: &QueueInner, dir: &Path, meanwhile: impl FnOnce(i64)) -> worker::Done {
     let mut conn = db::open(&dir.join("library.db")).unwrap();
-    let job = table::claim(&mut conn).unwrap().unwrap();
+    let (job, claim) = inner.claim(&mut conn).unwrap().unwrap();
+    meanwhile(job.id);
     let outcome = Ok(worker::execute(inner, &mut conn, &job));
+    drop(claim);
     settle(inner, &conn, &job, &outcome).unwrap();
     let Ok(Ok(done)) = outcome else {
         panic!("job {} failed", job.id);
@@ -1298,7 +1365,7 @@ fn a_delete_claimed_and_not_yet_begun_is_listed_and_one_ended_is_never_listed_ag
     let (said, heard) = mpsc::channel();
     let inner = hearing_deletes(&dir, said);
     let mut worker = db::open(&dir.join("library.db")).unwrap();
-    let job = table::claim(&mut worker).unwrap().unwrap();
+    let (job, claim) = inner.claim(&mut worker).unwrap().unwrap();
     assert_eq!(job.id, job_id);
     let listed = |inner: &QueueInner| {
         let deletes = inner.progress(&conn).unwrap().deletes;
@@ -1315,10 +1382,44 @@ fn a_delete_claimed_and_not_yet_begun_is_listed_and_one_ended_is_never_listed_ag
 
     let outcome = Ok(worker::execute(&inner, &mut worker, &job));
     assert!(matches!(heard.try_recv().unwrap(), Deleted::Files { .. }));
+    drop(claim);
     assert!(listed(&inner).is_empty(), "ended, its row still running");
     settle(&inner, &worker, &job, &outcome).unwrap();
     assert!(listed(&inner).is_empty());
     assert!(lock(&inner.ended).is_empty());
+}
+
+#[test]
+fn a_delete_cancelled_between_its_claim_and_its_line_stops_at_its_first_halt() {
+    let count = kinds::AT_ONCE + 1;
+    let (conn, dir, _, ids) = library_to_delete("delete-cancel-claimed", count);
+    let job_id = enqueue_trash(&conn, &ids, 0).unwrap();
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_deletes(&dir, said);
+    let mut stopped = false;
+    let done = run_claimed(&inner, &dir, |claimed| {
+        stopped = inner.cancel_delete(&conn, claimed).unwrap();
+    });
+
+    assert!(matches!(done, worker::Done::Finished));
+    let Deleted::Files {
+        job_id: ended,
+        batch,
+        report,
+        cancelled,
+        ..
+    } = heard.try_recv().unwrap()
+    else {
+        panic!("files were deleted");
+    };
+    assert_eq!(
+        (stopped, ended, cancelled),
+        (true, job_id, true),
+        "Cancel found it claimed"
+    );
+    assert_eq!((batch, report.trashed), (None, 0), "nothing went");
+    assert_eq!(on_disk(&dir, count), count);
+    assert!(lock(&inner.cancelled).is_empty());
 }
 
 #[test]
@@ -1392,7 +1493,12 @@ fn empty_trash_runs_as_a_job_with_its_line_and_no_cancel_once_it_runs() {
     );
     drop(running);
 
-    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    let mut stops = true;
+    let done = run_claimed(&inner, &dir, |claimed| {
+        stops = inner.cancel_delete(&conn, claimed).unwrap();
+    });
+    assert!(matches!(done, worker::Done::Finished));
+    assert!(!stops, "claimed, it has no Cancel either");
     let Deleted::Empty {
         emptied,
         cancelled,
