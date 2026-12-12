@@ -21,9 +21,10 @@ use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
     ForGoodPayload, ItemPayload, MovePayload, RedoPayload, TrashPayload, UndoPayload,
 };
+use crate::jobs::queue::{exported, lock, thumbed};
 use crate::jobs::{
     Copied, Copying, DeleteKind, Deleted, Deleting, Exporting, Moved, Moving, QueueInner, Redid,
-    Undid, enqueue_scrub, enqueue_thumb, exported, lock, thumbed,
+    Undid, enqueue_scrub, enqueue_thumb,
 };
 use crate::media::ffmpeg::Ffmpeg;
 use crate::media::probe::Probe;
@@ -1413,10 +1414,10 @@ mod tests {
         assert_eq!(cached(&conn, *photo), (true, false));
 
         let mut previous = None;
-        let first = crate::jobs::next_report(&inner, &conn, &mut previous).unwrap();
+        let first = crate::jobs::queue::next_report(&inner, &conn, &mut previous).unwrap();
         assert_eq!(first.thumbed, [*photo]);
         assert_eq!(
-            crate::jobs::next_report(&inner, &conn, &mut previous),
+            crate::jobs::queue::next_report(&inner, &conn, &mut previous),
             None,
             "nothing else changed"
         );

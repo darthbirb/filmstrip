@@ -1,7 +1,17 @@
+use super::queue::{IDLE, lock, settle};
 use super::*;
 use crate::db::sources::{self, SourceKind};
-use std::path::Path;
+use crate::db::{self, jobs as table};
+use crate::error::{Reason, Result};
+use crate::fs::binless::GoneReport;
+use crate::fs::export::{End, Naming, Scope};
+use crate::fs::folders::{Contents, Discard};
+use rusqlite::Connection;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = crate::testing::scratch("queue", name);
