@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -11,9 +11,10 @@ use rusqlite::Connection;
 use crate::db::{self, jobs as table};
 use crate::error::{Reason, Result};
 use crate::fs::export::{self, End};
+use crate::jobs::line_table::LineTable;
 use crate::jobs::lines::{
-    Copied, Copying, DeleteKind, Deleted, Deleting, Exported, Exporting, Moved, Moving, Phase,
-    Progress, Redid, Undid,
+    Copied, Copying, Deleted, Deleting, Exported, Exporting, Moved, Moving, Phase, Progress, Redid,
+    Undid,
 };
 use crate::jobs::{kinds, worker};
 use crate::media::ffmpeg::Ffmpeg;
@@ -26,13 +27,33 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(3);
 const MIN_WORKERS: usize = 2;
 const MAX_WORKERS: usize = 8;
 
-pub type Report = Box<dyn Fn(&Progress) + Send + Sync>;
-pub type Announce = Box<dyn Fn(&Copied) + Send + Sync>;
-pub type AnnounceExport = Box<dyn Fn(&Exported) + Send + Sync>;
-pub type AnnounceMove = Box<dyn Fn(&Moved) + Send + Sync>;
-pub type AnnounceDelete = Box<dyn Fn(&Deleted) + Send + Sync>;
-pub type AnnounceUndo = Box<dyn Fn(&Undid) + Send + Sync>;
-pub type AnnounceRedo = Box<dyn Fn(&Redid) + Send + Sync>;
+pub type Listener<T> = Box<dyn Fn(&T) + Send + Sync>;
+
+/// Who hears from the queue: its progress as it changes, and how each job with a line ended.
+pub struct Listeners {
+    pub report: Listener<Progress>,
+    pub copied: Listener<Copied>,
+    pub exported: Listener<Exported>,
+    pub moved: Listener<Moved>,
+    pub deleted: Listener<Deleted>,
+    pub undone: Listener<Undid>,
+    pub redone: Listener<Redid>,
+}
+
+#[cfg(test)]
+impl Default for Listeners {
+    fn default() -> Listeners {
+        Listeners {
+            report: Box::new(|_| {}),
+            copied: Box::new(|_| {}),
+            exported: Box::new(|_| {}),
+            moved: Box::new(|_| {}),
+            deleted: Box::new(|_| {}),
+            undone: Box::new(|_| {}),
+            redone: Box::new(|_| {}),
+        }
+    }
+}
 
 pub struct QueueInner {
     db_path: PathBuf,
@@ -50,17 +71,11 @@ pub struct QueueInner {
     pub(super) walks: AtomicU64,
     completed: AtomicU64,
     thumbed: Mutex<Vec<i64>>,
-    report: Report,
-    pub(super) announce: Announce,
-    pub(super) exported: AnnounceExport,
-    pub(super) moved: AnnounceMove,
-    pub(super) deleted: AnnounceDelete,
-    pub(super) undone: AnnounceUndo,
-    pub(super) redone: AnnounceRedo,
-    pub(super) copies: Mutex<BTreeMap<i64, Copying>>,
-    pub(super) exports: Mutex<BTreeMap<i64, Exporting>>,
-    pub(super) moves: Mutex<BTreeMap<i64, Moving>>,
-    pub(super) deletes: Mutex<BTreeMap<i64, Deleting>>,
+    pub(super) listeners: Listeners,
+    pub(super) copies: LineTable<Copying>,
+    pub(super) exports: LineTable<Exporting>,
+    pub(super) moves: LineTable<Moving>,
+    pub(super) deletes: LineTable<Deleting>,
     /// Moves and deletes whose line has ended, so no report lists them while their row still runs.
     /// DECISIONS.md "One press, one act".
     pub(super) ended: Mutex<HashSet<i64>>,
@@ -68,18 +83,11 @@ pub struct QueueInner {
 }
 
 impl QueueInner {
-    #[expect(clippy::too_many_arguments)]
     pub(super) fn new(
         db_path: PathBuf,
         thumbs: PathBuf,
         ffmpeg: Option<Ffmpeg>,
-        report: Report,
-        announce: Announce,
-        exported: AnnounceExport,
-        moved: AnnounceMove,
-        deleted: AnnounceDelete,
-        undone: AnnounceUndo,
-        redone: AnnounceRedo,
+        listeners: Listeners,
     ) -> QueueInner {
         QueueInner {
             db_path,
@@ -93,17 +101,11 @@ impl QueueInner {
             walks: AtomicU64::new(0),
             completed: AtomicU64::new(0),
             thumbed: Mutex::new(Vec::new()),
-            report,
-            announce,
-            exported,
-            moved,
-            deleted,
-            undone,
-            redone,
-            copies: Mutex::new(BTreeMap::new()),
-            exports: Mutex::new(BTreeMap::new()),
-            moves: Mutex::new(BTreeMap::new()),
-            deletes: Mutex::new(BTreeMap::new()),
+            listeners,
+            copies: LineTable::new(),
+            exports: LineTable::new(),
+            moves: LineTable::new(),
+            deletes: LineTable::new(),
             ended: Mutex::new(HashSet::new()),
             cancelled: Mutex::new(HashSet::new()),
         }
@@ -118,26 +120,16 @@ impl QueueInner {
         } else {
             Phase::Idle
         };
-        let (moves, deletes) = {
-            let moving = lock(&self.moves);
-            let deleting = lock(&self.deletes);
-            // Read after the lines and before the table, or a line ending in between shows at 0%.
-            let ended = lock(&self.ended);
-            (
-                moves(conn, &moving, &ended)?,
-                deletes(conn, &deleting, &ended)?,
-            )
-        };
         Ok(Progress {
             phase,
             pending: counts.pending,
             running: counts.running,
             failed: counts.failed,
             completed: self.completed.load(Ordering::Relaxed),
-            copies: copies(conn, &lock(&self.copies))?,
-            exports: exports(conn, &lock(&self.exports))?,
-            moves,
-            deletes,
+            copies: self.copies.listed(conn, &self.ended)?,
+            exports: self.exports.listed(conn, &self.ended)?,
+            moves: self.moves.listed(conn, &self.ended)?,
+            deletes: self.deletes.listed(conn, &self.ended)?,
             walks: self.walks.load(Ordering::Relaxed),
             walked_source: *lock(&self.walked_source),
             thumbed: Vec::new(),
@@ -152,11 +144,7 @@ impl QueueInner {
             worker::cancel_waiting(self, conn, job_id, &payload)?;
             return Ok(true);
         }
-        if !lock(&self.copies).contains_key(&job_id) {
-            return Ok(false);
-        }
-        lock(&self.cancelled).insert(job_id);
-        Ok(true)
+        Ok(self.copies.cancel(job_id, &self.cancelled))
     }
 
     pub(super) fn cancel_move(&self, conn: &Connection, job_id: i64) -> Result<bool> {
@@ -175,11 +163,7 @@ impl QueueInner {
             worker::redone_waiting(self, conn, job_id, &payload)?;
             return Ok(true);
         }
-        if !lock(&self.moves).contains_key(&job_id) {
-            return Ok(false);
-        }
-        lock(&self.cancelled).insert(job_id);
-        Ok(true)
+        Ok(self.moves.cancel(job_id, &self.cancelled))
     }
 
     /// Takes a delete off the queue while it waits, or stops one running after the file in hand;
@@ -191,18 +175,13 @@ impl QueueInner {
                 return Ok(true);
             }
         }
-        match lock(&self.deletes).get(&job_id) {
-            Some(line) if line.kind != DeleteKind::Empty => {}
-            _ => return Ok(false),
-        }
-        lock(&self.cancelled).insert(job_id);
-        Ok(true)
+        Ok(self.deletes.cancel(job_id, &self.cancelled))
     }
 
     pub(super) fn cancel_export(&self, conn: &Connection, job_id: i64) -> Result<bool> {
         if let Some(payload) = table::cancel_pending(conn, job_id, kinds::EXPORT)? {
             let payload: kinds::ExportPayload = serde_json::from_str(&payload)?;
-            (self.exported)(&exported(
+            (self.listeners.exported)(&exported(
                 job_id,
                 &payload,
                 export::Outcome {
@@ -215,11 +194,7 @@ impl QueueInner {
             ));
             return Ok(true);
         }
-        if !lock(&self.exports).contains_key(&job_id) {
-            return Ok(false);
-        }
-        lock(&self.cancelled).insert(job_id);
-        Ok(true)
+        Ok(self.exports.cancel(job_id, &self.cancelled))
     }
 }
 
@@ -259,141 +234,6 @@ pub fn named(dest: &Path) -> (String, String, String) {
     )
 }
 
-/// Each export running, and each waiting its turn at none of its files settled, oldest first.
-fn exports(conn: &Connection, running: &BTreeMap<i64, Exporting>) -> Result<Vec<Exporting>> {
-    let mut exports: Vec<Exporting> = running.values().cloned().collect();
-    for (job_id, payload) in table::waiting(conn, kinds::EXPORT)? {
-        if running.contains_key(&job_id) {
-            continue;
-        }
-        let Ok(payload) = serde_json::from_str::<kinds::ExportPayload>(&payload) else {
-            continue;
-        };
-        exports.push(Exporting {
-            job_id,
-            zip: named(Path::new(&payload.dest)).0,
-            path: payload.dest,
-            done: 0,
-            whole: payload.whole,
-        });
-    }
-    exports.sort_by_key(|export| export.job_id);
-    Ok(exports)
-}
-
-/// Each copy running, and each waiting its turn at none of its files settled, oldest first.
-fn copies(conn: &Connection, running: &BTreeMap<i64, Copying>) -> Result<Vec<Copying>> {
-    let mut copies: Vec<Copying> = running.values().cloned().collect();
-    for (job_id, payload) in table::waiting_copies(conn)? {
-        if running.contains_key(&job_id) {
-            continue;
-        }
-        let Ok(payload) = serde_json::from_str::<kinds::CopyPayload>(&payload) else {
-            continue;
-        };
-        copies.push(Copying {
-            job_id,
-            folder_id: payload.folder_id,
-            to: crate::fs::acts::name(conn, payload.folder_id).unwrap_or_default(),
-            done: 0,
-            whole: payload.whole,
-        });
-    }
-    copies.sort_by_key(|copy| copy.job_id);
-    Ok(copies)
-}
-
-/// Each move running, and each waiting its turn or claimed and not yet begun at none of its files
-/// settled, oldest first.
-fn moves(
-    conn: &Connection,
-    running: &BTreeMap<i64, Moving>,
-    ended: &HashSet<i64>,
-) -> Result<Vec<Moving>> {
-    let mut moves: Vec<Moving> = running.values().cloned().collect();
-    for row in table::queued(conn, kinds::MOVE)? {
-        if passed_over(&row, running, ended) {
-            continue;
-        }
-        let Ok(payload) = serde_json::from_str::<kinds::MovePayload>(&row.payload) else {
-            continue;
-        };
-        moves.push(Moving {
-            job_id: row.id,
-            folder_id: payload.into,
-            to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
-            done: 0,
-            whole: payload.whole,
-            back: false,
-            redo: false,
-        });
-    }
-    for row in table::queued(conn, kinds::UNDO)? {
-        if passed_over(&row, running, ended) {
-            continue;
-        }
-        let Ok(payload) = serde_json::from_str::<kinds::UndoPayload>(&row.payload) else {
-            continue;
-        };
-        moves.push(Moving {
-            job_id: row.id,
-            folder_id: payload.into,
-            to: payload.to,
-            done: 0,
-            whole: payload.batch.files,
-            back: true,
-            redo: false,
-        });
-    }
-    for row in table::queued(conn, kinds::REDO)? {
-        if passed_over(&row, running, ended) {
-            continue;
-        }
-        let Ok(payload) = serde_json::from_str::<kinds::RedoPayload>(&row.payload) else {
-            continue;
-        };
-        moves.push(Moving {
-            job_id: row.id,
-            folder_id: payload.into,
-            to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
-            done: 0,
-            whole: payload.batch.files,
-            back: false,
-            redo: true,
-        });
-    }
-    moves.sort_by_key(|one| one.job_id);
-    Ok(moves)
-}
-
-/// Each delete running, and each waiting its turn or claimed and not yet begun at none of its
-/// files settled, oldest first.
-fn deletes(
-    conn: &Connection,
-    running: &BTreeMap<i64, Deleting>,
-    ended: &HashSet<i64>,
-) -> Result<Vec<Deleting>> {
-    let mut deletes: Vec<Deleting> = running.values().cloned().collect();
-    for kind in kinds::DELETES {
-        for row in table::queued(conn, kind)? {
-            if passed_over(&row, running, ended) {
-                continue;
-            }
-            if let Some(line) = worker::waiting_line(row.id, kind, &row.payload) {
-                deletes.push(line);
-            }
-        }
-    }
-    deletes.sort_by_key(|one| one.job_id);
-    Ok(deletes)
-}
-
-/// A row whose line is already listed, or whose line has ended while the row still runs.
-/// DECISIONS.md "One press, one act".
-fn passed_over<T>(row: &table::Queued, lines: &BTreeMap<i64, T>, ended: &HashSet<i64>) -> bool {
-    lines.contains_key(&row.id) || (row.running && ended.contains(&row.id))
-}
-
 /// A poisoned lock still holds what it held: one panicking copy must not stop the others' lines.
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -406,22 +246,13 @@ pub struct JobQueue {
 
 impl JobQueue {
     /// One worker per core but one, within bounds, and a reporter that sends progress as it changes.
-    #[expect(clippy::too_many_arguments)]
     pub fn start(
         db_path: PathBuf,
         thumbs: PathBuf,
         ffmpeg: Option<Ffmpeg>,
-        report: Report,
-        announce: Announce,
-        exported: AnnounceExport,
-        moved: AnnounceMove,
-        deleted: AnnounceDelete,
-        undone: AnnounceUndo,
-        redone: AnnounceRedo,
+        listeners: Listeners,
     ) -> JobQueue {
-        let inner = Arc::new(QueueInner::new(
-            db_path, thumbs, ffmpeg, report, announce, exported, moved, deleted, undone, redone,
-        ));
+        let inner = Arc::new(QueueInner::new(db_path, thumbs, ffmpeg, listeners));
         let workers = std::thread::available_parallelism()
             .map_or(MIN_WORKERS, |cores| cores.get().saturating_sub(1))
             .clamp(MIN_WORKERS, MAX_WORKERS);
@@ -602,7 +433,7 @@ fn tick(inner: &QueueInner) {
     while !inner.stop.load(Ordering::Relaxed) {
         std::thread::sleep(TICK);
         if let Some(progress) = next_report(inner, &conn, &mut previous) {
-            (inner.report)(&progress);
+            (inner.listeners.report)(&progress);
         }
     }
 }

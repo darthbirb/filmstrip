@@ -8,7 +8,7 @@ use ts_rs::TS;
 
 use crate::db::{begin, folders, now};
 use crate::error::{Reason, Result};
-use crate::jobs::kinds::{COPY_IN, OWN_LINES, WALKS};
+use crate::jobs::kinds::{OWN_LINES, WALKS};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueuedJob {
@@ -136,12 +136,14 @@ pub fn cancel_pending(conn: &Connection, id: i64, kind: &str) -> Result<Option<S
 }
 
 /// Each copy not yet started, oldest first, with what it carries.
-pub fn waiting_copies(conn: &Connection) -> Result<Vec<(i64, String)>> {
-    waiting(conn, COPY_IN)
+#[cfg(test)]
+pub(crate) fn waiting_copies(conn: &Connection) -> Result<Vec<(i64, String)>> {
+    waiting(conn, crate::jobs::kinds::COPY_IN)
 }
 
 /// Each job of a kind not yet started, oldest first, with its payload.
-pub fn waiting(conn: &Connection, kind: &str) -> Result<Vec<(i64, String)>> {
+#[cfg(test)]
+pub(crate) fn waiting(conn: &Connection, kind: &str) -> Result<Vec<(i64, String)>> {
     let mut stmt = conn.prepare(
         "SELECT id, payload FROM job WHERE kind = ?1 AND status = 'pending' ORDER BY id",
     )?;
