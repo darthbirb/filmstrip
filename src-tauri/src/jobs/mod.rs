@@ -3,6 +3,7 @@
 
 mod enqueue;
 pub mod kinds;
+mod line_table;
 mod lines;
 mod queue;
 pub mod worker;
@@ -17,10 +18,7 @@ pub use lines::{
     Exported, Exporting, MOVED_EVENT, Moved, Moving, PROGRESS_EVENT, Phase, Progress, REDONE_EVENT,
     Redid, UNDONE_EVENT, Undid,
 };
-pub use queue::{
-    Announce, AnnounceDelete, AnnounceExport, AnnounceMove, AnnounceRedo, AnnounceUndo, Hold,
-    JobQueue, QueueInner, Report, named,
-};
+pub use queue::{Hold, JobQueue, Listeners, QueueInner, named};
 
 #[cfg(test)]
 mod tests;

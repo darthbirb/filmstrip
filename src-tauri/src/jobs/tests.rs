@@ -1,3 +1,4 @@
+use super::line_table::{Line, LineTable};
 use super::queue::{IDLE, lock, settle};
 use super::*;
 use crate::db::sources::{self, SourceKind};
@@ -6,7 +7,9 @@ use crate::error::{Reason, Result};
 use crate::fs::binless::GoneReport;
 use crate::fs::export::{End, Naming, Scope};
 use crate::fs::folders::{Contents, Discard};
+use crate::fs::relocate::Control as _;
 use rusqlite::Connection;
+use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
@@ -52,15 +55,12 @@ fn a_copy_runs_off_this_thread_and_ends_by_saying_what_came_in_as_one_batch() {
         db_path,
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(move |copied| {
-            let _ = said.send(copied.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            copied: Box::new(move |copied| {
+                let _ = said.send(copied.clone());
+            }),
+            ..Listeners::default()
+        },
     );
     let copied = heard.recv_timeout(Duration::from_secs(60)).unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -111,13 +111,7 @@ fn a_copy_waiting_its_turn_has_its_line_at_none_settled() {
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners::default(),
     );
     assert_eq!(
         inner.progress(&conn).unwrap().copies,
@@ -133,6 +127,21 @@ fn a_copy_waiting_its_turn_has_its_line_at_none_settled() {
 }
 
 #[test]
+fn a_copy_claimed_and_not_yet_begun_is_left_out_until_its_line_begins() {
+    let (conn, dir, trips, entries) = library_with_downloads("copy-claimed");
+    enqueue_copy(&conn, trips, &entries).unwrap();
+    let inner = QueueInner::new(
+        dir.join("library.db"),
+        dir.join("thumbs"),
+        None,
+        Listeners::default(),
+    );
+    let mut worker = db::open(&dir.join("library.db")).unwrap();
+    assert!(table::claim(&mut worker).unwrap().is_some());
+    assert!(inner.progress(&conn).unwrap().copies.is_empty());
+}
+
+#[test]
 fn a_copy_whose_folder_went_before_it_ran_says_why_it_stopped() {
     let (conn, dir, trips, entries) = library_with_downloads("copy-stopped");
     let job = enqueue_copy(&conn, trips, &entries).unwrap();
@@ -143,15 +152,12 @@ fn a_copy_whose_folder_went_before_it_ran_says_why_it_stopped() {
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(move |copied| {
-            let _ = said.send(copied.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            copied: Box::new(move |copied| {
+                let _ = said.send(copied.clone());
+            }),
+            ..Listeners::default()
+        },
     );
     let copied = heard.recv_timeout(Duration::from_secs(60)).unwrap();
     queue.stop();
@@ -186,15 +192,12 @@ fn hearing(dir: &Path, said: mpsc::Sender<Exported>) -> QueueInner {
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(move |exported| {
-            let _ = said.send(exported.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            exported: Box::new(move |exported| {
+                let _ = said.send(exported.clone());
+            }),
+            ..Listeners::default()
+        },
     )
 }
 
@@ -226,15 +229,12 @@ fn an_export_runs_off_this_thread_with_its_line_and_says_how_it_ended() {
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(move |exported| {
-            let _ = said.send(exported.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            exported: Box::new(move |exported| {
+                let _ = said.send(exported.clone());
+            }),
+            ..Listeners::default()
+        },
     );
     let exported = heard.recv_timeout(Duration::from_secs(60)).unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -315,11 +315,14 @@ fn an_export_a_crash_left_is_never_taken_up_again_and_what_it_wrote_goes() {
 
 struct Through;
 
-impl crate::fs::paste::Control for Through {
+impl crate::fs::relocate::Control for Through {
     fn halt(&self) -> Option<crate::fs::paste::Halt> {
         None
     }
     fn progress(&self, _done: u32, _whole: u32) {}
+}
+
+impl crate::fs::paste::Control for Through {
     fn landed(&self, _conn: &Connection, _item_id: i64, _kind: &str) -> Result<()> {
         Ok(())
     }
@@ -342,15 +345,12 @@ fn cancelling_a_copy_waiting_after_a_crash_clears_what_the_crash_left_and_ends_i
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(move |copied| {
-            let _ = said.send(copied.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            copied: Box::new(move |copied| {
+                let _ = said.send(copied.clone());
+            }),
+            ..Listeners::default()
+        },
     );
     assert!(inner.cancel_copy(&conn, job).unwrap());
     let copied = heard.try_recv().expect("its line ends with what came in");
@@ -377,15 +377,12 @@ fn cancelling_a_waiting_copy_ends_its_line_even_when_its_library_has_been_remove
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(move |copied| {
-            let _ = said.send(copied.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            copied: Box::new(move |copied| {
+                let _ = said.send(copied.clone());
+            }),
+            ..Listeners::default()
+        },
     );
     let _ = inner.cancel_copy(&conn, job);
     let copied = heard.try_recv().expect("its line ends");
@@ -417,15 +414,12 @@ fn hearing_moves(dir: &Path, said: mpsc::Sender<Moved>) -> QueueInner {
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(move |moved| {
-            let _ = said.send(moved.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            moved: Box::new(move |moved| {
+                let _ = said.send(moved.clone());
+            }),
+            ..Listeners::default()
+        },
     )
 }
 
@@ -460,15 +454,12 @@ fn a_move_runs_off_this_thread_and_ends_by_saying_what_went_as_one_batch() {
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(move |moved| {
-            let _ = said.send(moved.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            moved: Box::new(move |moved| {
+                let _ = said.send(moved.clone());
+            }),
+            ..Listeners::default()
+        },
     );
     let moved = heard.recv_timeout(Duration::from_secs(60)).unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -617,6 +608,49 @@ fn a_move_whose_row_cannot_leave_running_is_an_error_and_stays_unlisted() {
     assert!(inner.progress(&conn).unwrap().moves.is_empty());
 }
 
+/// A line that breaks when told nine of its files are settled.
+#[derive(Debug, Clone, PartialEq)]
+struct Brittle(u32);
+
+impl Line for Brittle {
+    const KINDS: &'static [&'static str] = &[];
+    const LISTS_CLAIMED: bool = false;
+
+    fn waiting(_: &Connection, _: &str, _: i64, _: &str) -> Option<Brittle> {
+        None
+    }
+
+    fn settled(&mut self, done: u32, _whole: u32) {
+        assert_ne!(done, 9, "nine breaks it");
+        self.0 = done;
+    }
+}
+
+#[test]
+fn a_line_that_panics_as_it_counts_leaves_the_other_lines_counted_listed_and_ended() {
+    let dir = scratch("line-panics");
+    let inner = QueueInner::new(
+        dir.join("library.db"),
+        dir.join("thumbs"),
+        None,
+        Listeners::default(),
+    );
+    let conn = crate::testing::conn();
+    let lines = LineTable::new();
+    let broken = lines.begin(&inner, 1, Brittle(0));
+    let other = lines.begin(&inner, 2, Brittle(0));
+    let counted = std::panic::catch_unwind(AssertUnwindSafe(|| broken.progress(9, 9)));
+    assert!(counted.is_err(), "it panicked holding the lines' lock");
+
+    other.progress(1, 2);
+    let listed = |lines: &LineTable<Brittle>| lines.listed(&conn, &inner.ended).unwrap();
+    assert_eq!(listed(&lines), [Brittle(0), Brittle(1)]);
+    drop(broken);
+    assert_eq!(listed(&lines), [Brittle(1)]);
+    drop(other);
+    assert!(listed(&lines).is_empty());
+}
+
 #[test]
 fn a_move_waiting_after_a_crash_is_no_act_until_it_ends_and_cancel_ends_it_with_what_went() {
     let (conn, dir, trips, people, ids) = library_to_move("move-cancel-waiting");
@@ -680,15 +714,12 @@ fn hearing_undos(dir: &Path, said: mpsc::Sender<Undid>) -> QueueInner {
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(move |undid| {
-            let _ = said.send(undid.clone());
-        }),
-        Box::new(|_| {}),
+        Listeners {
+            undone: Box::new(move |undid| {
+                let _ = said.send(undid.clone());
+            }),
+            ..Listeners::default()
+        },
     )
 }
 
@@ -927,15 +958,12 @@ fn hearing_redos(dir: &Path, said: mpsc::Sender<Redid>) -> QueueInner {
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(move |redid| {
-            let _ = said.send(redid.clone());
-        }),
+        Listeners {
+            redone: Box::new(move |redid| {
+                let _ = said.send(redid.clone());
+            }),
+            ..Listeners::default()
+        },
     )
 }
 
@@ -1042,15 +1070,12 @@ fn hearing_deletes(dir: &Path, said: mpsc::Sender<Deleted>) -> QueueInner {
         dir.join("library.db"),
         dir.join("thumbs"),
         None,
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(move |deleted| {
-            let _ = said.send(deleted.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            deleted: Box::new(move |deleted| {
+                let _ = said.send(deleted.clone());
+            }),
+            ..Listeners::default()
+        },
     )
 }
 
@@ -1275,7 +1300,8 @@ fn empty_trash_runs_as_a_job_with_its_line_and_no_cancel_once_it_runs() {
         inner.progress(&conn).unwrap().deletes[0].kind,
         DeleteKind::Empty
     );
-    lock(&inner.deletes).insert(
+    let running = inner.deletes.begin(
+        &inner,
         job_id + 1,
         Deleting {
             job_id: job_id + 1,
@@ -1289,7 +1315,7 @@ fn empty_trash_runs_as_a_job_with_its_line_and_no_cancel_once_it_runs() {
         !inner.cancel_delete(&conn, job_id + 1).unwrap(),
         "what has gone has gone"
     );
-    lock(&inner.deletes).clear();
+    drop(running);
 
     assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
     let Deleted::Empty {
@@ -1858,15 +1884,12 @@ fn a_walk_indexes_a_library_and_its_pictures_get_thumbnails() {
         db_path,
         dir.join("thumbs"),
         None,
-        Box::new(move |progress| {
-            let _ = sent.send(progress.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            report: Box::new(move |progress| {
+                let _ = sent.send(progress.clone());
+            }),
+            ..Listeners::default()
+        },
     );
     let deadline = Instant::now() + Duration::from_secs(60);
     let mut settled = false;
@@ -1905,18 +1928,7 @@ fn a_held_queue_starts_nothing_until_the_hold_is_dropped() {
     let mut conn = db::open(&db_path).unwrap();
     db::migrate(&mut conn).unwrap();
     sources::add(&conn, &dir.join("library"), "Library", SourceKind::Library).unwrap();
-    let queue = JobQueue::start(
-        db_path,
-        dir.join("thumbs"),
-        None,
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-    );
+    let queue = JobQueue::start(db_path, dir.join("thumbs"), None, Listeners::default());
 
     let hold = queue.hold().unwrap();
     enqueue_index(&conn).unwrap();
@@ -1969,15 +1981,12 @@ fn a_folder_read_again_through_the_queue_picks_up_a_new_picture_and_thumbnails_i
         db_path,
         dir.join("thumbs"),
         None,
-        Box::new(move |progress| {
-            let _ = sent.send(progress.clone());
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Listeners {
+            report: Box::new(move |progress| {
+                let _ = sent.send(progress.clone());
+            }),
+            ..Listeners::default()
+        },
     );
     let deadline = Instant::now() + Duration::from_secs(60);
     let mut settled = false;

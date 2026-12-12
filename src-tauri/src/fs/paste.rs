@@ -14,7 +14,7 @@ use crate::db::journal::{self, FolderCopied, ItemCopied};
 use crate::db::{folders, in_transaction, items, now, sources};
 use crate::error::{AppError, Reason, Result};
 use crate::fs::stayed::{self, Stayed};
-use crate::fs::{acts, noclobber, paths, walk};
+use crate::fs::{acts, noclobber, paths, relocate, walk};
 
 const CHUNK: usize = 1 << 20;
 
@@ -100,11 +100,9 @@ pub enum Halt {
     Stop,
 }
 
-/// What the copy answers to while it runs: being stopped, saying how far it has got, and each
-/// file that has come in.
-pub trait Control {
-    fn halt(&self) -> Option<Halt>;
-    fn progress(&self, done: u32, whole: u32);
+/// What the copy answers to while it runs: what any long disk work answers to, and each file that
+/// has come in.
+pub trait Control: relocate::Control {
     fn landed(&self, conn: &Connection, item_id: i64, kind: &str) -> Result<()>;
 }
 
