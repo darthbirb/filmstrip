@@ -135,24 +135,6 @@ pub fn cancel_pending(conn: &Connection, id: i64, kind: &str) -> Result<Option<S
         .optional()?)
 }
 
-/// Each copy not yet started, oldest first, with what it carries.
-#[cfg(test)]
-pub(crate) fn waiting_copies(conn: &Connection) -> Result<Vec<(i64, String)>> {
-    waiting(conn, crate::jobs::kinds::COPY_IN)
-}
-
-/// Each job of a kind not yet started, oldest first, with its payload.
-#[cfg(test)]
-pub(crate) fn waiting(conn: &Connection, kind: &str) -> Result<Vec<(i64, String)>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, payload FROM job WHERE kind = ?1 AND status = 'pending' ORDER BY id",
-    )?;
-    let rows = stmt
-        .query_map([kind], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(rows)
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Queued {
     pub id: i64,

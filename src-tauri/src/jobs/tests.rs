@@ -1,4 +1,4 @@
-use super::line_table::{Line, LineTable};
+use super::line_table::{self, Line, LineTable};
 use super::queue::{IDLE, lock, settle};
 use super::*;
 use crate::db::sources::{self, SourceKind};
@@ -129,7 +129,7 @@ fn a_copy_waiting_its_turn_has_its_line_at_none_settled() {
 #[test]
 fn a_copy_claimed_and_not_yet_begun_is_left_out_until_its_line_begins() {
     let (conn, dir, trips, entries) = library_with_downloads("copy-claimed");
-    enqueue_copy(&conn, trips, &entries).unwrap();
+    let job_id = enqueue_copy(&conn, trips, &entries).unwrap();
     let inner = QueueInner::new(
         dir.join("library.db"),
         dir.join("thumbs"),
@@ -137,8 +137,18 @@ fn a_copy_claimed_and_not_yet_begun_is_left_out_until_its_line_begins() {
         Listeners::default(),
     );
     let mut worker = db::open(&dir.join("library.db")).unwrap();
-    assert!(table::claim(&mut worker).unwrap().is_some());
+    assert_eq!(table::claim(&mut worker).unwrap().unwrap().id, job_id);
     assert!(inner.progress(&conn).unwrap().copies.is_empty());
+
+    let line = Copying {
+        job_id,
+        folder_id: trips,
+        to: "Trips".into(),
+        done: 0,
+        whole: 2,
+    };
+    let _running = inner.copies.begin(&inner, job_id, line.clone());
+    assert_eq!(inner.progress(&conn).unwrap().copies, [line]);
 }
 
 #[test]
@@ -265,6 +275,33 @@ fn an_export_runs_off_this_thread_with_its_line_and_says_how_it_ended() {
 }
 
 #[test]
+fn an_export_claimed_and_not_yet_begun_is_left_out_until_its_line_begins() {
+    let (conn, dir, trips) = library_to_export("export-claimed");
+    let dest = dir.join("Exports/Trips.zip");
+    let scope = Scope::Branch { folder_id: trips };
+    let job_id = enqueue_export(&conn, &scope, Naming::Keep, &dest).unwrap();
+    let inner = QueueInner::new(
+        dir.join("library.db"),
+        dir.join("thumbs"),
+        None,
+        Listeners::default(),
+    );
+    let mut worker = db::open(&dir.join("library.db")).unwrap();
+    assert_eq!(table::claim(&mut worker).unwrap().unwrap().id, job_id);
+    assert!(inner.progress(&conn).unwrap().exports.is_empty());
+
+    let line = Exporting {
+        job_id,
+        zip: "Trips.zip".into(),
+        path: dest.to_string_lossy().into_owned(),
+        done: 0,
+        whole: 2,
+    };
+    let _running = inner.exports.begin(&inner, job_id, line.clone());
+    assert_eq!(inner.progress(&conn).unwrap().exports, [line]);
+}
+
+#[test]
 fn cancelling_an_export_waiting_its_turn_ends_its_line_with_nothing_written() {
     let (conn, dir, trips) = library_to_export("export-cancel-waiting");
     let dest = dir.join("Exports/Trips.zip");
@@ -300,7 +337,7 @@ fn an_export_a_crash_left_is_never_taken_up_again_and_what_it_wrote_goes() {
     )
     .unwrap();
     let payload: kinds::ExportPayload =
-        serde_json::from_str(&table::waiting(&conn, kinds::EXPORT).unwrap()[0].1).unwrap();
+        serde_json::from_str(&table::queued(&conn, kinds::EXPORT).unwrap()[0].payload).unwrap();
     std::fs::write(&payload.part, "half a zip").unwrap();
     assert!(table::claim(&mut conn).unwrap().is_some());
 
@@ -333,7 +370,7 @@ fn cancelling_a_copy_waiting_after_a_crash_clears_what_the_crash_left_and_ends_i
     let (conn, dir, trips, entries) = library_with_downloads("copy-cancel-waiting");
     let job = enqueue_copy(&conn, trips, &entries).unwrap();
     let payload: kinds::CopyPayload =
-        serde_json::from_str(&table::waiting_copies(&conn).unwrap()[0].1).unwrap();
+        serde_json::from_str(&table::queued(&conn, kinds::COPY_IN).unwrap()[0].payload).unwrap();
     let batch = payload.batch_id.clone();
     crate::fs::paste::run(&conn, &batch, trips, &entries, &Through).unwrap();
     let landed = dir.join("library/Trips");
@@ -643,7 +680,7 @@ fn a_line_that_panics_as_it_counts_leaves_the_other_lines_counted_listed_and_end
     assert!(counted.is_err(), "it panicked holding the lines' lock");
 
     other.progress(1, 2);
-    let listed = |lines: &LineTable<Brittle>| lines.listed(&conn, &inner.ended).unwrap();
+    let listed = |lines: &LineTable<Brittle>| lines.listed(&inner, &conn).unwrap();
     assert_eq!(listed(&lines), [Brittle(0), Brittle(1)]);
     drop(broken);
     assert_eq!(listed(&lines), [Brittle(1)]);
@@ -652,11 +689,49 @@ fn a_line_that_panics_as_it_counts_leaves_the_other_lines_counted_listed_and_end
 }
 
 #[test]
+fn a_cancel_landing_as_a_copy_ends_does_not_stop_the_next_copy_given_its_id() {
+    let dir = scratch("cancel-as-it-ends");
+    let inner = QueueInner::new(
+        dir.join("library.db"),
+        dir.join("thumbs"),
+        None,
+        Listeners::default(),
+    );
+    let copying = |job_id| Copying {
+        job_id,
+        folder_id: 1,
+        to: "Trips".into(),
+        done: 0,
+        whole: 2,
+    };
+    let (let_go, letting_go) = mpsc::channel();
+    let (gone, going) = mpsc::channel();
+    std::thread::scope(|scope| {
+        let running = inner.copies.begin(&inner, 7, copying(7));
+        let cancelling = scope.spawn(|| {
+            line_table::just_after_letting_go(move || {
+                let_go.send(()).unwrap();
+                going.recv().unwrap();
+            });
+            inner.cancel_copy(&crate::testing::conn(), 7).unwrap()
+        });
+        letting_go.recv().expect("the cancel lets go of the lines");
+        drop(running);
+        gone.send(()).unwrap();
+        assert!(cancelling.join().unwrap(), "it found the copy running");
+    });
+
+    assert!(!lock(&inner.cancelled).contains(&7));
+    let next = inner.copies.begin(&inner, 7, copying(7));
+    assert_eq!(next.halt(), None, "the next copy given its id runs");
+}
+
+#[test]
 fn a_move_waiting_after_a_crash_is_no_act_until_it_ends_and_cancel_ends_it_with_what_went() {
     let (conn, dir, trips, people, ids) = library_to_move("move-cancel-waiting");
     let job = enqueue_move_items(&conn, &ids, people).unwrap();
     let payload: kinds::MovePayload =
-        serde_json::from_str(&table::waiting(&conn, kinds::MOVE).unwrap()[0].1).unwrap();
+        serde_json::from_str(&table::queued(&conn, kinds::MOVE).unwrap()[0].payload).unwrap();
     let batch = payload.batch_id.clone();
     crate::fs::items::move_items(&conn, &ids[..1], people, &batch).unwrap();
     assert_eq!(crate::db::journal::latest_batch(&conn).unwrap(), None);

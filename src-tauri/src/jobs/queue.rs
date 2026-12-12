@@ -126,10 +126,10 @@ impl QueueInner {
             running: counts.running,
             failed: counts.failed,
             completed: self.completed.load(Ordering::Relaxed),
-            copies: self.copies.listed(conn, &self.ended)?,
-            exports: self.exports.listed(conn, &self.ended)?,
-            moves: self.moves.listed(conn, &self.ended)?,
-            deletes: self.deletes.listed(conn, &self.ended)?,
+            copies: self.copies.listed(self, conn)?,
+            exports: self.exports.listed(self, conn)?,
+            moves: self.moves.listed(self, conn)?,
+            deletes: self.deletes.listed(self, conn)?,
             walks: self.walks.load(Ordering::Relaxed),
             walked_source: *lock(&self.walked_source),
             thumbed: Vec::new(),
@@ -144,7 +144,7 @@ impl QueueInner {
             worker::cancel_waiting(self, conn, job_id, &payload)?;
             return Ok(true);
         }
-        Ok(self.copies.cancel(job_id, &self.cancelled))
+        Ok(self.copies.cancel(self, job_id))
     }
 
     pub(super) fn cancel_move(&self, conn: &Connection, job_id: i64) -> Result<bool> {
@@ -163,7 +163,7 @@ impl QueueInner {
             worker::redone_waiting(self, conn, job_id, &payload)?;
             return Ok(true);
         }
-        Ok(self.moves.cancel(job_id, &self.cancelled))
+        Ok(self.moves.cancel(self, job_id))
     }
 
     /// Takes a delete off the queue while it waits, or stops one running after the file in hand;
@@ -175,7 +175,7 @@ impl QueueInner {
                 return Ok(true);
             }
         }
-        Ok(self.deletes.cancel(job_id, &self.cancelled))
+        Ok(self.deletes.cancel(self, job_id))
     }
 
     pub(super) fn cancel_export(&self, conn: &Connection, job_id: i64) -> Result<bool> {
@@ -194,7 +194,7 @@ impl QueueInner {
             ));
             return Ok(true);
         }
-        Ok(self.exports.cancel(job_id, &self.cancelled))
+        Ok(self.exports.cancel(self, job_id))
     }
 }
 
