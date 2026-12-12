@@ -168,9 +168,7 @@ mod tests {
     #[ignore = "needs ffmpeg: scripts/fetch-ffmpeg.ps1, or on PATH"]
     fn a_video_gets_a_strip_of_frames_through_it() {
         let ffmpeg = Ffmpeg::for_tests().expect("ffmpeg in target/tools or on PATH");
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scrub");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::testing::scratch("scrub", "strip");
         let clip: PathBuf = dir.join("clip.mp4");
         let status = std::process::Command::new(ffmpeg.location())
             .args(["-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i"])

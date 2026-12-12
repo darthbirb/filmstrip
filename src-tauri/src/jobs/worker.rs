@@ -1048,10 +1048,7 @@ mod tests {
     use std::path::Path;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-worker")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::testing::scratch("worker", name);
         std::fs::create_dir_all(dir.join("library")).unwrap();
         std::fs::create_dir_all(dir.join("tools")).unwrap();
         dir

@@ -150,20 +150,11 @@ fn arriving(_to: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-noclobber")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use crate::testing::scratch;
 
     #[test]
     fn a_free_name_is_taken() {
-        let dir = scratch("free");
+        let dir = scratch("noclobber", "free");
         std::fs::write(dir.join("part"), "new").unwrap();
         rename(&dir.join("part"), &dir.join("IMG_1.jpg")).unwrap();
         assert!(!dir.join("part").exists());
@@ -175,7 +166,7 @@ mod tests {
 
     #[test]
     fn a_name_that_appeared_just_before_the_move_is_never_overwritten() {
-        let dir = scratch("taken");
+        let dir = scratch("noclobber", "taken");
         std::fs::write(dir.join("part"), "new").unwrap();
         std::fs::write(dir.join("IMG_1.jpg"), "theirs").unwrap();
         let err = rename(&dir.join("part"), &dir.join("IMG_1.jpg")).unwrap_err();
@@ -189,7 +180,7 @@ mod tests {
 
     #[test]
     fn a_copy_onto_a_name_taken_is_refused_and_theirs_kept() {
-        let dir = scratch("copy");
+        let dir = scratch("noclobber", "copy");
         std::fs::write(dir.join("IMG_1.jpg"), "ours").unwrap();
         assert!(copy_unless(&dir.join("IMG_1.jpg"), &dir.join("IMG_2.jpg"), &|| false).unwrap());
         assert_eq!(
@@ -209,7 +200,7 @@ mod tests {
 
     #[test]
     fn a_name_past_the_old_path_limit_is_given_as_any_other() {
-        let mut deep = scratch("long");
+        let mut deep = scratch("noclobber", "long");
         while deep.as_os_str().len() < 300 {
             deep.push("a folder named long enough to pass the limit");
         }
@@ -230,7 +221,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_relative_name_is_given_where_it_is() {
-        let dir = scratch("relative");
+        let dir = scratch("noclobber", "relative");
         std::fs::write(dir.join("part"), "new").unwrap();
         let here = std::env::current_dir().unwrap();
         let from = dir.strip_prefix(&here).unwrap().join("part");
@@ -244,7 +235,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_folder_is_renamed_and_never_onto_another() {
-        let dir = scratch("folders");
+        let dir = scratch("noclobber", "folders");
         std::fs::create_dir(dir.join("Cairo")).unwrap();
         std::fs::create_dir(dir.join("Giza")).unwrap();
         let err = rename(&dir.join("Cairo"), &dir.join("Giza")).unwrap_err();

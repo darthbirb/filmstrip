@@ -250,13 +250,14 @@ pub fn detail_of(conn: &Connection, item_id: i64, thumbs: &Path) -> Result<Optio
 mod tests {
     use super::*;
     use crate::commands::sources::{register_source, source_summaries};
-    use crate::commands::tests::{app_dir, conn, register, scratch};
+    use crate::commands::tests::{app_dir, register};
     use crate::db::sources::SourceKind;
     use crate::fs::walk;
+    use crate::testing::{conn, scratch};
 
     #[test]
     fn a_file_gone_from_disk_still_says_where_it_was() {
-        let base = scratch("gone");
+        let base = scratch("commands", "gone");
         let app = app_dir(&base);
         let library = base.join("library");
         std::fs::create_dir_all(library.join("Trips")).unwrap();
@@ -291,7 +292,7 @@ mod tests {
 
     #[test]
     fn a_selection_copies_as_every_file_in_its_order_and_a_gone_one_stops_it() {
-        let base = scratch("copy-items");
+        let base = scratch("commands", "copy-items");
         let app = app_dir(&base);
         let library = base.join("Pictures");
         std::fs::create_dir_all(library.join("Cairo")).unwrap();
@@ -318,7 +319,7 @@ mod tests {
 
     #[test]
     fn copied_paths_are_one_full_path_to_a_line_and_need_no_drive() {
-        let base = scratch("copy-paths");
+        let base = scratch("commands", "copy-paths");
         let app = app_dir(&base);
         let library = base.join("Pictures");
         std::fs::create_dir_all(library.join("Cairo")).unwrap();
@@ -357,7 +358,7 @@ mod tests {
 
     #[test]
     fn an_items_detail_names_its_file_and_every_folder_down_to_it() {
-        let base = scratch("detail");
+        let base = scratch("commands", "detail");
         let app = app_dir(&base);
         let library = base.join("library");
         std::fs::create_dir_all(library.join("Trips/Cairo")).unwrap();
@@ -398,7 +399,7 @@ mod tests {
 
     #[test]
     fn items_details_come_in_the_order_asked_with_nothing_for_one_gone() {
-        let base = scratch("details");
+        let base = scratch("commands", "details");
         let app = app_dir(&base);
         let library = base.join("library");
         std::fs::create_dir_all(library.join("Cairo")).unwrap();

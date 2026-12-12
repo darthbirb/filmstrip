@@ -302,16 +302,11 @@ pub fn failures(conn: &Connection) -> Result<Vec<Failure>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::folders;
     use crate::db::items::{self, NewItem};
     use crate::db::sources::{self, SourceKind};
-    use crate::db::{self, folders};
+    use crate::testing::conn;
     use std::path::Path;
-
-    fn conn() -> Connection {
-        let mut conn = Connection::open_in_memory().unwrap();
-        db::migrate(&mut conn).unwrap();
-        conn
-    }
 
     #[test]
     fn the_most_urgent_job_goes_first_then_the_oldest() {

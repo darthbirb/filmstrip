@@ -182,10 +182,7 @@ fn recycled(sent: Sent) -> bool {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("target/test-recycle")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::testing::scratch("recycle", name);
     std::fs::create_dir_all(dir.join("trash")).unwrap();
     dir
 }

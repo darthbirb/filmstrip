@@ -8,8 +8,9 @@ use rusqlite::OptionalExtension;
 use super::*;
 use crate::db::items::{NewItem, SortDir, SortKey};
 use crate::db::sources::{self, SourceKind};
-use crate::db::{self, folders, tags};
+use crate::db::{folders, tags};
 use crate::query::{bare_term, label_term, parse, path_term};
+use crate::testing::conn;
 
 struct Library {
     conn: Connection,
@@ -28,12 +29,6 @@ const MB: i64 = 1 << 20;
 
 fn seconds(y: i64, m: i64, d: i64) -> i64 {
     days_from_civil(y, m, d) * 86_400
-}
-
-fn open() -> Connection {
-    let mut conn = Connection::open_in_memory().unwrap();
-    db::migrate(&mut conn).unwrap();
-    conn
 }
 
 fn source(conn: &Connection, root: &str, title: &str, kind: SourceKind) -> (i64, i64) {
@@ -102,7 +97,7 @@ fn plain(size: i64, year: i64) -> Shape {
 /// Library: People/Ana (wip, tag beach, label instagram:@ana), People/Bob (complete, one file
 /// in the Trash), Places/Lisbon, Pinned Folder. Archive: People. Incoming, a sorting source.
 fn library() -> Library {
-    let conn = open();
+    let conn = conn();
     let (lib, root) = source(&conn, "D:/library", "Library", SourceKind::Library);
     let people = folders::create(&conn, root, "People").unwrap();
     let ana = folders::create(&conn, people, "Ana").unwrap();
@@ -335,7 +330,7 @@ fn a_path_starts_at_a_source() {
 
 #[test]
 fn two_sources_of_one_title_are_both_a_paths_start() {
-    let conn = open();
+    let conn = conn();
     for root in ["D:/one", "E:/two"] {
         let (id, top) = source(&conn, root, "Photos", SourceKind::Library);
         let trips = folders::create(&conn, top, "Trips").unwrap();
@@ -685,7 +680,7 @@ fn conn_cover(conn: &Connection, folder_id: i64, item_id: i64) {
 /// A term written from a title, the way a control writes one, finds exactly that folder.
 #[test]
 fn a_written_term_finds_the_folder_it_was_written_from() {
-    let conn = open();
+    let conn = conn();
     let (_, root) = source(&conn, "D:/library", "Library", SourceKind::Library);
     let big = folders::create(&conn, root, "Ana's \"Big\" Trip").unwrap();
     let nick = folders::create(&conn, root, "Nick").unwrap();
@@ -807,7 +802,7 @@ fn folders_described_at_once_match_each_described_alone() {
 
 #[test]
 fn a_search_through_more_folders_than_sqlite_takes_variables_still_answers() {
-    let conn = open();
+    let conn = conn();
     let (lib, root) = source(&conn, "D:/library", "Library", SourceKind::Library);
     let big = folders::create(&conn, root, "Big").unwrap();
     conn.execute(
@@ -839,7 +834,7 @@ mod timing {
     #[test]
     #[ignore = "timing: runs alone, one test at a time"]
     fn a_word_twenty_thousand_folders_carry_is_answered_inside_two_seconds() {
-        let conn = open();
+        let conn = conn();
         let (lib, root) = source(&conn, "D:/library", "Library", SourceKind::Library);
         let trips = folders::create(&conn, root, "Trips").unwrap();
         tags::add_folder_tag(&conn, trips, "trip").unwrap();

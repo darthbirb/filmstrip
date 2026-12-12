@@ -454,20 +454,13 @@ mod tests {
     use crate::db::sources::{self, SourceKind};
     use crate::db::{self, folders, items, journal, tags};
     use crate::fs::{settled_names, walk};
+    use crate::testing::scratch;
     use std::cell::Cell;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-backups")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("library/Trips/Cairo")).unwrap();
-        dir
-    }
 
     /// A library of two files in Trips › Cairo, walked, and the folder its backups go in.
     fn library(name: &str) -> (Connection, PathBuf, PathBuf) {
-        let dir = scratch(name);
+        let dir = scratch("backups", name);
+        std::fs::create_dir_all(dir.join("library/Trips/Cairo")).unwrap();
         std::fs::write(dir.join("library/Trips/Cairo/IMG_1.jpg"), "one").unwrap();
         std::fs::write(dir.join("library/Trips/Cairo/IMG_2.jpg"), "two").unwrap();
         let mut conn = db::open(&dir.join("library.db")).unwrap();

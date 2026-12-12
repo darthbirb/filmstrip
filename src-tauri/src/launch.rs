@@ -107,12 +107,7 @@ mod tests {
     use crate::db::{folders, sources};
 
     fn scratch(name: &str) -> std::path::PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-db/launch")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir.join("library.db")
+        crate::testing::scratch("db/launch", name).join("library.db")
     }
 
     /// An index at schema 12, which matched names by folding ASCII only, holding a retired

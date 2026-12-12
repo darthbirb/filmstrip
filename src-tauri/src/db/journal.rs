@@ -1069,12 +1069,7 @@ fn quoted(ops: &[&str]) -> String {
 mod tests {
     use super::*;
     use crate::db;
-
-    fn conn() -> Connection {
-        let mut conn = Connection::open_in_memory().unwrap();
-        db::migrate(&mut conn).unwrap();
-        conn
-    }
+    use crate::testing::conn;
 
     #[test]
     fn the_latest_batch_is_the_one_written_last_and_falls_back_as_batches_go() {

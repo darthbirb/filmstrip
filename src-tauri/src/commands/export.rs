@@ -136,11 +136,11 @@ pub async fn cancel_export(state: State<'_, AppState>, job_id: i64) -> Result<bo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::tests::scratch;
+    use crate::testing::scratch;
 
     #[test]
     fn a_zip_picked_in_the_save_dialog_ends_in_zip_and_a_name_there_already_is_refused() {
-        let dir = scratch("zip-pick");
+        let dir = scratch("commands", "zip-pick");
         let exports = dir.join("Exports");
         std::fs::create_dir_all(&exports).unwrap();
         assert_eq!(

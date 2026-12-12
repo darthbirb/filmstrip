@@ -2,22 +2,14 @@ use super::*;
 use crate::db::sources::SourceKind;
 use crate::db::{self, sources};
 use crate::fs::{settles_to, walk};
+use crate::testing::scratch;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("target/test-folders")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("library")).unwrap();
-    dir
-}
-
 /// A library with Trips/Cairo/pyramid.jpg, walked into an index kept in a real file.
 fn library(name: &str) -> (Connection, PathBuf, i64, i64) {
-    let dir = scratch(name);
+    let dir = scratch("folders", name);
     let root = dir.join("library");
     std::fs::create_dir_all(root.join("Trips/Cairo")).unwrap();
     std::fs::write(root.join("Trips/Cairo/pyramid.jpg"), "p").unwrap();

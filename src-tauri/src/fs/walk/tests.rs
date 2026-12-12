@@ -2,15 +2,7 @@ use super::*;
 use crate::db;
 use crate::db::journal;
 use crate::db::sources::SourceKind;
-
-fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("target/test-walk")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
+use crate::testing::scratch;
 
 fn write(path: &Path, contents: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -18,7 +10,7 @@ fn write(path: &Path, contents: &str) {
 }
 
 fn library(name: &str) -> (Connection, PathBuf) {
-    let root = scratch(name);
+    let root = scratch("walk", name);
     let mut conn = Connection::open_in_memory().unwrap();
     db::migrate(&mut conn).unwrap();
     sources::add(&conn, &root, "Library", SourceKind::Library).unwrap();
@@ -65,7 +57,7 @@ fn a_tree_becomes_folders_and_items() {
 fn a_source_removed_while_the_pass_runs_does_not_stop_the_others() {
     let (conn, root) = library("removed-mid-pass");
     write(&root.join("kept.jpg"), "a");
-    let going = scratch("removed-mid-pass-going");
+    let going = scratch("walk", "removed-mid-pass-going");
     write(&going.join("gone.jpg"), "b");
     let doomed = sources::add(&conn, &going, "Going", SourceKind::Library).unwrap();
     // The pass listed both, and one was removed before it reached the other.
@@ -87,7 +79,7 @@ fn a_source_removed_while_the_pass_runs_does_not_stop_the_others() {
 fn a_source_removed_after_its_walk_does_not_stop_the_others_retiring() {
     let (conn, root) = library("removed-after-walk");
     write(&root.join("kept.jpg"), "a");
-    let second = scratch("removed-after-walk-second");
+    let second = scratch("walk", "removed-after-walk-second");
     write(&second.join("Gone/gone.jpg"), "b");
     let second = sources::add(&conn, &second, "Second", SourceKind::Library).unwrap();
     reconcile(&conn).unwrap();
@@ -119,7 +111,7 @@ fn a_source_removed_after_its_walk_does_not_stop_the_others_retiring() {
 fn a_walk_asked_to_halt_stops_before_the_next_source_and_retires_nothing() {
     let (conn, root) = library("halted");
     write(&root.join("first.jpg"), "a");
-    let second = scratch("halted-second");
+    let second = scratch("walk", "halted-second");
     write(&second.join("second.jpg"), "b");
     sources::add(&conn, &second, "Second", SourceKind::Library).unwrap();
     let asked = std::cell::Cell::new(0);
@@ -148,10 +140,10 @@ fn a_walk_asked_to_halt_stops_before_the_next_source_and_retires_nothing() {
 fn each_source_is_told_as_its_walk_begins_and_one_away_is_not() {
     let (conn, root) = library("told");
     write(&root.join("first.jpg"), "a");
-    let away = scratch("told-away");
+    let away = scratch("walk", "told-away");
     let away = sources::add(&conn, &away, "Away", SourceKind::Library).unwrap();
     std::fs::remove_dir_all(&away.root).unwrap();
-    let third = scratch("told-third");
+    let third = scratch("walk", "told-third");
     write(&third.join("third.jpg"), "c");
     let third = sources::add(&conn, &third, "Third", SourceKind::Library).unwrap();
     let told = std::cell::RefCell::new(Vec::new());
@@ -459,7 +451,7 @@ fn a_file_found_but_not_read_keeps_its_row_until_a_walk_reads_its_absence() {
 fn a_drive_lost_after_its_walk_keeps_its_folders() {
     let (conn, root) = library("lost-after-walk");
     write(&root.join("Trips/a.jpg"), "a");
-    let second = scratch("lost-after-walk-second");
+    let second = scratch("walk", "lost-after-walk-second");
     write(&second.join("b.jpg"), "b");
     sources::add(&conn, &second, "Second", SourceKind::Library).unwrap();
     reconcile(&conn).unwrap();
@@ -519,7 +511,7 @@ fn an_unreachable_source_keeps_everything_it_had() {
 fn the_folders_of_a_source_not_walked_are_not_looked_at() {
     let (conn, root) = library("not-walked");
     write(&root.join("a.jpg"), "a");
-    let away = scratch("not-walked-away");
+    let away = scratch("walk", "not-walked-away");
     write(&away.join("Trips/Cairo/b.jpg"), "b");
     let away = sources::add(&conn, &away, "Away", SourceKind::Library).unwrap();
     reconcile(&conn).unwrap();
@@ -559,7 +551,7 @@ fn indexed_at(conn: &Connection) -> Option<i64> {
 #[test]
 fn a_sorting_source_is_walked_like_any_other() {
     let (conn, library_root) = library("two-sources");
-    let incoming = scratch("two-sources-incoming");
+    let incoming = scratch("walk", "two-sources-incoming");
     sources::add(&conn, &incoming, "Incoming", SourceKind::Sorting).unwrap();
     write(&library_root.join("kept.jpg"), "a");
     write(&incoming.join("waiting.jpg"), "b");
@@ -720,7 +712,7 @@ fn reading_a_folder_again_as_its_drive_goes_retires_nothing() {
 
 /// A library whose index is a file, so a verb on another thread reaches what the walk does.
 fn on_disk(name: &str) -> (Connection, PathBuf, PathBuf) {
-    let dir = scratch(name);
+    let dir = scratch("walk", name);
     let index = dir.join("library.db");
     let root = dir.join("library");
     std::fs::create_dir_all(&root).unwrap();

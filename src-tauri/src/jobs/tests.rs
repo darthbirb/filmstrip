@@ -4,10 +4,7 @@ use std::path::Path;
 use std::sync::mpsc;
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("target/test-queue")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::testing::scratch("queue", name);
     std::fs::create_dir_all(dir.join("library/Trips")).unwrap();
     dir
 }

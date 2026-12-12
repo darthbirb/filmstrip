@@ -905,9 +905,7 @@ fn an_undo_of_a_tag_that_fails_says_why_in_its_own_kind_and_keeps_its_row() {
 
 #[test]
 fn on_its_own_a_change_waits_out_another_connection_writing() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-tags/busy");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testing::scratch("tags", "busy");
     let path = dir.join("library.db");
     let mut conn = db::open(&path).unwrap();
     db::migrate(&mut conn).unwrap();

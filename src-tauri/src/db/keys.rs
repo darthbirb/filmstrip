@@ -78,11 +78,9 @@ pub fn remove(conn: &Connection, key: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db;
 
     fn conn() -> Connection {
-        let mut conn = Connection::open_in_memory().unwrap();
-        db::migrate(&mut conn).unwrap();
+        let conn = crate::testing::conn();
         conn.execute(
             "INSERT INTO source (id, root, title, kind, added_at) VALUES (1, 'D:/Pictures', 'Pictures', 'library', 0)",
             [],

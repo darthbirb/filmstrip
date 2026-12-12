@@ -146,12 +146,13 @@ pub fn suggestions_with(conn: &Connection, scope: Option<&str>, text: &str) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::tests::{app_dir, conn, register, scratch};
+    use crate::commands::tests::{app_dir, register};
     use crate::fs::walk;
+    use crate::testing::{conn, scratch};
 
     #[test]
     fn a_walked_file_is_found_by_its_name_and_its_folders_and_crosses_in_camel_case() {
-        let base = scratch("search");
+        let base = scratch("commands", "search");
         let app = app_dir(&base);
         let library = base.join("library");
         std::fs::create_dir_all(library.join("Trips/Cairo")).unwrap();
@@ -209,7 +210,7 @@ mod tests {
 
     #[test]
     fn the_list_says_where_the_word_starts_and_offers_nothing_after_a_space() {
-        let base = scratch("suggest");
+        let base = scratch("commands", "suggest");
         let app = app_dir(&base);
         let library = base.join("library");
         std::fs::create_dir_all(library.join("Trips/Cairo")).unwrap();
