@@ -153,9 +153,9 @@ fn sent_under(conn: &Connection, batch_id: &str) -> Result<HashSet<i64>> {
         .collect())
 }
 
-/// Sends one item's file to the Recycle Bin and records where the bin keeps it. A file gone from
-/// where the index has it is refused, and the next walk retires it; one the bin will not take, or
-/// on a drive with no bin and never sent, stays. DECISIONS.md "Sending to the Recycle Bin".
+/// Sends one item's file to the Recycle Bin and records where the bin keeps it. Refused before the
+/// shell is asked: a row gone from the index, a file gone from disk, a drive with no bin, a path
+/// too long for the shell, a file that cannot be held. DECISIONS.md "Sending to the Recycle Bin".
 pub(super) fn trash_unjournalled(
     conn: &Connection,
     item_id: i64,
@@ -199,6 +199,16 @@ pub(super) fn trash_unjournalled(
         Sent::Unheld(code) => {
             recycling::settled(conn, &from)?;
             return Err(AppError::refused(unheld(&from, code)));
+        }
+        Sent::Untraced => {
+            recycling::settled(conn, &from)?;
+            eprintln!(
+                "recycle: {} left its folder, and the shell did not say where",
+                from.display()
+            );
+            return Err(AppError::refused(Reason::NotOnDisk {
+                name: file.disk_name,
+            }));
         }
     };
 
