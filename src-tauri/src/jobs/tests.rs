@@ -844,6 +844,33 @@ fn a_move_cancelled_between_its_claim_and_its_line_stops_at_its_first_halt() {
     assert!(lock(&inner.cancelled).is_empty());
 }
 
+#[test]
+fn cancel_on_a_move_running_after_a_crash_clears_the_part_its_killed_run_left() {
+    let (conn, dir, trips, people, ids) = library_to_move("move-cancel-running-part");
+    let job_id = enqueue_move_items(&conn, &ids, people).unwrap();
+    let payload: kinds::MovePayload =
+        serde_json::from_str(&table::queued(&conn, kinds::MOVE).unwrap()[0].payload).unwrap();
+    crate::fs::items::move_items(&conn, &ids[..1], people, &payload.batch_id).unwrap();
+    let into = dir.join("library/People");
+    std::fs::write(into.join(".IMG_2.jpg.filmstrip-part"), "half").unwrap();
+    std::fs::write(into.join(".IMG_9.jpg.filmstrip-part"), "theirs").unwrap();
+
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_moves(&dir, said);
+    let done = run_claimed(&inner, &dir, |claimed| {
+        assert!(inner.cancel_move(&conn, claimed).unwrap());
+    });
+
+    assert!(matches!(done, worker::Done::Finished));
+    let moved = heard.try_recv().unwrap();
+    assert_eq!((moved.job_id, moved.cancelled), (job_id, true));
+    assert_eq!(moved.batch.map(|batch| batch.files), Some(1));
+    assert!(!into.join(".IMG_2.jpg.filmstrip-part").exists());
+    assert!(into.join(".IMG_9.jpg.filmstrip-part").is_file());
+    assert!(dir.join("library/Trips/IMG_2.jpg").is_file());
+    assert_eq!(in_folder(&conn, &ids, trips), 1);
+}
+
 fn hearing_undos(dir: &Path, said: mpsc::Sender<Undid>) -> QueueInner {
     QueueInner::new(
         dir.join("library.db"),
@@ -1033,6 +1060,31 @@ fn cancel_on_an_undo_waiting_after_a_crash_clears_the_part_its_killed_run_left()
     assert!(!trips.join("IMG_2.jpg").exists());
 }
 
+#[test]
+fn cancel_on_an_undo_running_after_a_crash_clears_the_part_its_killed_run_left() {
+    let (conn, dir, _, people, _, job_id, ids) = undo_queued("undo-cancel-running-part");
+    let trips = dir.join("library/Trips");
+    std::fs::write(trips.join(".IMG_2.jpg.filmstrip-part"), "half").unwrap();
+    std::fs::write(trips.join(".IMG_9.jpg.filmstrip-part"), "theirs").unwrap();
+
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_undos(&dir, said);
+    let done = run_claimed(&inner, &dir, |claimed| {
+        assert!(inner.cancel_move(&conn, claimed).unwrap());
+    });
+
+    assert!(matches!(done, worker::Done::Finished));
+    let undid = heard.try_recv().unwrap();
+    assert_eq!(
+        (undid.job_id, undid.cancelled, undid.report.files_back),
+        (job_id, true, 0)
+    );
+    assert!(!trips.join(".IMG_2.jpg.filmstrip-part").exists());
+    assert!(trips.join(".IMG_9.jpg.filmstrip-part").is_file());
+    assert_eq!(in_folder(&conn, &ids, people), 2);
+    assert!(dir.join("library/People/IMG_2.jpg").is_file());
+}
+
 /// A folder made in Trips, then Trips' two files moved to People and an undo of the move
 /// queued: the folder's act, the move's, and the job.
 fn undo_queued_after_another(name: &str) -> (Connection, PathBuf, String, String) {
@@ -1197,6 +1249,34 @@ fn a_redo_cancelled_as_it_waits_clears_the_part_its_killed_run_left_and_keeps_th
         crate::db::journal::latest_undone(&conn).unwrap(),
         Some(batch),
         "Ctrl+Y still has it"
+    );
+}
+
+#[test]
+fn cancel_on_a_redo_running_after_a_crash_clears_the_part_its_killed_run_left() {
+    let (conn, dir, trips, _, batch, job_id, ids) = redo_queued("redo-cancel-running-part");
+    let people = dir.join("library/People");
+    std::fs::write(people.join(".IMG_2.jpg.filmstrip-part"), "half").unwrap();
+    std::fs::write(people.join(".IMG_9.jpg.filmstrip-part"), "theirs").unwrap();
+
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_redos(&dir, said);
+    let done = run_claimed(&inner, &dir, |claimed| {
+        assert!(inner.cancel_move(&conn, claimed).unwrap());
+    });
+
+    assert!(matches!(done, worker::Done::Finished));
+    let redid = heard.try_recv().unwrap();
+    assert_eq!(
+        (redid.job_id, redid.cancelled, redid.report.files_back),
+        (job_id, true, 0)
+    );
+    assert!(!people.join(".IMG_2.jpg.filmstrip-part").exists());
+    assert!(people.join(".IMG_9.jpg.filmstrip-part").is_file());
+    assert_eq!(in_folder(&conn, &ids, trips), 2);
+    assert_eq!(
+        crate::db::journal::latest_undone(&conn).unwrap(),
+        Some(batch)
     );
 }
 
@@ -1557,6 +1637,91 @@ fn a_hold_takes_each_waiting_delete_off_the_queue_and_ends_its_line() {
     );
     assert_eq!(table::counts(&conn).unwrap().pending, 0);
     drop(hold);
+}
+
+/// As `run_here`, the queue held once the job is claimed and before its line begins, as a
+/// restore of the index can hold it.
+fn run_held(inner: QueueInner, dir: &Path) -> worker::Done {
+    let queue = JobQueue {
+        inner: Arc::new(inner),
+        threads: Mutex::new(Vec::new()),
+    };
+    let mut hold = None;
+    let done = run_claimed(&queue.inner, dir, |_| hold = Some(queue.hold().unwrap()));
+    drop(hold);
+    done
+}
+
+#[test]
+fn a_hold_stops_a_copy_claimed_and_not_yet_begun() {
+    let (conn, dir, trips, entries) = library_with_downloads("copy-held-claimed");
+    let job_id = enqueue_copy(&conn, trips, &entries).unwrap();
+    let (said, heard) = mpsc::channel();
+    let inner = QueueInner::new(
+        dir.join("library.db"),
+        dir.join("thumbs"),
+        None,
+        Listeners {
+            copied: Box::new(move |copied| {
+                let _ = said.send(copied.clone());
+            }),
+            ..Listeners::default()
+        },
+    );
+
+    assert!(matches!(run_held(inner, &dir), worker::Done::Finished));
+    let copied = heard.try_recv().unwrap();
+    assert_eq!(
+        (copied.job_id, copied.cancelled, copied.batch),
+        (job_id, true, None)
+    );
+    assert!(
+        !dir.join("library/Trips/IMG_5001.jpg").exists(),
+        "nothing came in"
+    );
+}
+
+#[test]
+fn a_hold_stops_an_export_claimed_and_not_yet_begun() {
+    let (conn, dir, trips) = library_to_export("export-held-claimed");
+    let dest = dir.join("Exports/Trips.zip");
+    let scope = Scope::Branch { folder_id: trips };
+    let job_id = enqueue_export(&conn, &scope, Naming::Keep, &dest).unwrap();
+    let (said, heard) = mpsc::channel();
+
+    assert!(matches!(
+        run_held(hearing(&dir, said), &dir),
+        worker::Done::Finished
+    ));
+    let exported = heard.try_recv().unwrap();
+    assert_eq!(
+        (exported.job_id, exported.end, exported.written),
+        (job_id, End::Cancelled, 0)
+    );
+    assert_eq!(
+        std::fs::read_dir(dir.join("Exports")).unwrap().count(),
+        0,
+        "nothing of it is left behind"
+    );
+}
+
+#[test]
+fn a_hold_stops_a_move_claimed_and_not_yet_begun() {
+    let (conn, dir, trips, people, ids) = library_to_move("move-held-claimed");
+    let job_id = enqueue_move_items(&conn, &ids, people).unwrap();
+    let (said, heard) = mpsc::channel();
+
+    assert!(matches!(
+        run_held(hearing_moves(&dir, said), &dir),
+        worker::Done::Finished
+    ));
+    let moved = heard.try_recv().unwrap();
+    assert_eq!(
+        (moved.job_id, moved.cancelled, moved.batch),
+        (job_id, true, None)
+    );
+    assert_eq!(in_folder(&conn, &ids, trips), 2, "nothing went");
+    assert!(dir.join("library/Trips/IMG_1.jpg").is_file());
 }
 
 #[test]

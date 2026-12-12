@@ -106,6 +106,17 @@ impl<T: Line> LineTable<T> {
         true
     }
 
+    /// Stops each job a worker holds here, claimed or running, as its Cancel would.
+    pub(super) fn cancel_all(&self, inner: &QueueInner) {
+        let slots = lock(&self.0);
+        lock(&inner.cancelled).extend(
+            slots
+                .iter()
+                .filter(|(_, slot)| slot.line().cancellable())
+                .map(|(job_id, _)| *job_id),
+        );
+    }
+
     /// Each line running, and at none settled each job of its kinds whose line has not begun,
     /// oldest first: one claimed only when the kind lists it.
     pub(super) fn listed(&self, inner: &QueueInner, conn: &Connection) -> Result<Vec<T>> {
