@@ -222,9 +222,11 @@ it reads it and begins its line, and the foot can still show its line with Cance
 that found neither a row waiting nor a line running would do nothing while the job ran to its end.
 So the claim holds the job in its line's table before it commits, and a Cancel that finds its row
 running finds the job there too and stops it at its first halt, with nothing done; Empty Trash still
-has no Cancel. The mark a Cancel leaves goes with whatever ends the claim, the line or the claim
-itself, and the claim lets go before the row leaves running: the queue gives a finished job's id
-to the next job, and a mark or a claim left behind would be that job's.
+has no Cancel. A restore's hold stops every job held there the same way, whether the foot lists it
+or not: a copy or an export claimed is not listed until its line begins. The mark a Cancel leaves
+goes with whatever ends the claim, the line or the claim itself, and the claim lets go before the
+row leaves running: the queue gives a finished job's id to the next job, and a mark or a claim left
+behind would be that job's.
 
 **A delete of more than ten files is a job** (#252), as a move between drives is: Delete on a
 selection, Delete Permanently on files on a drive with no bin (#300), Delete Folder whose files go
@@ -280,8 +282,8 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     comes back after it is no redo either, and its end says so with no Redo. A folder in the act
     still moves back in one turn for its whole tree, as a folder's move does.
   - **Its files are going until it ends**, as a move's are, so a key that would send one of them
-    elsewhere sends nothing; and taken off the queue as it waits, it clears the parts a crash
-    left in the folders its files were going back to.
+    elsewhere sends nothing; and cancelled, waiting or running, it clears the parts a crash left
+    in the folders its files were going back to.
   - **It takes its undo number as it is asked**, never as its first file comes back, and keeps it
     across a restart, so an older act undone while it waits, or between its runs, is redone
     first, and its own rows are one redo however many runs it took.
@@ -292,8 +294,8 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   cancelled, the Line counts what went against what the redo held, with Undo for it, and the rest
   is still Ctrl+Y's. Its act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over what it
   has carried out. A newer act stops it as it stops a redo inside the command, and its end says
-  so. Its files are going until it ends, and taken off the queue as it waits, it clears the parts
-  a crash left in the folders they were going to.
+  so. Its files are going until it ends, and cancelled, waiting or running, it clears the parts a
+  crash left in the folders they were going to.
   - **It counts what went from the journal**, against what the act held as it was asked, so a run
     a crash killed is counted with the next. Its job carries only the files it let go, gone from
     the bin or bound for a drive with none, whose rows the journal no longer holds: a carry that
@@ -1627,9 +1629,9 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
     shutdown's grace cannot cover; that file's part is taken away, so nothing is ever left at the
     real name half written for the resumed move to be refused by. A folder's copy inside the
     command arrives the same way, its whole tree under one part. A part a crash left is cleared
-    before the move goes on, or as the move waiting after it is cancelled: what the copy would
-    have written there, and only that, read from the part itself and never through a link in it,
-    so nothing outside the part can go.
+    before the move copies that file again, or as the move is cancelled before it gets there,
+    waiting or running: what the copy would have written there, and only that, read from the part
+    itself and never through a link in it, so nothing outside the part can go.
   - **A move the app's closing stops goes on at the next launch** under the same batch, passing
     over what already went. Until it ends its batch is no act: Ctrl+Z passes over it and its Undo
     is refused, as a copy's is ("Bringing files in"). Restoring the index cancels it first, as

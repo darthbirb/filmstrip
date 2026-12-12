@@ -118,7 +118,8 @@ fn copy_in(
 }
 
 /// A move between drives, its line kept while it runs, and how it ended said once it has. One the
-/// app's closing stopped goes on at the next launch under the same batch.
+/// app's closing stopped goes on at the next launch under the same batch; one cancelled clears the
+/// part a crash left of it, as one taken off the queue does.
 fn move_across(
     inner: &QueueInner,
     conn: &Connection,
@@ -155,6 +156,9 @@ fn move_across(
         return Ok(Done::Paused);
     }
     ended.cancelled = halted == Some(Halt::Cancel);
+    if ended.cancelled {
+        let _ = fs_items::clear_parts(conn, &payload.item_ids, payload.into);
+    }
     announce_move(inner, conn, job_id, payload, ended)?;
     Ok(Done::Finished)
 }
@@ -199,7 +203,8 @@ fn announce_move(
 }
 
 /// An undo moving files back between drives, on a move's line while it runs, and what came back
-/// said once it has ended. One the app's closing stopped goes on at the next launch.
+/// said once it has ended. One the app's closing stopped goes on at the next launch; one cancelled
+/// clears the parts a crash left of it, as one taken off the queue does.
 fn undo_back(
     inner: &QueueInner,
     conn: &Connection,
@@ -219,10 +224,14 @@ fn undo_back(
         };
         return Ok(pause(conn, job_id, &carried));
     }
+    let cancelled = outcome.halted == Some(Halt::Cancel);
+    if cancelled {
+        let _ = fs_undo::clear_parts(conn, &payload.batch.batch_id);
+    }
     (inner.listeners.undone)(&Undid {
         job_id,
         report: outcome.report,
-        cancelled: outcome.halted == Some(Halt::Cancel),
+        cancelled,
         stopped: outcome.stopped,
         redo: redo_holds(conn, &payload.batch.batch_id)?,
     });
@@ -250,7 +259,8 @@ pub fn undone_waiting(
 }
 
 /// A redo moving files between drives again, on a move's line while it runs, and what went said
-/// once it has ended. One the app's closing stopped goes on at the next launch.
+/// once it has ended. One the app's closing stopped goes on at the next launch; one cancelled
+/// clears the parts a crash left of it, as one taken off the queue does.
 fn redo_again(
     inner: &QueueInner,
     conn: &Connection,
@@ -269,10 +279,14 @@ fn redo_again(
         };
         return Ok(pause(conn, job_id, &carried));
     }
+    let cancelled = outcome.halted == Some(Halt::Cancel);
+    if cancelled {
+        let _ = fs_redo::clear_parts(conn, &payload.batch.batch_id);
+    }
     (inner.listeners.redone)(&Redid {
         job_id,
         report: outcome.report,
-        cancelled: outcome.halted == Some(Halt::Cancel),
+        cancelled,
         stopped: outcome.stopped,
         redo: redo_holds(conn, &payload.batch.batch_id)?,
     });

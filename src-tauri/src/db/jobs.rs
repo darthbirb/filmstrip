@@ -54,13 +54,13 @@ pub fn is_pending(conn: &Connection, kind: &str, payload: &str) -> Result<bool> 
         .query_row(params![kind, payload], |r| r.get(0))?)
 }
 
-/// Takes the most urgent waiting job and marks it running, with what `hold` keeps of it, in place
+/// Takes the most urgent waiting job and marks it running, with what `keep` keeps of it, in place
 /// before any other connection reads the row as running. The immediate transaction stops two
 /// workers from taking the same one, and a walk waits while another walk runs.
-pub fn claim<H>(
+pub fn claim<K>(
     conn: &mut Connection,
-    hold: impl FnOnce(&Connection, &QueuedJob) -> H,
-) -> Result<Option<(QueuedJob, H)>> {
+    keep: impl FnOnce(&Connection, &QueuedJob) -> K,
+) -> Result<Option<(QueuedJob, K)>> {
     let tx = begin(conn)?;
     let job = tx
         .query_row(
@@ -89,9 +89,9 @@ pub fn claim<H>(
         "UPDATE job SET status = 'running', attempts = ?1 WHERE id = ?2",
         params![job.attempt, job.id],
     )?;
-    let held = hold(&tx, &job);
+    let kept = keep(&tx, &job);
     tx.commit()?;
-    Ok(Some((job, held)))
+    Ok(Some((job, kept)))
 }
 
 pub fn complete(conn: &Connection, id: i64) -> Result<()> {

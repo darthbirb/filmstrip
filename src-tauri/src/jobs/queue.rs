@@ -313,9 +313,9 @@ impl JobQueue {
         self.inner.cancel_export(conn, job_id)
     }
 
-    /// Stops the queue while the hold is kept: each copy, move, delete, export and waiting Empty Trash
-    /// is cancelled, a walk stops before its next directory, and the hold waits for every job in
-    /// flight to end. Nothing starts again until it is dropped.
+    /// Stops the queue until the hold is dropped: each copy, move, delete and export is cancelled,
+    /// waiting, claimed or running, as is a waiting Empty Trash; a walk stops before its next
+    /// directory, and the hold waits for every job in flight to end.
     pub fn hold(&self) -> Result<Hold<'_>> {
         let inner = &*self.inner;
         inner.held.store(true, Ordering::Relaxed);
@@ -334,6 +334,11 @@ impl JobQueue {
         for deleting in &progress.deletes {
             inner.cancel_delete(&conn, deleting.job_id)?;
         }
+        // After the report, or a copy or an export claimed between the two is in neither.
+        inner.copies.cancel_all(inner);
+        inner.exports.cancel_all(inner);
+        inner.moves.cancel_all(inner);
+        inner.deletes.cancel_all(inner);
         hold._gate = Some(inner.gate.write().unwrap_or_else(PoisonError::into_inner));
         Ok(hold)
     }
