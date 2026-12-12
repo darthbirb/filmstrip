@@ -328,13 +328,11 @@ fn carry(restored: &Connection, live: &Connection, id: i64, folder_id: i64) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db;
 
     const ROOT: &str = "D:/Lib";
 
     fn without_a_folder() -> Connection {
-        let mut conn = Connection::open_in_memory().unwrap();
-        db::migrate(&mut conn).unwrap();
+        let conn = crate::testing::conn();
         conn.execute(
             "INSERT INTO source (root, title, kind, added_at) VALUES (?1, 'Lib', 'library', 0)",
             params![ROOT],

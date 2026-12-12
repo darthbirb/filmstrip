@@ -2,7 +2,7 @@ use super::*;
 use crate::db;
 use crate::db::journal;
 use crate::db::sources::SourceKind;
-use crate::testing::scratch;
+use crate::testing::{conn, scratch};
 
 fn write(path: &Path, contents: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -11,8 +11,7 @@ fn write(path: &Path, contents: &str) {
 
 fn library(name: &str) -> (Connection, PathBuf) {
     let root = scratch("walk", name);
-    let mut conn = Connection::open_in_memory().unwrap();
-    db::migrate(&mut conn).unwrap();
+    let conn = conn();
     sources::add(&conn, &root, "Library", SourceKind::Library).unwrap();
     (conn, root)
 }

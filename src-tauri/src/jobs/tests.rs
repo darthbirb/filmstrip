@@ -1929,8 +1929,7 @@ fn a_held_queue_starts_nothing_until_the_hold_is_dropped() {
 
 #[test]
 fn a_folder_asked_for_twice_is_walked_once() {
-    let mut conn = Connection::open_in_memory().unwrap();
-    db::migrate(&mut conn).unwrap();
+    let conn = crate::testing::conn();
     enqueue_folder_walk(&conn, 7).unwrap();
     enqueue_folder_walk(&conn, 7).unwrap();
     enqueue_folder_walk(&conn, 8).unwrap();
