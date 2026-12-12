@@ -1,10 +1,14 @@
-import { beforeEach, expect, test } from "vitest";
+import { emit } from "@tauri-apps/api/event";
+import { beforeAll, beforeEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { onDriveWithoutBin, refuseDeleting, resetBin } from "../../dev/mock";
-import { folderItems, moveItems, undoLast } from "../../ipc/commands";
+import { recording } from "../../dev/recording";
+import type { Deleted } from "../../ipc/bindings/Deleted";
+import { folderItems, indexProgress, moveItems, undoLast } from "../../ipc/commands";
 import { formatBytes } from "../../lib/format";
+import { afterDeleted, watchDeletes } from "../deleted";
 import { Frame } from "../frame/Frame";
 import { checkAll, clearChecked, getSelection, useSelectionKeys } from "../grid/selection";
 import {
@@ -32,6 +36,10 @@ const CAIRO: Place = {
     { id: 6, title: "Cairo" },
   ],
 };
+
+beforeAll(async () => {
+  await watchDeletes();
+});
 
 beforeEach(async () => {
   setFullScreen(false);
@@ -112,6 +120,175 @@ test("Delete Permanently deletes it outright, and the foot says so with no Undo"
   expect(screen.getByRole("button", { name: "Undo" }).query()).toBeNull();
   expect(await names()).toEqual(["felucca.mp4", "sphinx.jpg"]);
   expect(await undoLast()).toBeNull();
+});
+
+test("more files than go at once go permanently as a job, which holds them until it says how it ended", async () => {
+  const ids = Array.from({ length: 12 }, (_, n) => 900 + n);
+  const drives = [
+    {
+      drive: "USB Drive (E:)",
+      files: ids.map((id) => ({ id, name: `DSC_${id}.jpg`, bytes: 1000 })),
+    },
+  ];
+  const listed = {
+    phase: "idle",
+    pending: 0,
+    running: 0,
+    failed: 0,
+    completed: 0,
+    copies: [],
+    exports: [],
+    moves: [],
+    deletes: [{ jobId: 88, kind: "forGood", name: "", done: 0, whole: 12 }],
+    walks: 0,
+    walkedSource: null,
+    thumbed: [],
+  };
+  const screen = await render(<Harness />);
+  await recording(
+    async (calls) => {
+      await deleteFiles(ids);
+      await screen.getByRole("button", { name: "Delete Permanently" }).click();
+      await expect
+        .poll(() => calls.filter(([cmd]) => cmd === "delete_for_good"))
+        .toEqual([["delete_for_good", { itemIds: ids, drives: ["USB Drive (E:)"] }]]);
+      await expect.poll(() => calls.some(([cmd]) => cmd === "index_progress")).toBe(true);
+      calls.length = 0;
+      await deleteFiles(ids);
+      expect(calls, "a second press sends nothing while the job holds them").toEqual([]);
+    },
+    (cmd) =>
+      cmd === "binless_items"
+        ? drives
+        : cmd === "delete_for_good"
+          ? { kind: "started", jobId: 88 }
+          : cmd === "index_progress"
+            ? listed
+            : undefined,
+  );
+
+  await afterDeleted({
+    kind: "forGood",
+    jobId: 88,
+    report: { deleted: 12, refused: [] },
+    whole: 12,
+    drives: ["USB Drive (E:)"],
+    cancelled: false,
+    stopped: null,
+  });
+  await expect
+    .element(screen.getByText("Permanently deleted 12 files from USB Drive (E:)."))
+    .toBeVisible();
+  expect(screen.getByRole("button", { name: "Undo" }).query()).toBeNull();
+
+  await recording(
+    async (calls) => {
+      await deleteFiles(ids);
+      expect(calls[0], "let go once its end is heard").toEqual(["binless_items", { itemIds: ids }]);
+    },
+    (cmd) =>
+      cmd === "binless_items"
+        ? []
+        : cmd === "trash_items"
+          ? { kind: "done", batch: null, report: { trashed: 0, refused: [] } }
+          : undefined,
+  );
+});
+
+test("a delete on the queue that ends before its start is answered still counts the files asked about", async () => {
+  const sent = Array.from({ length: 12 }, (_, n) => 920 + n);
+  const asked = [940, 941];
+  const drives = [
+    {
+      drive: "USB Drive (E:)",
+      files: asked.map((id) => ({ id, name: `DSC_${id}.jpg`, bytes: 1000 })),
+    },
+  ];
+  const empty = { ...(await indexProgress()), moves: [], deletes: [] };
+  const endedFirst = async (args: unknown) => {
+    const ended: Deleted = {
+      kind: "files",
+      jobId: 89,
+      batch: {
+        batchId: "early",
+        act: { kind: "delete", from: null, one: null },
+        files: 12,
+        folders: 0,
+      },
+      report: { trashed: 12, refused: [] },
+      whole: 12,
+      asked: (args as { asked: number }).asked,
+      cancelled: false,
+      stopped: null,
+    };
+    await emit("delete-done", ended);
+    await expect.poll(() => getNews()).not.toBeNull();
+    return { kind: "started", jobId: 89 };
+  };
+  const screen = await render(<Harness />);
+  await recording(
+    async () => {
+      await deleteFiles([...sent, ...asked]);
+      await expect
+        .element(
+          screen.getByText(
+            "Moved 12 of 14 files to the Recycle Bin. The other 2 are in the banner.",
+          ),
+        )
+        .toBeVisible();
+    },
+    (cmd, args) =>
+      cmd === "binless_items"
+        ? drives
+        : cmd === "trash_items"
+          ? endedFirst(args)
+          : cmd === "index_progress"
+            ? empty
+            : undefined,
+  );
+});
+
+test("a permanent delete on the queue that ends before its start is answered still names the drive", async () => {
+  const ids = Array.from({ length: 12 }, (_, n) => 960 + n);
+  const drives = [
+    {
+      drive: "USB Drive (E:)",
+      files: ids.map((id) => ({ id, name: `DSC_${id}.jpg`, bytes: 1000 })),
+    },
+  ];
+  const empty = { ...(await indexProgress()), moves: [], deletes: [] };
+  const endedFirst = async (args: unknown) => {
+    const ended: Deleted = {
+      kind: "forGood",
+      jobId: 87,
+      report: { deleted: 12, refused: [] },
+      whole: 12,
+      drives: (args as { drives: string[] }).drives,
+      cancelled: false,
+      stopped: null,
+    };
+    await emit("delete-done", ended);
+    await expect.poll(() => getNews()).not.toBeNull();
+    return { kind: "started", jobId: 87 };
+  };
+  const screen = await render(<Harness />);
+  await recording(
+    async () => {
+      await deleteFiles(ids);
+      await screen.getByRole("button", { name: "Delete Permanently" }).click();
+      await expect
+        .element(screen.getByText("Permanently deleted 12 files from USB Drive (E:)."))
+        .toBeVisible();
+    },
+    (cmd, args) =>
+      cmd === "binless_items"
+        ? drives
+        : cmd === "delete_for_good"
+          ? endedFirst(args)
+          : cmd === "index_progress"
+            ? empty
+            : undefined,
+  );
 });
 
 test("in a mixed set the rest go to the Recycle Bin with Undo, and only the others are asked about", async () => {

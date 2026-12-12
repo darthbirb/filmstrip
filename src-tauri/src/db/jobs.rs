@@ -151,6 +151,32 @@ pub fn waiting(conn: &Connection, kind: &str) -> Result<Vec<(i64, String)>> {
     Ok(rows)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Queued {
+    pub id: i64,
+    pub payload: String,
+    /// Claimed by a worker, rather than waiting its turn.
+    pub running: bool,
+}
+
+/// Each job of a kind waiting or running, oldest first, with its payload.
+pub fn queued(conn: &Connection, kind: &str) -> Result<Vec<Queued>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, payload, status = 'running' FROM job
+          WHERE kind = ?1 AND status IN ('pending', 'running') ORDER BY id",
+    )?;
+    let rows = stmt
+        .query_map([kind], |r| {
+            Ok(Queued {
+                id: r.get(0)?,
+                payload: r.get(1)?,
+                running: r.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
 /// Takes every job of a kind off the table, whatever its state, and returns their payloads.
 pub fn take_all(conn: &Connection, kind: &str) -> Result<Vec<String>> {
     let mut stmt = conn.prepare("DELETE FROM job WHERE kind = ?1 RETURNING payload")?;
@@ -276,16 +302,11 @@ pub fn failures(conn: &Connection) -> Result<Vec<Failure>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::folders;
     use crate::db::items::{self, NewItem};
     use crate::db::sources::{self, SourceKind};
-    use crate::db::{self, folders};
+    use crate::testing::conn;
     use std::path::Path;
-
-    fn conn() -> Connection {
-        let mut conn = Connection::open_in_memory().unwrap();
-        db::migrate(&mut conn).unwrap();
-        conn
-    }
 
     #[test]
     fn the_most_urgent_job_goes_first_then_the_oldest() {

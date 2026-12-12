@@ -110,6 +110,32 @@ export type Bench = {
   loops: number;
 };
 
+/**
+ * What the timing tests hold the clips the pane settles on to: frames dropped across every span,
+ * of those kept, under `dropped`; the middle span's pace over `pace`; no clip looping more than
+ * `loops` times. Not the pane's own measure, `KEEP`. DECISIONS.md "Several files in the pane".
+ */
+const BOUNDS = { dropped: 0.03, pace: 0.95, loops: 1 } as const;
+
+/** The bounds a count missed; none when its clips kept time. */
+export function judge({ spans, playing, loops }: Pick<Bench, "spans" | "playing" | "loops">) {
+  const missed: string[] = [];
+  if (playing < 1) missed.push("no clip played");
+  if (spans.length === 0 || spans.some((span) => span.due <= 0)) {
+    missed.push("a span had no frames due");
+  }
+  if (loops > BOUNDS.loops) missed.push(`a clip looped ${loops} times`);
+  const dropped = spans.reduce((all, span) => all + span.dropped, 0);
+  const due = spans.reduce((all, span) => all + span.due, 0);
+  if (due > 0 && dropped / due >= BOUNDS.dropped) {
+    missed.push(`dropped ${dropped} of ${due}, ${((100 * dropped) / due).toFixed(2)}%`);
+  }
+  const paces = spans.map((span) => span.pace).sort((a, b) => a - b);
+  const pace = paces[Math.floor(paces.length / 2)] ?? 0;
+  if (!(pace > BOUNDS.pace)) missed.push(`middle pace ${pace.toFixed(3)}`);
+  return missed;
+}
+
 /** What the window does while its frames are counted. */
 export type Motion =
   /** Nothing moves but the clips. */
@@ -137,9 +163,10 @@ export type BenchOptions = {
   height?: number;
 };
 
-// The timing test's count, three five-second spans, and a second more so the clip loops in it at
-// most once.
-const LEAST = 16_000;
+// A recorded clip runs this far past the count, so it loops in it at most once.
+const PAST = 1000;
+// The timing test's count, three five-second spans, and the second past it.
+const LEAST = 15_000 + PAST;
 
 // The pane holds its count this long only once every clip plays or it waits on a count that fell.
 const SETTLED = (KEEP.calm + 2) * KEEP.span;
@@ -220,11 +247,11 @@ export async function benchSet(
     height = 900,
   }: BenchOptions = {},
 ): Promise<Bench> {
-  const take = clips > 0 && !clip ? movie(spans * ms) : null;
+  const take = clips > 0 && !clip ? movie(spans * ms + PAST) : null;
   const recorded = take ? await take.url : null;
   const played: Clip | null =
     clip ?? (recorded && take ? { ...VIDEO, url: recorded, ms: take.ms, ext: "webm" } : null);
-  if (played && played.ms < spans * ms) {
+  if (played && played.ms <= spans * ms) {
     throw new Error(`a ${played.ms}ms clip would loop in more than one span of the count`);
   }
   const isClip = (at: number) =>

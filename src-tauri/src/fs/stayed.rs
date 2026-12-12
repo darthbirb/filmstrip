@@ -2,7 +2,7 @@
 //! reports it, grouped there by where each stayed. DECISIONS.md "Undo".
 
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::db::journal::{Forgot, Gone};
@@ -11,7 +11,7 @@ use crate::error::{AppError, Reason, Result};
 use crate::fs::acts;
 
 /// One file or folder that stayed where it was, and why.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Stayed {
@@ -22,7 +22,7 @@ pub struct Stayed {
     pub reason: Reason,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum Thing {
@@ -33,7 +33,7 @@ pub enum Thing {
 /// Where something that stayed is now: a folder, named from its source's own folder down, the
 /// Trash, the Recycle Bin it was emptied from, the index it left and the place it was last, or a
 /// directory outside the library a copy was bringing it from, with the folder it was going into.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export)]
 pub enum Whereabouts {

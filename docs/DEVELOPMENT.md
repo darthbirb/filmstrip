@@ -2,9 +2,10 @@
 
 ## What you need
 
-Node 24 (see `.nvmrc`), Rust stable (1.90 or newer, which Tauri 2.12 needs), and Microsoft Edge —
-the tests drive the Edge you already have rather than downloading a browser. WebView2 ships
-with Windows 11. For the queue, the Claude desktop app and the GitHub CLI (`gh`), signed in.
+Node 24 (see `.nvmrc`), Rust stable (1.94 or newer, which Tauri 2.13 and its dialog plugin
+need), and Microsoft Edge — the tests drive the Edge you already have rather than downloading a
+browser. WebView2 ships with Windows 11. For the queue, the Claude desktop app and the GitHub
+CLI (`gh`), signed in.
 
 ## Commands
 
@@ -21,8 +22,10 @@ version through `npx`:
 | `npx --yes pnpm@12.4.1 check` | TypeScript |
 | `npx --yes pnpm@12.4.1 test` | component tests |
 | `npx --yes pnpm@12.4.1 test:timing` | component timing tests, one file at a time |
+| `npx --yes pnpm@12.4.1 test:perf` | the frame-rate cases no gate runs, one file at a time |
 | `npx --yes pnpm@12.4.1 test:e2e` | end-to-end tests |
 | `npx --yes pnpm@12.4.1 check:docs` | doc pointers resolve, comments stay short |
+| `npx --yes pnpm@12.4.1 test:scripts` | tests of the scripts in `scripts/` and of the workflows' triggers, in Node |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Rust format |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | Rust lint |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust tests; also writes `src/ipc/bindings` |
@@ -32,7 +35,8 @@ version through `npx`:
 
 Every script is in `package.json`, and the tools they call are in `node_modules/.bin`, so where
 `npx --yes pnpm@12.4.1` cannot run, npm runs the same scripts from what is already installed:
-`npm run lint`, `check`, `check:docs`, `test`, `test:timing`, `test:e2e`, `dev` and `tauri`.
+`npm run lint`, `check`, `check:docs`, `test`, `test:timing`, `test:perf`, `test:e2e`,
+`test:scripts`, `dev` and `tauri`.
 Flags for the script go after `--`: `npm run dev -- --port 1422 --strictPort`,
 `npm run tauri -- dev`.
 
@@ -51,11 +55,13 @@ turn.
 
 Three ways, cheapest first.
 
-1. **A browser, against mocks.** `dev` serves the app, and `src/dev/mock.ts` installs Tauri's
+1. **A browser, against mocks.** `dev` serves the app, and `src/dev/mock/` installs Tauri's
    own `mockIPC` and `mockWindows` when `__TAURI_INTERNALS__` is absent and the build is a dev
    build. It answers every command from a small library typed by the Rust bindings — good
    enough for layout, states and copy. It is dev-only, and the production bundle
-   is checked to contain none of it.
+   is checked to contain none of it. Each area's commands live in their own file, merged in
+   `index.ts`; `state.ts` holds what more than one file sets, `library.ts` the fixtures, and
+   `controls.ts` the URL toggles and the controls tests import.
 2. **The Playwright MCP.** It drives a headed browser, so time actually passes there and its
    screenshots come back as images that can be looked at. **The editor's Browser pane cannot
    do this**: it never draws, so it takes no screenshots, fires no animation frames, and a CSS
@@ -71,30 +77,55 @@ Three ways, cheapest first.
 
 - **A change in behaviour lands with a test that fails without it**, and a bug fix starts with
   the test that reproduces it. CI runs every suite below on each pull request.
-- **Rust** is tested beside the code, in `#[cfg(test)]` modules. A test that needs real files
-  writes them under `src-tauri/target/`, never outside the repository. **Tests build rusqlite
-  with `extra_check`**, which the release leaves off: `pragma_update` then reads the file to
-  check the pragma's name, and `execute` refuses a read-only query that has result columns, even
-  one that returns no row. A pragma that must not fail is set with `execute_batch`.
+- **Rust** is tested beside the code, in a `#[cfg(test)]` module at the foot of the file; some
+  files whose tests outgrew their code keep them in a `tests.rs` beside it, as `fs/trash.rs` has
+  `fs/trash/tests.rs`. `src-tauri/src/testing.rs` holds what tests in every area use: an index in
+  memory, and `scratch`, a test's own empty folder under `src-tauri/target/`, where a test that
+  needs real files writes them, never outside the repository. `fs`'s tests also share the
+  stand-in Recycle Bin in `fs/recycle/tests.rs`, and `settles_to` and `settled_names` in
+  `fs/mod.rs`. **Tests build rusqlite with `extra_check`**, which the release leaves off:
+  `pragma_update` then reads the file to check the pragma's name, and `execute` refuses a
+  read-only query that has result columns, even one that returns no row. A pragma that must not
+  fail is set with `execute_batch`.
 - **A test that bounds how long the code takes runs alone.** Beside the rest of the suite it
   times the machine, not the code, so it sits in a `timing` module inside its file's tests and
   is `#[ignore]`d. After the plain run,
   `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --test-threads=1 ::timing::`
   runs them one at a time; CI does both on every pull request, and fails if that selects
-  nothing. Its bound is never loosened to make it pass. A limit that only guards against a hang,
-  many times longer than the work, does not bound the code, so its test stays in the plain run.
+  nothing. CI runs them with `--nocapture`, and each prints how long it took against its bound,
+  so a pass shows its margin. Its bound is never loosened to make it pass. A limit that only
+  guards against a hang, many times longer than the work, does not bound the code, so its test
+  stays in the plain run.
   **The frontend's are `*.timing.test.tsx`**, which `test` leaves out and `test:timing` runs one
-  file at a time (`vitest.timing.config.ts`); CI runs it after the component tests, and it fails
-  when it finds no file. The pane's frame-rate tests measure with `src/dev/set-bench.tsx`, and
-  those that play phone footage need ffmpeg: `pwsh scripts/fetch-ffmpeg.ps1` first, as CI does
-  before the step. `tests/footage.ts` makes each clip in `src-tauri/target/footage` as the test
-  asks for it and removes them all after. By hand, in a headed browser on the dev server, the
-  console runs `(await import("/src/dev/set-bench.tsx")).benchSet(24, { motion: "resize" })`.
-  **On CI the timing step passes every run, and fails only on the code.** The clips count their
-  own dropped frames, of a clip paced no faster than the window and longer than the count, and the
-  test takes the middle of three spans, so a hitch on the shared runner is not what fails it; the
-  step prints each span's count, passing or not. A
-  red timing step is root-caused like any other test, never rerun until it goes green.
+  file at a time (`vitest.timing.config.ts`), failing when it finds no file. The pane's
+  frame-rate tests measure with `src/dev/set-bench.tsx`, and those that play phone footage need
+  ffmpeg: `pwsh scripts/fetch-ffmpeg.ps1` first, as CI does before the step. `tests/footage.ts`
+  makes each clip in `src-tauri/target/footage` as the test asks for it and removes them all
+  after. By hand, in a headed browser on the dev server, the console runs
+  `(await import("/src/dev/set-bench.tsx")).benchSet(24, { motion: "resize" })`.
+  **The resize case, the recorded WebM and H.264 1080p30 gate.** CI's `frontend-timing` job runs
+  them on every run of `main`, and on a pull request only when it changes what they run on:
+  `src/app/pane/`, `src/dev/set-bench.tsx`, `src/dev/media.ts`, `src/dev/frame-rate.ts`,
+  `src/styles/`, `tests/footage.ts`, `tests/browser.ts`, `vitest.config.ts`,
+  `vitest.timing.config.ts`, the ffmpeg scripts, `package.json`, `pnpm-lock.yaml`,
+  `pnpm-workspace.yaml`, `.npmrc`, `vite.config.ts` and `.nvmrc`. A slowdown from anywhere else
+  shows on `main`'s run. **H.264 1080p60, 4K30 and both HEVC cases are scheduled**, in
+  `phone-footage.perf.test.tsx`, which `test` and `test:timing` leave out and `test:perf` runs
+  (`vitest.perf.config.ts`): at the runner's software-decode edge, they measure its decoder more
+  than the pane. `.github/workflows/perf.yml` runs `test:perf` and `test:timing` at 02:47 UTC
+  when `main` has moved since its last run, and whenever it is dispatched; a failing case runs
+  once more, only a second failure fails the run, and every case's line goes to its summary. It
+  is not part of Gates or the Nightly's gate, and GitHub mails its failure to the owner. A pull
+  request that changes how the pane plays clips dispatches it on its branch before it merges:
+  `gh workflow run perf.yml --ref <branch>`.
+  **Every case is judged by `judge` in `set-bench.tsx`**: frames dropped across the three spans,
+  of those kept, under 3%; the middle span's pace over 0.95; no clip looping twice; a clip
+  playing, and frames due in every span. That bound is the test's, not the pane's own measure:
+  DECISIONS.md "Several files in the pane". The check that all twelve 1080p30 clips play runs
+  only where they decode in hardware, which CI's runner does not. Each case prints its counts,
+  passing or not. **A red required timing step is root-caused like any other test, never rerun
+  until it goes green**; only `perf.yml` confirms a failure, once, because what it measures is
+  the runner as much as the code.
 - **A test that needs ffmpeg is `#[ignore]`d**, so a plain `cargo test` needs nothing
   downloaded. `pwsh scripts/fetch-ffmpeg.ps1` puts the build the release carries in
   `src-tauri/target/tools`, where those tests look before PATH, and
@@ -107,7 +138,7 @@ Three ways, cheapest first.
   what it fetched in its cache, keyed on the script itself.
   `pwsh scripts/fetch-ffmpeg.test.ps1 <temp>` checks the retries against a `file:` source every
   attempt fails on, and the check against folders of empty files, downloading nothing; CI runs it
-  in Gates.
+  in the `rust` job.
 - **Component tests** run in Vitest's browser mode over `src/**/*.test.tsx`, on Edge under
   Windows and Chromium elsewhere, in the `en-GB` locale (`tests/browser.ts`). **Never jsdom** —
   see DECISIONS.md "Testing in a real browser, never jsdom".
@@ -130,9 +161,9 @@ Three ways, cheapest first.
 
 ## The command boundary
 
-The frontend reaches Rust only through the commands in `src-tauri/src/commands.rs`. Each one
-opens its own connection on a blocking thread, calls a plain function, and returns — so the
-logic is tested without Tauri.
+The frontend reaches Rust only through the commands in `src-tauri/src/commands/`, one file per
+area, each registered in `lib.rs` by its full path. Each one opens its own connection on a
+blocking thread, calls a plain function, and returns — so the logic is tested without Tauri.
 
 - **Types cross by generation.** A Rust type with `#[ts(export)]` is written to
   `src/ipc/bindings/` whenever `cargo test` runs. Never edit those files; commit them. CI fails
@@ -182,7 +213,8 @@ Ask a Code-tab session in the desktop app to run the queue; the `queue` skill ta
 there until nothing is `ready` or waiting on `design`. That session only orchestrates: each
 issue is built by a fresh `general-purpose` subagent running `deliver`, and reviewed by a fresh
 `reviewer` subagent, so neither inherits the other's context and the session stays small across
-many issues. Failed reviews go back to a builder for at most three rounds before `needs-human`.
+many issues. Each starts at the model and effort of its tier ("Review tiers" below). Failed
+reviews go back to a builder for at most three rounds before `needs-human`.
 Nothing runs outside the app: no CLI, no API key, no Claude secret on GitHub. Start the session
 in Auto mode, from the Code tab's mode picker, so nothing waits on a prompt; the deny rules in
 `.claude/settings.json` still hold.
@@ -205,10 +237,14 @@ and Title. A push makes a new head with no status, so every change after a revie
 again. Labelling a pull request `needs-human` holds it: the Hold workflow marks its head
 Review = failure, and only a fresh passing review after the label comes off replaces it. The
 Dependabot workflow sets it for Dependabot's grouped patch and minor updates, which the gates
-review. The ruleset takes Review from any source, so it is as trustworthy as the account and
-workflows that can set it, as Gates is. The reviewer runs the branch in a worktree of its own
-under the main checkout's git-ignored `.claude/worktrees/`, never in the author's checkout or a
-folder beside it, and removes it when the review ends, both with `scripts/review-worktree.sh`.
+review. Both run on `pull_request`, never `pull_request_target`, which GitHub blocks on public
+repositories unless a repository setting allows it: each pull request runs its own copy of them,
+checking out nothing, and the Dependabot workflow's `permissions:` raises the read-only token
+Dependabot's runs get. Why: DECISIONS.md "Hold and Dependabot on pull_request". The ruleset
+takes Review from any source, so it is as trustworthy as the account and workflows that can set
+it, as Gates is. The reviewer runs the branch in a worktree of its own under the main checkout's
+git-ignored `.claude/worktrees/`, never in the author's checkout or a folder beside it, and removes
+it when the review ends, both with `scripts/review-worktree.sh`.
 
 A review worktree has no `node_modules` of its own. It sits inside the main checkout, so Node,
 TypeScript and `npm run` find the checkout's packages by walking up, and `vite.config.ts` lets
@@ -221,8 +257,8 @@ closing one first looks through the checkout's `node_modules` for a link, a shim
 naming any worktree, and if it finds one refuses and removes nothing, so nothing dangles; a
 `npx --yes pnpm@12.4.1 install --frozen-lockfile` in the checkout relinks it.
 
-`scripts/review-worktree.test.sh` tests that script in CI's Gates job, after the install,
-against a throwaway clone under the runner's temp folder: it never follows a junction, refuses a
+`scripts/review-worktree.test.sh` tests that script in CI's `worktree-script` job, after the
+install, against a throwaway clone under the runner's temp folder: it never follows a junction, refuses a
 locked worktree, leaves nothing registered or on disk, keeps a package manager's writes out of
 the clone's `node_modules`, refuses to close while those name a worktree, and loads Vite's
 config from a worktree to see it allow the clone's `node_modules`. Locally, pass it a folder
@@ -230,9 +266,84 @@ under `.claude/worktrees/`. The dev server ignores that folder. Cargo in a neste
 reads the main checkout's `.cargo/config.toml`, so a key the worktree's own file drops still
 applies there.
 
+## Review tiers
+
+What a pull request touches sets its tier, and the tier sets the model and effort it is built and
+reviewed at, the gates its builder runs, and how deep its review goes. Why, and why these lines:
+DECISIONS.md "Review tiers".
+
+`node scripts/pr-tier.mjs <n>` prints a pull request's tier and the reasons for it. The queue
+runs it before each review and labels the pull request `tier:<t>`, the higher of that and the
+issue's own `tier:<t>` label. A label only raises the tier, never lowers it, so a later review
+never drops below an earlier one, and a path no rule names is never below `standard`.
+
+| Tier | What it touches | Builder and fixer | Reviewer | Builder's gates |
+| --- | --- | --- | --- | --- |
+| `docs` | Only `docs/` but `DEVELOPMENT.md`, a root `*.md` but `AGENTS.md`, `CLAUDE.md` and `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/` and the pull request template | `sonnet`, `medium` | `sonnet`, `low` | `lint`, `check:docs` |
+| `light` | Only `src/` outside `src/ipc/`, `tests/` and docs, with at most 150 changed lines outside tests and no source file added, removed or renamed | `sonnet`, `medium` | `sonnet`, `medium` | `lint`, `check`, `check:docs`, `test` |
+| `standard` | Anything else | `inherit`, `high` | `inherit`, `high` | every gate |
+| `deep` | Any one of the deep paths below | `inherit`, `xhigh` | `inherit`, `xhigh` | every gate |
+
+`deep` is any one of:
+
+- **The review and CI machinery:** `.github/workflows/`, `.github/labels.json`,
+  `.claude/agents/`, the `queue`, `deliver`, `review` and `steward` skills,
+  `.claude/settings.json`, `scripts/review-worktree.sh`, `scripts/pr-tier.mjs`, and
+  `.githooks/commit-msg`, which the Title check runs.
+- **A migration**, anything under `src-tauri/src/db/migrations/`.
+- **More than 20 changed lines outside tests, or a file added, removed or renamed**, under
+  `src-tauri/src/fs/`, `src-tauri/src/jobs/` or `src-tauri/src/db/`. A smaller edit there is
+  `standard`.
+- **A new dependency** in `package.json` or `src-tauri/Cargo.toml`; a version bump is `standard`.
+- **The label `tier:deep`**, which the owner or the queue's escalation sets.
+
+`docs/DEVELOPMENT.md` and `CONTRIBUTING.md` are `standard` at least: they hold this table and
+the rules for follow-ups, which the queue and `deliver` follow. A file's changed lines are the
+larger of its additions and deletions, so an edited line counts once. `inherit` is the session's own model: the Agent call leaves `model` off. The builder
+starts before there is a diff, so its tier is the issue's `tier:<t>` label, or `standard`
+without one; a fix round uses the pull request's tier.
+
+**Escalation.** A reviewer below `deep` that finds a change to how a file is moved, renamed,
+deleted or written, to what a migration does, or to how review, CI or merging works, stops and
+posts a short review ending in `<!-- review: escalate -->` with one line on why, setting no
+status. The queue labels the pull request `tier:deep` and reviews it again at `deep`; that is
+not a fix round.
+
+**Delta re-review.** A review after a fix round reads the last verdict's findings and
+`git diff <reviewed>..<head>`, from the commit that verdict covered. A verdict is a review ending
+in `<!-- review: pass -->` or `<!-- review: fail -->`; escalations and shadow reviews are not,
+and the three fix rounds count verdicts only. It checks each finding is fixed and the delta
+brings no new one. It reviews in full instead when the delta touches a file no finding named, or
+the tier has risen since.
+
+**Shadow reviews.** For the first ten `light` pull requests the queue also runs a `deep` review
+of the commit the first `light` review covered. It is posted as a comment ending in
+`<!-- review: shadow-pass -->` or `<!-- review: shadow-fail -->`, sets no status, and changes
+nothing about the merge: its findings are never asked of a fix round. `.queue/log.md` keeps the tally of whether the two agreed; the `queue`
+skill has its form.
+
+**CI by path.** `ci.yml` runs `docs` (lint, `check:docs`, `check`, `test:scripts`) on every
+run, so every TypeScript change is typechecked. On a pull request a `changes` job asks
+`node scripts/pr-tier.mjs --jobs <n>` which of `frontend` (`test`, `test:e2e`), `frontend-timing` (`test:timing`, for the paths "Tests" lists), `rust` (every Rust gate, the
+ffmpeg script's test and the bindings check) and `worktree-script` the changed paths need; a
+path no rule names needs them all, and so does a change to the classifier. A file a Rust test
+reads from outside `src-tauri/`, such as `src/ipc/commands.ts`, `tests/fixtures/` or
+`package.json`, needs `rust`. Push, scheduled and manual runs run every job. `Gates`, the
+one check of `ci.yml` that `main`'s ruleset requires, waits for all of them and fails on any
+that failed or was cancelled, or was skipped while its paths changed. The Git hooks and the
+other script tests need no job but `docs`, which runs `test:scripts`. Follow-ups filed from a
+review:
+CONTRIBUTING.md "Pull requests".
+
+**Title.** `title.yml` runs main's copy of `.githooks/commit-msg` on the pull request's title, to
+the rule in CONTRIBUTING.md "Commits". It runs when the title is edited too, so a retitle with
+`gh pr edit <n> --title "…"` reruns Title with no push, and nothing else reruns. Dependabot's
+pull requests skip it. Why: DECISIONS.md "The Title check".
+
 ## Testing main
 
-CI's Gates run on every pull request and every push to `main`. A merge a workflow makes, as the
+CI runs on every pull request and every push to `main`: on a pull request, the jobs its paths
+need ("Review tiers" above); on `main`, every job. A merge a workflow makes, as the
 Dependabot workflow's auto-merge does, pushes with that workflow's own token, and GitHub starts
 no run from such a push. So CI also runs on a schedule, at 01:17 UTC, two hours before the
 Nightly: it runs the Gates on `main`'s latest commit unless a push, scheduled or manual run has
@@ -241,8 +352,9 @@ schedule, the owner, as it mails a failed push run to the owner who merged. The 
 builds the Nightly only from a commit a run has passed on; otherwise it keeps the last one and
 says so in its summary, and the next day's runs try again. So a Release run by hand builds only
 once the Gates have passed on `main`'s latest commit: wait for that commit's push run to finish
-green first. To test `main` sooner, run CI by hand from the Actions tab. Why a schedule:
-DECISIONS.md "Testing main on a schedule".
+green first. To test `main` sooner, run CI by hand from the Actions tab. `perf.yml` runs the
+frame-rate cases no gate runs at 02:47, between the two, and the Nightly never waits on it
+("Tests" above). Why a schedule: DECISIONS.md "Testing main on a schedule".
 
 ## Porting from ggallery
 
@@ -292,16 +404,28 @@ Its interface is never read for the look, which comes from Claude Design (DECISI
 
 ## Keeping the docs true
 
-Comments cite headings in PRODUCT.md, DECISIONS.md, DEVELOPMENT.md, SCHEMA.md and DESIGN.md
-**by exact title**, each pointer on one line. Renaming a heading orphans its callers, so rename and fix
-them in the same commit.
+Comments and docs cite headings in AGENTS.md, CONTRIBUTING.md, PRD.md, PRODUCT.md, FEATURES.md,
+DECISIONS.md, DEVELOPMENT.md, SCHEMA.md and DESIGN.md **by exact title**, each pointer on one
+line: `DECISIONS.md "Undo"`, the name in backticks or a link where the sentence needs one, the
+quotes escaped inside a string. Renaming a heading orphans its callers, so rename and fix them in
+the same commit. The script finds each doc through one name-to-path map, so a doc moves by
+changing its line there. A pointer that also gives the doc's path must give the path in the
+map, so after a move every stale path fails: a path written before the name is read from the
+repository root, and a link from the folder of the file it is in.
+
+**SCHEMA.md never moves, and the headings the migrations cite are never renamed.** A migration
+is never edited once shipped, SCHEMA.md "Migrations", so its pointer could not follow.
 
 **A comment runs three lines at most.** What a future edit would break silently stays in the
 source; the reasoning goes in DECISIONS.md, and the comment names the section.
 
-`check:docs` enforces both, over the source and the prose docs, and CI runs it. It also holds
-DESIGN.md's front matter to `src/styles/app.css`: every colour, radius, spacing and text token
-of the base look, at the same value, and every component reference pointing at a real token.
+`check:docs` enforces both, and CI runs it. It checks pointers in `src`, `src-tauri/src`,
+`tests` and `scripts`; in every doc in the map, `CLAUDE.md`, `README.md`, `docs/design/*.md` and
+`src-tauri/clippy.toml`; and in `.github/`, `.githooks/`, `.claude/agents/` and the project's own
+skills in `.claude/skills/`, not the vendored `design-taste` and `web-design-guidelines`. Comment
+length it checks in the four source folders only. It also holds DESIGN.md's front matter to
+`src/styles/app.css`: every colour, radius, spacing and text token of the base look, at the same
+value, and every component reference pointing at a real token.
 Last, it holds `biome.json`'s `$schema` to the Biome version `package.json` pins, so a bump that
 moves Biome stays red until the schema follows: `npx biome migrate --write` rewrites it.
 

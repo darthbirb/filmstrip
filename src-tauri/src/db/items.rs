@@ -435,7 +435,7 @@ pub fn forget(conn: &Connection, id: i64, why: Forgot) -> Result<()> {
     crate::db::search::index_item(conn, id)
 }
 
-/// Takes a trashed item out of the Trash for good, its file gone from the Recycle Bin: retired
+/// Takes a trashed item out of the Trash permanently, its file gone from the Recycle Bin: retired
 /// where it was, keeping its tags and its name, or forgotten where another row has that name now.
 pub fn retire_trashed(conn: &Connection, id: i64, at: i64) -> Result<()> {
     retire_all_trashed(conn, &[id], at)
@@ -1694,10 +1694,7 @@ mod tests {
             let took = started.elapsed();
 
             assert_eq!(ids.len(), 40_000);
-            assert!(
-                took < std::time::Duration::from_millis(500),
-                "took {took:?}"
-            );
+            crate::within("ids", took, std::time::Duration::from_millis(500));
         }
 
         #[test]
@@ -1713,10 +1710,7 @@ mod tests {
 
             assert_eq!(files.len(), 40_000);
             assert!(json.len() < 4_000_000, "{} bytes", json.len());
-            assert!(
-                took < std::time::Duration::from_millis(500),
-                "took {took:?}"
-            );
+            crate::within("files", took, std::time::Duration::from_millis(500));
         }
 
         #[test]
@@ -1747,9 +1741,10 @@ mod tests {
                     let rows = in_folder_sorted(&conn, root, &Sort { key, dir, seed: 9 }).unwrap();
                     let took = started.elapsed();
                     assert_eq!(rows.len(), 40_000);
-                    assert!(
-                        took < std::time::Duration::from_millis(500),
-                        "{key:?} {dir:?} took {took:?}"
+                    crate::within(
+                        &format!("{key:?} {dir:?}"),
+                        took,
+                        std::time::Duration::from_millis(500),
                     );
                 }
             }
@@ -1776,7 +1771,7 @@ mod tests {
             assert_eq!(read.pictures.count, 90_000);
             assert_eq!(read.videos.count, 10_000);
             assert_eq!(read.all.bytes, 100_000_000);
-            assert!(took.as_millis() < 1000, "took {took:?}");
+            crate::within("totals", took, std::time::Duration::from_secs(1));
         }
     }
 }

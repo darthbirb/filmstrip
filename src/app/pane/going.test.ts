@@ -119,3 +119,77 @@ test("the queue's own reports let a job's files go once it has left", async () =
     (cmd) => (cmd === "index_progress" ? listed : undefined),
   );
 });
+
+test("what waits on a job runs once it has left, and once only", async () => {
+  const listed = await listing(12);
+  let ran = 0;
+  await recording(
+    async () => {
+      await goingUntilEnd(12, [109], () => ran++);
+      expect(ran).toBe(0);
+      jobsListed({ moves: [], deletes: [] });
+      expect(ran).toBe(1);
+      jobEnded(12);
+      expect(ran).toBe(1);
+    },
+    (cmd) => (cmd === "index_progress" ? listed : undefined),
+  );
+});
+
+test("what waits on a job runs once its end is heard, and not again as the queue drops it", async () => {
+  const listed = await listing(14);
+  let ran = 0;
+  await recording(
+    async () => {
+      await goingUntilEnd(14, [111], () => ran++);
+      expect(ran).toBe(0);
+      jobEnded(14);
+      expect(ran).toBe(1);
+      jobsListed({ moves: [], deletes: [] });
+      expect(ran).toBe(1);
+    },
+    (cmd) => (cmd === "index_progress" ? listed : undefined),
+  );
+});
+
+test("what waits on a job already gone when its start is answered runs then", async () => {
+  const empty = await listing();
+  let ran = 0;
+  jobEnded(13);
+  await recording(
+    async () => {
+      await goingUntilEnd(13, [110], () => ran++);
+      expect(ran).toBe(1);
+    },
+    (cmd) => (cmd === "index_progress" ? empty : undefined),
+  );
+});
+
+test("a job whose start could not be checked lets its files go on the next report without it", async () => {
+  const empty = await listing();
+  jobEnded(15);
+  await recording(
+    async () => {
+      await goingUntilEnd(15, [112]);
+      expect(await free(112)).toBe(false);
+      jobsListed(empty);
+      expect(await free(112)).toBe(true);
+    },
+    (cmd) => (cmd === "index_progress" ? Promise.reject(new Error("busy")) : undefined),
+  );
+});
+
+test("a job whose start could not be checked holds its files while a report lists it", async () => {
+  const listed = await listing(16);
+  const empty = await listing();
+  await recording(
+    async () => {
+      await goingUntilEnd(16, [113]);
+      jobsListed(listed);
+      expect(await free(113)).toBe(false);
+      jobsListed(empty);
+      expect(await free(113)).toBe(true);
+    },
+    (cmd) => (cmd === "index_progress" ? Promise.reject(new Error("busy")) : undefined),
+  );
+});

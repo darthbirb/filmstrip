@@ -4,11 +4,13 @@ import { render } from "vitest-browser-react";
 
 import { recording, theMock } from "../dev/recording";
 import {
+  createFolder,
   deleteFolder,
   destinationKeys,
   folderItems,
   indexProgress,
   removeDestinationKey,
+  renameItem,
   setDestinationKey,
   undoLast,
 } from "../ipc/commands";
@@ -21,10 +23,11 @@ import { loadIndex, refreshIndex, resetIndex } from "./navigation/index-store";
 import { watchMoves } from "./pane/move-picker";
 import { addToPane, getPaneItem, getPaneSet, showInPane } from "./pane/pane-store";
 import { type Place, setPlace } from "./place";
-import { showReport } from "./undo/report-store";
+import { getReport, showReport } from "./undo/report-store";
 
 // Against the dev mock: Pictures (1) holds People (5, empty) and Trips (4), and Trips holds Cairo
-// (6), whose files are felucca.mp4, pyramid.jpg and sphinx.jpg, in that order.
+// (6), whose files are felucca.mp4, pyramid.jpg and sphinx.jpg, in that order. Incoming (2) is
+// the one sorting source, holding DSC_0001.jpg, DSC_0002.jpg and clip.mp4.
 
 const CAIRO: Place = {
   kind: "folder",
@@ -292,6 +295,35 @@ test("a key whose folder has gone moves nothing, and says which key and where it
   await userEvent.keyboard("4");
   await expect.element(page.getByText("Key 4 has no folder.")).toBeVisible();
   await expect.element(page.getByText("People has gone from Pictures.")).toBeVisible();
+});
+
+test("a key on a sorting source's own folder names it the Sorting Box, as Move to… does", async () => {
+  await setDestinationKey("3", 2);
+  await renameItem(await idOf("felucca.mp4"), "DSC_0001.jpg");
+  await refreshIndex();
+  await renderIt();
+  await userEvent.click(page.getByRole("checkbox", { name: "Select DSC_0001.jpg" }));
+  await userEvent.click(page.getByRole("checkbox", { name: "Select sphinx.jpg" }));
+  await userEvent.keyboard("3");
+  await expect.poll(() => getReport()?.sentence).toBe("1 of 2 files moved to Sorting Box");
+
+  showReport(null);
+  clearChecked();
+  const [held] = await folderItems(2);
+  showInPane(held?.id ?? -1, { kind: "sorting" });
+  await userEvent.keyboard("3");
+  await expect.element(page.getByText("Already in Sorting Box.")).toBeVisible();
+});
+
+test("a key on a gone folder in a sorting source says it has gone from the Sorting Box", async () => {
+  const { folderId } = await createFolder(2, "Day 2");
+  await setDestinationKey("3", folderId);
+  await deleteFolder(folderId, null);
+  await refreshIndex();
+  await renderIt();
+  showInPane(await idOf("sphinx.jpg"), CAIRO);
+  await userEvent.keyboard("3");
+  await expect.element(page.getByText("Day 2 has gone from Sorting Box.")).toBeVisible();
 });
 
 test("a key does nothing while an auto popover is open, with the focus outside it", async () => {

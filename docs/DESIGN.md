@@ -560,22 +560,32 @@ error came with. An ellipsis only where a choice or
 typing follows before anything happens, and figures for a count. One act has one name everywhere
 it appears; the Components sheet's Words block lists them, with the reason each changed.
 
-Names that drifted are held to one. **Sorting Box** is every sorting source wherever the person
-meets one: a question's answer, Move to…, the pick a paste or a drop asks, and an act's line. Where
-there are several, the source's own name follows in `small` `fg-dim`; Settings › Sources alone
-lists them by their own names. **Permanently** in a sentence ("Permanently delete pyramid.jpg,
-2 MB?"), never "for good"; Delete Permanently on a button. **Recycle Bin** in full, never "the
-bin", and a file emptied from it elsewhere is "Emptied from the Recycle Bin outside Filmstrip".
-Delete's line says where the file went: "Moved sphinx.jpg to the Recycle Bin."
+Names that drifted are held to one. **Sorting Box** is every sorting source wherever one is said: a
+question's answer, Move to…, the pick a paste or a drop asks, an act's line, a destination key's row
+in Settings › Keys and the lines of a move it makes, and where a search's file or folder sits ("in
+Sorting Box", Sorting Box › Day 2). Where there are several, the source's own name follows in
+`small` `fg-dim`, cut before Sorting Box is. The pane's Where row says it as its one step and then
+goes on by the source's own folder, Sorting Box › Incoming › Day 2: the step opens the Sorting Box,
+and the names after it tell its sources apart even before there are two. Where a source's folder is
+stood in or written as one folder, it keeps the source's own name, because each has to lead or read
+back to that folder, and with several sorting sources "Sorting Box" would name none of them: a
+folder's header and its steps back, which open that folder and write its `path:` scope; a favourite
+kept on it, which opens that header; a search's text, `path:Incoming/Day 2`, with the list's rows
+and the path chip that write it; and Settings › Sources with its Move Its Files To dropdown, where
+sources are told apart, renamed and given a kind. A sentence about the source itself, "Incoming is
+offline", names it as Settings › Sources does. **Permanently** in a sentence ("Permanently delete
+pyramid.jpg, 2 MB?"), never "for good"; Delete Permanently on a button. **Recycle Bin** in full,
+never "the bin", and a file emptied from it elsewhere is "Emptied from the Recycle Bin outside
+Filmstrip". Delete's line says where the file went: "Moved sphinx.jpg to the Recycle Bin."
 **Remove Key** takes a destination key off a folder, in its menu as in Settings › Keys. The tags
-screen's keys are **label keys** ("214 tags · 4 label keys", Rename Label Key…), so "key" alone
-is always a destination key. A paste and a drop that ask which sorting source both ask **Copy
-3 Files Into**. A path written out is joined with " › ". Where Windows has a name, it is
+screen's keys are **label keys** ("214 tags · 4 label keys", Rename Label Key…), so "key" alone is
+always a destination key. A paste and a drop that ask which sorting source both ask
+**Copy 3 Files Into**. A path written out is joined with " › ". Where Windows has a name, it is
 Windows': **Restore Down**, **Copy as Path**, and the system pickers titled **Add Source** and
-**Export to Zip**, filtering **Zip files (\*.zip)**. A launch that fails says why in the
-system's message box, titled **Filmstrip Could Not Start**: what failed, then the reason's
-sentence. Apostrophes are typographic, "Filmstrip’s", and a row's line that reads as a sentence
-opens with a capital: "Backing up…".
+**Export to Zip**, filtering **Zip files (\*.zip)**. A launch that fails says why in the system's
+message box, titled **Filmstrip Could Not Start**: what failed, then the reason's sentence.
+Apostrophes are typographic, "Filmstrip’s", and a row's line that reads as a sentence opens with a
+capital: "Backing up…".
 
 What the person counts is files: the foot, Sources, a place that is offline, every act and every
 question say "files" for the same thing. "Item" is a word of the code and these docs; the person
@@ -696,9 +706,9 @@ toward the rest surface.
   edge. Where the line does not fit, "files" goes first, then the size, whole, and the count
   stands alone; the tooltip then gives the whole line. Folded, it keeps its glyph alone, the line
   in its tooltip. While the index cannot be opened it says nothing: its glyph alone in `fg-faint`,
-  and it does not open. Its totals open as tallies a `tile-gap` above the foot and whatever line stands
-  on it, left edges met, flipping below only without room; folded, a `tile-gap` beside the rail,
-  bottoms met.
+  and it does not open. Its totals open as tallies a `tile-gap` above the foot and whatever line
+  stands on it, left edges met, flipping below only without room; folded, a `tile-gap` beside the
+  rail, bottoms met.
 - **Tallies.** Figures under a heading in the menu's surface and width: the `eyebrow` heading
   `chip` tall, then rows `chip` tall, each a name in `ui` `fg-dim`, its count right-aligned in
   tabular `fg-mid`, `fg` for the figure the rest add up to, and a quiet trail in `small` `fg-dim`,
@@ -741,12 +751,13 @@ toward the rest surface.
   `on-plate-dim`; a key whose folder has gone is `danger` in a `line-danger` ring. A menu row can
   lead with one in place of its glyph, as the list of keys does, or end with its digit alone in
   `small` mono `fg-dim`, as Assign Key… says the key its folder holds.
-- **Place button.** A folder as a button that picks another: `bar-field` tall at the `nested`
-  corner on `raised` in a `line-control` ring, the filled folder in `fg-dim`, the name in `ui` `fg`,
-  the folder it is in after it in `small` `fg-dim`, and a caret at its end. With nothing chosen it
-  has no ground and reads Choose Folder… in `fg-dim` with the Move to… glyph; for a folder that has
-  gone it is `danger` in a `line-danger` ring with the dashed folder. A destination key's row in
-  Settings is the key chip, this, the count right-aligned in a `count` column, and a dismiss.
+- **Place button.** A folder as a button that picks another: `bar-field` tall at the `nested` corner
+  on `raised` in a `line-control` ring, the filled folder in `fg-dim`, the name in `ui` `fg`, the
+  folder it is in after it in `small` `fg-dim` as Move to… says it, and a caret at its end. With
+  nothing chosen it has no ground and reads Choose Folder… in `fg-dim` with the Move to… glyph; for
+  a folder that has gone it is `danger` in a `line-danger` ring with the dashed folder. A
+  destination key's row in Settings is the key chip, this, the count right-aligned in a `count`
+  column, and a dismiss.
 - **Search field.** The bar's field, `bar-field` tall at the `nested` corner. At rest it is the
   glass and the word Search centred in `fg-dim`, on `ground` in a `line-control` ring; with the
   caret in it, or a query held, it is left-aligned, on `well` in a `line-strong` ring while
@@ -883,7 +894,7 @@ toward the rest surface.
   `line-control` hairline and the overlay shadow. Its rows are `control` tall in `fg`, each glyph
   `glyph`-sized in `fg-dim`, and `raised-hi` under the pointer. A row that needs telling from its
   neighbours ends in quieter words in `small` `fg-dim`, as a Sorting Box row names its source;
-  they are cut before the label is.
+  they are cut before the label is, and the label is cut at the row's end, never past it.
   A rule in `line` stands between two
   groups only when both hold rows. A menu about a thing that is not the row itself, as a
   source's is, opens under a heading: `eyebrow` capitals in `fg-dim`, `chip` tall. The one row
@@ -904,8 +915,10 @@ toward the rest surface.
   the tree. Rows are `control` tall, indented a `chevron` a level with the chevron's square kept on
   every row, a filled glyph in `fg-dim`, the name, and quieter words at the end in `small`: a
   folder's parent, or "current" in place of the pill on the one the file is in, drawn in `fg-dim`
-  and never picked. Moving a folder, its own branch is drawn the same way. The field keeps the
-  focus; the arrows move a `raised-hi` row, Enter picks it, Right and Left open and shut it.
+  and never picked. A sorting source's name, after the Sorting Box or a folder in one, is cut
+  before the row's name is, and sits before the pill so the pills keep their column. Moving a
+  folder, its own branch is drawn the same way. The field keeps the focus; the arrows move a
+  `raised-hi` row, Enter picks it, Right and Left open and shut it.
 - **Full screen.** The pane takes the frame below the bar, keeping its header, picture and
   filmstrip and losing only the columns beside it. Its control is a glyph button at the header's
   left end, an arrow pointing along the edge that moves: left going in, right coming out, where it
@@ -1040,17 +1053,17 @@ toward the rest surface.
   shown on `raised-hi`; and the section's settings as rows in an `inset` group, each a label and
   its control. A section whose body is its own, as Sources is, can close with a caption of its
   own over such rows. Sources' rows end in its two doorways side by side, raised buttons with the
-  plus glyph: Add Source… and Add Sorting Source…. One that heads itself, as Tags does, fills the section: its name in semibold
-  `row` with what it holds after it in `small` `fg-dim`, and a list that scrolls inside it, so the
-  dialog never grows; its Line stands at the section's foot. Backups heads itself the same way,
-  with Back Up Now at the head's end, and its Band stands where the Line does. Trash heads itself
-  too, how many files the library has in the Recycle Bin and their size after its name, or
-  Nothing in it, over two lines on where a deleted file goes: the recycle glyph, and the usb
-  glyph for a drive with no bin, in `glyph`, each sentence in `small` `fg-dim`. Empty Trash… in
-  `danger` ends its head while it holds anything, and asks under the head in the row question's
-  shape, its own `line-danger` ring round it, disabled while it asks. Emptying, the head counts
-  as it goes from the job's line and the `progress` bar, `head-progress` wide, stands where the
-  button was.
+  plus glyph: Add Source… and Add Sorting Source…. One that heads itself, as Tags does, fills the
+  section: its name in semibold `row` with what it holds after it in `small` `fg-dim`, and a list
+  that scrolls inside it, so the dialog never grows; its Line stands at the section's foot. Backups
+  heads itself the same way, with Back Up Now at the head's end, and its Band stands where the Line
+  does. Trash heads itself too, how many files the library has in the Recycle Bin and their size
+  after its name, or Nothing in it, over two lines on where a deleted file goes: the recycle glyph,
+  and the usb glyph for a drive with no bin, in `glyph`, each sentence in `small` `fg-dim`. Empty
+  Trash… in `danger` ends its head while it holds anything, and asks under the head in the row
+  question's shape, its own `line-danger` ring round it, disabled while it asks. Emptying, the head
+  counts as it goes from the job's line and the `progress` bar, `head-progress` wide, stands where
+  the button was.
 - **Filter field.** Narrows the list under it as you type: `bar-field` tall on `ground` at the
   `nested` corner in a `line-control` ring, `line-strong` while it has the focus, the search glyph
   before it in `fg-dim` and "3 of 228" at its end in `small` tabular figures once something is
@@ -1099,7 +1112,7 @@ toward the rest surface.
   "Nothing to undo." does, in the Band's alarm: the `warning` glyph in `danger` on `danger-wash`
   inside a `line-danger` ring. A long one wraps a `tile-gap` short of the window's edge, growing
   up from the slot, so its reason is never cut off. It goes at the next key or click, and the
-  button, the same one the act's Undo was, keeps it in its tooltip.
+  button, the same one the act's Undo was, keeps it in its `aria-description`.
 - **Line.** What an act did, in the Band's slot and shape without its alarm: a `glyph` in `fg-dim`
   (a check after an act, the undo arrow after an undo), the sentence in `ui`, the way back under it
   as a raised Undo button, and a dismiss. After an undo the button is Redo, with the redo arrow,
@@ -1108,9 +1121,10 @@ toward the rest surface.
   is said as "Nothing to undo." is, with the redo arrow. An act that changed nothing in the
   library, as a drop on the pane past its limit, has no Undo, and leaves the folded rail; so does
   an act's line once the act has left the journal, as when the Trash finds its files emptied from
-  the Recycle Bin, its sentence kept. It shares the one slot with the Band, and the newest of the
-  two replaces the other. Folded, the rail keeps the Undo glyph button alone, its sentence in
-  the tooltip; "Nothing to undo." comes out beside the rail on `panel` with the overlay shadow, as
+  the Recycle Bin, its sentence kept, and the line after an undo loses its Redo the same way once
+  a newer act has dropped the redo. It shares the one slot with the Band, and the newest of the
+  two replaces the other. Folded, the rail keeps the Undo glyph button alone, its tooltip
+  "Undo · Ctrl+Z" and its sentence in its `aria-description`; "Nothing to undo." comes out beside the rail on `panel` with the overlay shadow, as
   does "The clipboard holds no files.", with the clipboard glyph.
 - **Copy line.** A copy in progress has the walk's line of its own at the foot, above the walk:
   "Copying to Lisbon…" in `small` `fg-mid`, its figure in `fg`, a dismiss whose tooltip is Cancel
@@ -1123,18 +1137,25 @@ toward the rest surface.
   Cancel Move on its dismiss, and the bar; it stacks with copies and exports, the newest highest.
   It ends as a move on one drive does, with the Line and Undo, and the banner for what stayed.
   Cancelled, the Line counts what went against what it carried.
-- **Delete line.** A delete on the queue has the move's line: "Deleting 1,204 files…" or
-  "Deleting Lisbon…", its figure, Cancel Delete on its dismiss, and the bar; Empty Trash's is
-  "Emptying the Trash…" with no dismiss, its description saying it cannot be cancelled, its figure
-  at the line's end and its bar the full width. They stack with copies, moves and exports, the newest
-  highest. Each ends as its act does inside the command; cancelled, the Line counts what went
-  against what was asked, and a folder's says the folder stays.
+  An undo moving files back between drives has the same line, "Moving back to Trips…", or
+  "Moving 1,204 files back…" when they go back to more than one place, with Cancel Undo on its
+  dismiss; it ends as an undo does, with the Line and Redo, and cancelled, the Line counts what
+  came back against the act. A redo moving them between drives again has the move's line,
+  "Moving to Lisbon…", with Cancel Redo on its dismiss; it ends as a redo does, with the act's Line
+  and Undo, and cancelled, the Line counts what went against what the redo held.
+- **Delete line.** A delete on the queue has the move's line: "Deleting 1,204 files…", "Deleting
+  1,204 files permanently…" or "Deleting Lisbon…", its figure, Cancel Delete on its dismiss, and the
+  bar; Empty Trash's is "Emptying the Trash…" with no dismiss, its description saying it cannot be
+  cancelled, its figure at the line's end and its bar the full width. They stack with copies, moves
+  and exports, the newest highest. Each ends as its act does inside the command; cancelled, the Line
+  counts what went against what was asked, and a folder's says the folder stays.
 - **Export line.** An export's line is the copy's: "Exporting Trips.zip…", its figure, Cancel
   Export on its dismiss, and the bar, its tooltip the whole path and what is left. Copies and
   exports stack together, the newest highest. It ends with the Line and Show in Explorer where
   Undo would be, a raised button with the open folder glyph; folded, the rail keeps that glyph
-  button, and a Line with nothing to show leaves the rail. A zip that could not be written is the
-  Band, its folder under the sentence in the mono a path takes.
+  button, its tooltip "Show in Explorer" alone and the export's sentence in its
+  `aria-description`, as Undo's is, and a Line with nothing to show leaves the rail. A zip that
+  could not be written is the Band, its folder under the sentence in the mono a path takes.
 - **Segmented.** A value with few enough answers to show them all at once, the one it is on filled
   on `raised-hi` inside an `inset` trough. Real radios, so the arrow keys move between them. Its
   segments sit flush in the trough, so the keyboard's ring is drawn inside the segment. In a

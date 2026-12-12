@@ -9,20 +9,21 @@ use rusqlite::Connection;
 use crate::db::jobs::{self as table, QueuedJob};
 use crate::db::{self, items, journal, sources};
 use crate::error::{AppError, Reason, Result};
+use crate::fs::binless::{self, GoneReport};
 use crate::fs::empty::Emptied;
 use crate::fs::export as fs_export;
 use crate::fs::folders::DeleteReport;
 use crate::fs::paste::{self, Halt};
 use crate::fs::stayed::Stayed;
 use crate::fs::trash::TrashReport;
-use crate::fs::{items as fs_items, paths, relocate, walk};
+use crate::fs::{items as fs_items, paths, redo as fs_redo, relocate, undo as fs_undo, walk};
 use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
-    ItemPayload, MovePayload, TrashPayload,
+    ForGoodPayload, ItemPayload, MovePayload, RedoPayload, TrashPayload, UndoPayload,
 };
 use crate::jobs::{
-    Copied, Copying, DeleteKind, Deleted, Deleting, Exporting, Moved, Moving, QueueInner,
-    enqueue_scrub, enqueue_thumb, exported, lock, thumbed,
+    Copied, Copying, DeleteKind, Deleted, Deleting, Exporting, Moved, Moving, QueueInner, Redid,
+    Undid, enqueue_scrub, enqueue_thumb, exported, lock, thumbed,
 };
 use crate::media::ffmpeg::Ffmpeg;
 use crate::media::probe::Probe;
@@ -48,17 +49,32 @@ pub fn execute(inner: &QueueInner, conn: &mut Connection, job: &QueuedJob) -> Re
         kinds::SCRUB => finished(scrub(inner, conn, serde_json::from_str(&job.payload)?)),
         kinds::COPY_IN => copy_in(inner, conn, job.id, serde_json::from_str(&job.payload)?),
         kinds::MOVE => move_across(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
+        kinds::UNDO => undo_back(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
+        kinds::REDO => redo_again(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::TRASH => trash(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::DELETE_FOLDER => {
             delete_folder(inner, conn, job.id, &serde_json::from_str(&job.payload)?)
         }
         kinds::EMPTY => empty(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
+        kinds::FOR_GOOD => for_good(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::EXPORT => {
             export(inner, conn, job.id, &serde_json::from_str(&job.payload)?);
             Ok(Done::Finished)
         }
         other => Err(AppError::invalid(format!("no job of the kind {other}"))),
     }
+}
+
+/// A job the app's closing stopped, what it did carried into its next run. It pauses even when
+/// that cannot be written, going on from what it carried before. DECISIONS.md "Background work".
+fn pause(conn: &Connection, job_id: i64, carried: &impl serde::Serialize) -> Done {
+    let written = serde_json::to_string(carried)
+        .map_err(AppError::from)
+        .and_then(|payload| table::carry(conn, job_id, &payload));
+    if let Err(err) = written {
+        eprintln!("job {job_id}: what its run did is not carried: {err}");
+    }
+    Done::Paused
 }
 
 /// A copy into a folder, its line kept while it runs, and how it ended said once it has.
@@ -121,6 +137,8 @@ fn move_across(
         to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
         done: 0,
         whole: payload.whole,
+        back: false,
+        redo: false,
     };
     lock(&inner.moves).insert(job_id, line);
     let control = MoveControl { inner, job_id };
@@ -164,7 +182,7 @@ pub fn moved_waiting(
     job_id: i64,
     payload: &MovePayload,
 ) -> Result<()> {
-    // Its job is already gone and its line ends, so a tidy that cannot run is left for the walk.
+    // Its job is already gone and its line ends, so a tidy that cannot run leaves the part hidden.
     let _ = fs_items::clear_parts(conn, &payload.item_ids, payload.into);
     let ended = Ended {
         whole: payload.whole,
@@ -195,6 +213,131 @@ fn announce_move(
     Ok(())
 }
 
+/// An undo moving files back between drives, on a move's line while it runs, and what came back
+/// said once it has ended. One the app's closing stopped goes on at the next launch.
+fn undo_back(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &UndoPayload,
+) -> Result<Done> {
+    let line = Moving {
+        job_id,
+        folder_id: payload.into,
+        to: payload.to.clone(),
+        done: 0,
+        whole: payload.batch.files,
+        back: true,
+        redo: false,
+    };
+    lock(&inner.moves).insert(job_id, line);
+    let control = MoveControl { inner, job_id };
+    let mut carried = payload.carried.clone();
+    let outcome = fs_undo::undo_watched(conn, &payload.batch, &mut carried, &control);
+    drop(control);
+    let outcome = outcome?;
+    if outcome.halted == Some(Halt::Stop) {
+        let carried = UndoPayload {
+            carried,
+            ..payload.clone()
+        };
+        return Ok(pause(conn, job_id, &carried));
+    }
+    (inner.undone)(&Undid {
+        job_id,
+        report: outcome.report,
+        cancelled: outcome.halted == Some(Halt::Cancel),
+        stopped: outcome.stopped,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
+    });
+    Ok(Done::Finished)
+}
+
+/// An undo taken off the queue as it waited, ending as one cancelled while running does, with
+/// what a run before a restart brought back, if any did.
+pub fn undone_waiting(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &UndoPayload,
+) -> Result<()> {
+    // Its job is already gone and its line ends, so a tidy that cannot run leaves the part hidden.
+    let _ = fs_undo::clear_parts(conn, &payload.batch.batch_id);
+    (inner.undone)(&Undid {
+        job_id,
+        report: fs_undo::undo_report(conn, &payload.batch, &payload.carried)?,
+        cancelled: true,
+        stopped: None,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
+    });
+    Ok(())
+}
+
+/// A redo moving files between drives again, on a move's line while it runs, and what went said
+/// once it has ended. One the app's closing stopped goes on at the next launch.
+fn redo_again(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &RedoPayload,
+) -> Result<Done> {
+    let line = Moving {
+        job_id,
+        folder_id: payload.into,
+        to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
+        done: 0,
+        whole: payload.batch.files,
+        back: false,
+        redo: true,
+    };
+    lock(&inner.moves).insert(job_id, line);
+    let control = MoveControl { inner, job_id };
+    let mut carried = payload.carried.clone();
+    let outcome = fs_redo::redo_watched(conn, &payload.batch, &mut carried, &control);
+    drop(control);
+    if outcome.halted == Some(Halt::Stop) {
+        let carried = RedoPayload {
+            carried,
+            ..payload.clone()
+        };
+        return Ok(pause(conn, job_id, &carried));
+    }
+    (inner.redone)(&Redid {
+        job_id,
+        report: outcome.report,
+        cancelled: outcome.halted == Some(Halt::Cancel),
+        stopped: outcome.stopped,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
+    });
+    Ok(Done::Finished)
+}
+
+/// A redo taken off the queue as it waited, ending as one cancelled while running does, with what
+/// a run before a restart carried out again, if any did.
+pub fn redone_waiting(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &RedoPayload,
+) -> Result<()> {
+    // Its job is already gone and its line ends, so a tidy that cannot run leaves the part hidden.
+    let _ = fs_redo::clear_parts(conn, &payload.batch.batch_id);
+    (inner.redone)(&Redid {
+        job_id,
+        report: fs_redo::redo_report(conn, &payload.batch, &payload.carried)?,
+        cancelled: true,
+        stopped: None,
+        redo: redo_holds(conn, &payload.batch.batch_id)?,
+    });
+    Ok(())
+}
+
+/// Whether the redo holds any of a batch an undo or a redo on the queue moved, which a newer act
+/// drops; asked while its job is still on the queue, where `redo::can_redo` would hold it back.
+fn redo_holds(conn: &Connection, batch_id: &str) -> Result<bool> {
+    Ok(!journal::undone_batch(conn, batch_id)?.is_empty())
+}
+
 /// What a job's batch did, described; nothing when it wrote nothing.
 fn batch_of(conn: &Connection, batch_id: &str) -> Result<Option<crate::fs::acts::Batch>> {
     if journal::batch(conn, batch_id)?.is_empty() {
@@ -211,6 +354,8 @@ struct MoveControl<'a> {
 /// A move's line and its Cancel go when it ends, however it ends: a panic included.
 impl Drop for MoveControl<'_> {
     fn drop(&mut self) {
+        // Ended before the line goes, or a report in between lists its running row at 0%.
+        lock(&self.inner.ended).insert(self.job_id);
         lock(&self.inner.moves).remove(&self.job_id);
         lock(&self.inner.cancelled).remove(&self.job_id);
     }
@@ -253,6 +398,7 @@ fn trash(
         batch: batch_of(conn, &payload.batch_id)?,
         report,
         whole: payload.whole,
+        asked: payload.asked,
         cancelled: halted == Some(Halt::Cancel),
         stopped,
     });
@@ -294,8 +440,7 @@ fn delete_folder(
             outright: report.outright,
             ..payload.clone()
         };
-        table::carry(conn, job_id, &serde_json::to_string(&carried)?)?;
-        return Ok(Done::Paused);
+        return Ok(pause(conn, job_id, &carried));
     }
     announce_folder(
         inner,
@@ -321,7 +466,7 @@ fn announce_folder(
         job_id,
         folder_id: payload.folder_id,
         name: payload.name.clone(),
-        contents: payload.contents,
+        contents: payload.contents.into(),
         batch: batch_of(conn, &payload.batch_id)?,
         report,
         whole: payload.whole,
@@ -341,7 +486,7 @@ fn empty(
 ) -> Result<Done> {
     let whole = u32::try_from(payload.counted.len()).unwrap_or(u32::MAX);
     let control = DeleteControl::start(inner, job_id, DeleteKind::Empty, "", whole);
-    let emptied = crate::fs::empty::empty(conn, &payload.counted, &control);
+    let emptied = crate::fs::empty::empty(conn, &payload.counted, payload.tried, &control);
     drop(control);
     let (mut emptied, stopped) = match emptied {
         Ok(emptied) => (emptied, None),
@@ -350,21 +495,63 @@ fn empty(
     emptied.deleted += payload.deleted;
     emptied.bytes += payload.bytes;
     emptied.gone += payload.gone;
+    emptied.kept += payload.kept;
+    emptied.stayed.splice(0..0, payload.stayed.iter().cloned());
     if emptied.stopped {
         let carried = EmptyPayload {
             counted: payload.counted.clone(),
+            tried: emptied.tried,
             deleted: emptied.deleted,
             bytes: emptied.bytes,
             gone: emptied.gone,
+            kept: emptied.kept,
+            stayed: emptied.stayed,
         };
-        table::carry(conn, job_id, &serde_json::to_string(&carried)?)?;
-        return Ok(Done::Paused);
+        return Ok(pause(conn, job_id, &carried));
     }
     (inner.deleted)(&Deleted::Empty {
         job_id,
         emptied,
         cancelled: false,
         stopped,
+    });
+    Ok(Done::Finished)
+}
+
+/// Files deleted outright one to a turn, the line kept while it runs, and how it ended said once it
+/// has. One the app's closing stopped carries what it did, and goes on at the next launch from the
+/// first file it had not reached.
+fn for_good(
+    inner: &QueueInner,
+    conn: &Connection,
+    job_id: i64,
+    payload: &ForGoodPayload,
+) -> Result<Done> {
+    let control = DeleteControl::start(inner, job_id, DeleteKind::ForGood, "", payload.whole);
+    let ran = binless::delete_watched(conn, &payload.item_ids, payload.tried, &control);
+    drop(control);
+    let mut refused = payload.refused.clone();
+    refused.extend(ran.report.refused);
+    let report = GoneReport {
+        deleted: payload.deleted + ran.report.deleted,
+        refused,
+    };
+    if ran.halted == Some(Halt::Stop) {
+        let carried = ForGoodPayload {
+            tried: ran.tried,
+            deleted: report.deleted,
+            refused: report.refused,
+            ..payload.clone()
+        };
+        return Ok(pause(conn, job_id, &carried));
+    }
+    (inner.deleted)(&Deleted::ForGood {
+        job_id,
+        report,
+        whole: payload.whole,
+        drives: payload.drives.clone(),
+        cancelled: ran.halted == Some(Halt::Cancel),
+        stopped: ran.stopped,
     });
     Ok(Done::Finished)
 }
@@ -390,6 +577,21 @@ pub fn deleted_waiting(
                 },
                 batch,
                 whole: payload.whole,
+                asked: payload.asked,
+                cancelled: true,
+                stopped: None,
+            }
+        }
+        kinds::FOR_GOOD => {
+            let payload: ForGoodPayload = serde_json::from_str(payload)?;
+            Deleted::ForGood {
+                job_id,
+                report: GoneReport {
+                    deleted: payload.deleted,
+                    refused: payload.refused,
+                },
+                whole: payload.whole,
+                drives: payload.drives,
                 cancelled: true,
                 stopped: None,
             }
@@ -411,6 +613,8 @@ pub fn deleted_waiting(
                     deleted: payload.deleted,
                     bytes: payload.bytes,
                     gone: payload.gone,
+                    kept: payload.kept,
+                    stayed: payload.stayed,
                     ..Emptied::default()
                 },
                 cancelled: true,
@@ -432,6 +636,10 @@ pub fn waiting_line(job_id: i64, kind: &str, payload: &str) -> Option<Deleting> 
         kinds::DELETE_FOLDER => {
             let payload: DeleteFolderPayload = serde_json::from_str(payload).ok()?;
             (DeleteKind::Folder, payload.name, payload.whole)
+        }
+        kinds::FOR_GOOD => {
+            let payload: ForGoodPayload = serde_json::from_str(payload).ok()?;
+            (DeleteKind::ForGood, String::new(), payload.whole)
         }
         _ => {
             let payload: EmptyPayload = serde_json::from_str(payload).ok()?;
@@ -481,6 +689,8 @@ impl<'a> DeleteControl<'a> {
 /// A delete's line and its Cancel go when it ends, however it ends: a panic included.
 impl Drop for DeleteControl<'_> {
     fn drop(&mut self) {
+        // Ended before the line goes, or a report in between lists its running row at 0%.
+        lock(&self.inner.ended).insert(self.job_id);
         lock(&self.inner.deletes).remove(&self.job_id);
         lock(&self.inner.cancelled).remove(&self.job_id);
     }
@@ -838,10 +1048,7 @@ mod tests {
     use std::path::Path;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-worker")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::testing::scratch("worker", name);
         std::fs::create_dir_all(dir.join("library")).unwrap();
         std::fs::create_dir_all(dir.join("tools")).unwrap();
         dir
@@ -862,6 +1069,8 @@ mod tests {
             dir.join("library.db"),
             dir.join("thumbs"),
             Ffmpeg::discover(&tools),
+            Box::new(|_| {}),
+            Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
@@ -1010,6 +1219,8 @@ mod tests {
             dir.join("library.db"),
             dir.join("thumbs"),
             None,
+            Box::new(|_| {}),
+            Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
             Box::new(|_| {}),
@@ -1245,7 +1456,7 @@ mod tests {
             let held = started.elapsed();
 
             assert_eq!(queued(&conn).len(), 100_000);
-            assert!(held < std::time::Duration::from_secs(2), "held it {held:?}");
+            crate::within("the write lock", held, std::time::Duration::from_secs(2));
         }
     }
 }

@@ -4,9 +4,10 @@ name: Dependabot
 # pushed Reviewed and arms a squash, held by main's ruleset until Gates pass. Its other pull
 # requests go through the queue. CONTRIBUTING.md "Pull requests".
 on:
-  # The base repository's workflow and token, so Dependabot's pull requests can be enabled too.
-  # Nothing from the pull request is checked out or run.
-  pull_request_target:
+  # Dependabot's runs get a read-only token unless permissions below raise it; nothing from the
+  # pull request but this file is checked out or run.
+  # DECISIONS.md "Hold and Dependabot on pull_request".
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:

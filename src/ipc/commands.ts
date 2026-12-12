@@ -22,9 +22,9 @@ import type { FolderMade } from "./bindings/FolderMade";
 import type { FolderNode } from "./bindings/FolderNode";
 import type { FolderStatus } from "./bindings/FolderStatus";
 import type { Forgets } from "./bindings/Forgets";
-import type { GoneReport } from "./bindings/GoneReport";
 import type { ItemDetail } from "./bindings/ItemDetail";
 import type { ItemRow } from "./bindings/ItemRow";
+import type { ItemsGone } from "./bindings/ItemsGone";
 import type { ItemsMoved } from "./bindings/ItemsMoved";
 import type { ItemsRestored } from "./bindings/ItemsRestored";
 import type { ItemsTrashed } from "./bindings/ItemsTrashed";
@@ -48,7 +48,7 @@ import type { Suggestions } from "./bindings/Suggestions";
 import type { TagOffer } from "./bindings/TagOffer";
 import type { ToEmpty } from "./bindings/ToEmpty";
 import type { Trashed } from "./bindings/Trashed";
-import type { UndoReport } from "./bindings/UndoReport";
+import type { Undoing } from "./bindings/Undoing";
 import type { Vocabulary } from "./bindings/Vocabulary";
 import type { ZipPick } from "./bindings/ZipPick";
 import { FIRST_SORT } from "./sort";
@@ -102,7 +102,8 @@ export const moveItems = (itemIds: number[], folderId: number) =>
 export const renameItem = (itemId: number, name: string) =>
   invoke<Batch | null>("rename_item", { itemId, name });
 
-export const trashItems = (itemIds: number[]) => invoke<ItemsTrashed>("trash_items", { itemIds });
+export const trashItems = (itemIds: number[], asked: number) =>
+  invoke<ItemsTrashed>("trash_items", { itemIds, asked });
 
 export const binlessItems = (itemIds: number[]) =>
   invoke<BinlessDrive[]>("binless_items", { itemIds });
@@ -110,8 +111,8 @@ export const binlessItems = (itemIds: number[]) =>
 export const binlessUnder = (folderId: number) =>
   invoke<BinlessDrive[]>("binless_under", { folderId });
 
-export const deleteForGood = (itemIds: number[]) =>
-  invoke<GoneReport>("delete_for_good", { itemIds });
+export const deleteForGood = (itemIds: number[], drives: readonly string[]) =>
+  invoke<ItemsGone>("delete_for_good", { itemIds, drives });
 
 export const restoreItems = (itemIds: number[], folderId: number | null) =>
   invoke<ItemsRestored>("restore_items", { itemIds, folderId });
@@ -122,21 +123,23 @@ export const folderFileCount = (folderId: number) =>
 export const deleteFolder = (folderId: number, contents: Contents | null) =>
   invoke<FolderDeleted>("delete_folder", { folderId, contents });
 
-export const undoLast = () => invoke<UndoReport | null>("undo_last");
+export const undoLast = () => invoke<Undoing | null>("undo_last");
 
-export const undoBatch = (batchId: string) => invoke<UndoReport>("undo_batch", { batchId });
+export const undoBatch = (batchId: string) => invoke<Undoing>("undo_batch", { batchId });
 
 export const canUndo = (batchId: string) => invoke<boolean>("can_undo", { batchId });
 
 export const actToUndo = (batchId: string | null) =>
   invoke<Batch | null>("act_to_undo", { batchId });
 
-export const redoLast = () => invoke<UndoReport | null>("redo_last");
+export const redoLast = () => invoke<Undoing | null>("redo_last");
 
-export const redoBatch = (batchId: string) => invoke<UndoReport>("redo_batch", { batchId });
+export const redoBatch = (batchId: string) => invoke<Undoing>("redo_batch", { batchId });
 
 export const actToRedo = (batchId: string | null) =>
   invoke<Batch | null>("act_to_redo", { batchId });
+
+export const canRedo = (batchId: string) => invoke<boolean>("can_redo", { batchId });
 
 export const clipboardFiles = () => invoke<Carried | null>("clipboard_files");
 

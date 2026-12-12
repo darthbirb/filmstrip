@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { failRedo, failUndo } from "../../dev/mock";
 import { recording } from "../../dev/recording";
 import { withoutGlyphs } from "../../dev/words";
 import {
@@ -17,7 +18,7 @@ import { loadIndex, resetIndex } from "../navigation/index-store";
 import { getPlace, setPlace } from "../place";
 import { Settings } from "./Settings";
 import { getSettingsRequest, openSettings } from "./settings-store";
-import { clashLine } from "./Tags";
+import { clashLine } from "./tags/KeyRow";
 
 // Against the dev mock: Pictures holds People and Trips, Trips holds Cairo with three files.
 // Trips carries travel and `trip: egypt 2024`, Cairo egypt and `location: cairo`, and winter is a
@@ -101,9 +102,110 @@ test("Rename… renames a tag everywhere, its line has Undo, and Undo puts it ba
     .toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Undo" }));
   await expect.poll(values).toContain("egypt");
-  (page.getByRole("button", { name: "Redo", exact: true }).element() as HTMLElement).focus();
   await userEvent.keyboard("{Control>}y{/Control}");
   await expect.poll(values).toContain("nile valley");
+});
+
+test("Enter on the line's Undo leaves the focus on its Redo", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Rename…"));
+  await userEvent.keyboard("nile{Enter}");
+  await expect.poll(values).toContain("nile");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect.element(undo).toBeVisible();
+  (undo.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(values).toContain("egypt");
+  await expect.element(page.getByRole("button", { name: "Redo", exact: true })).toHaveFocus();
+});
+
+test("a failed Undo or Redo here says why in the section, with the button to try again", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Rename…"));
+  await userEvent.keyboard("nile{Enter}");
+  await expect.poll(values).toContain("nile");
+  const act = "Renamed the tag egypt to nile on 3 files and 1 folder";
+
+  failUndo(true);
+  try {
+    await userEvent.click(page.getByRole("button", { name: "Undo", exact: true }));
+    await expect
+      .element(page.getByText(`Could not undo “${act}”. The disk is full.`, { exact: true }))
+      .toBeVisible();
+  } finally {
+    failUndo(false);
+  }
+  await userEvent.click(page.getByRole("button", { name: "Undo", exact: true }));
+  await expect
+    .element(page.getByText("The tag nile is egypt again.", { exact: true }))
+    .toBeVisible();
+
+  failRedo(true);
+  try {
+    await userEvent.click(page.getByRole("button", { name: "Redo", exact: true }));
+    await expect
+      .element(page.getByText(`Could not redo “${act}”. The disk is full.`, { exact: true }))
+      .toBeVisible();
+  } finally {
+    failRedo(false);
+  }
+  await userEvent.click(page.getByRole("button", { name: "Redo", exact: true }));
+  await expect.element(page.getByText(`${act}.`, { exact: true })).toBeVisible();
+  await expect.poll(values).toContain("nile");
+});
+
+test("Ctrl+Z in the section tries a failed undo again", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Rename…"));
+  await userEvent.keyboard("nile{Enter}");
+  await expect.poll(values).toContain("nile");
+  const act = "Renamed the tag egypt to nile on 3 files and 1 folder";
+
+  failUndo(true);
+  try {
+    more("nile").element().focus();
+    await userEvent.keyboard("{Control>}z{/Control}");
+    await expect
+      .element(page.getByText(`Could not undo “${act}”. The disk is full.`, { exact: true }))
+      .toBeVisible();
+  } finally {
+    failUndo(false);
+  }
+  more("nile").element().focus();
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await expect.poll(values).toContain("egypt");
+  await expect
+    .element(page.getByText("The tag nile is egypt again.", { exact: true }))
+    .toBeVisible();
+});
+
+test("Ctrl+Y in the section tries a failed redo again", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Rename…"));
+  await userEvent.keyboard("nile{Enter}");
+  await expect.poll(values).toContain("nile");
+  const act = "Renamed the tag egypt to nile on 3 files and 1 folder";
+  await userEvent.click(page.getByRole("button", { name: "Undo", exact: true }));
+  await expect.poll(values).toContain("egypt");
+
+  failRedo(true);
+  try {
+    more("egypt").element().focus();
+    await userEvent.keyboard("{Control>}y{/Control}");
+    await expect
+      .element(page.getByText(`Could not redo “${act}”. The disk is full.`, { exact: true }))
+      .toBeVisible();
+  } finally {
+    failRedo(false);
+  }
+  more("egypt").element().focus();
+  await userEvent.keyboard("{Control>}y{/Control}");
+  await expect.poll(values).toContain("nile");
+  await expect.element(page.getByText(`${act}.`, { exact: true })).toBeVisible();
 });
 
 test("a rename that worked keeps its line when the list cannot be read again after it", async () => {
@@ -128,6 +230,33 @@ test("a rename that worked keeps its line when the list cannot be read again aft
     line: "Could not read the tags. The index is busy. Try again in a moment.",
   });
   await expect.poll(values).toContain("nile");
+});
+
+test("a rename that failed still says so when the list cannot be read again after it", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Rename…"));
+  const busy = { kind: "io", reason: { kind: "busy" } };
+  const rereads: Promise<unknown>[] = [];
+  await recording(
+    async () => {
+      await userEvent.keyboard("nile{Enter}");
+      await expect.poll(() => rereads.length).toBe(1);
+      await Promise.allSettled(rereads);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    },
+    (cmd) => {
+      if (cmd === "rename_tag") return Promise.reject(busy);
+      if (cmd !== "list_tags") return undefined;
+      const reread = Promise.reject(busy);
+      rereads.push(reread);
+      return reread;
+    },
+  );
+  expect(getNews()).toEqual({
+    kind: "failed",
+    line: "Could not rename egypt to nile. The index is busy. Try again in a moment.",
+  });
 });
 
 test("renaming onto a tag that exists asks to merge on the row, and Escape puts the row back", async () => {

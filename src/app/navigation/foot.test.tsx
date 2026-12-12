@@ -422,6 +422,56 @@ test("a line for an act that changed nothing has a check and no Undo, and leaves
   setNews(null);
 });
 
+test("the line's button keeps the focus as the line turns to an undo's", async () => {
+  const screen = await render(<Foot />);
+  try {
+    setNews({
+      kind: "exported",
+      line: "Exported 3 files to Trips.zip.",
+      path: "C:\\Users\\ada\\Downloads\\Trips.zip",
+    });
+    const show = screen.getByRole("button", { name: "Show in Explorer", exact: true });
+    await expect.element(show).toBeVisible();
+    (show.element() as HTMLElement).focus();
+    setNews({ kind: "undone", line: "Moved 2 files back to Trips.", batchId: "b" });
+    await expect.element(screen.getByRole("button", { name: "Redo", exact: true })).toHaveFocus();
+  } finally {
+    setNews(null);
+  }
+});
+
+test("folded, the rail's Undo is a label and its key, the act's line read out as its description", async () => {
+  const line = "Moved 2 files to People.";
+  const failure = "Could not undo “Moved 2 files to People”. The disk is full.";
+  const screen = await render(<Foot rail />);
+  try {
+    for (const news of [
+      { kind: "done", line, batchId: "b" },
+      { kind: "undoFailed", line: failure, batchId: "b" },
+    ] as const) {
+      setNews(news);
+      const undo = screen.getByRole("button", { name: "Undo · Ctrl+Z", exact: true });
+      await expect.element(undo).toHaveAttribute("title", "Undo · Ctrl+Z");
+      await expect.element(undo).toHaveAttribute("aria-description", news.line);
+    }
+  } finally {
+    setNews(null);
+  }
+});
+
+test("folded, the rail's Show in Explorer is its label alone, the export's line read out as its description", async () => {
+  const line = "Exported 3 files to Trips.zip.";
+  const screen = await render(<Foot rail />);
+  try {
+    setNews({ kind: "exported", line, path: "C:\\Users\\ada\\Downloads\\Trips.zip" });
+    const show = screen.getByRole("button", { name: "Show in Explorer", exact: true });
+    await expect.element(show).toHaveAttribute("title", "Show in Explorer");
+    await expect.element(show).toHaveAttribute("aria-description", line);
+  } finally {
+    setNews(null);
+  }
+});
+
 test("the baseline is read again when a walk goes quiet", async () => {
   let now = TOTALS;
   mockIPC(

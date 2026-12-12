@@ -99,7 +99,7 @@ test("Delete sends what is checked to the bin with no question, and Undo answers
   await check(at, "sphinx.jpg");
   await recording(async (calls) => {
     await userEvent.keyboard("{Delete}");
-    await expect.poll(() => sent(calls, "trash_items")).toEqual({ itemIds: ids });
+    await expect.poll(() => sent(calls, "trash_items")).toEqual({ itemIds: ids, asked: 0 });
   });
   await expect.element(at.foot.getByRole("button", { name: "Undo" })).toBeVisible();
   expect((await folderItems(6)).map((row) => row.diskName)).toEqual(["pyramid.jpg"]);
@@ -129,7 +129,7 @@ test("a second Delete before the first lands sends nothing more, and no banner s
   await recording(
     async (calls) => {
       await userEvent.keyboard("{Delete}");
-      await expect.poll(() => sent(calls, "trash_items")).toEqual({ itemIds: [pyramid] });
+      await expect.poll(() => sent(calls, "trash_items")).toEqual({ itemIds: [pyramid], asked: 0 });
       await userEvent.keyboard("{Delete}");
       release();
       await expect
@@ -154,6 +154,7 @@ test("Delete again while a delete on the queue sends the same files starts no se
     batch: null,
     report: { trashed: 0, refused: [] },
     whole: 2,
+    asked: 0,
     cancelled: true,
     stopped: null,
   };
@@ -195,7 +196,12 @@ test("Delete again while an outright delete is still going asks nothing and send
       await userEvent.keyboard("{Delete}");
       const question = at.foot.getByRole("region", { name: /has no Recycle Bin/ });
       await question.getByRole("button", { name: "Delete Permanently" }).click();
-      await expect.poll(() => sent(calls, "delete_for_good")).toEqual({ itemIds: [pyramid] });
+      await expect
+        .poll(() => sent(calls, "delete_for_good"))
+        .toEqual({
+          itemIds: [pyramid],
+          drives: ["USB Drive (E:)"],
+        });
       await expect.element(question).not.toBeInTheDocument();
       await userEvent.keyboard("{Delete}");
       release();

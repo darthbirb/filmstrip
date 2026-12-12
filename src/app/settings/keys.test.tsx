@@ -2,10 +2,13 @@ import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { recording } from "../../dev/recording";
 import { withoutGlyphs } from "../../dev/words";
 import {
+  createFolder,
   deleteFolder,
   destinationKeys,
+  listSources,
   removeDestinationKey,
   setDestinationKey,
   undoLast,
@@ -32,6 +35,10 @@ const keyRows = () =>
     (chip) => chip.parentElement as HTMLElement,
   );
 const words = (row: HTMLElement | undefined) => withoutGlyphs(row?.textContent);
+const place = (at: number) =>
+  [...(keyRows()[at]?.querySelectorAll("button > span:not([aria-hidden])") ?? [])].map(
+    (part) => part.textContent,
+  );
 
 test("Destination Keys lists all ten, bound or free, and a gone one in the red with where it was", async () => {
   await opened();
@@ -77,4 +84,35 @@ test("a free key's Choose Folder… opens the picker inside Settings, and a pick
       ["4", 5],
     ]);
   await expect.poll(() => words(keyRows()[1])).toBe("2TripsPictures2/5");
+});
+
+test("a key on a sorting source's folder reads as Move to… does, naming the source among several", async () => {
+  const every = await listSources();
+  const incoming = every.find((source) => source.kind === "sorting");
+  if (!incoming) throw new Error("the mock has no sorting source");
+  const day2 = await createFolder(incoming.rootFolderId, "Day 2");
+  const day3 = await createFolder(incoming.rootFolderId, "Day 3");
+  await setDestinationKey("2", incoming.rootFolderId);
+  await setDestinationKey("3", day2.folderId);
+  await setDestinationKey("5", day3.folderId);
+  await deleteFolder(day3.folderId, null);
+  resetIndex();
+  await loadIndex();
+  await opened();
+  await expect.element(page.getByRole("button", { name: /^Day 2/ })).toBeVisible();
+  expect(place(1)).toEqual(["Sorting Box"]);
+  expect(place(2)).toEqual(["Day 2", "Sorting Box"]);
+  expect(place(4)).toEqual(["Day 3", "gone from Sorting Box"]);
+
+  const cards = { ...incoming, id: 9, title: "Cards", root: "E:\\Cards", rootFolderId: 99 };
+  await recording(
+    async () => {
+      resetIndex();
+      await loadIndex();
+      await expect.poll(() => place(1)).toEqual(["Sorting Box", "Incoming"]);
+      expect(place(2)).toEqual(["Day 2", "Sorting Box · Incoming"]);
+      expect(place(4)).toEqual(["Day 3", "gone from Sorting Box · Incoming"]);
+    },
+    (cmd) => (cmd === "list_sources" ? [...every, cards] : undefined),
+  );
 });

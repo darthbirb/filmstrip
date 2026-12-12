@@ -20,12 +20,29 @@ pub const TRASH: &str = "trash";
 pub const DELETE_FOLDER: &str = "delete_folder";
 /// The Trash emptied, which counts its files too.
 pub const EMPTY: &str = "empty";
+/// Files deleted outright from a drive with no Recycle Bin, more than a delete sends at once; they
+/// count themselves too.
+pub const FOR_GOOD: &str = "for_good";
+/// An undo that moves files back between drives, which counts them on a move's line.
+pub const UNDO: &str = "undo";
+/// A redo that moves files between drives again, which counts them on a move's line too.
+pub const REDO: &str = "redo";
 /// The kinds that count themselves on a line of their own, never in the walk's.
-pub const OWN_LINES: [&str; 6] = [COPY_IN, EXPORT, MOVE, TRASH, DELETE_FOLDER, EMPTY];
-/// The kinds that write a batch as they run, which is no act until they end.
-pub const ACTS: [&str; 4] = [COPY_IN, MOVE, TRASH, DELETE_FOLDER];
+pub const OWN_LINES: [&str; 9] = [
+    COPY_IN,
+    EXPORT,
+    MOVE,
+    TRASH,
+    DELETE_FOLDER,
+    EMPTY,
+    FOR_GOOD,
+    UNDO,
+    REDO,
+];
+/// The kinds that write a batch as they run, or take one back, which is no act until they end.
+pub const ACTS: [&str; 6] = [COPY_IN, MOVE, TRASH, DELETE_FOLDER, UNDO, REDO];
 /// The kinds that delete, each with its line.
-pub const DELETES: [&str; 3] = [TRASH, DELETE_FOLDER, EMPTY];
+pub const DELETES: [&str; 4] = [TRASH, DELETE_FOLDER, EMPTY, FOR_GOOD];
 
 /// The most files a delete sends to the Recycle Bin inside its command; more are a job, since
 /// each send takes the shell tens of milliseconds. DECISIONS.md "Background work".
@@ -102,6 +119,9 @@ pub struct TrashPayload {
     pub batch_id: String,
     pub item_ids: Vec<i64>,
     pub whole: u32,
+    /// Files of the same selection left to the question about a drive with no Recycle Bin.
+    #[serde(default)]
+    pub asked: u32,
 }
 
 /// A folder deleted, where its files go, and the batch its journal rows go under.
@@ -110,26 +130,76 @@ pub struct TrashPayload {
 pub struct DeleteFolderPayload {
     pub batch_id: String,
     pub folder_id: i64,
-    pub contents: crate::fs::folders::Contents,
+    pub contents: crate::fs::folders::Discard,
     /// Its title as it was asked, for its line once it has gone.
     pub name: String,
     /// The files it held as it was asked.
     pub whole: u32,
-    /// How many files runs before a restart deleted for good, which no journal row counts.
+    /// How many files runs before a restart permanently deleted, which no journal row counts.
     #[serde(default)]
     pub outright: u32,
 }
 
+/// The files Delete Permanently deletes outright, and what runs before a restart did with them,
+/// which no journal row counts: how many of them they went over, how many went, and which stayed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForGoodPayload {
+    pub item_ids: Vec<i64>,
+    pub whole: u32,
+    #[serde(default)]
+    pub tried: u32,
+    #[serde(default)]
+    pub deleted: u32,
+    #[serde(default)]
+    pub refused: Vec<crate::fs::stayed::Stayed>,
+    /// The drives its files are on, as the question named them.
+    #[serde(default)]
+    pub drives: Vec<String>,
+}
+
 /// The files Empty Trash… counted, and what runs before a restart did with them, which no journal
-/// row counts.
+/// row counts: how many of them they went over, what went, and what stayed.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EmptyPayload {
     pub counted: Vec<crate::fs::empty::Counted>,
+    #[serde(default)]
+    pub tried: u32,
     #[serde(default)]
     pub deleted: u32,
     #[serde(default)]
     pub bytes: i64,
     #[serde(default)]
     pub gone: u32,
+    #[serde(default)]
+    pub kept: u32,
+    #[serde(default)]
+    pub stayed: Vec<crate::fs::stayed::Stayed>,
+}
+
+/// The act an undo on the queue takes back, described as it was asked, and the folder its line
+/// says the files go back to; what runs before a restart did is carried for its end.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UndoPayload {
+    pub batch_id: String,
+    pub batch: crate::fs::acts::Batch,
+    pub into: i64,
+    /// The place its line names, or nothing when the files came from more than one.
+    pub to: String,
+    #[serde(default)]
+    pub carried: crate::fs::undo::Carried,
+}
+
+/// What of an act a redo on the queue carries out again, described as it was asked, and the folder
+/// its line says the files go to; what runs before a restart did is carried for its end.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RedoPayload {
+    pub batch_id: String,
+    pub batch: crate::fs::acts::Batch,
+    pub into: i64,
+    #[serde(default)]
+    pub carried: crate::fs::redo::Carried,
 }

@@ -1,0 +1,19 @@
+[
+  {
+    "reason": { "kind": "busy" },
+    "sentence": "The index is busy. Try again in a moment."
+  },
+  { "reason": { "kind": "permissionDenied" }, "sentence": "Windows refused access." },
+  { "reason": { "kind": "inUse" }, "sentence": "It is open in another app." },
+  { "reason": { "kind": "diskFull" }, "sentence": "The disk is full." },
+  {
+    "reason": {
+      "kind": "nameClash",
+      "path": ["Pictures", "Trips"],
+      "first": "Ägypten.jpg",
+      "second": "ägypten.jpg"
+    },
+    "sentence": "Ägypten.jpg and ägypten.jpg are one name in Pictures › Trips."
+  },
+  { "reason": { "kind": "other" }, "sentence": "Something went wrong." }
+]

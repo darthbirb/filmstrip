@@ -453,6 +453,34 @@ pub fn undone_batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
     )
 }
 
+/// One row, as it reads now, while it is still in its batch and not the redo's.
+pub fn pending_entry(conn: &Connection, entry_id: i64) -> Result<Option<Entry>> {
+    entry_where(conn, entry_id, "undone IS NULL")
+}
+
+/// One row, as it reads now, while the redo still holds it.
+pub fn undone_entry(conn: &Connection, entry_id: i64) -> Result<Option<Entry>> {
+    entry_where(conn, entry_id, "undone IS NOT NULL")
+}
+
+fn entry_where(conn: &Connection, entry_id: i64, held: &str) -> Result<Option<Entry>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT id, op, forward, inverse FROM journal WHERE id = ?1 AND {held}"),
+            params![entry_id],
+            |r| {
+                let json = |raw: String| serde_json::from_str(&raw).unwrap_or(Value::Null);
+                Ok(Entry {
+                    id: r.get(0)?,
+                    op: r.get(1)?,
+                    forward: json(r.get(2)?),
+                    inverse: json(r.get(3)?),
+                })
+            },
+        )
+        .optional()?)
+}
+
 fn entries(conn: &Connection, sql: &str, batch_id: &str) -> Result<Vec<Entry>> {
     let mut stmt = conn.prepare(sql)?;
     let json = |raw: String| serde_json::from_str(&raw).unwrap_or(Value::Null);
@@ -486,11 +514,16 @@ pub struct Kept {
     pub retired_at: Option<i64>,
 }
 
-/// The number the next undo marks its rows with, above every row the redo holds.
+/// The number the next undo marks its rows with, above every row the redo holds and every number
+/// an undo on the queue took as it was asked.
 pub fn next_undo(conn: &Connection) -> Result<i64> {
     Ok(conn.query_row(
-        "SELECT COALESCE(MAX(undone), 0) + 1 FROM journal WHERE undone IS NOT NULL",
-        [],
+        "SELECT MAX(
+             (SELECT COALESCE(MAX(undone), 0) FROM journal WHERE undone IS NOT NULL),
+             (SELECT COALESCE(MAX(json_extract(payload, '$.carried.undo')), 0) FROM job
+               WHERE kind = ?1 AND status IN ('pending', 'running') AND json_valid(payload))
+         ) + 1",
+        params![crate::jobs::kinds::UNDO],
         |r| r.get(0),
     )?)
 }
@@ -555,17 +588,27 @@ pub fn still_undone(conn: &Connection, entry_id: i64) -> Result<bool> {
     )?)
 }
 
-/// The batch the last undo took back, while the redo holds anything of it.
+/// The batch the last undo took back, while the redo holds anything of it. One an undo on the
+/// queue is still taking back is passed over: what it has brought back is no redo until it ends.
 pub fn latest_undone(conn: &Connection) -> Result<Option<String>> {
     Ok(conn
         .query_row(
-            "SELECT batch_id FROM journal WHERE undone IS NOT NULL
-              ORDER BY undone DESC, id DESC LIMIT 1",
-            [],
+            &format!(
+                "SELECT batch_id FROM journal WHERE undone IS NOT NULL
+                   AND batch_id NOT IN ({UNENDED})
+                 ORDER BY undone DESC, id DESC LIMIT 1"
+            ),
+            params![serde_json::to_string(&ACTS)?],
             |r| r.get(0),
         )
         .optional()?)
 }
+
+/// The batches a job waiting or running writes under, or takes back, given the kinds as `?1`.
+const UNENDED: &str = "SELECT json_extract(payload, '$.batchId') FROM job
+                        WHERE kind IN (SELECT value FROM json_each(?1))
+                          AND status IN ('pending', 'running')
+                          AND json_extract(payload, '$.batchId') IS NOT NULL";
 
 /// Drops the redo, as an act that cannot be undone does: what it would put back no longer follows
 /// from what is there.
@@ -575,19 +618,18 @@ pub fn drop_redo(conn: &Connection) -> Result<()> {
 }
 
 /// The batch written last, whenever that was, or nothing when there is nothing left to undo. A
-/// copy or a move still waiting or running is passed over: its batch is not an act until it has
-/// ended.
+/// copy, move or delete still waiting or running is passed over, and so is an undo on the queue:
+/// its batch is not an act until it has ended.
 pub fn latest_batch(conn: &Connection) -> Result<Option<String>> {
     Ok(conn
         .query_row(
-            "SELECT batch_id FROM journal
-              WHERE undone IS NULL
-                AND batch_id NOT IN (SELECT json_extract(payload, '$.batchId') FROM job
-                                      WHERE kind IN (SELECT value FROM json_each(?1))
-                                        AND status IN ('pending', 'running')
-                                        AND json_extract(payload, '$.batchId') IS NOT NULL)
-                AND id > ?2
-              ORDER BY id DESC LIMIT 1",
+            &format!(
+                "SELECT batch_id FROM journal
+                  WHERE undone IS NULL
+                    AND batch_id NOT IN ({UNENDED})
+                    AND id > ?2
+                  ORDER BY id DESC LIMIT 1"
+            ),
             params![serde_json::to_string(&ACTS)?, floor(conn)?],
             |r| r.get(0),
         )
@@ -629,13 +671,10 @@ pub fn below_floor(conn: &Connection, batch_id: &str) -> Result<bool> {
     )?)
 }
 
-/// Whether a copy or a move still waiting or running writes under this batch.
+/// Whether a job still waiting or running writes under this batch, or takes it back.
 pub fn unended(conn: &Connection, batch_id: &str) -> Result<bool> {
     Ok(conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM job
-                        WHERE kind IN (SELECT value FROM json_each(?1))
-                          AND status IN ('pending', 'running')
-                          AND json_extract(payload, '$.batchId') = ?2)",
+        &format!("SELECT ?2 IN ({UNENDED})"),
         params![serde_json::to_string(&ACTS)?, batch_id],
         |r| r.get(0),
     )?)
@@ -1030,12 +1069,7 @@ fn quoted(ops: &[&str]) -> String {
 mod tests {
     use super::*;
     use crate::db;
-
-    fn conn() -> Connection {
-        let mut conn = Connection::open_in_memory().unwrap();
-        db::migrate(&mut conn).unwrap();
-        conn
-    }
+    use crate::testing::conn;
 
     #[test]
     fn the_latest_batch_is_the_one_written_last_and_falls_back_as_batches_go() {
@@ -1654,8 +1688,10 @@ mod tests {
     }
 
     #[test]
-    fn pruning_leaves_the_redo_a_running_job_and_an_unsettled_send_their_acts() {
+    fn pruning_leaves_the_redo_a_waiting_or_failed_job_and_an_unsettled_send_their_acts() {
         let conn = conn();
+        let failed = new_batch();
+        record_item_move(&conn, &failed, 6, 1, 2).unwrap();
         let acts = five_acts(&conn);
         let undone = batch(&conn, &acts[0]).unwrap()[0].id;
         set_undone(&conn, undone, next_undo(&conn).unwrap(), &Kept::default()).unwrap();
@@ -1666,6 +1702,14 @@ mod tests {
             0,
         )
         .unwrap();
+        let job = crate::db::jobs::enqueue(
+            &conn,
+            crate::jobs::kinds::MOVE,
+            &serde_json::json!({ "batchId": failed }).to_string(),
+            0,
+        )
+        .unwrap();
+        crate::db::jobs::fail(&conn, job, &crate::error::Reason::Busy, false).unwrap();
         crate::db::recycling::add(
             &conn,
             &crate::db::recycling::Sending::new(
@@ -1683,6 +1727,7 @@ mod tests {
         assert!(still_undone(&conn, undone).unwrap());
         assert_eq!(batch(&conn, &acts[1]).unwrap().len(), 1);
         assert_eq!(batch(&conn, &acts[2]).unwrap().len(), 1);
+        assert_eq!(batch(&conn, &failed).unwrap().len(), 1);
         assert!(batch(&conn, &acts[3]).unwrap().is_empty());
         assert_eq!(latest_batch(&conn).unwrap(), Some(acts[4].clone()));
     }
@@ -1725,7 +1770,7 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(left, 0);
-            assert!(took < std::time::Duration::from_secs(1), "took {took:?}");
+            crate::within("dropping", took, std::time::Duration::from_secs(1));
         }
 
         #[test]
@@ -1781,7 +1826,7 @@ mod tests {
                 .filter(|entry| gone(entry).is_some_and(|mark| !mark.places.is_empty()))
                 .count();
             assert_eq!(marked, 4_000);
-            assert!(took < std::time::Duration::from_secs(1), "took {took:?}");
+            crate::within("forgetting", took, std::time::Duration::from_secs(1));
         }
     }
 }

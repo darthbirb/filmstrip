@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { benchSet, clock, framesIn, recordings, type Sample, tick } from "./set-bench";
+import { benchSet, clock, framesIn, judge, recordings, type Sample, tick } from "./set-bench";
 
 test("one recording serves a warm-up and the longer count after it", async () => {
   const asked: number[] = [];
@@ -43,6 +43,14 @@ test("a clip given that would loop in more than one span is refused before the p
   const clip = { url: "blob:footage", ms: 14_000, width: 1920, height: 1080, ext: "mp4" };
   await expect(benchSet(12, { clips: 12, clip, ms: 5000, spans: 3 })).rejects.toThrow(
     "a 14000ms clip would loop in more than one span of the count",
+  );
+  expect(document.querySelector("[data-file]")).toBeNull();
+});
+
+test("a clip given exactly as long as the count is refused, since it could loop at both ends", async () => {
+  const clip = { url: "blob:footage", ms: 15_000, width: 1920, height: 1080, ext: "mp4" };
+  await expect(benchSet(12, { clips: 12, clip, ms: 5000, spans: 3 })).rejects.toThrow(
+    "a 15000ms clip would loop in more than one span of the count",
   );
   expect(document.querySelector("[data-file]")).toBeNull();
 });
@@ -121,10 +129,67 @@ test("a clip dropping throughout still drops in every span, the one it looped in
   ]);
 });
 
+test("frames near each of two loops, one before the count and one in it, are left out", () => {
+  const samples = readings(15_000, (n) => n % 10 === 5);
+  const spans = [0, 5000, 10_000].map((from) =>
+    framesIn(samples, [-1000, 7500], from, from + 5000),
+  );
+  expect(spans).toEqual([
+    { dropped: 12, due: 121, nearLoops: { dropped: 3, due: 29 } },
+    { dropped: 4, due: 31, nearLoops: { dropped: 11, due: 119 } },
+    { dropped: 15, due: 149, nearLoops: { dropped: 0, due: 0 } },
+  ]);
+});
+
 test("a clip that loops once in the count reads one loop", () => {
   expect(read(15_000, (at) => (20 + at / 1000) % 22).loops).toBe(1);
 });
 
 test("a clip sent back to the start every six seconds reads each time it went back", () => {
   expect(read(15_000, (at) => (at % 6000) / 1000).loops).toBe(2);
+});
+
+/** A count's spans, each `dropped/due` of the frames kept, at `pace`. */
+function count(spans: string, pace = [1, 1, 1], { playing = 4, loops = 1 } = {}) {
+  return {
+    playing,
+    loops,
+    spans: spans.split(" ").map((one, index) => {
+      const [dropped = 0, due = 0] = one.split("/").map(Number);
+      return { dropped, due, pace: pace[index] ?? 1, nearLoops: { dropped: 0, due: 0 } };
+    }),
+  };
+}
+
+test.for([
+  ["3/192 0/285 3/206", "4K30 at two clips, a few drops in a small sample"],
+  ["9/1473 17/1655 15/1062", "1080p60 at six clips, settled steadily at the pane's edge"],
+  ["20/1186 0/1200 40/1159", "1080p60 at four clips, bursty"],
+])("a count that dropped %s keeps time: %s", ([spans]) => {
+  expect(judge(count(spans ?? ""))).toEqual([]);
+});
+
+test("a count that drops a steady 4% in every span does not keep time", () => {
+  expect(judge(count("40/1000 41/1025 39/975"))).toEqual(["dropped 120 of 3000, 4.00%"]);
+});
+
+test("frames dropped are judged across every span, under 3% of those kept", () => {
+  expect(judge(count("29/1000 29/1000 31/1000"))).toEqual([]);
+  expect(judge(count("30/1000 29/1000 31/1000"))).toEqual(["dropped 90 of 3000, 3.00%"]);
+});
+
+test("a count whose middle span's pace is 0.90 does not keep time", () => {
+  expect(judge(count("0/600 0/600 0/600", [1, 0.9, 0.85]))).toEqual(["middle pace 0.900"]);
+  expect(judge(count("0/600 0/600 0/600", [0.9, 0.96, 1]))).toEqual([]);
+});
+
+test("a clip that looped twice in the count fails it", () => {
+  expect(judge(count("0/600 0/600 0/600", [1, 1, 1], { loops: 2 }))).toEqual([
+    "a clip looped 2 times",
+  ]);
+});
+
+test("a count with no clip playing, or a span with no frames due, fails it", () => {
+  expect(judge(count("0/600 0/600 0/600", [1, 1, 1], { playing: 0 }))).toEqual(["no clip played"]);
+  expect(judge(count("0/600 0/0 0/600"))).toEqual(["a span had no frames due"]);
 });

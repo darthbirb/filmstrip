@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import fixture from "../../../tests/fixtures/reason-sentences.json?raw";
 import type { Act } from "../../ipc/bindings/Act";
 import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
@@ -21,23 +22,28 @@ import {
   folderStayedLine,
   forGoodKeptLine,
   forGoodLine,
+  forGoodPartLine,
   holdsLine,
   letGo,
   movedBannerLine,
   movedFailed,
+  nameOrCount,
   noBinDetail,
   noBinHead,
   pathsFailed,
   reasonSentence,
   reasonText,
   redoBannerLine,
+  redoCancelledLine,
   redoFailedLine,
+  redoStoppedLine,
   refusedName,
   restoredBannerLine,
   restoredFailed,
   shownFailed,
   stayedGroups,
   undoBannerLine,
+  undoCancelledLine,
   undoFailedLine,
   undoneLine,
   whyFailed,
@@ -49,6 +55,7 @@ const undone = (act: Act, files: number, filesBack = files, stayed: Stayed[] = [
   filesBack,
   foldersBack: 0,
   stayed,
+  stopped: false,
 });
 
 const MOVE: Act = { kind: "move", from: "Trips", to: "Cairo", one: null };
@@ -89,6 +96,25 @@ test("each act's line, and the line after undoing it, read as Artboards › Undo
     expect(actLine(batch(act, files))).toBe(after);
     expect(undoneLine(undone(act, files))).toBe(back);
   }
+});
+
+test("a cancelled undo on the queue counts what came back against its act", () => {
+  expect(undoCancelledLine(undone(MOVE, 3, 1))).toBe("1 of 3 files is back in Trips.");
+  const scattered: Act = { ...MOVE, from: null };
+  expect(undoCancelledLine(undone(scattered, 3, 2))).toBe("2 of 3 files are back where they were.");
+  expect(undoCancelledLine(undone(INTO_INBOX, 3, 2))).toBe(
+    "Lisbon and 2 of its 3 files are back in Trips.",
+  );
+  expect(undoCancelledLine(undone(INTO_INBOX, 3, 0)), "the folder came back first").toBe(
+    "Lisbon is back in Trips.",
+  );
+});
+
+test("a cancelled redo on the queue counts what went again against what the redo held", () => {
+  expect(redoCancelledLine(undone(MOVE, 3, 1))).toBe("Moved 1 of 3 files to Cairo.");
+  expect(redoCancelledLine(undone(INTO_INBOX, 3, 2))).toBe(
+    "Redid part of “Deleted Lisbon. Its 3 files are in Inbox”.",
+  );
 });
 
 test("an act that finished in part says so, and one file is named rather than counted", () => {
@@ -196,13 +222,14 @@ test("every reason is worded as a phrase and as a sentence with one full stop", 
     expect(phrase, reason.kind).toMatch(/^\S.*[^.\s]$/);
     expect(sentence, reason.kind).toMatch(/[^.]\.$/);
   }
-  expect(reasonSentence(EVERY.busy)).toBe("The index is busy. Try again in a moment.");
-  expect(reasonSentence(EVERY.permissionDenied)).toBe("Windows refused access.");
-  expect(reasonSentence(EVERY.diskFull)).toBe("The disk is full.");
-  expect(reasonSentence(EVERY.other)).toBe("Something went wrong.");
-  expect(reasonSentence(EVERY.nameClash)).toBe(
-    "Ägypten.jpg and ägypten.jpg are one name in Pictures › Trips.",
-  );
+});
+
+test("the sentences a launch's message box shares are worded as it words them", () => {
+  const shared = JSON.parse(fixture) as { reason: Reason; sentence: string }[];
+  expect(shared.length).toBeGreaterThan(0);
+  for (const { reason, sentence } of shared) {
+    expect(reasonSentence(reason), reason.kind).toBe(sentence);
+  }
 });
 
 test("what the foot says when the Recycle Bin would not take what Delete sent it", () => {
@@ -339,7 +366,9 @@ test("a name field says where the name is taken, or why else it was refused", ()
   expect(refusedName({ kind: "refused", reason: taken })).toBe(
     "Trips already has a folder named Cairo.",
   );
-  expect(refusedName({ kind: "refused", reason: { kind: "inUse" } })).toBe("Open in another app.");
+  expect(refusedName({ kind: "refused", reason: { kind: "inUse" } })).toBe(
+    "It is open in another app.",
+  );
   expect(refusedName({ kind: "refused", reason: { kind: "notIndexed" } })).toBe(
     "No longer in the index.",
   );
@@ -357,11 +386,16 @@ test("a name holding a character Windows refuses is refused with the character n
 
 test("an act that failed names what it could not do, the file by name or the files counted", () => {
   const one = [{ id: 1, diskName: "_DSC4411.ARW" }];
-  const unnamed = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const two = [...one, { id: 2, diskName: "_DSC4412.ARW" }];
+  expect(nameOrCount(one)).toBe("_DSC4411.ARW");
+  expect(nameOrCount([{ id: 1 }])).toBe(1);
+  expect(nameOrCount(two)).toBe(2);
   expect(shownFailed("_DSC4411.ARW")).toBe("Could not show _DSC4411.ARW in Explorer.");
-  expect(copiedFailed(one)).toBe("Could not copy _DSC4411.ARW.");
-  expect(copiedFailed([{ id: 1 }])).toBe("Could not copy 1 file.");
-  expect(pathsFailed(unnamed)).toBe("Could not copy the paths of 3 files.");
+  expect(copiedFailed("_DSC4411.ARW")).toBe("Could not copy _DSC4411.ARW.");
+  expect(copiedFailed(1)).toBe("Could not copy 1 file.");
+  expect(pathsFailed("_DSC4411.ARW")).toBe("Could not copy the path of _DSC4411.ARW.");
+  expect(pathsFailed(1)).toBe("Could not copy the path of 1 file.");
+  expect(pathsFailed(3)).toBe("Could not copy the paths of 3 files.");
   expect(movedFailed(3, "Lisbon")).toBe("Could not move 3 files to Lisbon.");
   expect(restoredFailed(1, null)).toBe("Could not restore 1 file.");
   expect(favouriteFailed("Lisbon", false)).toBe("Could not favourite Lisbon.");
@@ -459,9 +493,15 @@ test("an act on the tags screen says what it touched, and undoing it puts the te
   for (const [act, files, folders, line, back] of rows) {
     const done = batch(act, files, folders);
     expect(actLine(done)).toBe(line);
-    expect(undoneLine({ batch: done, filesBack: files, foldersBack: folders, stayed: [] })).toBe(
-      back,
-    );
+    expect(
+      undoneLine({
+        batch: done,
+        filesBack: files,
+        foldersBack: folders,
+        stayed: [],
+        stopped: false,
+      }),
+    ).toBe(back);
   }
 });
 
@@ -581,6 +621,13 @@ test("what went permanently is said with no Undo, and what would not go is named
   expect(forGoodKeptLine([kept("a.jpg"), kept("b.jpg", "Porto")], 0)).toBe(
     "2 files could not be deleted and stay where they were.",
   );
+  expect(forGoodPartLine(300, 1204)).toBe("Permanently deleted 300 of 1,204 files.");
+  expect(forGoodKeptLine([kept("DSC_0102.jpg")], 300, 1204)).toBe(
+    "Permanently deleted 300 of 1,204 files. DSC_0102.jpg could not be deleted and stays in Lisbon.",
+  );
+  expect(forGoodKeptLine([kept("DSC_0102.jpg")], 0, 1204)).toBe(
+    "Permanently deleted 0 of 1,204 files. DSC_0102.jpg could not be deleted and stays in Lisbon.",
+  );
   expect(folderForGoodLine("Lisbon", 0, 214)).toBe("Deleted Lisbon and its 214 files permanently.");
   expect(folderForGoodLine("Trips", 1, 2)).toBe(
     "Deleted Trips and its 3 files, 2 of them permanently.",
@@ -643,10 +690,55 @@ test("a redo that went in part is counted as its act's banner counts it, or turn
   );
 });
 
+test("a redo a newer act stopped with rows that stayed says it stopped in its banner too", () => {
+  const stop = "a newer act stopped the redo";
+  expect(redoBannerLine({ ...undone(MOVE, 5, 2), stopped: true })).toBe(
+    `2 of 5 files moved to Cairo · ${stop}`,
+  );
+  expect(redoBannerLine({ ...undone(DELETE, 4, 0), stopped: true })).toBe(
+    `The 4 files could not go to the Recycle Bin · ${stop}`,
+  );
+});
+
 test("a failed redo names its act in one sentence, or says only why when the act could not be read", () => {
   const full = { kind: "io", reason: { kind: "diskFull" } };
   expect(redoFailedLine(batch(MOVE, 3), full)).toBe(
     "Could not redo “Moved 3 files to Cairo”. The disk is full.",
   );
   expect(redoFailedLine(null, full)).toBe("Could not redo. The disk is full.");
+});
+
+test("a redo a newer act stopped counts what went and says it stopped", () => {
+  const stopped = (act: Act, files: number, back: number) => ({
+    ...undone(act, files, back),
+    stopped: true,
+  });
+  const stop = "A newer act stopped the redo.";
+  expect(redoStoppedLine(stopped(MOVE, 3, 2))).toBe(`Moved 2 of 3 files to Cairo. ${stop}`);
+  expect(redoStoppedLine(stopped(DELETE, 4, 1))).toBe(
+    `Moved 1 of 4 files to the Recycle Bin. ${stop}`,
+  );
+  expect(redoStoppedLine(stopped(TO_TRASH, 214, 100))).toBe(
+    `Redid part of “Deleted Lisbon and its 214 files”. ${stop}`,
+  );
+  const restore: Act = { kind: "restore", to: "Cairo", one: null };
+  expect(redoStoppedLine(stopped(restore, 5, 2))).toBe(`Restored 2 of 5 files to Cairo. ${stop}`);
+  const scattered: Act = { kind: "restore", to: null, one: null };
+  expect(redoStoppedLine(stopped(scattered, 5, 2))).toBe(`Restored 2 of 5 files. ${stop}`);
+
+  const files: Act = { kind: "copy", to: "Lisbon", one: null, folder: null, folders: 0 };
+  expect(redoStoppedLine(stopped(files, 10, 4))).toBe(`Copied 4 of 10 files to Lisbon. ${stop}`);
+  const folders = (act: Act, files: number, folders: number, foldersBack: number) => ({
+    batch: batch(act, files, folders),
+    filesBack: 0,
+    foldersBack,
+    stayed: [],
+    stopped: true,
+  });
+  const tree: Act = { kind: "copy", to: "Lisbon", one: null, folder: "Alexandria", folders: 1 };
+  expect(redoStoppedLine(folders(tree, 10, 3, 1))).toBe(
+    `Copied Alexandria to Lisbon but none of its 10 files. ${stop}`,
+  );
+  const mix: Act = { kind: "copy", to: "Lisbon", one: null, folder: null, folders: 2 };
+  expect(redoStoppedLine(folders(mix, 0, 3, 1))).toBe(`Copied 1 of 3 folders to Lisbon. ${stop}`);
 });

@@ -32,7 +32,7 @@ migration's own comments and in [DECISIONS.md](DECISIONS.md).
 | `folder_tag` | Terms on a folder, added by its title or by hand. |
 | `item_tag` | Tags an item carries itself. |
 | `item_effective_tag` | Everything an item carries once inheritance is resolved. |
-| `setting` | Key-value pairs: `undo_floor`, the newest journal row a restore kept; `recycling`, each send to the Recycle Bin that has not settled: the library file, its item's id and uuid, so a launch records the send only on the row whose uuid still matches, its act, and once its second name is made the file's identity and names, until the send is recorded or a launch settles it. |
+| `setting` | Key-value pairs: `undo_floor`, the newest journal row a restore kept; `recycling`, each send to the Recycle Bin that has not settled: the library file, its item's id and uuid, its act, and once its second name is made the file's identity and names, until the send is recorded or a launch settles it. |
 | `journal` | Every change the app made on disk, and every set tagged at once, with what reverses it, grouped into batches. |
 | `journal_subject` | Each file and folder a `journal` row is about, one row each, written and removed with it by triggers on `journal`. |
 | `job` | Background work: waiting, running, or failed with its reason, kept as JSON in `error`. |
@@ -154,11 +154,12 @@ migration's own comments and in [DECISIONS.md](DECISIONS.md).
   as part of its batch, and `journal::latest_batch` passes over it.
 - A redo takes the batch with the highest `undone` and carries its rows out again oldest first,
   each only while it is still marked: a tags screen act can drop the redo partway, and the redo
-  stops there. Each row that goes is written again as the newest from the row in hand, its `redo`
-  taken off and, for a folder made again, its new `folderId`, and the undone row deleted in the
-  same transaction, so the triggers keep its subjects and the next undo reaches it first. A `retag` row is journalled afresh by the act itself, found by the
-  words its `change` names, since an undo can give terms back under other ids. What stayed keeps
-  its mark; one gone from the bin or bound for a drive with no bin is deleted, as an undo's is.
+  stops at the next row it checks. Each row that goes is written again as the newest from the row
+  in hand, its `redo` taken off and, for a folder made again, its new `folderId`, and the undone
+  row deleted in the same transaction, so the triggers keep its subjects and the next undo
+  reaches it first. A `retag` row is journalled afresh by the act itself, found by the words its
+  `change` names, since an undo can give terms back under other ids. What stayed keeps its mark;
+  one gone from the bin or bound for a drive with no bin is deleted, as an undo's is.
 - Every undone row is deleted as a row of a new act is written, unless its batch is the one being
   redone, and as a file is deleted for good or a restore sets the floor (`journal::drop_redo`).
   Undone rows are marked and dropped with the rest when a file leaves the journal.

@@ -46,7 +46,7 @@ async function cairo(count: number) {
 }
 
 async function trashed(ids: number[]) {
-  await trashItems(ids);
+  await trashItems(ids, 0);
   await refreshIndex();
 }
 
@@ -129,7 +129,10 @@ test("emptying counts as it goes, the foot says it is done, and Ctrl+Z passes ov
   await expect.element(screen.getByText("Nothing in it")).toBeVisible();
   expect(await trashListing()).toHaveLength(0);
   const back = await undoLast();
-  expect(back?.batch.act).toMatchObject({ kind: "renameFile", to: "renamed.jpg" });
+  expect(back?.kind === "done" && back.report.batch.act).toMatchObject({
+    kind: "renameFile",
+    to: "renamed.jpg",
+  });
   expect(await undoLast()).toBeNull();
 });
 

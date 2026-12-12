@@ -252,7 +252,7 @@ fn place(conn: &Connection, root: &str, titles: &[String], at: i64) -> Result<Op
     let Some(source) = source else {
         return Ok(None);
     };
-    let Ok(mut here) = folders::source_root_folder(conn, source) else {
+    let Some(mut here) = folders::own_folder(conn, source)? else {
         return Ok(None);
     };
     for title in titles {
@@ -323,4 +323,35 @@ fn carry(restored: &Connection, live: &Connection, id: i64, folder_id: i64) -> R
         )?;
     }
     Ok(carried)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ROOT: &str = "D:/Lib";
+
+    fn without_a_folder() -> Connection {
+        let conn = crate::testing::conn();
+        conn.execute(
+            "INSERT INTO source (root, title, kind, added_at) VALUES (?1, 'Lib', 'library', 0)",
+            params![ROOT],
+        )
+        .unwrap();
+        conn
+    }
+
+    #[test]
+    fn a_source_with_no_folder_of_its_own_has_no_place() {
+        let conn = without_a_folder();
+        assert_eq!(place(&conn, ROOT, &["Trips".into()], 0).unwrap(), None);
+    }
+
+    #[test]
+    fn a_failing_index_is_not_taken_for_a_source_with_no_folder() {
+        let conn = without_a_folder();
+        conn.execute_batch("ALTER TABLE folder RENAME TO folder_gone")
+            .unwrap();
+        assert!(place(&conn, ROOT, &["Trips".into()], 0).is_err());
+    }
 }

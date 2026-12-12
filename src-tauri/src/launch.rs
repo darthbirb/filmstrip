@@ -46,6 +46,7 @@ pub fn open_index(path: &Path) -> Result<Connection, Failure> {
         db::migrate(&mut conn)?;
         jobs::abandon_exports(&conn)?;
         db::jobs::requeue_running(&conn)?;
+        jobs::forget_asked(&conn)?;
         jobs::enqueue_index(&conn)?;
         fs::trash::settle_unfinished_send(&conn)?;
         if let Err(err) = db::journal::prune(&conn) {
@@ -71,12 +72,13 @@ pub fn said(failure: &Failure) -> String {
     format!("{what} {}", sentence(&Reason::of(&failure.err)))
 }
 
-/// The reasons a launch can meet, worded as `reasonSentence` words them in the interface.
+/// The reasons a launch can meet, worded as `reasonSentence` words them in the interface: each is
+/// in `tests/fixtures/reason-sentences.json`, which both sides are tested against.
 fn sentence(reason: &Reason) -> String {
     match reason {
         Reason::Busy => "The index is busy. Try again in a moment.".into(),
         Reason::PermissionDenied => "Windows refused access.".into(),
-        Reason::InUse => "Open in another app.".into(),
+        Reason::InUse => "It is open in another app.".into(),
         Reason::DiskFull => "The disk is full.".into(),
         Reason::NameClash {
             path,
@@ -100,15 +102,12 @@ pub fn refuse(app: &AppHandle, failure: &Failure) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+
     use crate::db::{folders, sources};
 
     fn scratch(name: &str) -> std::path::PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-db/launch")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir.join("library.db")
+        crate::testing::scratch("db/launch", name).join("library.db")
     }
 
     /// An index at schema 12, which matched names by folding ASCII only, holding a retired
@@ -182,12 +181,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_launch_prunes_the_journal_to_the_acts_it_keeps() {
-        let path = scratch("prune");
-        let conn = open_index(&path).unwrap();
-        let tx = db::begin(&conn).unwrap();
-        let acts: Vec<String> = (0..=db::journal::KEPT_ACTS)
+    fn one_act_too_many(conn: &Connection) -> Vec<String> {
+        let tx = db::begin(conn).unwrap();
+        let acts = (0..=db::journal::KEPT_ACTS)
             .map(|item_id| {
                 let act = db::journal::new_batch();
                 db::journal::record_item_move(&tx, &act, item_id, 1, 2).unwrap();
@@ -195,6 +191,14 @@ mod tests {
             })
             .collect();
         tx.commit().unwrap();
+        acts
+    }
+
+    #[test]
+    fn a_launch_prunes_the_journal_to_the_acts_it_keeps() {
+        let path = scratch("prune");
+        let conn = open_index(&path).unwrap();
+        let acts = one_act_too_many(&conn);
         drop(conn);
 
         let conn = open_index(&path).unwrap();
@@ -206,6 +210,71 @@ mod tests {
         assert_eq!(left, db::journal::KEPT_ACTS);
         assert!(db::journal::batch(&conn, &acts[0]).unwrap().is_empty());
         assert_eq!(db::journal::batch(&conn, &acts[1]).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_launch_forgets_what_a_delete_left_to_a_question_in_the_window_before() {
+        let path = scratch("forget-asked");
+        let conn = open_index(&path).unwrap();
+        let job_id = jobs::enqueue_trash(&conn, &[1, 2], 2).unwrap();
+        drop(conn);
+
+        let conn = open_index(&path).unwrap();
+        let asked = |conn: &Connection| -> i64 {
+            conn.query_row(
+                "SELECT json_extract(payload, '$.asked') FROM job WHERE id = ?1",
+                [job_id],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(asked(&conn), 0);
+        db::jobs::enqueue(&conn, jobs::kinds::TRASH, "not json", 0).unwrap();
+        assert_eq!(jobs::forget_asked(&conn).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_launch_whose_journal_cannot_be_pruned_still_opens() {
+        let path = scratch("prune-fails");
+        let conn = open_index(&path).unwrap();
+        let acts = one_act_too_many(&conn);
+        db::jobs::enqueue(&conn, jobs::kinds::MOVE, "not json", 0).unwrap();
+        assert!(db::journal::prune(&conn).is_err());
+        drop(conn);
+
+        let conn = open_index(&path).unwrap();
+        assert_eq!(db::journal::batch(&conn, &acts[0]).unwrap().len(), 1);
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Shared {
+        reason: Reason,
+        sentence: String,
+    }
+
+    #[test]
+    fn a_launch_words_each_reason_as_the_interface_does() {
+        let text = include_str!("../../tests/fixtures/reason-sentences.json");
+        let shared: Vec<Shared> = serde_json::from_str(text).unwrap();
+        let kinds: BTreeSet<String> = shared
+            .iter()
+            .map(|one| {
+                let reason = serde_json::to_value(&one.reason).unwrap();
+                reason["kind"].as_str().unwrap().to_owned()
+            })
+            .collect();
+        let worded = [
+            "busy",
+            "permissionDenied",
+            "inUse",
+            "diskFull",
+            "nameClash",
+            "other",
+        ];
+        assert_eq!(kinds, worded.map(String::from).into());
+        for one in shared {
+            assert_eq!(sentence(&one.reason), one.sentence, "{:?}", one.reason);
+        }
     }
 
     #[test]
@@ -221,6 +290,11 @@ mod tests {
         assert_eq!(
             said(&index(busy)),
             "Filmstrip could not open its index. The index is busy. Try again in a moment."
+        );
+        let held = AppError::Io(std::io::Error::from_raw_os_error(32));
+        assert_eq!(
+            said(&index(held)),
+            "Filmstrip could not open its index. It is open in another app."
         );
         let denied = AppError::Io(std::io::Error::from_raw_os_error(5));
         assert_eq!(

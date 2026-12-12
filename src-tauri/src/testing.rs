@@ -1,0 +1,25 @@
+//! What the test modules share.
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+
+use crate::db;
+
+/// A test's own empty folder, `target/test-<area>/<name>`, cleared of what an earlier run left.
+pub(crate) fn scratch(area: &str, name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("test-{area}"))
+        .join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// An index in memory, migrated to the current schema.
+pub(crate) fn conn() -> Connection {
+    let mut conn = Connection::open_in_memory().unwrap();
+    db::migrate(&mut conn).unwrap();
+    conn
+}

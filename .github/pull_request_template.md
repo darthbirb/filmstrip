@@ -1,7 +1,7 @@
 Closes #
 
-## What changes for someone using the app
+## What changes
 
-## How it was checked
+## How it was tested
 
-## Left out on purpose
+## Not included

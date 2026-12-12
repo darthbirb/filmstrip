@@ -175,7 +175,7 @@ test("Delete clicked on the last file leaves the focus on Delete for the one bef
 test("Restore pressed with Enter in the Trash leaves the focus on Restore for the next file", async () => {
   const pyramid = await id("pyramid.jpg");
   const sphinx = await id("sphinx.jpg");
-  await trashItems([pyramid, sphinx]);
+  await trashItems([pyramid, sphinx], 0);
   const { bar } = await showing(pyramid, TRASH);
   const button = bar.getByRole("button", { name: "Restore", exact: true });
   await expect.element(button).toBeVisible();
@@ -189,7 +189,7 @@ test("Restore pressed with Enter in the Trash leaves the focus on Restore for th
 
 test("restored inside a search, the file's bar has no Restore, so its picture takes the focus", async () => {
   const pyramid = await id("pyramid.jpg");
-  await trashItems([pyramid, await id("sphinx.jpg"), await id("felucca.mp4")]);
+  await trashItems([pyramid, await id("sphinx.jpg"), await id("felucca.mp4")], 0);
   const { screen, bar } = await showing(pyramid, TRASHED);
   const button = bar.getByRole("button", { name: "Restore", exact: true });
   await expect.element(button).toBeVisible();
@@ -203,7 +203,7 @@ test("restored inside a search, the file's bar has no Restore, so its picture ta
 
 test("restored inside a search whose list comes back after the file's detail, the picture still ends with the focus", async () => {
   const pyramid = await id("pyramid.jpg");
-  await trashItems([pyramid, await id("sphinx.jpg"), await id("felucca.mp4")]);
+  await trashItems([pyramid, await id("sphinx.jpg"), await id("felucca.mp4")], 0);
   const { screen, bar } = await showing(pyramid, TRASHED);
   const frame = screen
     .getByRole("listbox", { name: "Filmstrip" })
@@ -284,7 +284,7 @@ test("Delete pressed with Enter on a place's only file gives the focus to the gr
 
 test("Restore on the Trash's last file gives the focus to the Trash's grid", async () => {
   const pyramid = await id("pyramid.jpg");
-  await trashItems([pyramid]);
+  await trashItems([pyramid], 0);
   const { region, bar } = await besideGrid(pyramid, TRASH);
   await expect.element(region.getByRole("button", { name: "pyramid.jpg" })).toBeVisible();
   await bar.getByRole("button", { name: "Restore", exact: true }).click();
@@ -307,7 +307,7 @@ test("a pane emptied beside the grid of another place gives the focus to that gr
 
 test("Restore to… on the Trash's last file gives the focus to the grid, as Restore does", async () => {
   const pyramid = await id("pyramid.jpg");
-  await trashItems([pyramid]);
+  await trashItems([pyramid], 0);
   const { screen, region } = await besideGrid(pyramid, TRASH);
   await expect.element(region.getByRole("button", { name: "pyramid.jpg" })).toBeVisible();
   await restoreTo(screen);
@@ -319,7 +319,7 @@ test("Restore to… on the Trash's last file gives the focus to the grid, as Res
 
 test("restored to a folder inside a search, the file's bar has no Restore to…, so its picture takes the focus", async () => {
   const pyramid = await id("pyramid.jpg");
-  await trashItems([pyramid, await id("sphinx.jpg"), await id("felucca.mp4")]);
+  await trashItems([pyramid, await id("sphinx.jpg"), await id("felucca.mp4")], 0);
   const { screen, bar } = await besideGrid(pyramid, TRASHED);
   await expect.element(screen.getByRole("listbox", { name: "Filmstrip" })).toBeVisible();
   await restoreTo(screen);

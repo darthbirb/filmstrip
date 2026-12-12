@@ -96,7 +96,7 @@ test("Restore… names each copy, move and export it stops first", async () => {
   await emit("job-progress", {
     ...IDLE,
     copies: [{ jobId: 1, ...line }],
-    moves: [{ jobId: 2, ...line }],
+    moves: [{ jobId: 2, ...line, back: false, redo: false }],
     exports: [export_],
   });
   await userEvent.click(restoreOn(2) as HTMLElement);

@@ -3,6 +3,7 @@ import type { Batch } from "./Batch";
 import type { Contents } from "./Contents";
 import type { DeleteReport } from "./DeleteReport";
 import type { Emptied } from "./Emptied";
+import type { GoneReport } from "./GoneReport";
 import type { Reason } from "./Reason";
 import type { TrashReport } from "./TrashReport";
 
@@ -18,7 +19,11 @@ batch: Batch | null, report: TrashReport,
 /**
  * Every file it was asked to send.
  */
-whole: number, cancelled: boolean, stopped: Reason | null, } | { "kind": "folder", jobId: number, folderId: number, name: string, contents: Contents, batch: Batch | null, report: DeleteReport, 
+whole: number, 
+/**
+ * Files of the same selection left to the question about a drive with no Recycle Bin.
+ */
+asked: number, cancelled: boolean, stopped: Reason | null, } | { "kind": "folder", jobId: number, folderId: number, name: string, contents: Contents, batch: Batch | null, report: DeleteReport, 
 /**
  * Every file it held as it was asked.
  */
@@ -26,4 +31,16 @@ whole: number, cancelled: boolean, stopped: Reason | null, } | { "kind": "empty"
 /**
  * Taken off the queue before it started, as a restore of the index does.
  */
-cancelled: boolean, stopped: Reason | null, };
+cancelled: boolean, stopped: Reason | null, } | { "kind": "forGood", jobId: number, 
+/**
+ * What every run deleted outright, and each file that stayed.
+ */
+report: GoneReport, 
+/**
+ * Every file it was asked to delete.
+ */
+whole: number, 
+/**
+ * The drives its files are on, as the question named them.
+ */
+drives: Array<string>, cancelled: boolean, stopped: Reason | null, };

@@ -19,7 +19,7 @@ import { setNews } from "../navigation/foot-slot";
 import { getIndex, refreshIndex, useIndex } from "../navigation/index-store";
 import type { Place } from "../place";
 import { getPreferences, RECENT, updatePreferences, usePreferences } from "../preferences";
-import { SORTING_BOX, sortingDetail } from "../sorting-box";
+import { saidPath, saidWhere, sortingDetail } from "../sorting-box";
 import { movedBannerLine, movedFailed, moveStoppedLine, reasonSentence } from "../undo/lines";
 import { showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
@@ -110,9 +110,11 @@ function MovePicker({ request }: { request: MoveRequest }) {
       .filter((one) => one.kind === "sorting")
       .map((one) => [one.rootFolderId, sortingDetail(one, every)]),
   );
-  const named = folders.map((folder) =>
-    sorting.has(folder.id) ? { ...folder, title: SORTING_BOX } : folder,
-  );
+  const named = folders.map((folder) => {
+    if (folder.parentId !== null) return folder;
+    const [title = folder.title] = saidPath([folder], folder.sourceId, every);
+    return { ...folder, title };
+  });
   const byId = new Map(named.map((folder) => [folder.id, folder]));
   const reachable = new Set(every.filter((one) => one.reachable).map((one) => one.id));
   const usable = named.filter((folder) => reachable.has(folder.sourceId));
@@ -123,16 +125,15 @@ function MovePicker({ request }: { request: MoveRequest }) {
         ? []
         : [request.folderId],
   );
-  const parentName = (folder: FolderEntry) => {
-    if (folder.parentId === null) return undefined;
-    const source = sorting.get(folder.parentId);
-    const title = byId.get(folder.parentId)?.title;
-    return source && title ? `${title} · ${source}` : title;
-  };
+  const namesSource = (id: number | null) => id !== null && sorting.get(id) !== undefined;
   const flat = (folder: FolderEntry): PickerRow => ({
     ...row(folder, 0, barred, sorting),
     detail:
-      folder.id === request.folderId ? "current" : (parentName(folder) ?? sorting.get(folder.id)),
+      folder.id === request.folderId
+        ? "current"
+        : saidWhere(pathOf(byId, folder.id), folder.sourceId, every),
+    yields:
+      folder.id !== request.folderId && (namesSource(folder.id) || namesSource(folder.parentId)),
   });
 
   const sections: PickerSection[] = [];
@@ -259,6 +260,7 @@ function tree(
           : {
               count: { own: folder.itemCount, all: folder.allCount },
               detail: sorting.get(folder.id),
+              yields: sorting.get(folder.id) !== undefined,
             }),
         expanded: inside ? open.has(folder.id) : undefined,
       });
@@ -301,10 +303,10 @@ async function moveNow(itemIds: number[], to: Into) {
   if (!moved) return null;
   remember(to);
   if (moved.kind === "started") {
-    void goingUntilEnd(moved.jobId, itemIds);
-    if (pane.next === pane.shown) return "started" as const;
-    if (pane.origin?.kind === "search") landing.set(moved.jobId, pane);
-    else if (await leavesAhead(pane.origin, to)) moveOn(pane, []);
+    const stays = pane.next === pane.shown;
+    const lands = !stays && pane.origin?.kind === "search";
+    void goingUntilEnd(moved.jobId, itemIds, lands ? () => void moveOnLanded(pane) : undefined);
+    if (!stays && !lands && (await leavesAhead(pane.origin, to))) moveOn(pane, []);
     return "started" as const;
   }
   const { batch, report } = moved;
@@ -343,9 +345,6 @@ async function moveNow(itemIds: number[], to: Into) {
 async function moveOnOut(pane: MoveOn) {
   if (pane.next !== pane.shown && !(await stillListed(pane))) moveOn(pane, []);
 }
-
-// Moves between drives out of a search, by job, waiting to land before the search is asked.
-const landing = new Map<number, MoveOn>();
 
 /**
  * Whether a move between drives takes the file out of its place, judged as it starts: out of a
@@ -395,9 +394,6 @@ export async function moveFolderTo(
 export async function afterMoved(moved: Moved) {
   jobEnded(moved.jobId);
   await libraryChanged();
-  const pane = landing.get(moved.jobId);
-  landing.delete(moved.jobId);
-  if (pane) await moveOnLanded(pane);
   const { batch, refused, whole, to, stopped } = moved;
   const into = { id: moved.folderId, title: to };
   const [only] = refused;

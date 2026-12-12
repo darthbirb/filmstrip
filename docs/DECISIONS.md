@@ -78,6 +78,13 @@ renamed, the breadcrumb says the new name; gone, you are in the nearest folder a
 there. The pane's file went with a folder that went, so the pane empties rather than showing a
 file as gone that the person has just deleted.
 
+**A kind changed takes the place to where that kind is shown.** A source made sorting in
+Settings › Sources leaves the tree for the Sorting Box, so a folder open in it goes to the Sorting
+Box, which now holds its files; one made a library again goes to the source's own folder, the
+row it comes back as, rather than to a folder the person last saw as part of the Sorting Box. The
+Sorting Box itself stays open either way, gaining or losing the source's files. The kind is set
+as a rename is, through `libraryChanged`, so the pane's file and the grid read it again as well.
+
 ## Renames made while the app was closed
 
 A directory renamed or moved while the app is closed reads, on the next walk, as one folder
@@ -211,13 +218,15 @@ own folder goes by the source's name. Copies, moves, deletes and exports count t
 own lines, so they are left out of the list as they are out of its count.
 
 **A delete of more than ten files is a job** (#252), as a move between drives is: Delete on a
-selection, Delete Folder whose files go to the Recycle Bin or outright, and every Empty Trash.
-The shell takes tens of milliseconds a file, so a card's worth sent inside the command held the
-window and every other verb with no progress and no Cancel. Ten or fewer go at once, inside the
-command and in one turn of the disk, as before. A folder whose files go to a sorting source still
-moves them inside the command, as a folder's move does. Each has a line at the foot, "Deleting
-1,204 files…", "Deleting Lisbon…" or "Emptying the Trash…", and ends as the command's delete did:
-the Line and Undo for what went, the banner for what stayed.
+selection, Delete Permanently on files on a drive with no bin (#300), Delete Folder whose files go
+to the Recycle Bin or outright, and every Empty Trash. The shell takes tens of milliseconds a file,
+so a card's worth sent inside the command held the window and every other verb with no progress and
+no Cancel. Ten or fewer go at once, inside the command and in one turn of the disk, as before. A
+folder whose files go to a sorting source still moves them inside the command, as a folder's move
+does, so a folder's delete on the queue has no way to name a sorting source. Each has a line at
+the foot, "Deleting 1,204 files…", "Deleting 1,204 files permanently…", "Deleting Lisbon…" or
+"Emptying the Trash…", and ends as the command's delete did: the Line and Undo for what went, the
+banner for what stayed, and for a permanent delete the line with no Undo, naming what would not go.
 
 - **Files go one to a turn of the disk**, each in the Recycle Bin, gone from a drive with no bin,
   or where it was, so a walk or another verb waits for one file, never the selection, and Cancel
@@ -226,16 +235,60 @@ the Line and Undo for what went, the banner for what stayed.
   a turn of its own once its last file has: a file moved out of it meanwhile stays where it went,
   and one moved in keeps the folder and is named, as any file that keeps a folder is.
 - **Its batch is no act until it ends**, as a move's is: Ctrl+Z passes over it while it runs. One
-  the app's closing stops goes on at the next launch under the same batch, passing over what
-  already went, and its job carries what no journal row counts, the files gone for good, so its
-  Line counts both runs. A folder whose files go for good on a drive with no bin is no act however
-  many runs it takes. A restore of the index cancels it as Cancel would.
+  the app's closing stops goes on at the next launch under the same batch, passing over what already
+  went, and its job carries what no journal row counts, the files gone for good, so its Line counts
+  both runs. A permanent delete carries how far it got, what went and what stayed, and goes on from
+  the next file; one a crash killed starts over, passing over each file no longer in the index, and
+  its line counts what went against what was asked. A folder whose files go for good on a drive with
+  no bin is no act however many runs it takes. A restore of the index cancels it as Cancel would.
+  A run whose carry cannot be written still pauses and goes on from what it carried before,
+  rather than failing and, after a second time, leaving the rest undone: a delete's carry only
+  feeds its Line, which then counts less than went, and an undo's or a redo's costs what its
+  bullet says.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
-  has no dismiss and its description says why; only the app's closing stops it, between two files, and
-  it goes on at the next launch. One still waiting when the index is restored is taken off the
-  queue, since what it counted describes the index before.
-- **Left out:** an undo of a move between drives still copies back inside `undo_batch`, with no
-  line; an undo replays a whole batch in one turn, and splitting it is its own change.
+  has no dismiss and its description says why; only the app's closing stops it, between two files,
+  and it goes on at the next launch from the next file, carrying what went and what stayed: a file
+  whose row could not leave the Trash as it stopped is left for the next look in the bin, never
+  counted twice. One still waiting when the index is restored is taken off the queue, since what
+  it counted describes the index before.
+- **An undo that moves files back between drives is a job too** (#299), as the move was, since
+  it copied a card's worth back inside the command, holding every other verb for the whole batch
+  with no line and no Cancel. It is decided as a move is, by the drive or share each path names:
+  an act with any file going back to another drive goes on the queue whole, and anything else is
+  undone inside the command as before. Its line is the move's, "Moving back to Trips…" with Cancel
+  Undo on its dismiss, or "Moving 1,204 files back…" when they came from more than one place.
+  - **Rows go one to a turn of the disk**, newest first, each file back or where the move put
+    it, so Cancel finishes the file in hand and the rest stays in the journal for the next Ctrl+Z.
+    Cancelled, the Line counts what came back against the act, with Redo for it; nothing back,
+    nothing is said.
+  - **Its act is no act while it runs**: Ctrl+Z passes over it and its Undo is refused, and the
+    redo passes over what it has brought back until it ends. One the app's closing stops goes on
+    at the next launch, its job carrying what no journal row counts, the files whose way back
+    was gone, so its end counts both runs against the act as it was asked. A carry that cannot
+    be written loses those files and whether a run marked rows as the redo's: its Line can count
+    them as back, the banner leaves them out, and Redo can be offered for part of the act.
+  - **A new act drops the redo as ever**, so once one is journalled while the undo runs, what
+    comes back after it is no redo either, and its end says so with no Redo. A folder in the act
+    still moves back in one turn for its whole tree, as a folder's move does.
+  - **Its files are going until it ends**, as a move's are, so a key that would send one of them
+    elsewhere sends nothing; and taken off the queue as it waits, it clears the parts a crash
+    left in the folders its files were going back to.
+  - **It takes its undo number as it is asked**, never as its first file comes back, and keeps it
+    across a restart, so an older act undone while it waits, or between its runs, is redone
+    first, and its own rows are one redo however many runs it took.
+- **A redo that moves files between drives again is a job too** (#354), the same way and for the
+  same reason, decided by the same drives: a redo copied the act's files again inside the command,
+  and the line after an undo on the queue offers Redo for exactly such an act. Its line is the
+  move's, "Moving to Lisbon…" with Cancel Redo on its dismiss. Rows go oldest first, one to a turn;
+  cancelled, the Line counts what went against what the redo held, with Undo for it, and the rest
+  is still Ctrl+Y's. Its act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over what it
+  has carried out. A newer act stops it as it stops a redo inside the command, and its end says
+  so. Its files are going until it ends, and taken off the queue as it waits, it clears the parts
+  a crash left in the folders they were going to.
+  - **It counts what went from the journal**, against what the act held as it was asked, so a run
+    a crash killed is counted with the next. Its job carries only the files it let go, gone from
+    the bin or bound for a drive with none, whose rows the journal no longer holds: a carry that
+    cannot be written, or a crash, leaves them out of its banner, never out of its Line.
 
 ## Reasons, never raw errors
 
@@ -290,15 +343,16 @@ time. Everything before the window is `start` in `lib.rs`; a failure there is sh
 once it is closed. The box says what failed, "Filmstrip could not open its index." or "Filmstrip
 could not start.", then the reason's sentence. The window never opened, so the backend words it
 (`launch::said`), in the sentences `reasonSentence` gives the reasons a launch can meet, and what
-the error said goes to the log as everywhere else.
+the error said goes to the log as everywhere else. Both sides are tested against one list of those
+sentences, `tests/fixtures/reason-sentences.json`, so a wording changed on one side alone fails.
 
 **A migration that a unique index refuses names the two names.** An index written before names
 were compared as NTFS compares them can hold two in one folder that `NAME_FOLD` calls one, such as
 a retired `Ägypten.jpg` beside a live `ägypten.jpg`. Rebuilding the index then fails, its
-transaction rolls back, and `db::migrate` looks for the first such pair and returns it as
-`NameClash`: "Ägypten.jpg and ägypten.jpg are one name in Pictures › Trips." Nothing in the index
-changes, and the next launch tries again. No migration repairs the pair: no library was written
-by those builds.
+transaction rolls back, and `db::migrate` looks for the first such pair, among folders before
+files as migration 13 rebuilds their indexes, and returns it as `NameClash`: "Ägypten.jpg and
+ägypten.jpg are one name in Pictures › Trips." Nothing in the index changes, and the next launch
+tries again. No migration repairs the pair: no library was written by those builds.
 
 ## Thumbnails
 
@@ -589,10 +643,10 @@ really "no pictures here". They keep one shape so they do not read as five desig
 names the folder or source it is talking about. **Only a folder of folders and the Sorting Box
 offer an action**: the first lists its folders as buttons, because going into one is the obvious
 next move and the counts are already known, and an empty Sorting Box offers Add Sorting Source…,
-the one way it fills, as "Places, not queries" says; a button that only restates the situation
-is worse than no button. A place whose
-folders are not known yet says nothing at all rather than guessing at "empty", and an unreachable
-source says what it last held — see "A walk only judges what it read".
+the one way it fills, as "Places, not queries" says; a button that only restates the situation is
+worse than no button. A place whose folders are not known yet says nothing at all rather than
+guessing at "empty", and an unreachable source says what it last held — see "A walk only judges what
+it read".
 
 **Checking files is a gesture of its own**, drawn by Claude Design and built on 25 September
 2026. A click shows a picture and never checks it; the box on the tile checks it, and so do Ctrl
@@ -836,7 +890,9 @@ under whatever is being looked at by then. So whether it leaves is judged from w
 out of a folder it does, and out of the Sorting Box unless into a sorting source. A search can
 only be asked once the job lands, since it may find the file by its name or by the folder it
 lived in, so there the pane stays on the file until then and moves on if the search has lost it.
-One the job leaves where it was is named by its banner.
+It has landed once it has left the queue, as "One press, one act" tells it: a job already gone
+when its start is answered has landed then, and the search is asked at once. One the job leaves
+where it was is named by its banner.
 
 **The focus stays where the act was taken**, settled on 25 November 2026. Delete and Restore take
 their file's bar with them, which dropped the focus to the page and sent a keyboard or screen
@@ -966,10 +1022,10 @@ and one height in justified rows is equal cells by another measure.
   those due, from `getVideoPlaybackQuality`, and its pace, how far its clock moved against the
   window's.
   - **It measures in two-second spans and judges by the last three.** A span is behind when the
-    clips' pace is under 0.95 or they dropped 1% of their frames, the timing test's bounds. Two
-    behind of the last three is a fall, so one hitch never is, as the test never takes one span
-    either. The first span after any change is not measured, since a clip starting up is slow on
-    any machine. A clip that looped in a span, or that runs under two spans, is left out of it,
+    clips' pace is under 0.95 or they dropped 1% of their frames, the bounds the edge counts below
+    set. Two behind of the last three is a fall, so one hitch never is. The timing test's own bound
+    on dropped frames is looser, below. The first span after any change is not measured, since a
+    clip starting up is slow on any machine. A clip that looped in a span, or that runs under two spans, is left out of it,
     because its clock cannot tell a loop from a stall.
   - **A fall pauses as many as the measure says cannot hold.** The clips showed a share of the
     frames due at their pace: their pace times the share not dropped. That budget keeps the
@@ -1032,15 +1088,45 @@ and one height in justified rows is equal cells by another measure.
     those a loop's hold fell in dropped 236 of 46687. Two clips that loop in different spans put
     a loop in two of three, so the middle span held one: 4K at two clips is due about 300 frames
     a span, and its three drops at a restart made 1.02 to 1.06% in runs 45734049941 and
-    45877907463, over the bound with no clip behind. Frames are read at every frame the window
-    draws, so only those near a loop are left out, and a loop just outside the count is placed
-    by the clip's clock. Each clip loops at most once in a count, so at least a second of it
-    stays in every span, and a pane playing too many, which drops throughout, still fails. The
+    45877907463, over the 1% the test then held a span to, with no clip behind. Frames are read
+    at every frame the window draws, so only those near a loop are left out, and a loop just
+    outside the count is placed by the clip's clock. Each clip loops at most once in a count,
+    so at least a second of it stays in every span, and a pane playing too many, which drops throughout, still fails. The
     test checks that: every clip is longer than the count, the recorded WebM by a second, and a
     clip whose clock went back twice fails it, since a pane that restarts clips would otherwise
     hide its own drops as loops. Not every drop is a loop's: a runner's hitch drops in one span
-    now and then, as 18 of 1092 did at 1080p60 in run 45884619678, and the middle of three
-    absorbs it.
+    now and then, as 18 of 1092 did at 1080p60 in run 45884619678, and pooled over three spans
+    it stays under the bound.
+  - **The test bounds the drops on its own terms, not the measure's.** The counts the bench
+    times are those the pane rests on, and those drop up to about 1%, sometimes over. Holding
+    their middle five-second span under 1%, the pane's own line, made the test a coin flip at the
+    edge: from 14 to 28 November 2026 the step went red in about 10 of 211 attempts on pull
+    requests that never touched the pane, every time on drops and never on pace. 4K30 at two
+    clips dropped 3/192 0/285 3/206 (#313); 1080p60 at six, 9/1473 17/1655 15/1062, steady at the
+    edge (#316); 1080p60 at four, 20/1186 0/1200 40/1159, the worst at 1.7% pooled. A count past
+    the edge drops far more: 1080p60 at five 7.3% on CI, 4K30 at four 13%. So `judge` in
+    `src/dev/set-bench.tsx` sums the frames dropped across the three spans, of those kept, and
+    holds them under 3%: 1.8 times the worst noise seen, 2.4 times under the least overload, and
+    three times the sample of one span, so 4K's few drops at two clips read 6 of 683. Pace stays
+    the middle span's, over 0.95, where it never failed on noise. A steady drop of 1 to 3% passes
+    the test; the pane's measure still pauses clips at 1%. Hysteresis in the measure, resuming
+    only under 0.5%, would let the test keep 1%, but it changes when clips pause, which is the
+    owner's call under #175.
+  - **Only the cases that test the pane gate.** The resize case, the recorded WebM and H.264
+    1080p30 gate pull requests that touch the pane's paths, and every run of `main`. H.264
+    1080p60 and 4K30 settle on one to six clips at CI's software-decode edge, so they measure the
+    runner's decoder more than the code, and with the HEVC cases they run daily in `perf.yml`,
+    outside the gates, where a failing case runs once more before it fails: a regression
+    persists, the runner's noise does not. Wide-margin bounds gate and capacity measures are
+    scheduled, as Chromium, Firefox and the Rust compiler keep theirs after landing.
+  - **The pane's settling is held without a browser.** `keep-time.test.ts` runs the measure on a
+    seeded machine that keeps time with N clips, for N from 1 to 12, starting from twelve: it
+    settles on N within a minute, never plays fewer, and over its second ten minutes falls once at
+    most, a try of N + 1 on its longest wait. The machine drops under 1% at N, with a hitch up to
+    1.5% now and then but never two in three spans, and 1 to 1.5% at N + 1. Spans at N that cross
+    1% two times in three are a fall by the rule above, so with every span at N drawn from 0 to
+    1.5% the pane falls from N within seconds and rests on N − 1: holding N there would be a
+    change to the measure, again #175's.
 
 - **The bounds were set from the test clip's edge.** Counted on 2 November 2026, before the pane
   measured itself, with the 37ms clip among twelve originals in a 1500 × 900 pane. These were runs
@@ -1070,8 +1156,8 @@ and one height in justified rows is equal cells by another measure.
   **One noisy span does not set the edge.** Three dropped 8 of 392 in one span of one run, and
   none in the rest. Four dropped in 3 of its 27 spans, 15 of 520 at most, while five above them
   dropped none in six runs, and six dropped in every span of every run. So a count is judged
-  across spans, never by one, and the test takes the middle of three spans for both its bounds.
-  One hitch on a shared runner then fails neither. **The dropped share alone does not see six:**
+  across spans, never by one: the test pools the drops of three spans and takes the middle one's
+  pace, and one hitch on a shared runner fails neither. **The dropped share alone does not see six:**
   its middle span dropped 0.84%, under the bound of one in a hundred, with the clips at 0.90. So
   pace is bounded too, at 0.95, halfway between 0.998, the slowest that held, and 0.902, the
   fastest that fell. No span is near the line: six's 30 spans here were due 694 to 719 frames,
@@ -1130,10 +1216,10 @@ and one height in justified rows is equal cells by another measure.
 - **The set is one tab stop.** The arrows move in reading order, Enter shows one alone, and Tab
   reaches the focused file's ×. × takes a file out and does nothing to it, the focus passing to
   the next, or the one before; the last but one leaves the ordinary pane, its picture focused.
-  **Escape shows the first alone only with the focus in the pane**, and only once a menu, a drag,
-  full screen, the folded pane open over the grid and a checked set have each taken their own
-  Escape, whichever order their listeners were added in, so after a drop Escape in the
-  grid still clears the grid's set and leaves the pane alone.
+  **Escape shows the first alone only with the focus in the pane**, and only once a field, menu,
+  popover, question or dialog, a drag, full screen, the folded pane open over the grid and a
+  checked set have each taken their own Escape, whichever order their listeners were added in, so
+  after a drop Escape in the grid still clears the grid's set and leaves the pane alone.
 - **A file deleted, moved to another folder or gone leaves the set**, and the rest stay; only when
   every file goes does the pane move on, as after deleting the one it shows. A set has no one file
   for the bar or a destination key to act on, so the bar goes and a key with nothing checked
@@ -1289,12 +1375,22 @@ queue or a move between drives until it has left the queue; otherwise a second j
 the same files, with its own line and Cancel. It has left once its end is heard, cancelled or
 stopped too, or once the queue's report no longer lists it after listing it, which also covers a
 job that failed or panicked and said nothing. A job already gone when its start is answered lets
-its files go at once, and a job id, which the queue reuses, is remembered only while its job
-holds files. A worker claims a job a moment before its line starts, and a report in that moment
-would let the files go early; the cost is a second job, which the pass-over below keeps quiet. A
-held Delete or digit acts on its first press alone, or Windows' repeat would go on to the file
-that took the pane's place. Behind that, a file already in the Trash when a delete reaches it is
-passed over, neither sent nor refused, since the act that sent it already said so, with its Undo.
+its files go at once, and one whose check then fails lets them go on the next report that does not
+list it, rather than holding them until the window reloads. A report heard while that check is
+still in flight does not count, and an idle queue sends no report until something next changes, so
+such a hold can last until then. A job id, which the queue reuses, is remembered only while its
+job holds files. A worker claims a job a moment before its line starts, so the queue lists a move
+or a delete it has claimed at none settled until its line does. Once its line has ended, the queue
+leaves its id out while the row still runs, which it does a moment longer, and lists the id again
+only on a row waiting its turn: a new job given that id, or the same job tried again. So no report
+leaves out a job still running, or brings back one that has ended at none settled, but for that
+retry: its line ends before its row goes back to waiting, so a report in that moment lets its files
+go, and the next lists it as waiting; the cost is a second job, which the pass-over below keeps
+quiet. A row the worker could not take out of running is logged with its id and stays left out
+until the next launch puts it back to waiting. A held Delete or digit acts on its first press alone, or Windows' repeat would go on
+to the file that took the pane's place. Behind that, a file already in the Trash when a delete
+reaches it is passed over, neither sent nor refused, since the act that sent it already said so,
+with its Undo.
 
 ## Search
 
@@ -1421,13 +1517,18 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
   through the undos the last first, and each row redone is journalled again as the newest, so
   Ctrl+Z takes it back once more. A new act drops the redo as it writes its first row, since what
   it would put back no longer follows from what is there; so does a file deleted for good, by
-  Empty Trash… or on a drive with no bin, and a restore of the index. A tags screen act does not
-  wait for the disk, so a redo checks each row is still undone before carrying it out, and stops
-  at the first that is not: what it carried out is journalled, and nothing after the new act is. **A redo never deletes for
-  good:** a file whose drive has lost its bin since stays, as an undo's does, and nothing that
-  cannot be undone is ever offered as a redo, since it was never journalled. A folder an undo
-  took away keeps its title for the redo, made again under a new id; a tags screen act is carried
-  out again by the words its line names, since its undo can give terms back under other ids.
+  Empty Trash… or on a drive with no bin, and a restore of the index. The line after an undo
+  loses its Redo once the redo is dropped, checked as a copy, move or delete going on reports,
+  since those journal as they go. A tags screen act does not wait for the disk, so a redo checks
+  each row is still undone before carrying it out, and stops at the first that is not. The row
+  already past its check when the new act came is carried out and journalled, as is everything
+  before it; nothing after it is. The line then counts what went against what the redo held and
+  says a newer act stopped it; when rows also stayed, the banner says so after its count, without
+  Retry, since the newer act dropped what was left of the redo. **A redo never deletes for good:** a
+  file whose drive has lost its bin since stays, as an undo's does, and nothing that cannot be
+  undone is ever offered as a redo, since it was never journalled. A folder an undo took away keeps
+  its title for the redo, made again under a new id; a tags screen act is carried out again by the
+  words its line names, since its undo can give terms back under other ids.
 - **The disk changes first, then the index and the journal together.** A disk that refuses leaves
   nothing claiming it succeeded, and a transaction that fails puts the disk back.
 - **One act, one batch, one undo.** A batch comes back newest row first. Each row leaves the
@@ -1444,18 +1545,19 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
   `fs::take_away`; a delete also looks again, for as long, while it finds a file it does not
   show, and names the file that kept the folder when one stays. A directory around one where
   something stayed cannot empty, so it is tried once and not waited on.
-- **One change to the disk at a time, and a walk's turn is one directory** (#249). A walk that
-  read a directory while a verb renamed it would find the old name gone and retire everything
-  under it, so they take turns: a verb holds the turn for its whole change, a job on the queue one
-  file at a time (DECISIONS.md "Background work"), an undo or a redo for its whole replay, and the
-  walk for one directory, or 256 of a directory's files, at a time. A
-  rename, move or delete made while a 100,000-file source is first read waits for one directory,
-  never the walk. **The turn goes in the order it was asked for**, a ticket each: a plain lock
-  lets the thread that just let go take it straight back, so a walk letting go between
+- **One change to the disk at a time, and a walk's turn is one directory** (#249). A walk that read
+  a directory while a verb renamed it would find the old name gone and retire everything under it,
+  so they take turns: a verb holds the turn for its whole change, a job on the queue one file at a
+  time (DECISIONS.md "Background work"), an undo or a redo for its whole replay, an undo or a redo
+  on the queue one row at a time, and the walk for one directory, or 256 of a directory's files, at
+  a time. A rename, move or delete made while a 100,000-file source is first read waits for one
+  directory, never the walk. **The turn goes in the order it was asked for**, a ticket each: a
+  plain lock lets the thread that just let go take it straight back, so a walk letting go between
   directories would still keep a verb waiting for the whole source. Between two of its turns the
-  walk follows what a verb changed, as "A walk only judges what it read" says. It writes nothing
-  to the journal, so it never drops the redo, and never lands between the rows of one replay,
-  whose turn it waits for like any verb.
+  walk follows what a verb changed, as "A walk only judges what it read" says. It writes nothing to
+  the journal, so it never drops the redo, and never lands between the rows of one replay inside a
+  command, whose turn it waits for like any verb; between two rows of an undo on the queue it finds
+  each file back or where the act put it, as between two files of a move.
 - **The journal is found by what it is about, never read whole** (#220). Each row's files and
   folders are kept in `journal_subject` beside it, indexed, so letting go of a file emptied from
   the bin reads the few rows about it, not every row's JSON: emptying 10,000 files against a
@@ -1473,18 +1575,17 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
   them in three statements, never two queries a file: 10,000 trashed files from 1,000 folders
   inside a second (#264).
 - **Undo reaches back 1,000 acts** (#264). Each launch deletes every act older than the newest
-  1,000, counted by each act's newest row, so the journal and `journal_subject` stop growing
-  with every act ever made; Ctrl+Z walks the acts in that same order, so it simply finds nothing
-  further back, as it finds nothing past a restore's floor. A count rather than an age, since an
-  age bounds nothing for someone who makes thousands of acts a week; and a thousand is deeper
-  than anyone walks back with Ctrl+Z. An act
-  goes whole or not at all, never a part of one; and the newest act always stays, so a row
-  written after a restore is never numbered under its floor. Three kinds of act stay whatever
-  their age: one the redo holds any of, one a job on the queue still names, since a copy, move or
-  delete going on writes under its batch, and one a send to the Recycle Bin the app was stopped
-  during will settle into. Pruning deletes rows of the journal and nothing else: a file in the
-  Trash is restored from its own row and the bin, never from the act that sent it there, so every
-  trashed file stays restorable however old its act.
+  1,000, counted by each act's newest row, so the journal and `journal_subject` stop growing with
+  every act ever made; Ctrl+Z walks the acts in that same order, so it simply finds nothing further
+  back, as it finds nothing past a restore's floor. A count rather than an age, since an age bounds
+  nothing for someone who makes thousands of acts a week; and a thousand is deeper than anyone walks
+  back with Ctrl+Z. An act goes whole or not at all, never a part of one; and the newest act always
+  stays, so a row written after a restore is never numbered under its floor. Three kinds of act stay
+  whatever their age: one the redo holds any of, one a job on the queue still names, since a copy,
+  move or delete going on writes under its batch, and one a send to the Recycle Bin the app was
+  stopped during will settle into. Pruning deletes rows of the journal and nothing else: a file in
+  the Trash is restored from its own row and the bin, never from the act that sent it there, so
+  every trashed file stays restorable however old its act.
 - **A move between drives is a copy, checked, and only then the original's removal.** ggallery
   renamed, which cannot cross from one drive to another. A copy cut short is removed and the
   original stays whole; an original that will not go once its copy is whole is left for the next
@@ -1652,7 +1753,9 @@ arrive, and the originals stay as Explorer left them.
   Trash still names them as where their files came from. A file the copy brought in that is
   gone from the index and the disk since is passed over: there is nothing left to send, and
   failing on it would hold the copy's Undo, and every Undo before it, for good. One on a drive
-  with no Recycle Bin stays where it is and lets the act go ("A drive with no Recycle Bin").
+  with no Recycle Bin stays where it is and lets the act go ("A drive with no Recycle Bin"), and
+  so does a folder the copy made only while a file it brought in is still under it: one holding
+  only the person's own files stays and keeps its row, as it would on a drive with a bin.
 - **Refused whole, before anything is queued**: a folder carried into itself or below itself, a
   drive that is away, and files that are all already where they would go. A mix copies the rest,
   and the banner names the ones already there.
@@ -1953,7 +2056,10 @@ wherever the drive has hard links.
   settles the second name as above, as does one with no such name in the bin. A name the file had
   in the bin before is never taken for the send's, and another file that took the file's name
   meanwhile does not stop it being recorded. Removing a source leaves its marks, since each still
-  has a second name beside its file to settle once that folder is reached.
+  has a second name beside its file to settle once that folder is reached. A list of marks
+  written before they kept the uuid (#255) no longer parses and is dropped whole, its second names
+  left where they are: no real library had been made by then, the ground on which the owner ruled
+  out migrating older indexes on 12 October 2026 (DECISIONS.md "A folder's details").
 - **The send says where the bin put it**: the name the file gained under `$Recycle.Bin`, and its
   identity, read from the second name before the shell is asked, since the file keeps it in the
   bin, or for a file with no second name from its name in the bin afterwards.
@@ -2036,6 +2142,12 @@ drive, so the send could only ever refuse it; asking is the one way such a file 
 - **One question for the whole selection.** `binless_items` names the files on such drives under
   each drive, with their sizes; the rest go to the Recycle Bin at once as one batch with Undo,
   and only the others are asked about. Cancel has the focus, so Enter and Escape both keep them.
+  When the rest go as a job, the job carries how many were asked about, and a permanent delete
+  on the queue carries the drives the question named, and each comes back with the job's end,
+  so its line counts and names them rather than the app keeping them by job id: the end can be
+  heard before the start is answered, and the queue can drop the job before its end is heard.
+  The question goes with the window, so a launch takes that count from a delete queued before it,
+  whose line then says nothing of a banner; the drives stay, since they still name the files.
 - **Asking leaves full screen.** The question is drawn above the grid, which full screen hides
   and makes inert, and Delete is reachable there from the pane's bar and the file's menu; the
   sheet draws no question over the pane, so the pane docks again to ask.
@@ -2057,10 +2169,11 @@ drive, so the send could only ever refuse it; asking is the one way such a file 
   the file to the Recycle Bin, which the drive has not got, so the row would fail every time and
   hold every Ctrl+Z on it, and every act before it, for good. Its row leaves the journal and the
   banner names it, still where it is, under the drive's reason, with no Retry; a folder the copy
-  made that still holds anything goes the same way. The copy is journalled all the same, rather
-  than left out with no Undo: its rows are what a copy the app's closing stops goes on from, and
-  are how it tidies a crash ("Bringing files in"), and a journal written before this keeps such
-  rows. Nothing is ever deleted outright to undo a copy; Delete asks for that, as above.
+  made that still holds a file the copy brought in goes the same way. The copy is journalled all
+  the same, rather than left out with no Undo: its rows are what a copy the app's closing stops
+  goes on from, and are how it tidies a crash ("Bringing files in"), and a journal written before
+  this keeps such rows. Nothing is ever deleted outright to undo a copy; Delete asks for that, as
+  above.
 - **Tests never delete outside their own folder.** The stand-in for the shell names folders of
   the test's own as drives with no bin, so what is deleted outright is a file the test wrote.
 
@@ -2138,7 +2251,8 @@ disk, and a list of words is not.
   merge across five does.
 - **Ctrl+Z works in the section while its line stands**, because the list it changes is in view;
   elsewhere in Settings it still does nothing, as DECISIONS.md "Undo" has it. In the filter or a
-  field it is the field's own.
+  field it is the field's own. An undo or a redo of its act that failed stands there too, as the
+  Band with Undo or Redo to try again, since the foot it would say it at is behind Settings.
 
 ## Testing in a real browser, never jsdom
 
@@ -2159,7 +2273,108 @@ it failed. A personal access token would fix both, but no long-lived secret is k
 daily scheduled run has none of these problems: it covers a merge made any way, its failure
 mails the owner, and run two hours before the Nightly it settles whether that commit is fit to
 build. The cost is up to a day between a merge and its test, which Dependabot's weekly updates
-can bear.
+can bear. `perf.yml`, the frame-rate cases no gate runs, keeps its own schedule between CI's and
+the Nightly's, and the Nightly reads only CI's runs, so a slow day on the runner never holds a
+build back.
+
+## Review tiers
+
+Every pull request used to get the same treatment: built and reviewed at the session's top model
+and effort, and tested by one serial Windows job of 13 to 18 minutes, from a one-word tooltip to
+a move across drives. Over 28 merged pull requests, 71% failed their first review, and each
+failure re-ran a full review and a full CI; a docs change of eight lines took two of each. The
+two timing suites took 8.4 of CI's 13.3 minutes on changes that could not move them. And the
+queue fed itself: nearly every ready issue was a follow-up filed from an earlier review.
+
+**The blast radius sets the tier, not the size.** What breaks if the change is wrong is a
+question of where it lands: the user's files, the index, the machinery that reviews and merges.
+Size only counts below a floor, where a small edit in a risky place is still `standard`, as five
+one-line string edits in `src-tauri/src/fs/` were. A script decides the tier, not a model, so the
+same diff always lands in the same tier, and labels only raise it. The script and its path lists
+are a deep path themselves, so loosening them gets the strictest review.
+
+**The model steps down only where nothing touches Rust.** `docs` and `light` run on Sonnet,
+which Anthropic measured matching Opus on defect search for about a third less; every Rust change
+keeps the session's model, and the user's files, migrations and the machinery keep it at higher
+effort than before. Haiku reviews nothing: it is for mechanical work, and the measured drop in
+pass rate is the kind a review exists to catch.
+
+**Escalation is the fail-safe.** A cheaper reviewer that finds it is looking at file safety or
+the machinery stops and hands the pull request up, rather than judging it. Re-running only what
+fails at a higher setting is cheap when the failure signal is reliable, and a reviewer saying
+"this is not mine to judge" is that signal. The shadow reviews measure the rest: until ten
+`light` pull requests have had a `deep` review beside their own, the cheaper tier is on trial.
+
+**A fix round is reviewed as a delta.** It reviews what changed since the failed review against
+that review's findings, and in full only when the fix wandered beyond them. Most fix rounds are a
+few lines; re-reading the whole change each time cost as much as the first review.
+
+**Follow-ups are capped at their worth.** Nits fold into a fix round when there is one and are
+otherwise grouped or dropped; one review files at most one issue of small edits, and an issue of
+its own only for a finding bigger than that. A review of a follow-up files only what blocks. A
+reviewer asked for findings always finds some, and filing each one made the queue its own
+largest source of work.
+
+**CI runs what the paths need, behind one required check.** A workflow skipped by a path filter
+leaves its required check pending, and a skipped job reads as passed. So the jobs are gated by an
+always-running `changes` job, and `Gates`, still the one check the ruleset requires, runs always
+and judges every job itself. A path no rule names runs everything, and `main` always runs every
+job, so a break that crosses areas without crossing paths is caught on its push run, before the
+Nightly is built from it.
+
+## Hold and Dependabot on pull_request
+
+The Hold workflow and the Dependabot workflow ran on `pull_request_target`, for the base
+branch's copy of the workflow and a token that could write. GitHub now blocks that event on
+public repositories unless an Actions event policy allows it, and from 4 December 2026 every run
+of both failed before it started. Allowing it again would be a repository setting, kept outside
+the code, for an event GitHub is steering everyone off. Both run on `pull_request` instead, which
+asks nothing of the repository's settings. Four things differ, and none matters to how pull
+requests reach this repository:
+
+- **The pull request's own copy of the workflow runs**, from its merge commit, so a branch that
+  edits `hold.yml` runs its edit. That opens nothing new: a branch in this repository could
+  already add a workflow that sets a status, which is why Review is only as trustworthy as the
+  accounts and workflows that can set it (DEVELOPMENT.md "Review"), and an edit to a workflow is
+  reviewed at `deep`. Neither workflow checks out or runs anything else from the pull request.
+- **A fork's pull request gets a read-only token**, so Hold cannot mark one and its run fails
+  where the owner sees it. Pull requests here come from branches in the repository and from
+  Dependabot.
+- **Dependabot's runs are treated as a fork's**, with a read-only token by default, but unlike a
+  fork's, GitHub lets a workflow's `permissions:` raise that token, and its own auto-merge example
+  for Dependabot runs on `pull_request` with write access. So the Dependabot workflow still sets
+  Review and arms the merge.
+- **A pull request with a merge conflict starts no `pull_request` run.** Labelled `needs-human`
+  while it conflicts, it is held by the push that resolves the conflict, through `synchronize`;
+  until then it cannot merge anyway.
+
+## The Title check
+
+A pull request's title becomes its squash commit's subject on `main` and a line in the release
+notes, so it is the project's most public text. Titles had drifted into the voice of these docs:
+house words, several outcomes joined by "and", references to other pull requests, and a median
+of 64 characters against a cap of 72 that GitHub's ` (#123)` pushed past.
+
+**One script holds the form.** `.githooks/commit-msg` is both the local hook and what the Title
+check runs, so the two cannot drift; each used to carry its own copy of the pattern. It checks
+only what a pattern can: types, a fixed list of scopes, case, the full stop, spacing, issue
+numbers, a few verbs that report rather than instruct, and length. Whether a title is one change
+in plain words is the reviewer's to judge; a pattern for that would refuse good titles.
+
+**64 characters, counted as characters.** With GitHub's ` (#1234)` the subject stays within 72,
+where GitHub's lists cut it. The script counts UTF-8 characters with `tr` and `wc`, since
+`${#subject}` counts bytes in dash, Ubuntu's `sh`, and in the C locale.
+
+**Its own workflow, run on edits.** A title edited without a push used to keep its old result.
+Running `ci.yml` on `edited` would cancel the Gates in progress on every edit to a description,
+so Title runs alone, keyed per pull request, and an edit reruns nothing else.
+
+**The base branch's copy of the script.** A pull request that changes the rule is held to the
+rule it replaces until it lands. The workflow itself is the pull request's own copy, as for any
+`pull_request` workflow, and an edit to it is reviewed at `deep`.
+
+**Dependabot is skipped by author, not actor.** Its titles run past 64 characters and use scopes
+outside the list, and when the owner edits one of its pull requests the actor is the owner.
 
 ## The mark
 

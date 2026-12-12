@@ -162,12 +162,14 @@ fn clash_behind(conn: &Connection, err: rusqlite::Error) -> AppError {
 }
 
 /// The first two names in one folder that `NAME_FOLD` calls one, among the rows that hold a name.
+/// **Folders before items**, in the order migration 13 builds their indexes, so the pair named is
+/// the one that refused it.
 fn name_clash(conn: &Connection) -> Result<Option<Reason>> {
     for sql in [
-        "SELECT folder_id, disk_name FROM item WHERE trashed_at IS NULL
-          ORDER BY folder_id, disk_name COLLATE NAME_FOLD, id",
         "SELECT parent_id, title FROM folder WHERE deleted_at IS NULL AND parent_id IS NOT NULL
           ORDER BY parent_id, title COLLATE NAME_FOLD, id",
+        "SELECT folder_id, disk_name FROM item WHERE trashed_at IS NULL
+          ORDER BY folder_id, disk_name COLLATE NAME_FOLD, id",
     ] {
         let mut stmt = conn.prepare(sql)?;
         let mut rows = stmt.query([])?;
@@ -491,9 +493,9 @@ mod tests {
         assert_eq!(journal::latest_undone(&conn).unwrap(), None);
     }
 
-    #[test]
-    fn migration_13_refused_by_two_folders_that_fold_together_names_them_and_changes_nothing() {
-        let mut conn = Connection::open_in_memory().unwrap();
+    /// An index at schema 12 holding the source Pictures, with its id and its root folder's.
+    fn at_schema_12() -> (Connection, i64, i64) {
+        let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("CREATE TABLE schema_version (version INTEGER NOT NULL);")
             .unwrap();
         for (version, sql) in MIGRATIONS.iter().filter(|(version, _)| *version < 13) {
@@ -509,13 +511,23 @@ mod tests {
         )
         .unwrap();
         let root = folders::source_root_folder(&conn, source.id).unwrap();
-        for title in ["Ägypten", "ägypten"] {
+        (conn, source.id, root)
+    }
+
+    fn add_folders(conn: &Connection, source: i64, parent: i64, titles: [&str; 2]) {
+        for title in titles {
             conn.execute(
                 "INSERT INTO folder (source_id, parent_id, title, created_at) VALUES (?1, ?2, ?3, 0)",
-                rusqlite::params![source.id, root, title],
+                rusqlite::params![source, parent, title],
             )
             .unwrap();
         }
+    }
+
+    #[test]
+    fn migration_13_refused_by_two_folders_that_fold_together_names_them_and_changes_nothing() {
+        let (mut conn, source, root) = at_schema_12();
+        add_folders(&conn, source, root, ["Ägypten", "ägypten"]);
 
         let err = migrate(&mut conn).unwrap_err();
 
@@ -534,12 +546,36 @@ mod tests {
     }
 
     #[test]
+    fn migration_13_refused_by_folders_and_files_alike_names_the_folders_it_failed_on() {
+        let (mut conn, source, root) = at_schema_12();
+        add_folders(&conn, source, root, ["Ägypten", "ägypten"]);
+        for (uuid, name) in [("a", "Ägypten.jpg"), ("b", "ägypten.jpg")] {
+            conn.execute(
+                "INSERT INTO item (uuid, source_id, folder_id, disk_name, ext, size_bytes, mtime,
+                                   kind, added_at)
+                 VALUES (?1, ?2, ?3, ?4, 'jpg', 9, 1, 'image', 2)",
+                rusqlite::params![uuid, source, root, name],
+            )
+            .unwrap();
+        }
+
+        let err = migrate(&mut conn).unwrap_err();
+
+        assert_eq!(
+            Reason::of(&err),
+            Reason::NameClash {
+                path: vec!["Pictures".into()],
+                first: "Ägypten".into(),
+                second: "ägypten".into(),
+            }
+        );
+    }
+
+    #[test]
     fn a_failed_migration_returns_its_own_error_with_foreign_keys_back_on() {
         use std::io::{Read, Write};
 
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-db/garbled");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::testing::scratch("db", "garbled");
         let path = dir.join("library.db");
         let writer = Connection::open(&path).unwrap();
         writer

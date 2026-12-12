@@ -118,6 +118,22 @@ export function undoneLine({ batch }: UndoReport): string {
   }
 }
 
+/**
+ * The line after an undo moving files back that was cancelled: what came back, counted against
+ * its act. Only a move's files, or those of a folder deleted into another, go back on the queue.
+ */
+export function undoCancelledLine({ batch, filesBack }: UndoReport): string {
+  const { act, files: carried } = batch;
+  const back = formatCount(filesBack);
+  if (act.kind === "deleteFolder") {
+    if (filesBack === 0) return `${act.name} is back in ${act.parent}.`;
+    return `${act.name} and ${back} of its ${files(carried)} are back in ${act.parent}.`;
+  }
+  const part = `${back} of ${files(carried)} ${are(filesBack)}`;
+  const from = act.kind === "move" ? act.from : null;
+  return from ? `${part} back in ${from}.` : `${part} back where they were.`;
+}
+
 /** The banner's sentence for an undo that came back in part: counted, or turned round when none did. */
 export function undoBannerLine({ batch, filesBack, stayed }: UndoReport): string {
   const { act, files: carried } = batch;
@@ -166,9 +182,14 @@ export function undoBannerLine({ batch, filesBack, stayed }: UndoReport): string
 
 /**
  * The banner's sentence for a redo that went in part: counted, or turned round when none went,
- * as the act's own banner says it.
+ * as the act's own banner says it, then that a newer act stopped it, when one did.
  */
-export function redoBannerLine({ batch, filesBack, stayed }: UndoReport): string {
+export function redoBannerLine(report: UndoReport): string {
+  const line = redoneInPart(report);
+  return report.stopped ? `${line} · a newer act stopped the redo` : line;
+}
+
+function redoneInPart({ batch, filesBack, stayed }: UndoReport): string {
   const { act, files: carried } = batch;
   switch (act.kind) {
     case "move":
@@ -450,8 +471,22 @@ export function forGoodLine(deleted: number, drives: readonly string[], one?: st
     : `Permanently deleted ${what}.`;
 }
 
-/** The line at the foot when files would not go permanently: what went, then where the rest stay. */
-export function forGoodKeptLine(rows: readonly Stayed[], deleted: number) {
+/**
+ * The line at the foot after a permanent delete on the queue that did not reach every file it was
+ * asked for: what went against what was asked.
+ */
+export const forGoodPartLine = (deleted: number, whole: number) =>
+  `Permanently deleted ${formatCount(deleted)} of ${files(whole)}.`;
+
+/**
+ * The line at the foot when files would not go permanently: what went, then where the rest stay.
+ * `whole` is what was asked, when more than those two.
+ */
+export function forGoodKeptLine(
+  rows: readonly Stayed[],
+  deleted: number,
+  whole = deleted + rows.length,
+) {
   const [first] = rows;
   const places = new Set(rows.map(folderOf));
   const [place] = places;
@@ -460,8 +495,8 @@ export function forGoodKeptLine(rows: readonly Stayed[], deleted: number) {
     rows.length === 1 && first
       ? `${first.name} could not be deleted and stays${place ? ` in ${place}` : " where it was"}.`
       : `${files(rows.length)} could not be deleted and stay${where}.`;
-  if (deleted === 0) return kept;
-  return `Permanently deleted ${formatCount(deleted)} of ${files(deleted + rows.length)}. ${kept}`;
+  if (deleted === 0 && whole === rows.length) return kept;
+  return `${forGoodPartLine(deleted, whole)} ${kept}`;
 }
 
 /** How many of a folder's gone files went permanently, when some went to the Trash instead. */
@@ -588,23 +623,22 @@ export function reasonText(reason: Reason): string {
 /** A character Windows refuses in a name, quoted, or said in words when it cannot be seen. */
 const character = (one: string) => (/\p{Cc}/u.test(one) ? "a control character" : `“${one}”`);
 
-/** A file, by its name when the act knew it. */
-type Named = { id: number; diskName?: string };
-
-/** Files by the one name, or counted when there are more or it is not known. */
-const named = (items: readonly Named[]) => {
+/** The one file's name when it is known, else how many: what a failed act's wording takes. */
+export function nameOrCount(items: readonly { id: number; diskName?: string }[]): string | number {
   const [first] = items;
-  return items.length === 1 && first?.diskName ? first.diskName : files(items.length);
-};
+  return items.length === 1 && first?.diskName ? first.diskName : items.length;
+}
+
+const said = (what: string | number) => (typeof what === "number" ? files(what) : what);
 
 /** What an act that failed says before why: what it could not do, to what. */
 export const shownFailed = (name: string) => `Could not show ${name} in Explorer.`;
 export const openFailed = (name: string) => `Could not open ${name}.`;
-export const copiedFailed = (items: readonly Named[]) => `Could not copy ${named(items)}.`;
-export const pathsFailed = (items: readonly Named[]) =>
-  items.length === 1
-    ? `Could not copy the path of ${named(items)}.`
-    : `Could not copy the paths of ${named(items)}.`;
+export const copiedFailed = (what: string | number) => `Could not copy ${said(what)}.`;
+export const pathsFailed = (what: string | number) =>
+  typeof what === "string" || what === 1
+    ? `Could not copy the path of ${said(what)}.`
+    : `Could not copy the paths of ${said(what)}.`;
 
 export const movedFailed = (count: number, to: string) =>
   `Could not move ${files(count)} to ${to}.`;
@@ -614,17 +648,23 @@ export const restoredFailed = (count: number, to: string | null) =>
 
 /** What a favourite that failed says, before why: `what` is a name, or files counted when unnamed. */
 export function favouriteFailed(what: string | number, was: boolean) {
-  const named = typeof what === "number" ? files(what) : what;
-  return was ? `Could not remove ${named} from favourites.` : `Could not favourite ${named}.`;
+  return was
+    ? `Could not remove ${said(what)} from favourites.`
+    : `Could not favourite ${said(what)}.`;
 }
 
-/** Why, as the sentence after the one that says what failed. */
+/**
+ * Why, as the sentence after the one that says what failed. `launch::sentence` words those a
+ * launch can meet again, as `tests/fixtures/reason-sentences.json` pins them.
+ */
 export function reasonSentence(reason: Reason): string {
   switch (reason.kind) {
     case "busy":
       return "The index is busy. Try again in a moment.";
     case "permissionDenied":
       return "Windows refused access.";
+    case "inUse":
+      return "It is open in another app.";
     default:
       return `${reasonText(reason)}.`;
   }
@@ -648,6 +688,44 @@ export function undoFailedLine(batch: Batch | null, error: unknown): string {
       ? `Deleted ${act.name}`
       : actLine(batch).replace(/\.$/, "");
   return `Could not undo “${line}”. ${whyFailed(error)}`;
+}
+
+export const redoStopped = "A newer act stopped the redo.";
+
+/**
+ * The line after a redo a newer act stopped before its end: what went, counted against what the
+ * redo held, then that it stopped.
+ */
+export function redoStoppedLine({ batch, filesBack, foldersBack }: UndoReport): string {
+  const { act, files: whole } = batch;
+  const stop = redoStopped;
+  const part = `${formatCount(filesBack)} of ${files(whole)}`;
+  switch (act.kind) {
+    case "move":
+      return `Moved ${part} to ${act.to}. ${stop}`;
+    case "delete":
+      return `Moved ${part} to the Recycle Bin. ${stop}`;
+    case "restore":
+      return `Restored ${part}${act.to ? ` to ${act.to}` : ""}. ${stop}`;
+    case "copy":
+      if (filesBack > 0) return `Copied ${part} to ${act.to}. ${stop}`;
+      if (act.folder && whole > 0)
+        return `Copied ${act.folder} to ${act.to} but none of its ${files(whole)}. ${stop}`;
+      return `Copied ${formatCount(foldersBack)} of ${folders(batch.folders)} to ${act.to}. ${stop}`;
+    default:
+      return `Redid part of “${actLine(batch).replace(/\.$/, "")}”. ${stop}`;
+  }
+}
+
+/**
+ * The line after a redo moving files between drives that was cancelled: what went again, counted
+ * against what the redo held.
+ */
+export function redoCancelledLine({ batch, filesBack }: UndoReport): string {
+  const { act, files: whole } = batch;
+  if (act.kind === "move")
+    return `Moved ${formatCount(filesBack)} of ${files(whole)} to ${act.to}.`;
+  return `Redid part of “${actLine(batch).replace(/\.$/, "")}”.`;
 }
 
 /** What the foot says when a redo failed, its Redo kept to try again, as an undo's failure is. */

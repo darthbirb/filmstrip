@@ -1,25 +1,36 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 
 import type { Batch } from "../../ipc/bindings/Batch";
+import type { Redid } from "../../ipc/bindings/Redid";
 import type { Stayed } from "../../ipc/bindings/Stayed";
+import type { Undid } from "../../ipc/bindings/Undid";
+import type { Undoing } from "../../ipc/bindings/Undoing";
 import type { UndoReport } from "../../ipc/bindings/UndoReport";
 import {
   actToRedo,
   actToUndo,
+  canRedo,
   canUndo,
   redoBatch,
   redoLast,
   undoBatch,
   undoLast,
 } from "../../ipc/commands";
+import { unasked } from "../failure";
 import { libraryChanged } from "../library";
 import { getNews, sayOnce, setNews } from "../navigation/foot-slot";
+import { goingUntilEnd, jobEnded } from "../pane/going";
 import {
   actLine,
   letGo,
   redoBannerLine,
+  redoCancelledLine,
   redoFailedLine,
+  redoStopped,
+  redoStoppedLine,
   undoBannerLine,
+  undoCancelledLine,
   undoFailedLine,
   undoneLine,
 } from "./lines";
@@ -40,6 +51,14 @@ export async function settleLine() {
   if (!held && getNews() === shown) setNews({ kind: "said", line: shown.line });
 }
 
+/** Takes Redo off the foot's line once a newer act has dropped what it would carry out again. */
+export async function settleRedo() {
+  const shown = getNews();
+  if (shown?.kind !== "undone" || !shown.batchId) return;
+  const held = await canRedo(shown.batchId).catch(() => true);
+  if (!held && getNews() === shown) setNews({ kind: "said", line: shown.line });
+}
+
 let undoing = false;
 let redoing = false;
 
@@ -52,35 +71,74 @@ export async function undo(batchId?: string, earlier: readonly Stayed[] = []) {
   if (undoing || redoing) return;
   undoing = true;
   try {
-    let report: UndoReport | null;
+    let undone: Undoing | null;
     try {
-      report = batchId ? await undoBatch(batchId) : await undoLast();
+      undone = batchId ? await undoBatch(batchId) : await undoLast();
     } catch (error) {
       await failed(batchId, error);
       return;
     }
-    if (!report) {
+    if (!undone) {
       sayNothing();
       return;
     }
-    await libraryChanged();
-    const left = report.stayed.filter((row) => !letGo(row));
-    const gone = [...earlier, ...report.stayed.filter(letGo)];
-    if (left.length + gone.length === 0) {
-      setNews({ kind: "undone", line: undoneLine(report), batchId: report.batch.batchId });
+    // Moving files back between drives is a job, whose line at the foot takes the act's place.
+    if (undone.kind === "started") {
+      setNews(null);
+      void goingUntilEnd(undone.jobId, undone.itemIds);
       return;
     }
-    // The banner is the answer to an undo that came back in part; the foot says nothing.
-    setNews(null);
-    const again = report.batch.batchId;
-    showReport({
-      sentence: undoBannerLine(report),
-      rows: [...left, ...gone],
-      retry: left.length > 0 ? () => void undo(again, gone) : undefined,
-    });
+    await libraryChanged();
+    answer(undone.report, earlier);
   } finally {
     undoing = false;
   }
+}
+
+/**
+ * What came back: the line with Redo, or the banner for what stayed. A cancelled undo counts what
+ * came back against its act, and says nothing when nothing did; one a newer act overtook has no
+ * Redo.
+ */
+function answer(report: UndoReport, earlier: readonly Stayed[], cancelled = false, redo = true) {
+  const left = report.stayed.filter((row) => !letGo(row));
+  const gone = [...earlier, ...report.stayed.filter(letGo)];
+  if (left.length + gone.length === 0) {
+    if (cancelled && report.filesBack + report.foldersBack === 0) return;
+    const line = cancelled ? undoCancelledLine(report) : undoneLine(report);
+    const { batchId } = report.batch;
+    setNews(redo ? { kind: "undone", line, batchId } : { kind: "said", line });
+    return;
+  }
+  // The banner is the answer to an undo that came back in part; the foot says nothing.
+  setNews(null);
+  const again = report.batch.batchId;
+  showReport({
+    sentence: undoBannerLine(report),
+    rows: [...left, ...gone],
+    retry: left.length > 0 ? () => void undo(again, gone) : undefined,
+  });
+}
+
+/**
+ * How an undo moving files back between drives ended: as an undo inside the command does, or,
+ * cancelled, counting what came back with Redo, the rest still for Ctrl+Z. One that stopped on its
+ * own fails as an undo does, its Undo kept. Its files are free once its end is heard.
+ * DECISIONS.md "Background work".
+ */
+export async function afterUndid({ jobId, report, cancelled, stopped, redo }: Undid) {
+  jobEnded(jobId);
+  await libraryChanged();
+  if (stopped) {
+    await failed(report.batch.batchId, { reason: stopped });
+    return;
+  }
+  answer(report, [], cancelled, redo);
+}
+
+/** Hears how each undo on the queue ended. */
+export async function watchUndos() {
+  await listen<Undid>("undo-done", ({ payload }) => void afterUndid(payload)).catch(unasked);
 }
 
 /**
@@ -110,40 +168,89 @@ function sayNothing(redo = false) {
 
 /**
  * Carries out again what an undo took back, the batch named or the last undone, and says so as
- * the act did, with its Undo. What could not go again is in the banner, with Retry.
+ * the act did, with its Undo. What could not go again is in the banner, with Retry unless a newer
+ * act stopped the redo and so dropped what was left of it.
  */
 export async function redo(batchId?: string, earlier: readonly Stayed[] = []) {
   if (redoing || undoing) return;
   redoing = true;
   try {
-    let report: UndoReport | null;
+    let redone: Undoing | null;
     try {
-      report = batchId ? await redoBatch(batchId) : await redoLast();
+      redone = batchId ? await redoBatch(batchId) : await redoLast();
     } catch (error) {
       await redoFailed(batchId, error);
       return;
     }
-    if (!report) {
+    if (!redone) {
       sayNothing(true);
       return;
     }
-    await libraryChanged();
-    const left = report.stayed.filter((row) => !letGo(row));
-    const gone = [...earlier, ...report.stayed.filter(letGo)];
-    if (left.length + gone.length === 0) {
-      afterAct(report.batch);
+    // Moving files between drives again is a job, whose line at the foot takes the undo's place.
+    if (redone.kind === "started") {
+      setNews(null);
+      void goingUntilEnd(redone.jobId, redone.itemIds);
       return;
     }
-    setNews(null);
-    const again = report.batch.batchId;
-    showReport({
-      sentence: redoBannerLine(report),
-      rows: [...left, ...gone],
-      retry: left.length > 0 ? () => void redo(again, gone) : undefined,
-    });
+    await libraryChanged();
+    answerRedo(redone.report, earlier);
   } finally {
     redoing = false;
   }
+}
+
+/**
+ * What went again: the act's line with Undo, or the banner for what stayed. A cancelled redo
+ * counts what went against what it held, and says nothing when nothing did; a redo on the queue a
+ * newer act stopped before anything went says so, where a key's says there was nothing to redo.
+ */
+function answerRedo(
+  report: UndoReport,
+  earlier: readonly Stayed[],
+  ending: "asked" | "ended" | "cancelled" = "asked",
+) {
+  const left = report.stayed.filter((row) => !letGo(row));
+  const gone = [...earlier, ...report.stayed.filter(letGo)];
+  const went = report.filesBack + report.foldersBack > 0;
+  if (left.length + gone.length === 0) {
+    if (ending === "cancelled") {
+      if (went) afterAct(report.batch, 0, redoCancelledLine(report));
+    } else if (!report.stopped) afterAct(report.batch);
+    else if (went) afterAct(report.batch, 0, redoStoppedLine(report));
+    else if (ending === "ended") setNews({ kind: "said", line: redoStopped });
+    else sayNothing(true);
+    return;
+  }
+  setNews(null);
+  const again = report.batch.batchId;
+  showReport({
+    sentence: redoBannerLine(report),
+    rows: [...left, ...gone],
+    retry: left.length > 0 && !report.stopped ? () => void redo(again, gone) : undefined,
+  });
+}
+
+/**
+ * How a redo moving files between drives ended: as a redo inside the command does, or, cancelled,
+ * counting what went with Undo, the rest still for Ctrl+Y. One that stopped on its own fails as a
+ * redo does, its Redo kept while the redo holds any of the act. Its files are free once its end is
+ * heard. DECISIONS.md "Background work".
+ */
+export async function afterRedid({ jobId, report, cancelled, stopped, redo }: Redid) {
+  jobEnded(jobId);
+  await libraryChanged();
+  if (stopped) {
+    const line = redoFailedLine(report.batch, { reason: stopped });
+    const { batchId } = report.batch;
+    setNews(redo ? { kind: "redoFailed", line, batchId } : { kind: "said", line });
+    return;
+  }
+  answerRedo(report, [], cancelled ? "cancelled" : "ended");
+}
+
+/** Hears how each redo on the queue ended. */
+export async function watchRedos() {
+  await listen<Redid>("redo-done", ({ payload }) => void afterRedid(payload)).catch(unasked);
 }
 
 async function redoFailed(batchId: string | undefined, error: unknown) {

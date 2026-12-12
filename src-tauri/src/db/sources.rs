@@ -275,14 +275,8 @@ pub fn nesting_conflict<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db;
+    use crate::testing::conn;
     use std::path::PathBuf;
-
-    fn conn() -> Connection {
-        let mut conn = Connection::open_in_memory().unwrap();
-        db::migrate(&mut conn).unwrap();
-        conn
-    }
 
     #[test]
     fn many_folders_are_each_named_from_their_sources_down() {

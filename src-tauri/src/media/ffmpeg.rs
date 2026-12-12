@@ -179,19 +179,11 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-ffmpeg")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use crate::testing::scratch;
 
     #[test]
     fn ffmpeg_is_only_taken_with_ffprobe_beside_it() {
-        let tools = scratch("pair");
+        let tools = scratch("ffmpeg", "pair");
         std::fs::write(tools.join(executable("ffmpeg")), "").unwrap();
         assert!(Ffmpeg::pair_in(&tools).is_none());
 
@@ -201,7 +193,7 @@ mod tests {
     }
 
     fn pair(name: &str) -> PathBuf {
-        let dir = scratch(name);
+        let dir = scratch("ffmpeg", name);
         for stem in ["ffmpeg", "ffprobe"] {
             std::fs::write(dir.join(executable(stem)), "").unwrap();
         }
@@ -211,7 +203,7 @@ mod tests {
     #[test]
     fn the_bundled_pair_comes_before_one_on_path() {
         let (bundled, on_path) = (pair("bundled"), pair("on-path"));
-        let path = std::env::join_paths([scratch("empty"), on_path.clone()]).unwrap();
+        let path = std::env::join_paths([scratch("ffmpeg", "empty"), on_path.clone()]).unwrap();
 
         let found = Ffmpeg::discover_on(&bundled, Some(&path)).unwrap();
         assert_eq!(found.location(), bundled.join(executable("ffmpeg")));

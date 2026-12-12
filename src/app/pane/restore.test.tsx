@@ -36,7 +36,7 @@ beforeEach(async () => {
 async function trashed(name: string) {
   const row = (await folderItems(6)).find((item) => item.diskName === name);
   if (!row) throw new Error(`the mock has no ${name} in Cairo`);
-  await trashItems([row.id]);
+  await trashItems([row.id], 0);
   showInPane(row.id, TRASH);
   return row.id;
 }

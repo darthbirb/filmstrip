@@ -9,6 +9,8 @@ pub mod jobs;
 pub mod launch;
 pub mod media;
 pub mod query;
+#[cfg(test)]
+mod testing;
 
 use tauri::{Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
@@ -30,113 +32,114 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            commands::list_sources,
-            commands::add_source,
-            commands::pick_folder,
-            commands::rename_source,
-            commands::set_source_kind,
-            commands::reveal_source,
-            commands::reveal_folder,
-            commands::reveal_held,
-            commands::read_folder_again,
-            commands::create_folder,
-            commands::rename_folder,
-            commands::move_folder,
-            commands::move_items,
-            commands::rename_item,
-            commands::trash_items,
-            commands::binless_items,
-            commands::binless_under,
-            commands::delete_for_good,
-            commands::look_in_bin,
-            commands::trash_to_empty,
-            commands::empty_trash,
-            commands::folder_file_count,
-            commands::delete_folder,
-            commands::undo_last,
-            commands::undo_batch,
-            commands::can_undo,
-            commands::act_to_undo,
-            commands::redo_last,
-            commands::redo_batch,
-            commands::act_to_redo,
-            commands::clipboard_files,
-            commands::count_carried,
-            commands::paste_files,
-            commands::drop_files,
-            commands::cancel_copy,
-            commands::cancel_move,
-            commands::cancel_delete,
-            commands::export_plan,
-            commands::pick_export_zip,
-            commands::start_export,
-            commands::cancel_export,
-            commands::reveal_path,
-            commands::remove_source,
-            commands::folder_children,
-            commands::list_folders,
-            commands::folder_items,
-            commands::folder_branch_files,
-            commands::sorting_items,
-            commands::trash_listing,
-            commands::library_totals,
-            commands::read_query,
-            commands::search,
-            commands::search_suggestions,
-            commands::restore_items,
-            commands::set_folder_favorite,
-            commands::folder_detail,
-            commands::set_folder_status,
-            commands::set_folder_note,
-            commands::folder_cover_choices,
-            commands::set_folder_cover,
-            commands::tag_offers,
-            commands::add_folder_tag,
-            commands::remove_folder_tag,
-            commands::label_key_offers,
-            commands::label_value_offers,
-            commands::set_folder_label,
-            commands::favourite_places,
-            commands::destination_keys,
-            commands::set_destination_key,
-            commands::remove_destination_key,
-            commands::item_tags,
-            commands::add_item_tag,
-            commands::remove_item_tag,
-            commands::selection_tag_coverage,
-            commands::add_items_tag,
-            commands::remove_items_tag,
-            commands::list_tags,
-            commands::rename_tag,
-            commands::merge_tags,
-            commands::delete_tag,
-            commands::label_key_clashes,
-            commands::rename_label_key,
-            commands::merge_label_keys,
-            commands::delete_label_key,
-            commands::rename_label_value,
-            commands::merge_label_values,
-            commands::delete_label_value,
-            commands::item_detail,
-            commands::items_detail,
-            commands::item_path,
-            commands::set_item_favorite,
-            commands::reveal_item,
-            commands::open_item,
-            commands::copy_items,
-            commands::copy_item_paths,
-            commands::start_index,
-            commands::index_progress,
-            commands::index_failures,
-            commands::retry_failed_jobs,
-            commands::list_backups,
-            commands::back_up_now,
-            commands::restore_backup,
-            commands::restore_forgets,
-            commands::set_backups_kept,
-            commands::launch_backup_refusal,
-            commands::ui_preferences,
-            commands::set_ui_preferences,
+            commands::sources::list_sources,
+            commands::sources::add_source,
+            commands::sources::pick_folder,
+            commands::sources::rename_source,
+            commands::sources::set_source_kind,
+            commands::sources::reveal_source,
+            commands::folders::reveal_folder,
+            commands::folders::reveal_held,
+            commands::jobs::read_folder_again,
+            commands::folders::create_folder,
+            commands::folders::rename_folder,
+            commands::folders::move_folder,
+            commands::items::move_items,
+            commands::items::rename_item,
+            commands::trash::trash_items,
+            commands::trash::binless_items,
+            commands::trash::binless_under,
+            commands::trash::delete_for_good,
+            commands::trash::look_in_bin,
+            commands::trash::trash_to_empty,
+            commands::trash::empty_trash,
+            commands::folders::folder_file_count,
+            commands::folders::delete_folder,
+            commands::undo::undo_last,
+            commands::undo::undo_batch,
+            commands::undo::can_undo,
+            commands::undo::act_to_undo,
+            commands::undo::redo_last,
+            commands::undo::redo_batch,
+            commands::undo::act_to_redo,
+            commands::undo::can_redo,
+            commands::copy::clipboard_files,
+            commands::copy::count_carried,
+            commands::copy::paste_files,
+            commands::copy::drop_files,
+            commands::copy::cancel_copy,
+            commands::items::cancel_move,
+            commands::trash::cancel_delete,
+            commands::export::export_plan,
+            commands::export::pick_export_zip,
+            commands::export::start_export,
+            commands::export::cancel_export,
+            commands::copy::reveal_path,
+            commands::sources::remove_source,
+            commands::browse::folder_children,
+            commands::browse::list_folders,
+            commands::browse::folder_items,
+            commands::browse::folder_branch_files,
+            commands::browse::sorting_items,
+            commands::trash::trash_listing,
+            commands::browse::library_totals,
+            commands::search::read_query,
+            commands::search::search,
+            commands::search::search_suggestions,
+            commands::trash::restore_items,
+            commands::places::set_folder_favorite,
+            commands::browse::folder_detail,
+            commands::browse::set_folder_status,
+            commands::browse::set_folder_note,
+            commands::browse::folder_cover_choices,
+            commands::browse::set_folder_cover,
+            commands::tags::tag_offers,
+            commands::tags::add_folder_tag,
+            commands::tags::remove_folder_tag,
+            commands::tags::label_key_offers,
+            commands::tags::label_value_offers,
+            commands::tags::set_folder_label,
+            commands::places::favourite_places,
+            commands::places::destination_keys,
+            commands::places::set_destination_key,
+            commands::places::remove_destination_key,
+            commands::tags::item_tags,
+            commands::tags::add_item_tag,
+            commands::tags::remove_item_tag,
+            commands::tags::selection_tag_coverage,
+            commands::tags::add_items_tag,
+            commands::tags::remove_items_tag,
+            commands::tags::list_tags,
+            commands::tags::rename_tag,
+            commands::tags::merge_tags,
+            commands::tags::delete_tag,
+            commands::tags::label_key_clashes,
+            commands::tags::rename_label_key,
+            commands::tags::merge_label_keys,
+            commands::tags::delete_label_key,
+            commands::tags::rename_label_value,
+            commands::tags::merge_label_values,
+            commands::tags::delete_label_value,
+            commands::items::item_detail,
+            commands::items::items_detail,
+            commands::items::item_path,
+            commands::items::set_item_favorite,
+            commands::items::reveal_item,
+            commands::items::open_item,
+            commands::items::copy_items,
+            commands::items::copy_item_paths,
+            commands::jobs::start_index,
+            commands::jobs::index_progress,
+            commands::jobs::index_failures,
+            commands::jobs::retry_failed_jobs,
+            commands::backups::list_backups,
+            commands::backups::back_up_now,
+            commands::backups::restore_backup,
+            commands::backups::restore_forgets,
+            commands::backups::set_backups_kept,
+            commands::backups::launch_backup_refusal,
+            commands::jobs::ui_preferences,
+            commands::jobs::set_ui_preferences,
         ])
         .build(tauri::generate_context!())
         .expect("Filmstrip failed to start");
@@ -182,6 +185,8 @@ fn start(app: &mut tauri::App) -> Result<(), launch::Failure> {
     let exporter = app.handle().clone();
     let mover = app.handle().clone();
     let deleter = app.handle().clone();
+    let undoer = app.handle().clone();
+    let redoer = app.handle().clone();
     let queue = jobs::JobQueue::start(
         db_path.clone(),
         thumbs.clone(),
@@ -200,6 +205,12 @@ fn start(app: &mut tauri::App) -> Result<(), launch::Failure> {
         }),
         Box::new(move |deleted| {
             let _ = deleter.emit(jobs::DELETED_EVENT, deleted);
+        }),
+        Box::new(move |undid| {
+            let _ = undoer.emit(jobs::UNDONE_EVENT, undid);
+        }),
+        Box::new(move |redid| {
+            let _ = redoer.emit(jobs::REDONE_EVENT, redid);
         }),
     );
     back_up_at_launch(app.handle().clone(), &backups, db_path.clone());
@@ -258,8 +269,36 @@ fn back_up_at_launch(
     });
 }
 
+/// Holds a timing test's elapsed time under its bound, and prints both, so a pass shows its margin.
+#[cfg(test)]
+pub(crate) fn within(what: &str, took: std::time::Duration, bound: std::time::Duration) {
+    println!("{what}: {took:?} of {bound:?}");
+    assert!(took < bound, "{what} took {took:?}, over {bound:?}");
+}
+
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    #[test]
+    fn a_timing_test_passes_under_its_bound() {
+        crate::within(
+            "a call",
+            Duration::from_millis(499),
+            Duration::from_millis(500),
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "a call took 500ms, over 500ms")]
+    fn a_timing_test_fails_at_its_bound() {
+        crate::within(
+            "a call",
+            Duration::from_millis(500),
+            Duration::from_millis(500),
+        );
+    }
+
     fn minor(version: &str) -> &str {
         let end = version
             .match_indices('.')

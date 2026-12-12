@@ -315,22 +315,14 @@ fn flush_copy(copy: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use crate::fs::settles_to;
+    use crate::testing::scratch;
     use std::cell::{Cell, RefCell};
     use std::path::PathBuf;
     use std::rc::Rc;
 
-    fn scratch(name: &str) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-relocate")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
     #[test]
     fn a_move_onto_something_already_there_is_refused_and_both_stay() {
-        let dir = scratch("refused");
+        let dir = scratch("relocate", "refused");
         std::fs::write(dir.join("a.jpg"), "a").unwrap();
         std::fs::write(dir.join("b.jpg"), "b").unwrap();
         assert!(relocate(&dir.join("a.jpg"), &dir.join("b.jpg")).is_err());
@@ -340,7 +332,7 @@ mod tests {
 
     #[test]
     fn a_move_onto_a_name_that_appeared_just_before_it_is_refused_and_both_stay() {
-        let dir = scratch("late");
+        let dir = scratch("relocate", "late");
         std::fs::write(dir.join("a.jpg"), "a").unwrap();
         noclobber::just_before_the_next(|to| std::fs::write(to, "theirs").unwrap());
         let err = relocate(&dir.join("a.jpg"), &dir.join("b.jpg")).unwrap_err();
@@ -354,7 +346,7 @@ mod tests {
 
     #[test]
     fn a_copy_across_onto_a_file_that_appeared_just_before_it_is_refused_and_both_stay() {
-        let dir = scratch("late-copy");
+        let dir = scratch("relocate", "late-copy");
         std::fs::write(dir.join("a.jpg"), "a").unwrap();
         noclobber::just_before_the_next(|to| std::fs::write(to, "theirs").unwrap());
         assert!(copy_across(&dir.join("a.jpg"), &dir.join("b.jpg")).is_err());
@@ -367,7 +359,7 @@ mod tests {
 
     #[test]
     fn a_copy_across_onto_a_folder_that_appeared_just_before_it_leaves_theirs_whole() {
-        let dir = scratch("late-tree");
+        let dir = scratch("relocate", "late-tree");
         std::fs::create_dir_all(dir.join("from/Cairo")).unwrap();
         std::fs::write(dir.join("from/Cairo/pyramid.jpg"), "pyramid").unwrap();
         noclobber::just_before_the_next(|to| {
@@ -386,7 +378,7 @@ mod tests {
 
     #[test]
     fn a_copy_across_given_up_keeps_what_others_put_in_the_folders_it_made() {
-        let dir = scratch("given-up");
+        let dir = scratch("relocate", "given-up");
         std::fs::create_dir_all(dir.join("from/Cairo/Night")).unwrap();
         std::fs::write(dir.join("from/Cairo/Night/stars.jpg"), "stars").unwrap();
         let part = dir.join(".Cairo.filmstrip-part");
@@ -413,7 +405,7 @@ mod tests {
 
     #[test]
     fn a_file_that_arrives_in_a_folder_while_it_is_copied_across_is_never_removed_with_it() {
-        let dir = scratch("arrives");
+        let dir = scratch("relocate", "arrives");
         std::fs::create_dir_all(dir.join("from/Cairo/Night")).unwrap();
         std::fs::write(dir.join("from/Cairo/Night/stars.jpg"), "stars").unwrap();
         let night = dir.join("from/Cairo/Night");
@@ -454,7 +446,7 @@ mod tests {
 
     #[test]
     fn a_folder_copied_across_leaves_once_another_programs_file_has_passed_through_it() {
-        let dir = scratch("passing");
+        let dir = scratch("relocate", "passing");
         std::fs::create_dir_all(dir.join("from/Cairo")).unwrap();
         std::fs::write(dir.join("from/Cairo/pyramid.jpg"), "pyramid").unwrap();
         let tries = theirs_passes_through_the_next_directory_taken_away();
@@ -467,7 +459,7 @@ mod tests {
 
     #[test]
     fn a_folder_around_one_where_a_file_stayed_is_tried_once() {
-        let dir = scratch("stayed-two-deep");
+        let dir = scratch("relocate", "stayed-two-deep");
         std::fs::create_dir_all(dir.join("from/Cairo/Night")).unwrap();
         std::fs::write(dir.join("from/Cairo/Night/stars.jpg"), "stars").unwrap();
         let tried = Rc::new(RefCell::new(Vec::new()));
@@ -497,7 +489,7 @@ mod tests {
     #[test]
     fn a_half_copy_goes_once_another_programs_file_has_passed_through_it() {
         use std::os::windows::fs::OpenOptionsExt;
-        let dir = scratch("passing-cut-short");
+        let dir = scratch("relocate", "passing-cut-short");
         std::fs::create_dir_all(dir.join("from/Cairo/Night")).unwrap();
         std::fs::write(dir.join("from/Cairo/Night/a-first.jpg"), "first").unwrap();
         std::fs::write(dir.join("from/Cairo/Night/z-held.jpg"), "held").unwrap();
@@ -517,7 +509,7 @@ mod tests {
     // The same copy runs between drives; tested here on one, where a rename would have done.
     #[test]
     fn a_tree_copied_across_arrives_whole_and_only_then_leaves() {
-        let dir = scratch("tree");
+        let dir = scratch("relocate", "tree");
         std::fs::create_dir_all(dir.join("from/Cairo/Night")).unwrap();
         std::fs::write(dir.join("from/Cairo/pyramid.jpg"), "pyramid").unwrap();
         std::fs::write(dir.join("from/Cairo/Night/stars.jpg"), "stars").unwrap();
@@ -549,7 +541,7 @@ mod tests {
 
     #[test]
     fn every_copy_across_is_flushed_before_any_original_goes() {
-        let dir = scratch("flushed");
+        let dir = scratch("relocate", "flushed");
         std::fs::create_dir_all(dir.join("from/Cairo/Night")).unwrap();
         std::fs::write(dir.join("from/Cairo/pyramid.jpg"), "pyramid").unwrap();
         std::fs::write(dir.join("from/Cairo/Night/stars.jpg"), "stars").unwrap();
@@ -573,7 +565,7 @@ mod tests {
 
     #[test]
     fn a_read_only_file_copied_across_is_flushed_and_stays_read_only() {
-        let dir = scratch("read-only");
+        let dir = scratch("relocate", "read-only");
         let original = dir.join("from/pyramid.jpg");
         std::fs::create_dir_all(dir.join("from")).unwrap();
         std::fs::write(&original, "pyramid").unwrap();
@@ -623,7 +615,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_file_stopped_partway_leaves_nothing_at_its_name_and_goes_on_whole_after() {
-        let dir = scratch("stopped-file");
+        let dir = scratch("relocate", "stopped-file");
         std::fs::create_dir_all(dir.join("from")).unwrap();
         std::fs::write(dir.join("from/film.mp4"), big()).unwrap();
         let control = StopWithin {
@@ -653,7 +645,7 @@ mod tests {
 
     #[test]
     fn a_part_a_crash_left_is_cleared_before_the_move_goes_on() {
-        let dir = scratch("crash-part");
+        let dir = scratch("relocate", "crash-part");
         std::fs::create_dir_all(dir.join("from/Cairo/Night")).unwrap();
         std::fs::write(dir.join("from/Cairo/pyramid.jpg"), "pyramid").unwrap();
         std::fs::write(dir.join("from/Cairo/Night/stars.jpg"), "stars").unwrap();
@@ -725,7 +717,7 @@ mod tests {
             ("linked-in-part", ".Cairo.filmstrip-part/Night"),
             ("linked-part", ".Cairo.filmstrip-part"),
         ] {
-            let dir = scratch(name);
+            let dir = scratch("relocate", name);
             std::fs::create_dir_all(dir.join("from/Cairo/Night")).unwrap();
             std::fs::write(dir.join("from/Cairo/pyramid.jpg"), "pyramid").unwrap();
             std::fs::write(dir.join("from/Cairo/Night/stars.jpg"), "stars").unwrap();
@@ -768,7 +760,7 @@ mod tests {
     #[test]
     fn a_copy_cut_short_leaves_the_original_whole_and_no_half_copy_behind() {
         use std::os::windows::fs::OpenOptionsExt;
-        let dir = scratch("cut-short");
+        let dir = scratch("relocate", "cut-short");
         std::fs::create_dir_all(dir.join("from/Cairo/Night")).unwrap();
         std::fs::write(dir.join("from/Cairo/a-first.jpg"), "first").unwrap();
         std::fs::write(dir.join("from/Cairo/Night/z-held.jpg"), "held").unwrap();
