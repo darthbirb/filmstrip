@@ -574,10 +574,7 @@ mod tests {
     use std::time::Duration;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-undo")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::testing::scratch("undo", name);
         std::fs::create_dir_all(dir.join("library/Trips/Cairo")).unwrap();
         std::fs::write(dir.join("library/Trips/Cairo/pyramid.jpg"), "p").unwrap();
         dir

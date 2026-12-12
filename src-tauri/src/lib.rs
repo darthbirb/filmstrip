@@ -9,6 +9,8 @@ pub mod jobs;
 pub mod launch;
 pub mod media;
 pub mod query;
+#[cfg(test)]
+mod testing;
 
 use tauri::{Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 

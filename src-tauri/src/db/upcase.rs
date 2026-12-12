@@ -193,19 +193,10 @@ mod tests {
         assert!(UPCASE.iter().all(|(from, to)| from != to));
     }
 
-    fn scratch(name: &str) -> std::path::PathBuf {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-upcase")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
     #[cfg(windows)]
     #[test]
     fn ntfs_holds_one_name_of_every_pair_the_table_folds() {
-        let dir = scratch("pairs");
+        let dir = crate::testing::scratch("upcase", "pairs");
         for (from, to) in UPCASE {
             let first = dir.join(String::from_utf16(&[*from]).unwrap());
             let second = dir.join(String::from_utf16(&[*to]).unwrap());
@@ -221,7 +212,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn names_ntfs_holds_apart_are_not_folded_together() {
-        let dir = scratch("apart");
+        let dir = crate::testing::scratch("upcase", "apart");
         for (a, b) in [
             ("kız", "kiz"),
             ("5µm", "5μm"),

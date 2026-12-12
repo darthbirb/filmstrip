@@ -175,12 +175,13 @@ pub fn start_folder_delete(
 mod tests {
     use super::*;
     use crate::commands::sources::source_summaries;
-    use crate::commands::tests::{app_dir, conn, register, scratch};
+    use crate::commands::tests::{app_dir, register};
     use crate::fs::walk;
+    use crate::testing::{conn, scratch};
 
     #[test]
     fn a_folder_shows_where_it_is_until_the_index_retires_it() {
-        let base = scratch("reveal-folder");
+        let base = scratch("commands", "reveal-folder");
         let app = app_dir(&base);
         let library = base.join("library");
         std::fs::create_dir_all(library.join("Trips")).unwrap();

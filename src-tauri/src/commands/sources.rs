@@ -217,10 +217,11 @@ fn checked_root(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::tests::{app_dir, conn, register, scratch};
+    use crate::commands::tests::{app_dir, register};
     use crate::db::items;
     use crate::db::jobs as job_table;
     use crate::fs::walk;
+    use crate::testing::{conn, scratch};
 
     /// The source a taken folder produced; a refusal here is the test failing.
     fn added(outcome: AddOutcome) -> Source {
@@ -232,7 +233,7 @@ mod tests {
 
     #[test]
     fn a_source_is_titled_after_its_folder_unless_named() {
-        let base = scratch("titled");
+        let base = scratch("commands", "titled");
         let app = app_dir(&base);
         std::fs::create_dir_all(base.join("Holiday Pics")).unwrap();
         std::fs::create_dir_all(base.join("dump")).unwrap();
@@ -255,7 +256,7 @@ mod tests {
 
     #[test]
     fn a_root_that_is_not_an_existing_absolute_folder_is_refused() {
-        let base = scratch("refused");
+        let base = scratch("commands", "refused");
         let app = app_dir(&base);
         let conn = conn();
         let missing = base.join("not-there");
@@ -270,7 +271,7 @@ mod tests {
 
     #[test]
     fn a_root_overlapping_a_source_or_the_app_folder_is_refused() {
-        let base = scratch("overlap");
+        let base = scratch("commands", "overlap");
         let app = app_dir(&base);
         let library = base.join("library");
         std::fs::create_dir_all(library.join("inner")).unwrap();
@@ -305,7 +306,7 @@ mod tests {
 
     #[test]
     fn an_added_source_is_walked_even_when_a_walk_is_already_running() {
-        let base = scratch("queued");
+        let base = scratch("commands", "queued");
         let app = app_dir(&base);
         let (first, second) = (base.join("first"), base.join("second"));
         std::fs::create_dir_all(&first).unwrap();
@@ -322,7 +323,7 @@ mod tests {
 
     #[test]
     fn a_walked_source_can_be_browsed_from_its_summary_down_to_its_items() {
-        let base = scratch("browse");
+        let base = scratch("commands", "browse");
         let app = app_dir(&base);
         let library = base.join("library");
         std::fs::create_dir_all(library.join("Trips/Cairo")).unwrap();
@@ -357,7 +358,7 @@ mod tests {
 
     #[test]
     fn a_source_counts_its_files_in_the_trash() {
-        let base = scratch("trash-count");
+        let base = scratch("commands", "trash-count");
         let app = app_dir(&base);
         let library = base.join("library");
         std::fs::create_dir_all(&library).unwrap();
@@ -379,7 +380,7 @@ mod tests {
 
     #[test]
     fn an_unplugged_source_is_listed_as_unreachable_not_empty() {
-        let base = scratch("unplugged");
+        let base = scratch("commands", "unplugged");
         let app = app_dir(&base);
         let drive = base.join("drive");
         std::fs::create_dir_all(&drive).unwrap();

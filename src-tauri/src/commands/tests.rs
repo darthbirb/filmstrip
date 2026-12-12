@@ -1,30 +1,15 @@
 use super::sources::{AddOutcome, register_source};
 use super::*;
-use crate::db;
 use crate::db::items::{self, Sort};
 use crate::db::sources::{self, SourceKind};
+use crate::testing::{conn, scratch};
 use std::collections::BTreeSet;
-
-pub(super) fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("target/test-commands")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 /// A stand-in for the app folder, so no test goes near the real one.
 pub(super) fn app_dir(base: &Path) -> PathBuf {
     let dir = base.join("app");
     std::fs::create_dir_all(dir.join("data")).unwrap();
     dir
-}
-
-pub(super) fn conn() -> Connection {
-    let mut conn = Connection::open_in_memory().unwrap();
-    db::migrate(&mut conn).unwrap();
-    conn
 }
 
 pub(super) fn register(conn: &Connection, dir: &Path, app: &Path) -> Result<AddOutcome> {
@@ -54,7 +39,7 @@ fn cached_row(uuid: &str, kind: &str, thumbed: bool, scrubbed: bool) -> ItemRow 
 
 #[test]
 fn a_row_carries_its_thumbnail_as_the_index_records_it_without_looking_in_the_cache() {
-    let thumbs = scratch("thumbnails").join("thumbs");
+    let thumbs = scratch("commands", "thumbnails").join("thumbs");
     let unrecorded = thumbs.join(paths::thumb_rel("99887766"));
     std::fs::create_dir_all(unrecorded.parent().unwrap()).unwrap();
     std::fs::write(&unrecorded, "webp").unwrap();
@@ -76,7 +61,7 @@ fn a_row_carries_its_thumbnail_as_the_index_records_it_without_looking_in_the_ca
 
 #[test]
 fn a_video_row_carries_its_scrub_frames_as_the_index_records_them() {
-    let thumbs = scratch("scrub-frames").join("thumbs");
+    let thumbs = scratch("commands", "scrub-frames").join("thumbs");
     let unrecorded = thumbs.join(paths::frames_rel("99887766"));
     std::fs::create_dir_all(unrecorded.parent().unwrap()).unwrap();
     std::fs::write(&unrecorded, "webp").unwrap();
@@ -203,7 +188,7 @@ mod timing {
     #[test]
     #[ignore = "timing: runs alone, one test at a time"]
     fn forty_thousand_in_one_folder_are_listed_with_their_thumbnails_well_inside_a_second() {
-        let base = scratch("timing-listing");
+        let base = scratch("commands", "timing-listing");
         let library = base.join("library");
         std::fs::create_dir_all(&library).unwrap();
         let thumbs = base.join("thumbs");

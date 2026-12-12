@@ -575,9 +575,7 @@ mod tests {
     fn a_failed_migration_returns_its_own_error_with_foreign_keys_back_on() {
         use std::io::{Read, Write};
 
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-db/garbled");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::testing::scratch("db", "garbled");
         let path = dir.join("library.db");
         let writer = Connection::open(&path).unwrap();
         writer

@@ -117,19 +117,11 @@ pub const BACKUPS_KEPT_FIRST: u32 = 7;
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-config")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use crate::testing::scratch;
 
     #[test]
     fn the_interface_preferences_survive_a_round_trip_untouched() {
-        let path = scratch("round-trip").join("filmstrip.config.json");
+        let path = scratch("config", "round-trip").join("filmstrip.config.json");
         let ui = serde_json::json!({ "scale": 1.25, "widths": { "nav": 18, "pane": 22 } });
         let config = Config {
             window: None,
@@ -142,7 +134,7 @@ mod tests {
 
     #[test]
     fn backups_kept_are_seven_until_one_of_the_four_answers_is_chosen() {
-        let path = scratch("kept").join("filmstrip.config.json");
+        let path = scratch("config", "kept").join("filmstrip.config.json");
         assert_eq!(Config::load_from(&path).backups_kept(), 7);
         std::fs::write(&path, r#"{ "backupsKept": 14 }"#).unwrap();
         assert_eq!(Config::load_from(&path).backups_kept(), 14);
@@ -156,7 +148,7 @@ mod tests {
 
     #[test]
     fn a_missing_or_broken_file_means_the_defaults() {
-        let dir = scratch("broken");
+        let dir = scratch("config", "broken");
         assert!(Config::load_from(&dir.join("absent.json")).ui.is_none());
         std::fs::write(dir.join("broken.json"), "{ not json").unwrap();
         assert!(Config::load_from(&dir.join("broken.json")).ui.is_none());

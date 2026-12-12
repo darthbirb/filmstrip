@@ -139,15 +139,16 @@ pub fn destination_key_list(conn: &Connection) -> Result<Vec<DestinationKey>> {
 mod tests {
     use super::*;
     use crate::commands::sources::source_summaries;
-    use crate::commands::tests::{app_dir, conn, register, scratch};
+    use crate::commands::tests::{app_dir, register};
     use crate::db::journal;
     use crate::fs::folders::{self as fs_folders, Contents};
     use crate::fs::undo;
     use crate::fs::walk;
+    use crate::testing::{conn, scratch};
 
     #[test]
     fn favourite_places_list_by_name_and_a_deleted_one_leaves_until_its_undo() {
-        let base = scratch("favourites");
+        let base = scratch("commands", "favourites");
         let app = app_dir(&base);
         let library = base.join("Pictures");
         std::fs::create_dir_all(library.join("Trips/Lisbon")).unwrap();
@@ -197,7 +198,7 @@ mod tests {
 
     #[test]
     fn a_key_follows_its_folder_through_a_move_goes_with_a_delete_and_comes_back_with_its_undo() {
-        let base = scratch("destination-keys");
+        let base = scratch("commands", "destination-keys");
         let app = app_dir(&base);
         let library = base.join("Pictures");
         std::fs::create_dir_all(library.join("Trips/Lisbon")).unwrap();

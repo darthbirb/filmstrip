@@ -96,16 +96,7 @@ pub fn write_webp(image: &DynamicImage, out: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/test-thumbs")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use crate::testing::scratch;
 
     fn encoded(image: DynamicImage, format: ImageFormat) -> Vec<u8> {
         let mut bytes = std::io::Cursor::new(Vec::new());
@@ -126,7 +117,7 @@ mod tests {
 
     /// Writes `bytes` as `name`, thumbnails it, and returns what was learned and the thumbnail.
     fn thumbnail_of(test: &str, name: &str, bytes: &[u8]) -> Result<(Probe, DynamicImage)> {
-        let dir = scratch(test);
+        let dir = scratch("thumbs", test);
         let source = dir.join(name);
         std::fs::write(&source, bytes).unwrap();
         let out = dir.join("thumb.webp");
@@ -190,7 +181,7 @@ mod tests {
     #[ignore = "needs ffmpeg: scripts/fetch-ffmpeg.ps1, or on PATH"]
     fn a_video_recorded_sideways_gets_an_upright_poster_and_its_turned_shape() {
         let ffmpeg = Ffmpeg::for_tests().expect("ffmpeg in target/tools or on PATH");
-        let dir = scratch("video");
+        let dir = scratch("thumbs", "video");
         let (plain, turned) = (dir.join("plain.mp4"), dir.join("turned.mp4"));
         let make = |args: &[&str]| {
             let status = std::process::Command::new(ffmpeg.location())

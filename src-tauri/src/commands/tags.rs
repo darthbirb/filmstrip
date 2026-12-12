@@ -278,14 +278,15 @@ pub async fn delete_label_value(state: State<'_, AppState>, tag_id: i64) -> Resu
 mod tests {
     use super::*;
     use crate::commands::sources::source_summaries;
-    use crate::commands::tests::{app_dir, conn, register, scratch};
+    use crate::commands::tests::{app_dir, register};
     use crate::db::items;
     use crate::fs::undo;
     use crate::fs::walk;
+    use crate::testing::{conn, scratch};
 
     #[test]
     fn a_file_on_an_unplugged_source_still_takes_and_loses_a_tag() {
-        let base = scratch("unplugged-tags");
+        let base = scratch("commands", "unplugged-tags");
         let app = app_dir(&base);
         let drive = base.join("drive");
         std::fs::create_dir_all(&drive).unwrap();
@@ -318,7 +319,7 @@ mod tests {
 
     #[test]
     fn a_set_on_an_unplugged_source_still_takes_a_tag_and_gives_it_back_on_undo() {
-        let base = scratch("unplugged-set-tags");
+        let base = scratch("commands", "unplugged-set-tags");
         let app = app_dir(&base);
         let drive = base.join("drive");
         std::fs::create_dir_all(&drive).unwrap();
