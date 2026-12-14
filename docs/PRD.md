@@ -46,7 +46,7 @@ closes it is tagged. Capabilities already built are in FEATURES.md and not repea
 ### M1 · Finish browsing
 
 The everyday loop, complete: a folder's details, a file's tags, video that plays like video,
-and the small verbs still missing.
+and the small verbs that round it out.
 
 - A folder's details in a band under the grid's header (#51)
 - Tagging a file in the pane, with the folder band's tag control (#54)

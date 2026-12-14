@@ -742,8 +742,8 @@ backwards. **Length puts whatever has no length last either way**: reversing tur
 over, not the pictures to the front. **A random order is a seeded hash, not `RANDOM()`**, so a
 walk finishing, a scroll or coming back to the folder never reshuffles it; only Shuffle draws a
 new seed. The id is spread over a prime and squared twice, each half of the seed entering a round
-of its own, so a new seed draws a new order, not the old one rotated, as a seed added to one
-multiplication would draw. Reverse is disabled in place while Random is the key, since a shuffle
+of its own, so a new seed draws a new order, not the old one rotated, which is all a seed added
+to one multiplication draws. Reverse is disabled in place while Random is the key, since a shuffle
 has no direction.
 
 **Each kind of place keeps its own order**, in the interface's preferences: going from Cairo to
@@ -2409,11 +2409,11 @@ glyphs are drawn by codepoint, and a test holds each to the package's stylesheet
 
 ## Built in slices
 
-**The interface is built a slice at a time and judged in the real window**, never by matching a
-static drawing surface by surface. That converges per surface and never as a system: a typeface
-substitution goes unnoticed at every call site it reaches, and a toolbar cuts buttons that would
-have fitted because someone measured pixel thresholds by hand and wrote them down. A drawing shows
-one width, one state, one text size — it cannot express what a window does at another width, at
-200% zoom, or on the third click.
+**The interface is built a slice at a time and judged running, at more than one width**, never
+by matching a static drawing surface by surface. That converges per surface and never as a
+system: a typeface substitution goes unnoticed at every call site it reaches, and a toolbar cuts
+buttons that would have fitted because someone measured pixel thresholds by hand and wrote them
+down. A drawing shows one width, one state, one text size — it cannot express what a window does
+at another width, at 200% zoom, or on the third click.
 
 The look still comes from Claude Design; see "The look".
