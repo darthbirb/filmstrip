@@ -47,10 +47,9 @@ The library is a folder the user chooses. Nothing in it is touched except when t
 
 Everything the navigation shows is somewhere on disk, and every item has a parent directory.
 
-The predecessor modelled two of them as queries instead — the Sorting Box as `folder_id = None`,
-the Trash as `is:trashed` — and the cost was structural rather than cosmetic: a row that could
-never highlight because it had no scope to be in, no empty state to design, and nowhere for a
-restore to put anything back.
+Modelling one of them as a query instead — the Sorting Box as `folder_id = None`, the Trash as
+`is:trashed` — costs structure, not looks: a row that can never highlight because it has no scope
+to be in, no empty state to design, and nowhere for a restore to put anything back.
 
 The Sorting Box is the one that is plural. It is several real folders the user nominates, shown
 as one surface — not one directory, and not a view over the index.
@@ -217,6 +216,17 @@ name in different folders read apart, with a way to go and look at it; a failed 
 own folder goes by the source's name. Copies, moves, deletes and exports count themselves on their
 own lines, so they are left out of the list as they are out of its count.
 
+**Cancel reaches a job from the moment a worker claims it.** A worker claims a job a moment before
+it reads it and begins its line, and the foot can still show its line with Cancel then; a Cancel
+that found neither a row waiting nor a line running would do nothing while the job ran to its end.
+So the claim holds the job in its line's table before it commits, and a Cancel that finds its row
+running finds the job there too and stops it at its first halt, with nothing done; Empty Trash still
+has no Cancel. A restore's hold stops every job held there the same way, whether the foot lists it
+or not: a copy or an export claimed is not listed until its line begins. The mark a Cancel leaves
+goes with whatever ends the claim, the line or the claim itself, and the claim lets go before the
+row leaves running: the queue gives a finished job's id to the next job, and a mark or a claim left
+behind would be that job's.
+
 **A delete of more than ten files is a job** (#252), as a move between drives is: Delete on a
 selection, Delete Permanently on files on a drive with no bin (#300), Delete Folder whose files go
 to the Recycle Bin or outright, and every Empty Trash. The shell takes tens of milliseconds a file,
@@ -271,8 +281,8 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     comes back after it is no redo either, and its end says so with no Redo. A folder in the act
     still moves back in one turn for its whole tree, as a folder's move does.
   - **Its files are going until it ends**, as a move's are, so a key that would send one of them
-    elsewhere sends nothing; and taken off the queue as it waits, it clears the parts a crash
-    left in the folders its files were going back to.
+    elsewhere sends nothing; and cancelled, waiting or running, it clears the parts a crash left
+    in the folders its files were going back to.
   - **It takes its undo number as it is asked**, never as its first file comes back, and keeps it
     across a restart, so an older act undone while it waits, or between its runs, is redone
     first, and its own rows are one redo however many runs it took.
@@ -283,8 +293,8 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   cancelled, the Line counts what went against what the redo held, with Undo for it, and the rest
   is still Ctrl+Y's. Its act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over what it
   has carried out. A newer act stops it as it stops a redo inside the command, and its end says
-  so. Its files are going until it ends, and taken off the queue as it waits, it clears the parts
-  a crash left in the folders they were going to.
+  so. Its files are going until it ends, and cancelled, waiting or running, it clears the parts a
+  crash left in the folders they were going to.
   - **It counts what went from the journal**, against what the act held as it was asked, so a run
     a crash killed is counted with the next. Its job carries only the files it let go, gone from
     the bin or bound for a drive with none, whose rows the journal no longer holds: a carry that
@@ -356,8 +366,8 @@ tries again. No migration repairs the pair: no library was written by those buil
 
 ## Thumbnails
 
-**320px on the longest edge, lossy WebP at quality 78**, as measured in ggallery: AVIF encoded
-41 times slower for a 12% saving. A picture is decoded by what the file holds, never by its
+**320px on the longest edge, lossy WebP at quality 78**, as measured: AVIF encoded 41 times
+slower for a 12% saving. A picture is decoded by what the file holds, never by its
 extension; turned upright by its EXIF orientation; and keeps its transparency. A video's is a
 frame a tenth of the way in, and never later than ten minutes: past the fades and black leaders
 most clips open with, and early enough to still be the shot the file is about. A thumbnail is
@@ -371,10 +381,10 @@ index job queues every live picture and video still uncleared or missing its thu
 ## Capture dates
 
 **Only the file's own metadata dates it.** For a picture, EXIF's DateTimeOriginal, else
-DateTimeDigitized; for a video, its container's creation time. Nothing is guessed. ggallery fell
-back to the file's creation time, but copying a file on Windows stamps a new creation time and
-keeps the modification time, so an imported library's "capture dates" were the day it was
-copied. The pane shows the modification time as a row of its own, named for what it is.
+DateTimeDigitized; for a video, its container's creation time. Nothing is guessed. The file's
+creation time is no fallback: copying a file on Windows stamps a new creation time and keeps the
+modification time, so a library copied in would be dated by the day it was copied. The pane
+shows the modification time as a row of its own, named for what it is.
 
 EXIF's plain DateTime is not a capture date: editors rewrite it on every save. **A zeroed date is
 no date** — a camera whose clock was never set writes zeros, and a container never stamped says
@@ -404,12 +414,12 @@ source ship in `tools\` with it. A new version is a new pin: version, URL and ch
 
 **`media::ffmpeg` is the only place the app starts another program.** Every run has a limit — 30
 seconds to probe, 60 to take a frame — and is killed past it, so one damaged file cannot hold a
-worker; ggallery had none. Each file goes in as a `file:` input, so no file name is read as one
-of ffmpeg's other protocols, and no console window flashes.
+worker. Each file goes in as a `file:` input, so no file name is read as one of ffmpeg's other
+protocols, and no console window flashes.
 
 **A recording's rotation turns its shape.** A phone records a landscape sensor and a note to turn
 it, and ffmpeg draws the frames upright, so the width and height the index keeps are swapped to
-match. ggallery kept them unturned, and portrait videos laid out as landscape.
+match. Kept unturned, a portrait video would lay out as landscape.
 
 **The window plays what WebView2 plays**: H.264 MP4 and WebM, but not HEVC without its extension,
 MKV or AVI. A video it cannot play keeps its poster and says so.
@@ -418,13 +428,13 @@ MKV or AVI. A video it cannot play keeps its poster and says so.
 taken at the middle of its tenth of the clip, so a pointer anywhere in a slice shows the frame
 that stands for it. They sit beside the thumbnail as `<uuid>.frames.webp`, under the cache the
 window may already read. A `scrub` job makes them after a video's thumbnail, last in priority:
-the dearest work per file and the least missed. Each cell is its own seek, where ggallery
-decoded the whole clip in one pass; a seek costs the same in a two-hour film as in a short, so
-no video can run past the frame limit, and a length that overstates the file only repeats the
-last cell taken. Any other failure part-way fails the job like any other and writes nothing,
-rather than leave a strip of repeats that is never remade. A strip always has ten cells and the
-row says how many, from the constant, not the file: changing the count means remaking every
-strip already made, since one that exists is never queued again.
+the dearest work per file and the least missed. Each cell is its own seek, never one pass
+decoding the whole clip; a seek costs the same in a two-hour film as in a short, so no video can
+run past the frame limit, and a length that overstates the file only repeats the last cell taken.
+Any other failure part-way fails the job like any other and writes nothing, rather than leave a
+strip of repeats that is never remade. A strip always has ten cells and the row says how many,
+from the constant, not the file: changing the count means remaking every strip already made,
+since one that exists is never queued again.
 
 ## The window
 
@@ -720,21 +730,21 @@ fit it. The Trash counts itself on its row, its rail square and its header, with
 ## Sorting a place
 
 **A folder, the Sorting Box and a search each run in an order chosen in the grid's header**,
-drawn on Artboards › Sorting a place and built on 13 October 2026 from ggallery's `order_clause`:
-Date Taken, Date Added, Size, Length or Random, newest, largest or longest first until reversed.
-Date Taken is the default everywhere and reads when a file was taken or else when it was
-modified, as `year:` does, so a screenshot sits among the photographs of its day. **The order
-is made in SQL**, never on the frontend, so the grid, the filmstrip and the pane moving on after
-a delete all read one list in one order; a folder of 40,000 reorders well inside a second.
+drawn on Artboards › Sorting a place and built on 13 October 2026: Date Taken, Date Added, Size,
+Length or Random, newest, largest or longest first until reversed. Date Taken is the default
+everywhere and reads when a file was taken or else when it was modified, as `year:` does, so a
+screenshot sits among the photographs of its day. **The order is made in SQL**, never on the
+frontend, so the grid, the filmstrip and the pane moving on after a delete all read one list in
+one order; a folder of 40,000 reorders well inside a second.
 
 **A tie falls to the id, run the same way as the key**, so a reversed order is the first read
-backwards, as ggallery found. **Length puts whatever has no length last either way**: reversing
-turns the videos over, not the pictures to the front. **A random order is a seeded hash, not
-`RANDOM()`**, so a walk finishing, a scroll or coming back to the folder never reshuffles it;
-only Shuffle draws a new seed. ggallery added the seed to one multiplication, which made every
-new seed the old order rotated; here the id is spread over a prime and squared twice, each half
-of the seed entering a round of its own, so a new seed draws a new order, not the old one
-rotated. Reverse is disabled in place while Random is the key, since a shuffle has no direction.
+backwards. **Length puts whatever has no length last either way**: reversing turns the videos
+over, not the pictures to the front. **A random order is a seeded hash, not `RANDOM()`**, so a
+walk finishing, a scroll or coming back to the folder never reshuffles it; only Shuffle draws a
+new seed. The id is spread over a prime and squared twice, each half of the seed entering a round
+of its own, so a new seed draws a new order, not the old one rotated, which is all a seed added
+to one multiplication draws. Reverse is disabled in place while Random is the key, since a shuffle
+has no direction.
 
 **Each kind of place keeps its own order**, in the interface's preferences: going from Cairo to
 Trips keeps the folder's, and the Sorting Box can run oldest added first while folders run
@@ -781,10 +791,9 @@ plain header, having none of these.
   was typed, so `New  York` is the tag `new york`; a search folds what it reads the same way, and
   the chip's `tag:"new york"` finds what carries it.
 - **A label is one fact with two parts**, so Add Label… closes once it is added, where Add Tag…
-  stays open. A folder holds one value per key, as ggallery's did: a label answers a question,
-  where or which trip, and a folder with two answers answers twice. A key it has is refused where
-  it is typed and its value is changed with a click on it instead; one from above names the
-  folder it comes from.
+  stays open. A folder holds one value per key: a label answers a question, where or which trip,
+  and a folder with two answers answers twice. A key it has is refused where it is typed and its
+  value is changed with a click on it instead; one from above names the folder it comes from.
 - **A key is given once down a branch**, as the owner decided on 12 October 2026: a folder may
   not override a key it inherits. So that the order they were added in no longer matters, a
   folder is also refused a key while a folder below it holds one, and the line names that folder,
@@ -806,13 +815,13 @@ plain header, having none of these.
   below it, the same two figures a pill shows. An offline source says `offline` instead.
 - **A folder that holds anything always has a picture.** Its chosen cover while that file is live
   at or below it, else its first picture or video, nearest first. A search's folder card shows the
-  same one, so the band and the card never disagree; ggallery never left a folder coverless either.
+  same one, so the band and the card never disagree.
 
 ## The pane
 
-**The picture, a row that opens onto what is known, and a filmstrip**: the predecessor's
-arrangement, described by the user once three structures of this repository's own had been
-turned down live on 13 September 2026, and re-derived from ggallery's drawing.
+**The picture, a row that opens onto what is known, and a filmstrip**: the arrangement of
+`docs/design/old-drawing.html`, described by the user once three other structures had been
+turned down live on 13 September 2026.
 
 - **The header row carries the item's shape and size**, beside the fold button. It is a
   disclosure: opened, the details push down from under it, and whether it is open is a saved
@@ -840,9 +849,9 @@ turned down live on 13 September 2026, and re-derived from ggallery's drawing.
 September 2026: favourite at the left, and reveal, copy and open filling in from the right.
 **What fits is measured, never written down** — each button that does not fit moves into a menu
 under a ⋯ glyph, so the list of what the app can do to a file never depends on the width of the
-window. That menu is on screen always, because Rename lives in it. **Favourite is not yellow:** the predecessor's amber star is an accent
-this app does not have, so the state is carried by the filled glyph and the raised plate, as every
-other toggle carries it.
+window. That menu is on screen always, because Rename lives in it. **Favourite is not yellow:**
+an amber star is an accent this app does not have, so the state is carried by the filled glyph
+and the raised plate, as every other toggle carries it.
 
 **Move to… and Delete joined the bar on 24 September 2026.** Move to… is the one worded button, and
 stays beside Favourite at every width: the two change the library. **Delete keeps its place beside
@@ -923,10 +932,10 @@ picture, and comes back for the keyboard.
 **A frame step is a frame of the file's own rate, never a guess**, built on 29 October 2026. The
 probe records one frame's length from the stream's average rate, else its base rate, and a step
 lands in the middle of the next frame, so float error never shows the one before; it pauses
-first, so a step always leaves the plate still. ggallery stepped a nominal 1/30s, which on a 24p
-clip is a step to the wrong frame. **On a variable-rate file a step is the average frame**, so it
-skips some real frames and repeats others: the file has one rate to read, and the base rate can
-be a time base rather than anything its frames keep to. A file probed before the rate was read
+first, so a step always leaves the plate still. A nominal 1/30s would step a 24p clip to the
+wrong frame. **On a variable-rate file a step is the average frame**, so it skips some real
+frames and repeats others: the file has one rate to read, and the base rate can be a time base
+rather than anything its frames keep to. A file probed before the rate was read
 keeps a plate without steps rather than being read again. **The speeds are a named four, 0.5× to
 2×, in a list rather than a button that cycles**, since cycling makes going back one a press three
 times; the list ends rather than wraps. The speed holds from video to video but is 1× at each
@@ -945,15 +954,15 @@ to fold away from. Escape leaves, and leaving puts the pane back in exactly
 the state it was in. Folded or hidden there is no header row to hold a control, so a double-click
 on a tile is the way in; a single click still only shows it.
 
-**A picture zooms as ggallery's did, but holds its zoom differently.** The wheel zooms about the
-point under the pointer from the scale the picture already fits at, a drag pans, double-click fits,
-and the next item starts at fit — ported as they were. ggallery held the zoom as a scale and a pan
-in pixels, so a pane resized under a zoomed picture drifted off what was being looked at. Filmstrip
-holds a multiple of the fitted scale and the image point at the centre of the view, so a resize, a
-fold, the details opening or full screen re-fits and keeps the same view. ggallery's floor of a
-tenth stays, lowered to the fitted scale for a picture too large to fit above it, which would
-otherwise jump on its first notch. At fit there is no zoom furniture; off fit, one plate states the
-scale and is the way back. A video does not zoom: its controls and its track already own the picture.
+**A picture zooms about the pointer, and holds its zoom as a multiple of fit.** The wheel zooms
+about the point under the pointer from the scale the picture already fits at, a drag pans,
+double-click fits, and the next item starts at fit. The zoom is a multiple of the fitted scale and
+the image point at the centre of the view, never a scale and a pan in pixels, which drift off what
+was being looked at when the pane is resized under them; so a resize, a fold, the details opening
+or full screen re-fits and keeps the same view. The floor is a tenth, lowered to the fitted scale
+for a picture too large to fit above it, which would otherwise jump on its first notch. At fit
+there is no zoom furniture; off fit, one plate states the scale and is the way back. A video does
+not zoom: its controls and its track already own the picture.
 
 **Left and Right step through the strip's place wherever the focus is in the pane, and anywhere in
 full screen; Home and End go to its first and last**, settled on 24 November 2026. Every viewer
@@ -1344,14 +1353,14 @@ Shift+F10 did nothing at all.
 ## Destination keys
 
 **The ten digits move files to the folders used most**, drawn by Claude Design and built on 26
-September 2026, as PRODUCT.md keeps them; ggallery's culler, a bar of keys over the grid, is cut,
-and the keys need no furniture of their own. Letters stay free for the type-to-find the tree and
-the picker already have, and ten is more folders than anyone keeps in their head. **A key names a
-folder, not a path**, as ggallery's did, so a rename or a move keeps it, and a folder that goes
-keeps its key, marked gone, because the delete that took it can be undone. Binding is a setting,
-not an act on disk: it is not journalled and Ctrl+Z does not unbind. A key bound again moves
-without a question, and a folder holds one key at most. A bound folder's rows carry the key
-beside the count; the rail, which holds no folders, carries none.
+September 2026, as PRODUCT.md keeps them, with no bar of keys over the grid: the keys need no
+furniture of their own. Letters stay free for the type-to-find the tree and the picker already
+have, and ten is more folders than anyone keeps in their head. **A key names a folder, not a
+path**, so a rename or a move keeps it, and a folder that goes keeps its key, marked gone,
+because the delete that took it can be undone. Binding is a setting, not an act on disk: it is
+not journalled and Ctrl+Z does not unbind. A key bound again moves without a question, and a
+folder holds one key at most. A bound folder's rows carry the key beside the count; the rail,
+which holds no folders, carries none.
 
 **A press is Move to… that folder**, for what is checked, or for the file in the pane when nothing
 is: the same act, the same line after it and the same banner, since the key is how it was asked
@@ -1394,19 +1403,18 @@ with its Undo.
 
 ## Search
 
-**The query's text is the whole state of a search**, as ggallery's was and as Claude Design drew
-it on 29 September 2026. Every control that offers a term writes it into the text rather than
-setting a filter the text does not show, so a search reads the same wherever it runs and can
-always be typed by hand. The language is ggallery's, ported with its tests
-(SCHEMA.md "Query language"); what changed on the way:
+**The query's text is the whole state of a search**, as Claude Design drew it on 29 September
+2026. Every control that offers a term writes it into the text rather than setting a filter the
+text does not show, so a search reads the same wherever it runs and can always be typed by hand.
+The language is set out in SCHEMA.md "Query language", and keeps to these:
 
-- **A path starts at a source.** ggallery had one library and matched a path's first title
-  against every top-level folder; here the first title is a source's, so `path:Pictures/Trips`
-  names one place even with several sources, and two sources sharing a title both answer.
-- **`is:unsorted` became `is:sorting`**, the Sorting Box's own word, and means a file in a sorting
-  source rather than a file with no folder, which cannot exist here.
-- **The index holds the name on disk.** ggallery was dropping file names from its index because it
-  renamed every file; Filmstrip keeps each file's own name, so the name you see is one you can find.
+- **A path starts at a source.** Its first title is a source's, never any top-level folder's, so
+  `path:Pictures/Trips` names one place even with several sources, and two sources sharing a
+  title both answer.
+- **The Sorting Box is `is:sorting`**, its own word, and means a file in a sorting source rather
+  than a file with no folder, which cannot exist here.
+- **The index holds the name on disk.** A file keeps its own name, so the name you see is one you
+  can find.
 - **Terms whose tables do not exist yet are not read**: `source:`, `uploader:`, `is:duplicate`,
   `is:compressed` and `is:pending` arrive with downloads, duplicates and compression. Until then
   `source:x` reads as a label, as any unreserved key does.
@@ -1416,13 +1424,13 @@ always be typed by hand. The language is ggallery's, ported with its tests
 **A bare word is a union, not a fallback.** It matches a tag's or a label's value, a folder's title
 and a word of the name all at once. Trying them in order would make tagging one file `beach` stop
 `beach` from finding `bob_at_beach.jpg` anywhere, silently; a union is never quietly wrong, and a
-result says how it matched. **A word finds what begins with it**: ggallery matched whole words, so
-`root` found neither the folder `root1` nor a file `root_canal.jpg`, and a search that finds
-nothing for the first half of a name reads as broken. The middle of a word still finds nothing,
-which keeps short words from matching everything. **A folder matches what it carries itself**, never what its ancestors
-or its files do, so a word finds a folder exactly when it finds that folder's own files through
-the folder's tags. **A path only limits folders**: the folder a search is scoped to is where you
-are, not a result.
+result says how it matched. **A word finds what begins with it**: matched whole, `root` would
+find neither the folder `root1` nor a file `root_canal.jpg`, and a search that finds nothing for
+the first half of a name reads as broken. The middle of a word still finds nothing, which keeps
+short words from matching everything. **A folder matches what it carries itself**, never what its
+ancestors or its files do, so a word finds a folder exactly when it finds that folder's own files
+through the folder's tags. **A path only limits folders**: the folder a search is scoped to is
+where you are, not a result.
 
 **The field shows what it understood.** Folders, places, tags and labels become chips once a space
 closes them, and words stay the words typed, so the field is the parse and not a guess at it.
@@ -1443,8 +1451,7 @@ read, then what was typed, which leaves the field holding the query the grid sho
 a place, and gives the focus back to wherever it was before the field took it.
 
 **The list under the field offers terms for the word the text ends on**, by prefix: the words as
-typed, then folders, tags and labels, eight rows at most. ggallery had nothing like it, so the
-rules are Filmstrip's own:
+typed, then folders, tags and labels, eight rows at most:
 
 - **Each kind takes a row in turn** until the eight are gone, so forty folders called `Day 1` to
   `Day 40` never push every tag and label off the list.
@@ -1488,10 +1495,10 @@ scope writes `is:trashed`, so the two meet only when someone types both.
 
 ## Undo
 
-**Every change the app makes on disk is journalled and can be undone, across a restart**, ported
-from ggallery on 23 September 2026. It came before any verb that changes the disk, so none of
-them ever existed without a way back. On screen since 24 September 2026, as Artboards › Undo draws
-it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on a drive with no bin
+**Every change the app makes on disk is journalled and can be undone, across a restart**, built
+on 23 September 2026. It came before any verb that changes the disk, so none of them ever existed
+without a way back. On screen since 24 September 2026, as Artboards › Undo draws it. Two acts
+delete for good, and both ask first: Empty Trash…, and Delete on a drive with no bin
 (DECISIONS.md "The Trash is the Recycle Bin").
 
 - **The line has no timer.** An act ends with one line at the foot of navigation, in the slot the
@@ -1586,12 +1593,11 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
   stopped during will settle into. Pruning deletes rows of the journal and nothing else: a file in
   the Trash is restored from its own row and the bin, never from the act that sent it there, so
   every trashed file stays restorable however old its act.
-- **A move between drives is a copy, checked, and only then the original's removal.** ggallery
-  renamed, which cannot cross from one drive to another. A copy cut short is removed and the
-  original stays whole; an original that will not go once its copy is whole is left for the next
-  walk, so the index follows the copy and no file loses its identity. Both removals take only
-  what the copy read and wrote, each directory only once empty: a file someone put in either
-  meanwhile stays.
+- **A move between drives is a copy, checked, and only then the original's removal.** A rename
+  cannot cross from one drive to another. A copy cut short is removed and the original stays
+  whole; an original that will not go once its copy is whole is left for the next walk, so the
+  index follows the copy and no file loses its identity. Both removals take only what the copy
+  read and wrote, each directory only once empty: a file someone put in either meanwhile stays.
 - **A move of files between drives is a job**, as a copy in is, since a card's worth of files
   copied inside the command held the window and every other verb with no progress and no Cancel.
   The command decides by the drive or share each path names: files moving on one drive are
@@ -1618,9 +1624,9 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
     shutdown's grace cannot cover; that file's part is taken away, so nothing is ever left at the
     real name half written for the resumed move to be refused by. A folder's copy inside the
     command arrives the same way, its whole tree under one part. A part a crash left is cleared
-    before the move goes on, or as the move waiting after it is cancelled: what the copy would
-    have written there, and only that, read from the part itself and never through a link in it,
-    so nothing outside the part can go.
+    before the move copies that file again, or as the move is cancelled before it gets there,
+    waiting or running: what the copy would have written there, and only that, read from the part
+    itself and never through a link in it, so nothing outside the part can go.
   - **A move the app's closing stops goes on at the next launch** under the same batch, passing
     over what already went. Until it ends its batch is no act: Ctrl+Z passes over it and its Undo
     is refused, as a copy's is ("Bringing files in"). Restoring the index cancels it first, as
@@ -1641,7 +1647,7 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
   a name taken in the same call that would write, and the refusal is reported as the name taken,
   as a check ahead of it would have been. No check is made ahead of it: it would only repeat the
   refusal.
-- **A file keeps its own name wherever it moves.** ggallery suffixed a clashing name
+- **A file keeps its own name wherever it moves.** A clashing name is never suffixed
   ("IMG_0031 (2).jpg"); Filmstrip refuses that one file and says where the name is taken, and the
   rest of the selection still moves. The picker drawn on the Pane sheet reports a clash and never
   resolves it for you.
@@ -1692,17 +1698,15 @@ it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on 
 ## Bringing files in
 
 **Files from Explorer come in by a copy, never a move**, built on 14 October 2026 from Artboards ›
-Bringing files in, and ported from ggallery's `fs/paste.rs` with most of it changed on the way.
-A paste or a drop takes nothing from where it was: the files are not the library's until they
-arrive, and the originals stay as Explorer left them.
+Bringing files in. A paste or a drop takes nothing from where it was: the files are not the
+library's until they arrive, and the originals stay as Explorer left them.
 
-- **Under their own names, as a move is.** ggallery copied each file in under a fresh name of its
-  own; here a file keeps its name and a name already taken is refused and reported in the banner,
-  never suffixed and never overwritten (DECISIONS.md "Undo").
-- **A folder comes in whole, its tree kept.** ggallery flattened a pasted folder into the one it
-  landed in, because it had nowhere to put the shape; here every folder becomes a folder, at any
-  depth. One whose name is taken stays out whole: merging it into the folder already there would
-  scatter its files among another's.
+- **Under their own names, as a move is.** A file keeps its name, never given a fresh one, and a
+  name already taken is refused and reported in the banner, never suffixed and never overwritten
+  (DECISIONS.md "Undo").
+- **A folder comes in whole, its tree kept**, never flattened into the one it lands in: every
+  folder becomes a folder, at any depth. One whose name is taken stays out whole: merging it into
+  the folder already there would scatter its files among another's.
 - **What a walk never reads is never copied**: Windows' own litter and hidden entries. They would
   otherwise sit in the copied folders unseen, and keep an undo from taking those folders away.
 - **The copy is a job**, so a camera card's thousand files never hold the window. Its line at the
@@ -1769,24 +1773,22 @@ arrive, and the originals stay as Explorer left them.
 ## Exporting a zip
 
 **A branch or a set leaves the library as one zip, and the library is only read**, built on 15
-October 2026 from Artboards › Exporting a zip, and ported from ggallery's `fs/export.rs` with its
-naming kept as one of two choices. An export moves, renames and tags nothing, so it is not in the
-journal, has no Undo, never waits for a walk and never makes a move wait for it.
+October 2026 from Artboards › Exporting a zip. An export moves, renames and tags nothing, so it is
+not in the journal, has no Undo, never waits for a walk and never makes a move wait for it.
 
 - **Windows' own save dialog comes first**, then one short sheet for the naming: a choice about
   names is only worth making once there is somewhere to write. The dialog opens in the last
   export's folder, or Documents, named after what is exported: the folder, or for a set the place
   it was checked in (Search Results for a search).
-- **Keep Names or From Folders, and the tree either way.** ggallery only named from folders, and
-  flattened a selection; here a branch is under its folder and a set under each file's path from
-  its source, so two files of one name never meet. From Folders gives `Cairo - 2024-06-12-10-25-21`
-  with the file's own extension: when it was taken, as the pane shows it (a camera's clock as
-  written, a container's time in the local zone, DECISIONS.md "Capture dates"), or when it was
-  modified with no date taken. A file at a source's top level is named for the source, and one at
-  a sorting source's top level for the Sorting Box, as ggallery named an unfiled file. A name
-  given twice in one folder of the zip, whatever the case, takes (2), (3) in the order the library
-  read the files, so the same files always get the same names; Keep Names goes through the same
-  step, which only two sources of one title can reach.
+- **Keep Names or From Folders, and the tree either way.** A selection is never flattened: a
+  branch is under its folder and a set under each file's path from its source, so two files of
+  one name never meet. From Folders gives `Cairo - 2024-06-12-10-25-21` with the file's own
+  extension: when it was taken, as the pane shows it (a camera's clock as written, a container's
+  time in the local zone, DECISIONS.md "Capture dates"), or when it was modified with no date
+  taken. A file at a source's top level is named for the source, and one at a sorting source's
+  top level for the Sorting Box. A name given twice in one folder of the zip, whatever the case,
+  takes (2), (3) in the order the library read the files, so the same files always get the same
+  names; Keep Names goes through the same step, which only two sources of one title can reach.
 - **Entries go in path order**, a folder's own files before its folders, names A to Z whatever the
   case, and each is dated as its file is.
 - **Stored, never compressed.** Pictures and videos are compressed already, so deflating them
@@ -1809,24 +1811,23 @@ journal, has no Undo, never waits for a walk and never makes a move wait for it.
 ## Backing up the index
 
 **The index is backed up beside it, in `data\backups`, and any backup can be restored from
-Settings**, built on 15 October 2026 from Artboards › Backing up the index, and ported from
-ggallery's `db/backup.rs` with most of it changed on the way. The index holds everything the disk
-does not: tags, labels, notes, statuses, covers, favourites, keys and the undo journal.
+Settings**, built on 15 October 2026 from Artboards › Backing up the index. The index holds
+everything the disk does not: tags, labels, notes, statuses, covers, favourites, keys and the
+undo journal.
 
-- **SQLite's own online backup, never a copy of the file.** ggallery copied `library.db` as it
-  closed, after a checkpoint; here a backup is taken while the app runs and writes, so it is read
-  in one step of the backup API, as of one moment, and whole even while a walk writes. Each is
-  written under a hidden name beside its own and given it by `fs::noclobber::rename` only once
-  whole, so a failed one leaves nothing half written. It keeps its own rollback journal, so it
-  stands as one file.
+- **SQLite's own online backup, never a copy of the file.** A backup is taken while the app runs
+  and writes, so it is read in one step of the backup API, as of one moment, and whole even while
+  a walk writes. Each is written under a hidden name beside its own and given it by
+  `fs::noclobber::rename` only once whole, so a failed one leaves nothing half written. It keeps
+  its own rollback journal, so it stands as one file.
 - **One a day at launch, and by hand.** At launch, once the library has opened and off the
   window's thread, when the newest backup, however it was taken, is over a day old; Back Up Now
   takes one at once. The name records when and how: `index-<ms>-launch.db`, `-hand`, `-restore`.
   One refused at launch says so at the foot of navigation, and the app opens as ever.
 - **The newest are kept, to a number Settings sets**: 3, 7, 14 or 30, seven until another is
-  chosen. ggallery kept five, fixed. The number lives in `filmstrip.config.json`, not the index,
-  which a restore replaces. Lowering it removes nothing until the next backup, which removes the
-  oldest past it, so a slip of the dropdown is put back before it costs anything.
+  chosen. The number lives in `filmstrip.config.json`, not the index, which a restore replaces.
+  Lowering it removes nothing until the next backup, which removes the oldest past it, so a slip
+  of the dropdown is put back before it costs anything.
 - **A restore checks the chosen backup whole first**, every page read, and refuses one that cannot
   be read, or that a later build wrote, before anything is written. Then the queue is held: each
   copy and export is stopped as its Cancel would, a walk stops before its next directory, and
@@ -2420,10 +2421,10 @@ states, its tokens. Nothing is described ahead of the feature that uses it.
 ## The look
 
 **Drawn in Claude Design and built from its files**, since 14 September 2026, after the look
-taken from ggallery's drawing was turned down. The sheets live in `docs/design/` and the
+taken from an earlier drawing was turned down. The sheets live in `docs/design/` and the
 repository is their source of truth: a design pass draws the backlog in them directly and
-commits them, with no hand-off in between. The earlier drawing stays
-beside them as `ggallery-drawing.html`.
+commits them, with no hand-off in between. The earlier drawing stays beside them as
+`old-drawing.html`.
 
 **What it holds:** warm near-neutral surfaces a step apart; warm grey ink in four weights; **no
 accent**, since the pictures are the colour; controls one height on a hairline ring, with one
@@ -2452,15 +2453,13 @@ the wordmark alone (SIL OFL 1.1, `@fontsource/archivo`), and Phosphor's regular 
 files are bundled, about 280 KB, where its own stylesheets would bring every fallback format;
 glyphs are drawn by codepoint, and a test holds each to the package's stylesheet.
 
-## Built in slices, not ported
+## Built in slices
 
-The interface is built from scratch rather than carried across from its predecessor.
+**The interface is built a slice at a time and judged running, at more than one width**, never
+by matching a static drawing surface by surface. That converges per surface and never as a
+system: a typeface substitution goes unnoticed at every call site it reaches, and a toolbar cuts
+buttons that would have fitted because someone measured pixel thresholds by hand and wrote them
+down. A drawing shows one width, one state, one text size — it cannot express what a window does
+at another width, at 200% zoom, or on the third click.
 
-That predecessor spent four months matching a static drawing, surface by surface. It converged
-per surface and never as a system: a typeface substitution sat at 97 call sites unnoticed, and
-a toolbar cut buttons that would have fitted because someone had measured pixel thresholds by
-hand and written them down. A drawing shows one width, one state, one text size — it cannot
-express what a window does at another width, at 200% zoom, or on the third click.
-
-What carries over is the backend, the product decisions, and those lessons. Not the markup, and
-not the look: since 14 September 2026 that comes from Claude Design; see "The look".
+The look still comes from Claude Design; see "The look".

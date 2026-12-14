@@ -1,0 +1,265 @@
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+
+use crate::db::jobs as table;
+use crate::error::Result;
+use crate::fs::acts::Batch;
+use crate::fs::empty::Counted;
+use crate::fs::export::{self, Naming, Scope};
+use crate::fs::folders::Discard;
+use crate::jobs::kinds;
+
+/// Queues a walk of every source, unless one is already waiting or running.
+pub fn enqueue_index(conn: &Connection) -> Result<()> {
+    if !table::is_queued(conn, kinds::INDEX, "{}")? {
+        table::enqueue(conn, kinds::INDEX, "{}", kinds::PRIORITY_INDEX)?;
+    }
+    Ok(())
+}
+
+/// Queues a walk that starts after now, for a source just added: a walk already running listed
+/// the sources before it existed.
+pub fn enqueue_index_again(conn: &Connection) -> Result<()> {
+    if !table::is_pending(conn, kinds::INDEX, "{}")? {
+        table::enqueue(conn, kinds::INDEX, "{}", kinds::PRIORITY_INDEX)?;
+    }
+    Ok(())
+}
+
+/// Queues a walk of one folder's subtree, unless one for it is already waiting.
+pub fn enqueue_folder_walk(conn: &Connection, folder_id: i64) -> Result<()> {
+    let payload = serde_json::to_string(&kinds::FolderPayload { folder_id })?;
+    if !table::is_pending(conn, kinds::INDEX_FOLDER, &payload)? {
+        table::enqueue(conn, kinds::INDEX_FOLDER, &payload, kinds::PRIORITY_INDEX)?;
+    }
+    Ok(())
+}
+
+/// Queues an item's thumbnail, unless it is already waiting.
+pub fn enqueue_thumb(conn: &Connection, item_id: i64) -> Result<()> {
+    let payload = serde_json::to_string(&kinds::ItemPayload { item_id })?;
+    if !table::is_pending(conn, kinds::THUMB, &payload)? {
+        table::enqueue(conn, kinds::THUMB, &payload, kinds::PRIORITY_THUMB)?;
+    }
+    Ok(())
+}
+
+/// Queues a copy into a folder under a batch of its own, and returns the job that runs it.
+pub fn enqueue_copy(conn: &Connection, folder_id: i64, paths: &[PathBuf]) -> Result<i64> {
+    let payload = kinds::CopyPayload {
+        batch_id: crate::db::journal::new_batch(),
+        folder_id,
+        paths: paths
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect(),
+        whole: crate::fs::paste::whole(paths),
+    };
+    table::enqueue(
+        conn,
+        kinds::COPY_IN,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+/// Queues a move of files into a folder under a batch of its own, and returns the job that runs it.
+pub fn enqueue_move_items(conn: &Connection, item_ids: &[i64], into: i64) -> Result<i64> {
+    enqueue_move(
+        conn,
+        kinds::MovePayload {
+            batch_id: crate::db::journal::new_batch(),
+            into,
+            item_ids: item_ids.to_vec(),
+            whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
+        },
+    )
+}
+
+/// Queues files sent to the Recycle Bin under a batch of its own, `asked` more of the same
+/// selection left to the question, and returns the job that sends them.
+pub fn enqueue_trash(conn: &Connection, item_ids: &[i64], asked: u32) -> Result<i64> {
+    let payload = kinds::TrashPayload {
+        batch_id: crate::db::journal::new_batch(),
+        item_ids: item_ids.to_vec(),
+        whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
+        asked,
+    };
+    table::enqueue(
+        conn,
+        kinds::TRASH,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+/// Takes from each delete a launch before queued the files it left to a question, which went with
+/// that launch's window, so its line no longer counts them as waiting in the banner.
+pub fn forget_asked(conn: &Connection) -> Result<usize> {
+    Ok(conn.execute(
+        "UPDATE job SET payload = json_set(payload, '$.asked', 0)
+         WHERE kind = ?1
+           AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.asked') > 0 ELSE 0 END",
+        [kinds::TRASH],
+    )?)
+}
+
+/// Queues files on `drives`, which have no Recycle Bin, deleted outright, and returns the job that
+/// deletes them.
+pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) -> Result<i64> {
+    let payload = kinds::ForGoodPayload {
+        item_ids: item_ids.to_vec(),
+        whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
+        tried: 0,
+        deleted: 0,
+        refused: Vec::new(),
+        drives: drives.to_vec(),
+    };
+    table::enqueue(
+        conn,
+        kinds::FOR_GOOD,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+/// Queues a folder's delete under a batch of its own, its `held` files going as `discard` says,
+/// and returns the job that deletes it.
+pub fn enqueue_delete_folder(
+    conn: &Connection,
+    folder_id: i64,
+    discard: Discard,
+    held: usize,
+) -> Result<i64> {
+    let payload = kinds::DeleteFolderPayload {
+        batch_id: crate::db::journal::new_batch(),
+        folder_id,
+        contents: discard,
+        name: crate::db::folders::title(conn, folder_id)?.unwrap_or_default(),
+        whole: u32::try_from(held).unwrap_or(u32::MAX),
+        outright: 0,
+    };
+    table::enqueue(
+        conn,
+        kinds::DELETE_FOLDER,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+/// Queues Empty Trash over the files it counted, and returns the job that empties them.
+pub fn enqueue_empty(conn: &Connection, counted: Vec<Counted>) -> Result<i64> {
+    table::enqueue(
+        conn,
+        kinds::EMPTY,
+        &serde_json::to_string(&kinds::EmptyPayload {
+            counted,
+            tried: 0,
+            deleted: 0,
+            bytes: 0,
+            gone: 0,
+            kept: 0,
+            stayed: Vec::new(),
+        })?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+/// Queues an undo of an act that moves files back between drives, described as it was asked, with
+/// the number its rows are marked with taken now, and returns the job that takes it back.
+pub fn enqueue_undo(conn: &Connection, batch: Batch, into: i64) -> Result<i64> {
+    use crate::fs::acts::Act;
+    let to = match &batch.act {
+        Act::Move {
+            from: Some(from), ..
+        } => from.clone(),
+        Act::DeleteFolder { name, .. } => name.clone(),
+        _ => String::new(),
+    };
+    let payload = kinds::UndoPayload {
+        batch_id: batch.batch_id.clone(),
+        batch,
+        into,
+        to,
+        carried: crate::fs::undo::Carried {
+            undo: Some(crate::db::journal::next_undo(conn)?),
+            ..crate::fs::undo::Carried::default()
+        },
+    };
+    table::enqueue(
+        conn,
+        kinds::UNDO,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+/// Queues a redo of what an undo took back of an act that moves files between drives, described
+/// as it was asked, and returns the job that carries it out again.
+pub fn enqueue_redo(conn: &Connection, batch: Batch, into: i64) -> Result<i64> {
+    let payload = kinds::RedoPayload {
+        carried: crate::fs::redo::Carried::asked(conn, &batch.batch_id)?,
+        batch_id: batch.batch_id.clone(),
+        batch,
+        into,
+    };
+    table::enqueue(
+        conn,
+        kinds::REDO,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+fn enqueue_move(conn: &Connection, payload: kinds::MovePayload) -> Result<i64> {
+    table::enqueue(
+        conn,
+        kinds::MOVE,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+/// Queues an export of a scope into a zip at `dest`, and returns the job that writes it.
+pub fn enqueue_export(
+    conn: &Connection,
+    scope: &Scope,
+    naming: Naming,
+    dest: &Path,
+) -> Result<i64> {
+    let gathered = export::gather(conn, scope)?;
+    let payload = kinds::ExportPayload {
+        scope: scope.clone(),
+        naming,
+        dest: dest.to_string_lossy().into_owned(),
+        part: export::part_beside(dest).to_string_lossy().into_owned(),
+        whole: u32::try_from(gathered.entries.len() + gathered.away.len()).unwrap_or(u32::MAX),
+    };
+    table::enqueue(
+        conn,
+        kinds::EXPORT,
+        &serde_json::to_string(&payload)?,
+        kinds::PRIORITY_COPY,
+    )
+}
+
+/// An export a crash or a closing left is never taken up again: its job goes, and what it had
+/// written with it.
+pub fn abandon_exports(conn: &Connection) -> Result<()> {
+    for payload in table::take_all(conn, kinds::EXPORT)? {
+        if let Ok(payload) = serde_json::from_str::<kinds::ExportPayload>(&payload) {
+            let _ = std::fs::remove_file(payload.part);
+        }
+    }
+    Ok(())
+}
+
+/// Queues a video's scrub frames, unless they are already waiting.
+pub fn enqueue_scrub(conn: &Connection, item_id: i64) -> Result<()> {
+    let payload = serde_json::to_string(&kinds::ItemPayload { item_id })?;
+    if !table::is_pending(conn, kinds::SCRUB, &payload)? {
+        table::enqueue(conn, kinds::SCRUB, &payload, kinds::PRIORITY_SCRUB)?;
+    }
+    Ok(())
+}

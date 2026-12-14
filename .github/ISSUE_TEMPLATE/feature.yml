@@ -28,11 +28,6 @@ body:
     validations:
       required: true
   - type: textarea
-    id: port
-    attributes:
-      label: Port from ggallery
-      description: The modules to read first, or "nothing to port".
-  - type: textarea
     id: out
     attributes:
       label: Out of scope

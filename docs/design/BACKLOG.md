@@ -9,7 +9,7 @@ drawing that disagrees with what is already built, or a state that was never dra
 are drawn before anything else and nothing is built from a sheet that carries one: a surface built
 from an incomplete drawing is built twice.
 
-"The old drawing" is `ggallery-drawing.html` in this folder. Where an entry borrows from it,
+"The old drawing" is `old-drawing.html` in this folder. Where an entry borrows from it,
 take its structure and behaviour, and fit its values to the current token sheet: Plex, Phosphor,
 the red focus ring, the white in-pane mark.
 
@@ -37,8 +37,7 @@ name.
 
 ## Scrubbing a video's tile · DRAWN
 
-A video's tile shows one frame. In ggallery, running the pointer across a video's tile scrubbed
-through it, left to right.
+A video's tile shows one frame.
 
 Moving the pointer across a video's tile shows the frame at that point in the clip. Draw what
 shows while it scrubs, a thin position line along the tile's foot and the time under the pointer

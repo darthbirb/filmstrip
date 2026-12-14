@@ -191,27 +191,29 @@ fn start(app: &mut tauri::App) -> Result<(), launch::Failure> {
         db_path.clone(),
         thumbs.clone(),
         ffmpeg,
-        Box::new(move |progress| {
-            let _ = handle.emit(jobs::PROGRESS_EVENT, progress);
-        }),
-        Box::new(move |copied| {
-            let _ = announcer.emit(jobs::COPIED_EVENT, copied);
-        }),
-        Box::new(move |exported| {
-            let _ = exporter.emit(jobs::EXPORTED_EVENT, exported);
-        }),
-        Box::new(move |moved| {
-            let _ = mover.emit(jobs::MOVED_EVENT, moved);
-        }),
-        Box::new(move |deleted| {
-            let _ = deleter.emit(jobs::DELETED_EVENT, deleted);
-        }),
-        Box::new(move |undid| {
-            let _ = undoer.emit(jobs::UNDONE_EVENT, undid);
-        }),
-        Box::new(move |redid| {
-            let _ = redoer.emit(jobs::REDONE_EVENT, redid);
-        }),
+        jobs::Listeners {
+            report: Box::new(move |progress| {
+                let _ = handle.emit(jobs::PROGRESS_EVENT, progress);
+            }),
+            copied: Box::new(move |copied| {
+                let _ = announcer.emit(jobs::COPIED_EVENT, copied);
+            }),
+            exported: Box::new(move |exported| {
+                let _ = exporter.emit(jobs::EXPORTED_EVENT, exported);
+            }),
+            moved: Box::new(move |moved| {
+                let _ = mover.emit(jobs::MOVED_EVENT, moved);
+            }),
+            deleted: Box::new(move |deleted| {
+                let _ = deleter.emit(jobs::DELETED_EVENT, deleted);
+            }),
+            undone: Box::new(move |undid| {
+                let _ = undoer.emit(jobs::UNDONE_EVENT, undid);
+            }),
+            redone: Box::new(move |redid| {
+                let _ = redoer.emit(jobs::REDONE_EVENT, redid);
+            }),
+        },
     );
     back_up_at_launch(app.handle().clone(), &backups, db_path.clone());
     app.manage(commands::AppState {

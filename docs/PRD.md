@@ -1,9 +1,9 @@
 # Product requirements
 
 What Filmstrip must do to be finished, in the order it is built. How it behaves is in
-PRODUCT.md, why it is built that way in DECISIONS.md, and what ggallery could do in FEATURES.md.
-**Each capability here is a GitHub issue** with its acceptance criteria; the issue is where its
-progress is tracked, and this document is where its place in the whole is.
+PRODUCT.md, why it is built that way in DECISIONS.md, and every capability with its state in
+FEATURES.md. **Each capability here is a GitHub issue** with its acceptance criteria; the issue
+is where its progress is tracked, and this document is where its place in the whole is.
 
 ## Who it is for
 
@@ -46,7 +46,7 @@ closes it is tagged. Capabilities already built are in FEATURES.md and not repea
 ### M1 · Finish browsing
 
 The everyday loop, complete: a folder's details, a file's tags, video that plays like video,
-and the small verbs ggallery had.
+and the small verbs that round it out.
 
 - A folder's details in a band under the grid's header (#51)
 - Tagging a file in the pane, with the folder band's tag control (#54)

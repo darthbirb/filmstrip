@@ -1,5 +1,5 @@
 // The geometry of zooming the pane's picture, kept apart from the pane so it can be checked on its
-// own. Behaviour ported from ggallery; what is held is Filmstrip's. DECISIONS.md "The pane".
+// own. DECISIONS.md "The pane".
 
 export type Point = { x: number; y: number };
 export type Size = { width: number; height: number };
@@ -13,7 +13,7 @@ export const STAND_IN_SHAPE: Size = { width: 4, height: 3 };
  */
 export type View = { multiple: number; centre: Point } | null;
 
-/** One wheel notch in and out; the out notch is not the in notch's inverse, as in ggallery. */
+/** One wheel notch in and out; the out notch is not the in notch's inverse. */
 export const NOTCH_IN = 1.12;
 export const NOTCH_OUT = 0.89;
 /** The absolute scale, against the picture's own pixels, is held between these, and never above fit. */

@@ -49,7 +49,7 @@ struct Script {
     meanwhile: RefCell<Option<(u32, Meanwhile)>>,
 }
 
-impl Control for Script {
+impl relocate::Control for Script {
     fn halt(&self) -> Option<Halt> {
         self.looks.set(self.looks.get() + 1);
         if self.at_look.is_some_and(|at| self.looks.get() >= at) {
@@ -66,6 +66,9 @@ impl Control for Script {
             then();
         }
     }
+}
+
+impl Control for Script {
     fn landed(&self, _conn: &Connection, _item_id: i64, _kind: &str) -> Result<()> {
         self.landed.set(self.landed.get() + 1);
         Ok(())
