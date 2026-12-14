@@ -12,7 +12,7 @@ imports from it.
 | `artboards.dc.html` | whole surfaces |
 | `pane.dc.html` | the pane |
 | `notes.dc.html` | notes beside the drawings |
-| `ggallery-drawing.html` | the predecessor's drawing, for structure and behaviour only |
+| `old-drawing.html` | an earlier drawing, for structure and behaviour only |
 
 `BACKLOG.md` is what the next pass draws; the `design-pass` skill draws it in these sheets.
 To look at them, serve the folder: `npx --yes pnpm@12.4.1 exec vite docs/design --port 1423`.

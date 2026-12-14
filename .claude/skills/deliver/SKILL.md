@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Build one Filmstrip issue up to an open pull request — pick it, port and build it, verify it, self-review it, and open the pull request; or address the latest review on one. Review and merging are the queue skill's. Use when asked to work the next issue or a named issue, and inside the queue skill's builder subagents.
+description: Build one Filmstrip issue up to an open pull request — pick it, build it, verify it, self-review it, and open the pull request; or address the latest review on one. Review and merging are the queue skill's. Use when asked to work the next issue or a named issue, and inside the queue skill's builder subagents.
 ---
 
 # Deliver an issue
@@ -11,7 +11,6 @@ there and in the pull requests: never keep progress only in the conversation.
 ## 1. Ready the workspace
 
 - `git fetch --prune origin`, then work from `origin/main`. GitHub is reached with the `gh` CLI.
-- ggallery sits at `../ggallery`. It is a reference: never edit, install or run anything in it.
 - `git status` clean before switching branches; work in a dirty checkout is someone else's, so
   stop and say so.
 - Run on its own, open pull requests come first (`gh pr list --author @me`): one that is red,
@@ -26,10 +25,9 @@ Label it `in-progress` (`gh issue edit <n> --add-label in-progress`). Nothing `r
 
 ## 3. Understand it
 
-Read the issue, its section of `docs/PRD.md`, its sheet in `docs/design/`, every
-`docs/DECISIONS.md` section the touched code cites, and the ggallery modules it names
-(`docs/DEVELOPMENT.md` "Porting from ggallery"). Plan the change before writing it; anything in
-`src-tauri/` that moves the user's files gets its plan written into the pull request.
+Read the issue, its section of `docs/PRD.md`, its sheet in `docs/design/` and every
+`docs/DECISIONS.md` section the touched code cites. Plan the change before writing it; anything
+in `src-tauri/` that moves the user's files gets its plan written into the pull request.
 
 ## 4. Build it
 
