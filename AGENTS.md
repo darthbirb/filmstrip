@@ -52,9 +52,6 @@ CI runs the same gates on Windows. GitHub is reached with the `gh` CLI. Where pn
   and land through a pull request. No force-push to a branch someone else is working on.
 - **Branches, commits and pull requests follow CONTRIBUTING.md.** No AI attribution anywhere:
   no co-author trailer, no generated-by line.
-- **Port before you build.** Most of the backend already exists, tested, in ggallery at
-  `../ggallery`. It is read-only: never edit, install or run anything there. Port critically —
-  `docs/DEVELOPMENT.md` "Porting from ggallery".
 - **A change in behaviour lands with a test that fails without it.** A bug fix starts with the
   test that reproduces it. Never skip, loosen or delete a test to get green.
 - **Verify before claiming.** Run the gates. For anything visual, look at it in a real browser.

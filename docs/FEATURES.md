@@ -1,12 +1,6 @@
 # Features
 
-Everything ggallery's backend can do, and where Filmstrip stands against it. Filmstrip is that
-backend again, more cleanly and with the behaviour Filmstrip chose instead: folders are read
-where they stand rather than moved, and files keep their own names. Once this list is all
-**built**, ggallery is finished with and new features start here.
-
-The source for the ggallery column is its own `docs/FEATURES.md`, which lists its 64 commands,
-and the tables in `docs/SCHEMA.md`. Its interface is not read.
+Every capability Filmstrip has or is to have, and whether it is built yet.
 
 **The four states.** **Built** — it works in the app. **Drawn** — Claude Design has drawn it and
 it is waiting to be built. **Backlogged** — an entry in `docs/design/BACKLOG.md` waiting to be
@@ -14,7 +8,7 @@ drawn. **Not started** — neither.
 
 ## The library
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
 | Register a folder as a source | Built | `add_source`, and both doorways |
 | Several sources at once, library and sorting | Built | `list_sources`, `set_source_kind` |
@@ -22,14 +16,14 @@ drawn. **Not started** — neither.
 | Remove a source, leaving the folder alone | Built | `remove_source`; its trashed rows are forgotten and their files stay in the Recycle Bin, so nothing is sent |
 | Reveal a source in Explorer | Built | `reveal_source` |
 | Remember the interface's own state | Built | `ui_preferences` |
-| Back up the index beside it, at launch once a day and by hand, the newest kept | Built | `list_backups`, `back_up_now`, `set_backups_kept`, `launch_backup_refusal`; DECISIONS.md "Backing up the index". Filmstrip's own change: SQLite's online backup while the app runs, not a file copy as it closes, and the number kept is a setting |
+| Back up the index beside it, at launch once a day and by hand, the newest kept | Built | `list_backups`, `back_up_now`, `set_backups_kept`, `launch_backup_refusal`; DECISIONS.md "Backing up the index"; SQLite's online backup while the app runs, never a copy of the file, and the number kept is a setting |
 | Restore the index from a backup | Built | `restore_backup`, on the backup's row in Settings › Backups; the Trash stays as it is now, and undo stops at the restore. A trashed file the restore forgets, from a source added since, stays in the Recycle Bin, as a removed source's do |
 | Say why a launch failed | Built | a native message box before the app exits, never a silent exit; a migration refused by two names that fold together names them: DECISIONS.md "A launch that fails says why" |
-| First-import review, then a move | **Dropped on purpose.** A folder is read where it stands, so there is nothing to review and nothing to move. |
+| First-import review, then a move | **Left out on purpose.** A folder is read where it stands, so there is nothing to review and nothing to move. |
 
 ## Reading what is there
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
 | Walk every source in the background | Built | `start_index`, the job queue; a directory it cannot read, or a drive lost mid-walk, retires nothing, hidden or system entries are never read, and a rename, move or delete waits for one directory of it, never the whole walk: DECISIONS.md "A walk only judges what it read" |
 | Report progress | Built | the foot's indexing line, and in Settings › Sources the row of the source the walk is reading |
@@ -41,11 +35,11 @@ drawn. **Not started** — neither.
 
 ## Folders
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
 | The tree, and a folder's children | Built | `folder_children` |
 | Reveal a folder in Explorer | Built | `reveal_folder`, its row's menu |
-| Read one folder again | Built | `read_folder_again`, its row's menu; ggallery walked only whole sources |
+| Read one folder again | Built | `read_folder_again`, its row's menu |
 | A folder's own details | Built | `folder_detail`, the band under a folder's header |
 | Create a folder | Built | `create_folder`, New Folder on a folder's and a source's menu, a row already in its name field |
 | Move a folder | Built | `move_folder`, across drives too; Move to… on its menu, its own branch not a choice |
@@ -58,7 +52,7 @@ drawn. **Not started** — neither.
 
 ## Items
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
 | List a folder's items | Built | `folder_items` |
 | An item in full | Built | `item_detail`, the pane |
@@ -68,14 +62,14 @@ drawn. **Not started** — neither.
 | Sort by key and direction, random order held steady | Built | `folder_items`, `sorting_items` and `search` take the order; the grid's header chooses it per kind of place |
 | Move items between folders | Built | `move_items`, Move to… on the pane's bar and a file's menu; a name already taken is reported, never changed; between drives a job with its line and Cancel, `cancel_move`: DECISIONS.md "Undo"; the pane's file moved out of its place moves the pane on, as after a delete |
 | Delete items to the trash | Built | `trash_items`, Delete on the pane's bar and a file's menu, sending each file to the Windows Recycle Bin on its own drive through `fs::recycle`; one the bin will not take stays where it was, said at the foot, and one never handed to it, its path too long for the shell or its drive without hard links, stays with that reason in the banner; undo takes an item back out of the bin; one already in the Trash when a delete reaches it is passed over; more than ten files are a job with its line and Cancel, `cancel_delete`: DECISIONS.md "Background work" |
-| Rename a file, on disk | Built | `rename_item`, the pane's Name row, F2 on a tile; not in ggallery; a name already taken is refused, and so is one holding a character Windows refuses, which the field names; Enter or Escape gives the focus back to what opened the field: DECISIONS.md "The pane" |
+| Rename a file, on disk | Built | `rename_item`, the pane's Name row, F2 on a tile; a name already taken is refused, and so is one holding a character Windows refuses, which the field names; Enter or Escape gives the focus back to what opened the field: DECISIONS.md "The pane" |
 | Paste files in, and take an OS drop | Built | `paste_files`, `drop_files`: Paste on a folder's, a source's and the Sorting Box's menus, on the rows and on the grid's ground, Ctrl+V, and a drop from Explorer on a row or a folder's grid, the tree scrolling near its edges; a copy as a job with Cancel, a name taken refused, never changed; undo sends what came in to the Trash, and on a drive with no Recycle Bin leaves it and lets the act go |
 | Copy an item's path | Built | `copy_item_paths`, Copy as Path in a file's menu, a set's and the pane's ⋯; one path to a line |
 | Counts: unsorted, trashed, totals, arrival duplicates | Partly | `library_totals`, one query: the foot says what the library holds and weighs, and opens its totals by kind with the Sorting Box, the Trash and the sources, any offline named; arrival duplicates wait for duplicate detection |
 
 ## The pane
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
 | Show the item that was clicked, and keep it | Built | |
 | Details, and the tags on an item | Built | |
@@ -86,11 +80,11 @@ drawn. **Not started** — neither.
 | Frame steps, a named speed set and the volume | Built | #68, `,` `.` step a frame of the probe's rate, `<` `>` along 0.5× to 2×, Space plays, `M` mutes; a file probed before the rate was read has no steps |
 | Several items at once, scaled to fit together | Built | #66, dragging files onto the pane adds them, twelve at most, at one scale in the rows that draw them largest; × takes one out, a click or Escape returns to one; videos loop muted, every one playing while the machine keeps time with them and the ones added last paused while it falls behind, one at a time with sound at the saved volume |
 | A folder shown in the pane rather than an item | Built | #67, its own thing, not a second mode: Show in Pane heads a folder's, a source's and a search's folder card's menu, offline too; its cover, name and count, the band's rows as its details, Open, Show in Explorer and the folder's menu on the bar, and a strip of its own files; DECISIONS.md "A folder in the pane" |
-| Tiled compare and multi-view panes | **Dropped on purpose.** The pane has one mode. |
+| Tiled compare and multi-view panes | **Left out on purpose.** The pane has one mode. |
 
 ## Tags and labels
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
 | An item's effective tags, inherited live | Built | `item_tags`: its own as added, then each folder's from the source down |
 | Add or remove a tag on an item | Built | `add_item_tag`, `remove_item_tag`, Add Tag… in the pane's details, the band's own control; an item owns tags only, never a label, and what it inherits comes off only at its folder; a tag may be several words, kept lowercase with one space between them |
@@ -100,15 +94,15 @@ drawn. **Not started** — neither.
 
 ## Search
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
-| A query language, compiled to SQL over an FTS index | Built | `read_query`, `search`, `item_fts` and `folder_fts`; typed in the bar, its terms shown as chips, Ctrl+F; a path starts at a source, `is:sorting` for `is:unsorted` |
+| A query language, compiled to SQL over an FTS index | Built | `read_query`, `search`, `item_fts` and `folder_fts`; typed in the bar, its terms shown as chips, Ctrl+F; a path starts at a source, and `is:sorting` finds the Sorting Box |
 | A page of results | Built | a place of its own: matched folders as cards before the files, each file saying where it lives; the whole list at once, as every place is |
-| Folders and tags offered as controls that write the query | Built | a search starts everywhere and where you stand is offered, one click away or one Tab once something is typed, and Search Everywhere removes it; a list under the field offers folders, tags and labels for the word being typed (`search_suggestions`); the pane's labels and tags search on a click and add on Ctrl+Click; Search in Folder and Search in Source on their menus; a matched folder's glass scopes the search to it. Filmstrip's own change: the syntax is the fallback |
+| Folders and tags offered as controls that write the query | Built | a search starts everywhere and where you stand is offered, one click away or one Tab once something is typed, and Search Everywhere removes it; a list under the field offers folders, tags and labels for the word being typed (`search_suggestions`); the pane's labels and tags search on a click and add on Ctrl+Click; Search in Folder and Search in Source on their menus; a matched folder's glass scopes the search to it; the syntax is the fallback |
 
 ## Selecting, triage and the trash
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
 | Select in a grid, and act on the selection | Built | a box on each tile, Ctrl and Shift with a click, the keyboard, each tile told to a screen reader as its place among the files and checked or not; a bar at the grid's foot with Favourite, Tag…, Move to…, Copy and Delete, or Restore in the Trash; Delete, Ctrl+C and Ctrl+Shift+C act on the set, else the pane's file; held, Delete and the digits act once, and a second Delete or move of files still going sends nothing: DECISIONS.md "One press, one act" |
 | Move a selection somewhere | Built | the bar's Move to…, or dragged onto a row in navigation; one batch undone as one |
@@ -119,9 +113,9 @@ drawn. **Not started** — neither.
 
 ## Export and undo
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
-| Export a folder's subtree or a selection as a zip, as a job | Built | `export_plan`, `pick_export_zip`, `start_export`, `cancel_export`; DECISIONS.md "Exporting a zip". Filmstrip's own change: renaming the files or keeping their own names is chosen at export |
+| Export a folder's subtree or a selection as a zip, as a job | Built | `export_plan`, `pick_export_zip`, `start_export`, `cancel_export`; DECISIONS.md "Exporting a zip"; renaming the files or keeping their own names is chosen at export |
 | An undo journal that survives a restart | Built | `journal`, DECISIONS.md "Undo"; the line at the foot of navigation, Ctrl+Z; the newest 1,000 acts kept, older ones pruned at launch |
 | An act that fails says what and why | Built | at the foot, in the Band, and at Settings' foot while it is open; a note keeps its text, a tag its field, and an index that will not open says so in navigation with Retry: DECISIONS.md "Acts say why they failed" |
 | Undo the last batch, or a named one | Built | Ctrl+Z takes the last, the line's Undo its own batch; an undo that fails names its act and why in the Band and keeps Undo, `act_to_undo`; one that moves files back between drives is a job with its line and Cancel, `cancel_move`, a row to a turn, the rest still undoable once cancelled: DECISIONS.md "Background work"; no list of batches yet |
@@ -129,7 +123,7 @@ drawn. **Not started** — neither.
 
 ## The interface
 
-| Capability | Filmstrip | Where |
+| Capability | State | Where |
 | --- | --- | --- |
 | Three panels, splitters, folding, the rail | Built | |
 | The app's own window chrome | Built | |

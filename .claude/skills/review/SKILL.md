@@ -23,7 +23,6 @@ the issue's `tier:<t>` label, `standard` without one, and never escalates.
 3. The context of every changed hunk: read whole functions and their callers, not just the diff.
 4. The rules it must keep: `AGENTS.md`, every `DECISIONS.md` section the touched code cites,
    `docs/DESIGN.md` for anything visible, `docs/SCHEMA.md` for anything stored.
-5. For a port, the ggallery original at `../ggallery`, side by side.
 
 ## Check
 
