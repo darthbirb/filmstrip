@@ -45,7 +45,7 @@ clipboard-win = "5"
 # MoveFileExW, for a rename that refuses a name already taken where std's replaces it; a file's
 # names, and SHFileOperationW, for a send to the Recycle Bin that never destroys a file; a drive's
 # kind, for one with no Recycle Bin.
-windows-sys = { version = "=0.61.2", features = [
+windows-sys = { version = "=0.101.0", features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",
     "Win32_System_WindowsProgramming",
@@ -64,7 +64,7 @@ rusqlite = { version = "0.43", features = ["extra_check"] }
 
 # DeviceIoControl, for a test's own junction: Windows makes one without admin rights.
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "=0.61.2", features = [
+windows-sys = { version = "=0.101.0", features = [
     "Win32_System_IO",
     "Win32_System_Ioctl",
     "Win32_System_SystemServices",
