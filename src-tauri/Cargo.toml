@@ -20,7 +20,7 @@ tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
 tauri = { version = "2.12", features = ["protocol-asset"] }
-rusqlite = { version = "0.43", features = ["bundled", "backup", "collation"] }
+rusqlite = { version = "0.44", features = ["bundled", "backup", "collation"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
@@ -60,7 +60,7 @@ strip = true
 
 [dev-dependencies]
 proptest = "1.11.0"
-rusqlite = { version = "0.43", features = ["extra_check"] }
+rusqlite = { version = "0.44", features = ["extra_check"] }
 
 # DeviceIoControl, for a test's own junction: Windows makes one without admin rights.
 [target.'cfg(windows)'.dev-dependencies]
