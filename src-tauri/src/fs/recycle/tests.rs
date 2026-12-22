@@ -2,6 +2,7 @@ use super::*;
 use crate::fs::{settled_names, settles_to};
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 thread_local! {
     static STAND_IN: RefCell<Option<Rc<Fake>>> = const { RefCell::new(None) };
@@ -497,6 +498,14 @@ fn a_file_the_shell_says_it_cannot_recycle_is_never_deleted_on_any_drive() {
     }
 }
 
+/// Writes `text` at `path`, last written at `when`.
+#[cfg(windows)]
+fn written(path: &Path, text: &str, when: SystemTime) {
+    std::fs::write(path, text).unwrap();
+    let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    file.set_modified(when).unwrap();
+}
+
 #[cfg(windows)]
 #[test]
 fn a_file_without_a_second_name_is_never_recorded_under_a_name_that_is_not_it() {
@@ -510,18 +519,60 @@ fn a_file_without_a_second_name_is_never_recorded_under_a_name_that_is_not_it() 
         Sent::Untraced
     );
 
+    let when = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
     std::fs::create_dir_all(dir.join("bin")).unwrap();
-    let other = dir.join("bin/$Rother.jpg");
-    std::fs::write(&other, "another").unwrap();
+    let longer = dir.join("bin/$Rlonger.jpg");
+    written(&longer, "another", when);
+    let later = dir.join("bin/$Rlater.jpg");
+    written(&later, "two", when + Duration::from_secs(60));
     let outside = dir.join("outside.jpg");
-    for said in [other.clone(), outside.clone()] {
-        std::fs::write(&file, "one").unwrap();
-        std::fs::copy(&file, &outside).unwrap();
-        let bin = Fake::new(Stand::Misplaces(dir.join("bin"), said));
-        assert_eq!(send(&bin, &file).unwrap(), Sent::Untraced);
+    written(&outside, "one", when);
+    for said in [&longer, &later, &outside] {
+        written(&file, "one", when);
+        let bin = Fake::new(Stand::Misplaces(dir.join("bin"), said.clone()));
+        let sent = send(&bin, &file).unwrap();
+        assert_eq!(sent, Sent::Untraced, "{}", said.display());
     }
-    assert_eq!(std::fs::read_to_string(&other).unwrap(), "another");
-    settles_to(&dir.join("bin"), &["$R1-one.jpg", "$Rother.jpg", "one.jpg"]);
+    assert_eq!(std::fs::read_to_string(&longer).unwrap(), "another");
+    assert_eq!(std::fs::read_to_string(&later).unwrap(), "two");
+    settles_to(
+        &dir.join("bin"),
+        &[
+            "$R1-one.jpg",
+            "$R2-one.jpg",
+            "$Rlater.jpg",
+            "$Rlonger.jpg",
+            "one.jpg",
+        ],
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_without_a_second_name_is_never_recorded_in_the_bin_of_another_volume() {
+    let dir = scratch("linkless-elsewhere");
+    let file = one_with_names(&dir, 0);
+    links_fail(1);
+    volumes_read_as(Some("another"));
+
+    let bin = Fake::new(Stand::Recycles(dir.join("bin")));
+    assert_eq!(send(&bin, &file).unwrap(), Sent::Untraced);
+    settles_to(&dir.join("bin"), &["one.jpg"]);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_without_a_second_name_whose_volume_cannot_be_read_is_never_handed_to_the_shell() {
+    let dir = scratch("linkless-volume-unread");
+    let file = one_with_names(&dir, 0);
+    links_fail(1);
+    volumes_read_as(None);
+
+    let bin = Fake::new(Stand::Recycles(dir.join("bin")));
+    assert_eq!(send(&bin, &file).unwrap(), Sent::Unheld(None));
+    assert!(bin.asked.borrow().is_empty());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "one");
+    settles_to(&dir.join("trash"), &["one.jpg"]);
 }
 
 #[cfg(windows)]

@@ -843,6 +843,31 @@ fn a_file_put_back_from_explorer_after_a_walk_took_it_in_is_the_item_it_was() {
 }
 
 #[test]
+fn a_file_put_back_from_explorer_under_a_new_index_keeps_its_tags_only_if_looked_for_first() {
+    for look_first in [true, false] {
+        let (conn, root, cairo) = library(&format!("put-back-reindexed-{look_first}"));
+        let sphinx = id_of(&conn, cairo, "sphinx.jpg");
+        tags::add_item_tag(&conn, sphinx, "dusk").unwrap();
+        trash_items(&conn, &[sphinx], &journal::new_batch()).unwrap();
+        let binned = bin_file(&conn, sphinx);
+        std::fs::copy(&binned, root.join("Trips/Cairo/sphinx.jpg")).unwrap();
+        std::fs::remove_file(&binned).unwrap();
+
+        if !look_first {
+            walk::reconcile(&conn).unwrap();
+        }
+        assert_eq!(look_in_bin(&conn).unwrap().retired, 1);
+        walk::reconcile(&conn).unwrap();
+
+        let back = id_of(&conn, cairo, "sphinx.jpg");
+        assert!(items::is_live(&conn, back).unwrap());
+        assert_eq!(back == sphinx, look_first);
+        let tags = tags::item_effective_tags(&conn, back).unwrap();
+        assert_eq!(tags.iter().any(|tag| tag.value == "dusk"), look_first);
+    }
+}
+
+#[test]
 fn a_tag_on_a_walk_made_row_can_no_longer_be_undone_once_the_look_puts_its_file_back() {
     let (conn, root, cairo) = library("look-put-back-tagged");
     let sphinx = id_of(&conn, cairo, "sphinx.jpg");

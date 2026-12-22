@@ -47,8 +47,9 @@ pub enum Sent {
     Refused,
     /// Its path is too long for the shell to take, so it was never handed over.
     TooLong,
-    /// It could not be given a second name, or that name's names could not be read, so it was
-    /// never handed over: the code the disk refused it with, when it gave one.
+    /// It could not be given a second name, or that name's names could not be read, or it can have
+    /// none and its volume could not be read, so it was never handed over: the code the disk
+    /// refused it with, when it gave one.
     Unheld(Option<i32>),
     /// Sent without a second name, it left its folder, but the shell gave no name in the bin that
     /// is still the file, so where it went cannot be told.
@@ -137,11 +138,13 @@ fn no_second_name(_code: i32) -> bool {
     false
 }
 
-/// Sends a file that cannot have a second name, on what the shell says alone: refused unless the
-/// disk says it left its path, and recycled only under a name the shell gave in the bin of the
-/// file's own volume, with the file's size and last write.
+/// Sends a file that cannot have a second name, on what the shell says alone, once its volume is
+/// read: refused unless the disk says it left its path, and recycled only under a name the shell
+/// gave in the bin of that volume, with the file's size and last write.
 fn send_unlinked(bin: &dyn Bin, file: &Path, was: &std::fs::Metadata) -> io::Result<Sent> {
-    let volume = file.parent().and_then(volume_serial);
+    let Some(volume) = file.parent().and_then(volume_serial) else {
+        return Ok(Sent::Unheld(None));
+    };
     let said = bin.take(file);
     match metadata_after(file) {
         Err(err) if err.kind() == io::ErrorKind::NotFound => {}
@@ -152,7 +155,7 @@ fn send_unlinked(bin: &dyn Bin, file: &Path, was: &std::fs::Metadata) -> io::Res
         .flatten()
         .filter(|at| bin.holds(at) && same_contents(was, at))
         .and_then(|at| Some((file_at(&at)?, at)))
-        .filter(|(itself, _)| volume.as_deref() == Some(serial_of(itself)));
+        .filter(|(itself, _)| volume == serial_of(itself));
     Ok(match found {
         Some((itself, at)) => Sent::Recycled(Binned {
             path: plain(&at),
@@ -357,6 +360,10 @@ pub fn file_at(path: &Path) -> Option<String> {
 /// The serial of the volume `path` is on, at a drive letter or mounted at a folder, as
 /// [`Binned::file`] begins; nothing when it cannot be reached.
 pub fn volume_serial(path: &Path) -> Option<String> {
+    #[cfg(test)]
+    if let Some(serial) = VOLUME.get() {
+        return serial.map(str::to_owned);
+    }
     #[cfg(windows)]
     let root = volume_of(path).ok()?;
     #[cfg(unix)]
@@ -539,6 +546,15 @@ thread_local! {
     static UNREADABLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static UNLINKABLE: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
     static UNSEEN: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
+    static VOLUME: std::cell::Cell<Option<Option<&'static str>>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Makes every volume's serial read as `serial` on this thread, or not at all, as on a drive that
+/// stops answering.
+#[cfg(test)]
+fn volumes_read_as(serial: Option<&'static str>) {
+    VOLUME.set(Some(serial));
 }
 
 /// Makes a file sent without a second name unreadable on this thread once the shell has had it,
