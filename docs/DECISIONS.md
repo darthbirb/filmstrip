@@ -2004,20 +2004,19 @@ which the app never shows on its behalf. Two guards keep the promise since #263:
 word on each file before it deletes it, on every drive, and the file's names read from the disk,
 wherever the drive has hard links.
 
-- **`IFileOperation`, with a sink that stops any delete outright**, as the careful sends of
-  Electron and send2trash do. Before the shell deletes the file it calls the sink's
-  `PreDeleteItem`, and sets `TSF_DELETE_RECYCLE_IF_POSSIBLE` only when the file is going to the
-  bin; without it the sink answers `E_ABORT`, which Microsoft documents as cancelling that delete
-  and the rest of the operation, and the file is refused where it was. The operation runs with `FOF_NO_UI` and `FOFX_RECYCLEONDELETE`, so
-  the shell asks nothing, on a thread of its own in a single-threaded apartment, which the
-  interface needs and the app's other threads are never asked to be. `PostDeleteItem` hands back
-  the file's new name in the bin. What the sink answers is decided by `fs::recycle::Watch`, plain
-  code the tests run; the COM around it only passes the shell's flags in and the answer out. It
-  replaced `SHFileOperationW`, which had no way to refuse, so the second name alone kept the
-  promise and a drive without hard links could not delete at all. Why the bin refused a file is
-  not told apart: too large, the bin off, or a delete outright are all the Recycle Bin refusing,
-  and a send that fails on the disk is said in the log.
-
+- **`IFileOperation`, with a sink that stops any delete outright**, as the careful sends of Electron
+  and send2trash do. Before the shell deletes the file it calls the sink's `PreDeleteItem`, and sets
+  `TSF_DELETE_RECYCLE_IF_POSSIBLE` only when the file is going to the bin; without it the sink
+  answers `E_ABORT`, which Microsoft documents as cancelling that delete and the rest of the
+  operation, and the file is refused where it was. The operation runs with `FOF_NO_UI` and
+  `FOFX_RECYCLEONDELETE`, so the shell asks nothing, on a thread of its own in a single-threaded
+  apartment, which the interface needs and the app's other threads are never asked to be.
+  `PostDeleteItem` hands back the file's new name in the bin. What the sink answers is decided by
+  `fs::recycle::Watch`, plain code the tests run; the COM around it only passes the shell's flags in
+  and the answer out. It replaced `SHFileOperationW`, which had no way to refuse, so the second name
+  alone kept the promise and a drive without hard links could not delete at all. Why the bin refused
+  a file is not told apart: too large, the bin off, or a delete outright are all the Recycle Bin
+  refusing, and a send that fails on the disk is said in the log.
 - **A second name first, then its names, then the shell, then its names again.** Before the
   shell is asked, the file is given a second name beside it by a hard link, and that file's names
   are read through `FindFirstFileNameW`. The bin moves a file within its own volume, so a file it
