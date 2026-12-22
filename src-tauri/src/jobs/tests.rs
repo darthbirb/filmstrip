@@ -1085,6 +1085,69 @@ fn cancel_on_an_undo_running_after_a_crash_clears_the_part_its_killed_run_left()
     assert!(dir.join("library/People/IMG_2.jpg").is_file());
 }
 
+/// Trips, holding two files, Day/sun.jpg and Night/stars.jpg, deleted with what it held moved to
+/// the Sorting Box of a sorting source beside the library, Day first: the act, Trips and the
+/// Sorting Box.
+fn trips_moved_to_sorting(name: &str) -> (Connection, PathBuf, String, i64, i64) {
+    let (conn, dir, trips, _, _) = library_to_move(name);
+    for (folder, file) in [("Day", "sun.jpg"), ("Night", "stars.jpg")] {
+        let at = dir.join("library/Trips").join(folder);
+        std::fs::create_dir_all(&at).unwrap();
+        std::fs::write(at.join(file), "whole").unwrap();
+        crate::fs::walk::reconcile(&conn).unwrap();
+    }
+    std::fs::create_dir_all(dir.join("inbox")).unwrap();
+    let inbox = sources::add(&conn, &dir.join("inbox"), "Inbox", SourceKind::Sorting).unwrap();
+    let batch = crate::db::journal::new_batch();
+    let contents = Some(Contents::MoveTo {
+        source_id: inbox.id,
+    });
+    let report = crate::fs::folders::delete(&conn, trips, contents, &batch).unwrap();
+    assert!(report.deleted, "{:?}", report.refused);
+    let sorting = crate::db::folders::source_root_folder(&conn, inbox.id).unwrap();
+    (conn, dir, batch, trips, sorting)
+}
+
+/// The parts of Day, Night and Dusk, a folder no act here moves, in `place`, each as a crash
+/// cutting short that folder's copy leaves it.
+fn folder_parts_in(place: &Path) {
+    for (folder, file) in [
+        ("Day", "sun.jpg"),
+        ("Night", "stars.jpg"),
+        ("Dusk", "sun.jpg"),
+    ] {
+        let part = place.join(format!(".{folder}.filmstrip-part"));
+        std::fs::create_dir_all(&part).unwrap();
+        std::fs::write(part.join(file), "half").unwrap();
+    }
+}
+
+#[test]
+fn cancel_on_an_undo_waiting_after_a_crash_clears_the_part_of_the_folder_still_to_go() {
+    let (conn, dir, batch, trips, _) = trips_moved_to_sorting("undo-cancel-folder-part");
+    let described = crate::fs::acts::describe(&conn, &batch).unwrap();
+    let job_id = enqueue_undo(&conn, described, trips).unwrap();
+    let (said, heard) = mpsc::channel();
+    let inner = Arc::new(hearing_undos(&dir, said));
+    stop_at_turn(&inner, 4);
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+    crate::fs::just_after_queueing(|| {});
+    let (inbox, back) = (dir.join("inbox"), dir.join("library/Trips"));
+    assert!(back.join("Night/stars.jpg").is_file(), "Night is back");
+    assert!(inbox.join("Day/sun.jpg").is_file(), "Day is next");
+    folder_parts_in(&back);
+
+    inner.stop.store(false, Ordering::Relaxed);
+    assert!(inner.cancel_move(&conn, job_id).unwrap());
+    assert!(heard.try_recv().unwrap().cancelled);
+    assert!(!back.join(".Day.filmstrip-part").exists());
+    assert!(back.join(".Night.filmstrip-part/stars.jpg").is_file());
+    assert!(back.join(".Dusk.filmstrip-part/sun.jpg").is_file());
+    assert!(inbox.join("Day/sun.jpg").is_file());
+    assert!(back.join("Night/stars.jpg").is_file());
+    assert!(!back.join("Day").exists());
+}
+
 /// A folder made in Trips, then Trips' two files moved to People and an undo of the move
 /// queued: the folder's act, the move's, and the job.
 fn undo_queued_after_another(name: &str) -> (Connection, PathBuf, String, String) {
@@ -1278,6 +1341,40 @@ fn cancel_on_a_redo_running_after_a_crash_clears_the_part_its_killed_run_left() 
         crate::db::journal::latest_undone(&conn).unwrap(),
         Some(batch)
     );
+}
+
+#[test]
+fn cancel_on_a_redo_running_after_a_crash_clears_the_part_of_the_folder_still_to_go() {
+    let (conn, dir, batch, _, sorting) = trips_moved_to_sorting("redo-cancel-folder-part");
+    crate::fs::undo::undo_batch(&conn, &batch).unwrap();
+    let described = crate::fs::acts::describe_undone(&conn, &batch).unwrap();
+    let job_id = enqueue_redo(&conn, described, sorting).unwrap();
+    let (said, heard) = mpsc::channel();
+    let inner = Arc::new(hearing_redos(&dir, said));
+    stop_at_turn(&inner, 1);
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+    crate::fs::just_after_queueing(|| {});
+    let (inbox, trips) = (dir.join("inbox"), dir.join("library/Trips"));
+    assert!(inbox.join("Day/sun.jpg").is_file(), "Day has gone again");
+    assert!(trips.join("Night/stars.jpg").is_file(), "Night is next");
+    folder_parts_in(&inbox);
+
+    inner.stop.store(false, Ordering::Relaxed);
+    let done = run_claimed(&inner, &dir, |claimed| {
+        assert!(inner.cancel_move(&conn, claimed).unwrap());
+    });
+    assert!(matches!(done, worker::Done::Finished));
+    let redid = heard.try_recv().unwrap();
+    assert_eq!(
+        (redid.job_id, redid.cancelled, redid.redo),
+        (job_id, true, true)
+    );
+    assert!(!inbox.join(".Night.filmstrip-part").exists());
+    assert!(inbox.join(".Day.filmstrip-part/sun.jpg").is_file());
+    assert!(inbox.join(".Dusk.filmstrip-part/sun.jpg").is_file());
+    assert!(trips.join("Night/stars.jpg").is_file());
+    assert!(inbox.join("Day/sun.jpg").is_file());
+    assert!(!inbox.join("Night").exists());
 }
 
 fn hearing_deletes(dir: &Path, said: mpsc::Sender<Deleted>) -> QueueInner {

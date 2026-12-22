@@ -84,16 +84,12 @@ fn redo_or_queue(
     replay(conn, batch_id).map(|report| Undoing::Done { report })
 }
 
-/// Clears the part each file a redo on the queue had still to move has in the folder it was going
-/// to, for a redo that will not run again.
+/// Clears the part each file and folder a redo on the queue had still to move has where it was
+/// going, for a redo that will not run again.
 pub fn clear_parts(conn: &Connection, batch_id: &str) -> Result<()> {
     let _turn = super::turn();
     let rows = journal::undone_batch(conn, batch_id)?;
-    undo::clear_parts_of(
-        conn,
-        &undo::going(conn, undo::item_moves(&rows, |row| &row.forward))?,
-    );
-    Ok(())
+    undo::clear_parts_of(conn, &rows, |row| &row.forward)
 }
 
 /// The act a redo would carry out again: the batch named, or the one the last undo took back;
