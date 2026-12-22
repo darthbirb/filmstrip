@@ -1,10 +1,15 @@
 version: 2
 
+# A release waits out its cooldown before it is proposed; security updates never wait.
+# DECISIONS.md "Dependency updates wait".
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
     open-pull-requests-limit: 5
     groups:
       patch-and-minor:
@@ -14,6 +19,9 @@ updates:
     directory: /src-tauri
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
     open-pull-requests-limit: 5
     groups:
       patch-and-minor:
@@ -24,3 +32,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

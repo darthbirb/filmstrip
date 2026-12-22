@@ -34,8 +34,10 @@ label. Labels only raise it.
    Shadow reviews, ending in `<!-- review: shadow-pass -->` or `<!-- review: shadow-fail -->`,
    are never the latest review for routing.
 
-   A Dependabot major is checked against its release notes and the gates; if it breaks
-   something, label it `needs-human` with one comment on what breaks.
+   A Dependabot major is checked against its release notes and the gates. A break that lining
+   the code up fixes is a fix round. One that asks for more is closed with one comment on what
+   breaks, unless it fixes a security advisory: then label it `needs-human`.
+   DECISIONS.md "Dependency updates wait".
 
    Then each open issue labelled `in-progress` and none of `blocked` or `needs-human`, judged by
    the pull requests that name it with `Closes` or `Refs` and were opened after it was last

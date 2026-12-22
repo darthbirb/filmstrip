@@ -2303,6 +2303,27 @@ requests reach this repository:
   while it conflicts, it is held by the push that resolves the conflict, through `synchronize`;
   until then it cannot merge anyway.
 
+## Dependency updates wait
+
+Dependabot opened a pull request for any release within a week of it. Two majors arrived that did
+not compile here, `windows-sys` 0.101 and `walkdir` 3.0, the second a rewrite eleven days old, and
+each was read, commented on and held for the owner, for a version nothing here needed.
+
+- **A cooldown: 7 days for any release, 30 for a major.** A bad release is usually found, and
+  yanked or patched, in its first days, by projects that take it first. Dependabot's own default is
+  3 days. GitHub Actions take only the one figure, so theirs is 7 for a major too. A crate at 0.x
+  is a major at each new minor, as Cargo reads it.
+- **Security updates never wait.** Dependabot opens them from advisories, outside the schedule, the
+  cooldown and these groups.
+- **Weekly, with minors and patches in one pull request**, stays: it merges itself on green, and a
+  small group that goes red is quicker to read than a month of releases in one. GitHub Actions are
+  grouped as well, but every bump of one is still reviewed, since an action runs with the
+  workflow's token.
+- **A major that breaks the build is skipped, not held.** Where lining the code up fixes it, that
+  is done. Where it asks for more and fixes no advisory, the pull request is closed, and a later
+  release is judged afresh. Majors are not ignored outright in `dependabot.yml`, since most have
+  landed with little or no change.
+
 ## The Title check
 
 A pull request's title becomes its squash commit's subject on `main` and a line in the release
