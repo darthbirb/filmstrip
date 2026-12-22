@@ -19,7 +19,7 @@ queue, with the owner stepping in only where a pull request asks. The `queue` sk
   waiting on `design`; `review` is the bar both meet.
 - **Every pull request is reviewed independently** by the `reviewer` subagent, which did not
   write it, sees only the change, and marks the commit it passed with the Review status;
-  Dependabot's grouped patch and minor updates excepted, which the gates review. It merges by
+  Dependabot's grouped npm and cargo updates excepted, which the gates review. It merges by
   squash once Gates, Title and Review pass; `needs-human` holds it for the owner. See the
   `steward` skill.
 - **What a pull request touches sets its tier**: the model and effort it is built and reviewed

@@ -236,7 +236,7 @@ the `Review` commit status on the commit it reviewed; `main`'s ruleset requires 
 and Title. A push makes a new head with no status, so every change after a review is reviewed
 again. Labelling a pull request `needs-human` holds it: the Hold workflow marks its head
 Review = failure, and only a fresh passing review after the label comes off replaces it. The
-Dependabot workflow sets it for Dependabot's grouped patch and minor updates, which the gates
+Dependabot workflow sets it for Dependabot's grouped npm and cargo updates, which the gates
 review. Both run on `pull_request`, never `pull_request_target`, which GitHub blocks on public
 repositories unless a repository setting allows it: each pull request runs its own copy of them,
 checking out nothing, and the Dependabot workflow's `permissions:` raises the read-only token

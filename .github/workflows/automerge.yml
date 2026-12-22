@@ -1,6 +1,6 @@
 name: Dependabot
 
-# Dependabot's grouped patch and minor updates are reviewed by the gates: this marks each head it
+# Dependabot's grouped npm and cargo updates are reviewed by the gates: this marks each head it
 # pushed Reviewed and arms a squash, held by main's ruleset until Gates pass. Its other pull
 # requests go through the queue. CONTRIBUTING.md "Pull requests".
 on:

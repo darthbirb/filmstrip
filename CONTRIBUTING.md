@@ -67,7 +67,7 @@ squash-merged, so `git log main` reads as one line per pull request.
   it closes.
 - **It merges itself** by squash once Gates, Title and Review pass. Review is a status the
   independent reviewer sets on the head commit it passed; the queue then arms the merge. The
-  Dependabot workflow does both for Dependabot's grouped patch and minor updates; its others go
+  Dependabot workflow does both for Dependabot's grouped npm and cargo updates; its others go
   through the queue. `needs-human` holds it for the owner.
 
 ### Commits
