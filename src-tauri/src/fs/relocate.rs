@@ -662,6 +662,28 @@ mod tests {
         assert!(!dir.join("from/Cairo").exists());
     }
 
+    #[test]
+    fn clearing_a_part_keeps_a_file_its_original_does_not_hold() {
+        let dir = scratch("relocate", "theirs-in-part");
+        let (from, part) = (dir.join("from/Cairo"), dir.join(".Cairo.filmstrip-part"));
+        std::fs::create_dir_all(from.join("Night")).unwrap();
+        std::fs::write(from.join("Night/stars.jpg"), "stars").unwrap();
+        std::fs::create_dir_all(part.join("Night")).unwrap();
+        std::fs::write(part.join("Night/stars.jpg"), "st").unwrap();
+        std::fs::write(part.join("Night/theirs.jpg"), "theirs").unwrap();
+
+        clear_part_of(&from, &dir.join("Cairo"));
+        assert!(!part.join("Night/stars.jpg").exists());
+        assert_eq!(
+            std::fs::read_to_string(part.join("Night/theirs.jpg")).unwrap(),
+            "theirs"
+        );
+        assert_eq!(
+            std::fs::read_to_string(from.join("Night/stars.jpg")).unwrap(),
+            "stars"
+        );
+    }
+
     /// A junction at `link` to `target`, as anyone can make one.
     #[cfg(windows)]
     fn junction(link: &Path, target: &Path) {
