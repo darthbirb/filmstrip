@@ -165,16 +165,19 @@ function trashOne(item: ItemRow, steps: Step[], refused: Stayed[]) {
   toTrash(item);
 }
 
-/** A delete on the queue, a file a step, cancelled after the file in hand. */
+/**
+ * A delete on the queue, a file asked for a step, cancelled after the file in hand. `each` is
+ * handed nothing for one no longer there when its turn comes.
+ */
 function startDeleteJob(
   kind: Deleting["kind"],
   name: string,
-  going: readonly ItemRow[],
-  each: (item: ItemRow) => void,
+  asked: readonly number[],
+  each: (item: ItemRow | undefined) => void,
   ended: (jobId: number, cancelled: boolean) => Deleted,
 ) {
   const jobId = nextDeleteJob++;
-  deleting.set(jobId, { jobId, kind, name, done: 0, whole: going.length });
+  deleting.set(jobId, { jobId, kind, name, done: 0, whole: asked.length });
   const end = (cancelled: boolean) => {
     deleting.delete(jobId);
     cancelDeletes.delete(jobId);
@@ -184,9 +187,9 @@ function startDeleteJob(
   const step = () => {
     const line = deleting.get(jobId);
     if (!line) return;
-    const item = going[line.done];
-    if (!item) return end(false);
-    each(item);
+    const id = asked[line.done];
+    if (id === undefined) return end(false);
+    each(everyItem().find((one) => one.id === id));
     deleting.set(jobId, { ...line, done: line.done + 1 });
     sendProgress();
     setTimeout(step, DELETE_STEP_MS);
@@ -203,19 +206,19 @@ export const commands: Handlers = {
   trash_items: ({ itemIds, asked }): ItemsTrashed => {
     const steps: Step[] = [];
     const refused: Stayed[] = [];
-    const going = everyItem().filter((one) => (itemIds as number[]).includes(one.id));
-    if (going.length > AT_ONCE) {
+    const ids = itemIds as number[];
+    if (ids.length > AT_ONCE) {
       const jobId = startDeleteJob(
         "files",
         "",
-        going,
-        (item) => trashOne(item, steps, refused),
+        ids,
+        (item) => item && trashOne(item, steps, refused),
         (jobId, cancelled): Deleted => ({
           kind: "files",
           jobId,
           batch: record(steps),
           report: { trashed: steps.length, refused },
-          whole: going.length,
+          whole: ids.length,
           asked: asked as number,
           cancelled,
           stopped: null,
@@ -223,7 +226,8 @@ export const commands: Handlers = {
       );
       return { kind: "started", jobId };
     }
-    for (const item of going) trashOne(item, steps, refused);
+    for (const item of everyItem().filter((one) => ids.includes(one.id)))
+      trashOne(item, steps, refused);
     return { kind: "done", batch: record(steps), report: { trashed: steps.length, refused } };
   },
   binless_items: ({ itemIds }) =>
@@ -231,7 +235,8 @@ export const commands: Handlers = {
   binless_under: ({ folderId }) => binlessAmong(under(folderId as number)),
   delete_for_good: ({ itemIds, drives }): ItemsGone => {
     const report: GoneReport = { deleted: 0, refused: [] };
-    const going = everyItem().filter((one) => (itemIds as number[]).includes(one.id));
+    const ids = itemIds as number[];
+    let gone = 0;
     const each = (item: ItemRow) => {
       if (!binless.has(item.id) || undeletable.has(item.id)) {
         report.refused.push(stayedIn(item, { kind: "inUse" }));
@@ -240,17 +245,21 @@ export const commands: Handlers = {
       deleteOutright(item);
       report.deleted += 1;
     };
-    if ((itemIds as number[]).length > AT_ONCE) {
+    if (ids.length > AT_ONCE) {
       const jobId = startDeleteJob(
         "forGood",
         "",
-        going,
-        each,
+        ids,
+        (item) => {
+          if (item) each(item);
+          else gone += 1;
+        },
         (jobId, cancelled): Deleted => ({
           kind: "forGood",
           jobId,
           report,
-          whole: (itemIds as number[]).length,
+          gone,
+          whole: ids.length,
           drives: drives as string[],
           cancelled,
           stopped: null,
@@ -258,7 +267,7 @@ export const commands: Handlers = {
       );
       return { kind: "started", jobId };
     }
-    for (const item of going) each(item);
+    for (const item of everyItem().filter((one) => ids.includes(one.id))) each(item);
     return { kind: "done", report };
   },
   look_in_bin: () => lookInBin(),
@@ -321,7 +330,9 @@ export const commands: Handlers = {
       else state.foldersGoneForGood.push({ node, parent });
     };
     if (held.length > AT_ONCE && (how?.kind === "trash" || how?.kind === "permanently")) {
-      const jobId = startDeleteJob("folder", node.title, held, sendOne, (jobId, cancelled) => {
+      const ids = held.map((item) => item.id);
+      const each = (item: ItemRow | undefined) => item && sendOne(item);
+      const jobId = startDeleteJob("folder", node.title, ids, each, (jobId, cancelled) => {
         if (!cancelled) takeAway();
         return {
           kind: "folder",

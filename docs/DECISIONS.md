@@ -248,13 +248,44 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   the app's closing stops goes on at the next launch under the same batch, passing over what already
   went, and its job carries what no journal row counts, the files gone for good, so its Line counts
   both runs. A permanent delete carries how far it got, what went and what stayed, and goes on from
-  the next file; one a crash killed starts over, passing over each file no longer in the index, and
-  its line counts what went against what was asked. A folder whose files go for good on a drive with
-  no bin is no act however many runs it takes. A restore of the index cancels it as Cancel would.
+  the next file; one a crash killed carried nothing, so it goes on as the next bullet says. A folder
+  whose files go for good on a drive with no bin is no act however many runs it takes. A restore of
+  the index cancels it as Cancel would.
   A run whose carry cannot be written still pauses and goes on from what it carried before,
   rather than failing and, after a second time, leaving the rest undone: a delete's carry only
   feeds its Line, which then counts less than went, and an undo's or a redo's costs what its
   bullet says.
+- **A permanent delete taken up again counts what had gone, and deletes only what it was asked
+  about** (#357). A file no longer in the library when its turn comes, deleted by the run a crash
+  killed or gone some other way, is counted, and the line says so: "Permanently deleted 8 of 12
+  files. 4 were no longer in the library." So is one whose row is live but whose file is not there
+  while its source's folder is, as a crash between deleting a file and retiring its row leaves it;
+  its row retires, as the next walk would have it. With the source away nothing says a file has
+  gone, so it is refused as ever, and one in the Trash is passed over, counted neither way, since
+  it can still come back.
+  - **What it was asked about is each file's uuid, size and time as the job was queued**, as the
+    index had them, kept in the job. A row read later may describe another file: a walk, a
+    launch's or a folder's Refresh, gives a new file at a retired row's name that row, id and uuid
+    both, and a paste, a move or a restore onto that name forgets the row, so SQLite can give its
+    id to a new one. A crash carries nothing, nor does a close that outlasts the grace period, so
+    either can have happened before the launch that takes the job up again.
+  - **A row of another uuid is never touched**, at any turn, restart or not: the file asked about
+    is gone, and is counted so. The check costs nothing, and an id can be given again in one
+    session.
+  - **Size and time count only once a launch has passed**, when hours can lie between two runs and
+    a card can come back with new pictures under the old names. One that differs stays, and the
+    foot names it without the reason, as it does any file this delete leaves. That keeps a file
+    merely edited meanwhile too; Delete asks about it again. In one session a file edited while the
+    job waits goes as asked, and so does one put in its place from outside, as when a computer
+    wakes with another card in the slot, since nothing tells the two apart.
+  - **A launch goes over what is left before anything walks**: a file the index no longer holds is
+    counted there and never looked for again.
+  - **A job an earlier build stored keeps the narrower guard**: it holds ids alone, so it goes by
+    the rows as the first launch finds them, and a file that took a row or an id before that launch
+    is taken for the one asked about.
+  - **One case nothing tells apart**: the same picture copied back from outside the app with its
+    own size and time, and read by Refresh before the crash, has the row, uuid, size and time of
+    the one deleted, and goes again.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
   has no dismiss and its description says why; only the app's closing stops it, between two files,
   and it goes on at the next launch from the next file, carrying what went and what stayed: a file

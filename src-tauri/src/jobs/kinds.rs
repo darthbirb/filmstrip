@@ -2,7 +2,11 @@
 //! nothing else is known until it runs, thumbnails follow it, and scrub frames come last, the
 //! dearest per file and the least missed.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
+
+use crate::db::items::Known;
 
 pub const INDEX: &str = "index";
 pub const INDEX_FOLDER: &str = "index_folder";
@@ -141,21 +145,38 @@ pub struct DeleteFolderPayload {
 }
 
 /// The files Delete Permanently deletes outright, and what runs before a restart did with them,
-/// which no journal row counts: how many of them they went over, how many went, and which stayed.
+/// which no journal row counts: how many of them they went over, how many went, how many were no
+/// longer in the library when their turn came, and which stayed.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ForGoodPayload {
     pub item_ids: Vec<i64>,
+    /// Each file as the index had it when the job was queued, or, for a job an earlier build
+    /// stored, when a launch first found it.
+    #[serde(default)]
+    pub known: HashMap<i64, Known>,
+    /// Left on the queue by a launch before, so one whose size or time has changed since stays.
+    #[serde(default)]
+    pub relaunched: bool,
     pub whole: u32,
     #[serde(default)]
     pub tried: u32,
     #[serde(default)]
     pub deleted: u32,
     #[serde(default)]
+    pub gone: u32,
+    #[serde(default)]
     pub refused: Vec<crate::fs::stayed::Stayed>,
     /// The drives its files are on, as the question named them.
     #[serde(default)]
     pub drives: Vec<String>,
+}
+
+/// How many files a permanent delete holds, read without the rest of its job, which can run to
+/// megabytes and is asked about at every report while it waits.
+#[derive(Debug, Deserialize)]
+pub struct ForGoodWhole {
+    pub whole: u32,
 }
 
 /// The files Empty Trash… counted, and what runs before a restart did with them, which no journal

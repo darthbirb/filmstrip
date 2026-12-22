@@ -362,6 +362,48 @@ pub fn is_live(conn: &Connection, id: i64) -> Result<bool> {
     )?)
 }
 
+/// A file as the index has it. An id is given again once its row is forgotten; a uuid never is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Known {
+    pub uuid: String,
+    pub size: i64,
+    pub mtime: i64,
+}
+
+/// How an item's row stands: live, in the Trash, or gone, retired or forgotten.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Standing {
+    Live(Known),
+    Trashed,
+    Gone,
+}
+
+/// How the row of an item stands, by its uuid too when that is known: a row of another uuid is
+/// another file's, which was given the id of one gone.
+pub fn standing(conn: &Connection, id: i64, uuid: Option<&str>) -> Result<Standing> {
+    let held = conn
+        .prepare_cached(
+            "SELECT deleted_at IS NULL, trashed_at IS NOT NULL, uuid, size_bytes, mtime
+               FROM item WHERE id = ?1 AND uuid = COALESCE(?2, uuid)",
+        )?
+        .query_row(params![id, uuid], |r| {
+            let (live, trashed): (bool, bool) = (r.get(0)?, r.get(1)?);
+            Ok(if live {
+                Standing::Live(Known {
+                    uuid: r.get(2)?,
+                    size: r.get(3)?,
+                    mtime: r.get(4)?,
+                })
+            } else if trashed {
+                Standing::Trashed
+            } else {
+                Standing::Gone
+            })
+        })
+        .optional()?;
+    Ok(held.unwrap_or(Standing::Gone))
+}
+
 pub fn folder_of(conn: &Connection, id: i64) -> Result<Option<i64>> {
     Ok(conn
         .query_row(

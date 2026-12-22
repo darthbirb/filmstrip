@@ -37,6 +37,11 @@ cancelled: boolean, stopped: Reason | null, } | { "kind": "forGood", jobId: numb
  */
 report: GoneReport, 
 /**
+ * Files no longer in the library when their turn came, deleted by a run a crash killed or
+ * gone some other way.
+ */
+gone: number, 
+/**
  * Every file it was asked to delete.
  */
 whole: number, 

@@ -2094,6 +2094,7 @@ fn delete_permanently_of_more_files_than_go_at_once_runs_as_a_job_and_drops_the_
                 deleted: 11,
                 refused: Vec::new(),
             },
+            gone: 0,
             whole: 11,
             drives: stick(),
             cancelled: false,
@@ -2174,12 +2175,8 @@ fn delete_permanently_going_on_after_a_restart_counts_both_runs_and_what_stayed(
     assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
     assert!(heard.try_recv().is_err());
     assert_eq!(on_disk(&dir, count), 10);
-    let carried = table::queued(&conn, kinds::FOR_GOOD)
-        .unwrap()
-        .remove(0)
-        .payload;
-    let carried: kinds::ForGoodPayload = serde_json::from_str(&carried).unwrap();
-    assert_eq!((carried.tried, carried.deleted), (3, 2));
+    let carried = carried_for_good(&conn);
+    assert_eq!((carried.tried, carried.deleted, carried.gone), (3, 2, 0));
     assert_eq!(carried.refused.len(), 1);
 
     inner.stop.store(false, Ordering::Relaxed);
@@ -2188,6 +2185,7 @@ fn delete_permanently_going_on_after_a_restart_counts_both_runs_and_what_stayed(
     let Deleted::ForGood {
         job_id: ended,
         report,
+        gone,
         whole,
         drives,
         cancelled,
@@ -2197,8 +2195,16 @@ fn delete_permanently_going_on_after_a_restart_counts_both_runs_and_what_stayed(
         panic!("files were deleted permanently");
     };
     assert_eq!(
-        (ended, report.deleted, whole, drives, cancelled, stopped),
-        (job_id, 11, 12, stick(), false, None)
+        (
+            ended,
+            report.deleted,
+            gone,
+            whole,
+            drives,
+            cancelled,
+            stopped
+        ),
+        (job_id, 11, 0, 12, stick(), false, None)
     );
     assert_eq!(
         report
@@ -2236,6 +2242,7 @@ fn delete_permanently_whose_carry_cannot_be_written_still_pauses_and_goes_on_fro
     let Deleted::ForGood {
         job_id: ended,
         report,
+        gone,
         whole,
         drives,
         cancelled,
@@ -2245,9 +2252,17 @@ fn delete_permanently_whose_carry_cannot_be_written_still_pauses_and_goes_on_fro
         panic!("files were deleted permanently");
     };
     assert_eq!(
-        (ended, report.deleted, whole, drives, cancelled, stopped),
-        (job_id, 9, 12, stick(), false, None),
-        "what the first run deleted was not carried"
+        (
+            ended,
+            report.deleted,
+            gone,
+            whole,
+            drives,
+            cancelled,
+            stopped
+        ),
+        (job_id, 9, 2, 12, stick(), false, None),
+        "what the first run deleted was not carried, so it had gone by the second"
     );
     assert_eq!(
         report
@@ -2281,6 +2296,7 @@ fn delete_permanently_cancelled_as_it_waits_after_a_restart_says_what_its_first_
     let Deleted::ForGood {
         job_id: ended,
         report,
+        gone,
         whole,
         drives,
         cancelled,
@@ -2290,8 +2306,16 @@ fn delete_permanently_cancelled_as_it_waits_after_a_restart_says_what_its_first_
         panic!("files were deleted permanently");
     };
     assert_eq!(
-        (ended, report.deleted, whole, drives, cancelled, stopped),
-        (job_id, 2, 12, stick(), true, None)
+        (
+            ended,
+            report.deleted,
+            gone,
+            whole,
+            drives,
+            cancelled,
+            stopped
+        ),
+        (job_id, 2, 0, 12, stick(), true, None)
     );
     assert_eq!(
         report
@@ -2330,6 +2354,7 @@ fn delete_permanently_stopped_by_an_unreadable_index_still_counts_what_went() {
     let Deleted::ForGood {
         job_id: ended,
         report,
+        gone,
         whole,
         drives,
         cancelled,
@@ -2339,12 +2364,351 @@ fn delete_permanently_stopped_by_an_unreadable_index_still_counts_what_went() {
         panic!("files were deleted permanently");
     };
     assert_eq!(
-        (ended, report.deleted, whole, drives, cancelled),
-        (job_id, 3, 12, stick(), false)
+        (ended, report.deleted, gone, whole, drives, cancelled),
+        (job_id, 3, 0, 12, stick(), false)
     );
     assert!(report.refused.is_empty());
     assert!(stopped.is_some(), "it says why it stopped");
     assert_eq!(on_disk(&dir, count), 9);
+}
+
+/// What a launch does to the deletes the one before left, before anything walks.
+fn relaunch(conn: &Connection) {
+    table::requeue_running(conn).unwrap();
+    settle_for_good(conn).unwrap();
+}
+
+/// Leaves a permanent delete of `ids` as a crash does: claimed, the first three of its files deleted,
+/// the fourth deleted with its row still live, and nothing carried.
+fn killed_after_four(conn: &Connection, dir: &Path, ids: &[i64]) -> i64 {
+    let job_id = enqueue_for_good(conn, ids, &stick()).unwrap();
+    let mut claiming = db::open(&dir.join("library.db")).unwrap();
+    assert!(table::claim(&mut claiming, |_, _| ()).unwrap().is_some());
+    let went = crate::fs::binless::delete_items(conn, &ids[..3]).unwrap();
+    assert_eq!(went.deleted, 3);
+    std::fs::remove_file(dir.join("library/Trips/IMG_3.jpg")).unwrap();
+    assert!(crate::db::items::is_live(conn, ids[3]).unwrap());
+    job_id
+}
+
+fn carried_for_good(conn: &Connection) -> kinds::ForGoodPayload {
+    let queued = table::queued(conn, kinds::FOR_GOOD).unwrap().remove(0);
+    serde_json::from_str(&queued.payload).unwrap()
+}
+
+#[test]
+fn delete_permanently_going_on_after_a_crash_counts_what_the_killed_run_deleted_as_gone() {
+    let count = kinds::AT_ONCE + 2;
+    let (conn, dir, _, ids) = library_to_delete("for-good-crashed", count);
+    trips_on_a_stick(&dir);
+    let job_id = killed_after_four(&conn, &dir, &ids);
+    relaunch(&conn);
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_deletes(&dir, said);
+
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    assert_eq!(
+        heard.try_recv().unwrap(),
+        Deleted::ForGood {
+            job_id,
+            report: GoneReport {
+                deleted: 8,
+                refused: Vec::new(),
+            },
+            gone: 4,
+            whole: 12,
+            drives: stick(),
+            cancelled: false,
+            stopped: None,
+        }
+    );
+    assert_eq!(on_disk(&dir, count), 0);
+    assert!(
+        ids.iter()
+            .all(|id| !crate::db::items::is_live(&conn, *id).unwrap())
+    );
+}
+
+#[test]
+fn delete_permanently_going_on_leaves_a_new_file_at_a_name_its_killed_run_deleted() {
+    let count = kinds::AT_ONCE + 2;
+    let (conn, dir, _, ids) = library_to_delete("for-good-new-file", count);
+    trips_on_a_stick(&dir);
+    killed_after_four(&conn, &dir, &ids);
+    let trips = dir.join("library/Trips");
+    for name in ["IMG_1.jpg", "IMG_3.jpg"] {
+        std::fs::write(trips.join(name), "a new picture").unwrap();
+    }
+    relaunch(&conn);
+    crate::fs::walk::reconcile(&conn).unwrap();
+    assert!(
+        crate::db::items::is_live(&conn, ids[1]).unwrap(),
+        "the walk gives the new file the row of the old"
+    );
+    relaunch(&conn);
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_deletes(&dir, said);
+
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    let Deleted::ForGood { report, gone, .. } = heard.try_recv().unwrap() else {
+        panic!("files were deleted permanently");
+    };
+    assert_eq!((report.deleted, gone), (8, 3));
+    assert_eq!(
+        report.refused.iter().map(|row| row.id).collect::<Vec<_>>(),
+        [ids[3]],
+        "its row was still live, so all it can say is that a file of its name stays"
+    );
+    for name in ["IMG_1.jpg", "IMG_3.jpg"] {
+        assert_eq!(
+            std::fs::read_to_string(trips.join(name)).unwrap(),
+            "a new picture"
+        );
+    }
+    assert_eq!(on_disk(&dir, count), 2);
+}
+
+#[test]
+fn delete_permanently_going_on_leaves_a_file_that_took_the_place_of_one_it_had_not_reached() {
+    let count = kinds::AT_ONCE + 2;
+    let (conn, dir, _, ids) = library_to_delete("for-good-another-card", count);
+    trips_on_a_stick(&dir);
+    enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    let (said, heard) = mpsc::channel();
+    let inner = Arc::new(hearing_deletes(&dir, said));
+    stop_at_turn(&inner, 2);
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+    inner.stop.store(false, Ordering::Relaxed);
+    let another = dir.join("library/Trips/IMG_9.jpg");
+    std::fs::write(&another, "from another card").unwrap();
+    relaunch(&conn);
+    crate::fs::walk::reconcile(&conn).unwrap();
+
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    let Deleted::ForGood { report, gone, .. } = heard.try_recv().unwrap() else {
+        panic!("files were deleted permanently");
+    };
+    assert_eq!((report.deleted, gone), (11, 0));
+    assert_eq!(
+        report.refused.iter().map(|row| row.id).collect::<Vec<_>>(),
+        [ids[9]]
+    );
+    assert_eq!(
+        std::fs::read_to_string(&another).unwrap(),
+        "from another card"
+    );
+    assert_eq!(on_disk(&dir, count), 1);
+}
+
+#[test]
+fn delete_permanently_going_on_leaves_a_new_file_the_index_read_before_the_crash() {
+    let count = kinds::AT_ONCE + 2;
+    let (conn, dir, trips, ids) = library_to_delete("for-good-refreshed", count);
+    trips_on_a_stick(&dir);
+    killed_after_four(&conn, &dir, &ids);
+    let taken = dir.join("library/Trips/IMG_1.jpg");
+    std::fs::write(&taken, "a new picture").unwrap();
+    crate::fs::walk::reconcile_folder(&conn, trips, &|_| {}).unwrap();
+    assert!(
+        crate::db::items::is_live(&conn, ids[1]).unwrap(),
+        "Refresh gives the new file the row of the old"
+    );
+    relaunch(&conn);
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_deletes(&dir, said);
+
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    assert_eq!(std::fs::read_to_string(&taken).unwrap(), "a new picture");
+    let Deleted::ForGood { report, gone, .. } = heard.try_recv().unwrap() else {
+        panic!("files were deleted permanently");
+    };
+    assert_eq!((report.deleted, gone), (8, 3));
+    let [stayed] = report.refused.as_slice() else {
+        panic!("one file stayed, not {:?}", report.refused);
+    };
+    assert_eq!((stayed.id, &stayed.reason), (ids[1], &Reason::Changed));
+}
+
+/// Holds a permanent delete in hand while the file with the newest row, which it names, is deleted
+/// and `bytes` are pasted back under its name, last changed as it was when `same_time`; then has it
+/// go on, after a crash or in the same session.
+fn going_on_after_a_paste(name: &str, bytes: &str, same_time: bool, crashed: bool) {
+    let count = kinds::AT_ONCE + 2;
+    let (conn, dir, trips, mut ids) = library_to_delete(name, count);
+    trips_on_a_stick(&dir);
+    ids.sort_unstable_by(|a, b| b.cmp(a));
+    let newest = ids[0];
+    let file = crate::db::items::file_of(&conn, newest).unwrap().unwrap();
+    let there = dir.join("library/Trips").join(&file.disk_name);
+    let changed = std::fs::metadata(&there).unwrap().modified().unwrap();
+    let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    let mut claiming = db::open(&dir.join("library.db")).unwrap();
+    assert!(table::claim(&mut claiming, |_, _| ()).unwrap().is_some());
+    crate::fs::binless::delete_items(&conn, &[newest]).unwrap();
+    assert!(!there.exists());
+
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_deletes(&dir, said);
+    let outside = dir.join("Downloads").join(&file.disk_name);
+    std::fs::create_dir_all(outside.parent().unwrap()).unwrap();
+    std::fs::write(&outside, bytes).unwrap();
+    if same_time {
+        let source = std::fs::File::options().write(true).open(&outside).unwrap();
+        source.set_modified(changed).unwrap();
+    }
+    enqueue_copy(&conn, trips, &[outside]).unwrap();
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    let pasted = crate::db::items::existing_by_disk_name(&conn, trips, &file.disk_name)
+        .unwrap()
+        .unwrap();
+    assert_eq!(pasted.id, newest, "the pasted file is given the id again");
+    if crashed {
+        relaunch(&conn);
+        let carried = carried_for_good(&conn);
+        assert_eq!((carried.tried, carried.gone), (1, 1));
+    } else {
+        table::release(&conn, job_id).unwrap();
+    }
+
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    assert_eq!(std::fs::read_to_string(&there).unwrap(), bytes);
+    let Deleted::ForGood { report, gone, .. } = heard.try_recv().unwrap() else {
+        panic!("files were deleted permanently");
+    };
+    assert_eq!((report.deleted, gone), (11, 1));
+    assert!(report.refused.is_empty());
+    assert!(crate::db::items::is_live(&conn, newest).unwrap());
+    assert_eq!(on_disk(&dir, count), 1);
+}
+
+#[test]
+fn delete_permanently_going_on_leaves_a_file_pasted_before_the_crash_that_took_a_deleted_one_s_id()
+{
+    going_on_after_a_paste("for-good-pasted", "a new picture", false, true);
+}
+
+#[test]
+fn delete_permanently_going_on_leaves_the_same_picture_pasted_back_before_the_crash() {
+    going_on_after_a_paste("for-good-pasted-back", "bytes", true, true);
+}
+
+#[test]
+fn delete_permanently_leaves_a_file_given_the_id_of_one_deleted_while_it_waited() {
+    going_on_after_a_paste("for-good-pasted-waiting", "bytes", true, false);
+}
+
+#[test]
+fn delete_permanently_still_deletes_a_file_edited_while_it_waited() {
+    let count = kinds::AT_ONCE + 2;
+    let (conn, dir, trips, ids) = library_to_delete("for-good-edited", count);
+    trips_on_a_stick(&dir);
+    enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    for name in ["IMG_1.jpg", "IMG_2.jpg"] {
+        std::fs::write(dir.join("library/Trips").join(name), "cropped since").unwrap();
+    }
+    crate::fs::walk::reconcile_folder(&conn, trips, &|_| {}).unwrap();
+    std::fs::write(dir.join("library/Trips/IMG_2.jpg"), "and again").unwrap();
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_deletes(&dir, said);
+
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    let Deleted::ForGood { report, gone, .. } = heard.try_recv().unwrap() else {
+        panic!("files were deleted permanently");
+    };
+    assert_eq!((report.deleted, gone), (12, 0));
+    assert!(report.refused.is_empty());
+    assert_eq!(on_disk(&dir, count), 0);
+}
+
+#[test]
+fn delete_permanently_carries_what_had_gone_through_a_restart_and_a_cancel_as_it_waits() {
+    let count = kinds::AT_ONCE + 2;
+    let (conn, dir, _, ids) = library_to_delete("for-good-gone-carried", count);
+    trips_on_a_stick(&dir);
+    let job_id = killed_after_four(&conn, &dir, &ids);
+    relaunch(&conn);
+    let carried = carried_for_good(&conn);
+    assert_eq!((carried.tried, carried.deleted, carried.gone), (3, 0, 3));
+    let (said, heard) = mpsc::channel();
+    let inner = Arc::new(hearing_deletes(&dir, said));
+    stop_at_turn(&inner, 3);
+
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+    let carried = carried_for_good(&conn);
+    assert_eq!((carried.tried, carried.deleted, carried.gone), (6, 2, 4));
+    inner.stop.store(false, Ordering::Relaxed);
+    relaunch(&conn);
+
+    assert!(inner.cancel_delete(&conn, job_id).unwrap());
+    let Deleted::ForGood {
+        report,
+        gone,
+        cancelled,
+        ..
+    } = heard.try_recv().unwrap()
+    else {
+        panic!("files were deleted permanently");
+    };
+    assert_eq!((report.deleted, gone, cancelled), (2, 4, true));
+    assert!(report.refused.is_empty());
+    assert_eq!(on_disk(&dir, count), 6);
+}
+
+/// The job an earlier build left, three files over, which kept nothing of what its files were.
+fn earlier_build_left(conn: &Connection, ids: &[i64]) {
+    let stored = serde_json::json!({
+        "itemIds": ids, "whole": 12, "tried": 3, "deleted": 3, "refused": [], "drives": stick(),
+    })
+    .to_string();
+    table::enqueue(conn, kinds::FOR_GOOD, &stored, kinds::PRIORITY_COPY).unwrap();
+}
+
+#[test]
+fn delete_permanently_queued_by_an_earlier_build_goes_on_and_counts_what_had_gone() {
+    let count = kinds::AT_ONCE + 2;
+    let (conn, dir, _, ids) = library_to_delete("for-good-earlier-build", count);
+    trips_on_a_stick(&dir);
+    let went = crate::fs::binless::delete_items(&conn, &ids[..4]).unwrap();
+    assert_eq!(went.deleted, 4);
+    earlier_build_left(&conn, &ids);
+    relaunch(&conn);
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_deletes(&dir, said);
+
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    let Deleted::ForGood { report, gone, .. } = heard.try_recv().unwrap() else {
+        panic!("files were deleted permanently");
+    };
+    assert_eq!((report.deleted, gone), (11, 1));
+    assert!(report.refused.is_empty());
+    assert_eq!(on_disk(&dir, count), 0);
+}
+
+#[test]
+fn delete_permanently_queued_by_an_earlier_build_goes_by_the_index_as_the_launch_finds_it() {
+    let count = kinds::AT_ONCE + 2;
+    let (conn, dir, _, ids) = library_to_delete("for-good-earlier-changed", count);
+    trips_on_a_stick(&dir);
+    crate::fs::binless::delete_items(&conn, &ids[..3]).unwrap();
+    earlier_build_left(&conn, &ids);
+    relaunch(&conn);
+    let another = dir.join("library/Trips/IMG_9.jpg");
+    std::fs::write(&another, "from another card").unwrap();
+    crate::fs::walk::reconcile(&conn).unwrap();
+    relaunch(&conn);
+    let (said, heard) = mpsc::channel();
+    let inner = hearing_deletes(&dir, said);
+
+    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+    let Deleted::ForGood { report, gone, .. } = heard.try_recv().unwrap() else {
+        panic!("files were deleted permanently");
+    };
+    assert_eq!((report.deleted, gone), (11, 0));
+    assert_eq!(
+        report.refused.iter().map(|row| row.id).collect::<Vec<_>>(),
+        [ids[9]]
+    );
+    assert_eq!(on_disk(&dir, count), 1);
 }
 
 /// Starting the queue on a fresh library walks it and thumbnails its pictures, off this thread.

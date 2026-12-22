@@ -163,6 +163,7 @@ const forGood: Extract<Deleted, { kind: "forGood" }> = {
   kind: "forGood",
   jobId: 12,
   report: { deleted: 1204, refused: [] },
+  gone: 0,
   whole: 1204,
   drives: [],
   cancelled: false,
@@ -204,6 +205,54 @@ test("a permanent delete that stopped on its own says why, with what went", asyn
   });
   await afterDeleted({ ...forGood, report: { deleted: 0, refused: [] }, stopped });
   expect(getNews()).toMatchObject({ kind: "keyRefused", line: "Could not delete 1,204 files." });
+});
+
+test("a permanent delete says how many files were no longer in the library as it reached them", async () => {
+  const report = { deleted: 1200, refused: [] };
+  await afterDeleted({ ...forGood, report, gone: 4 });
+  expect(getNews()).toEqual({
+    kind: "said",
+    line: "Permanently deleted 1,200 of 1,204 files. 4 were no longer in the library.",
+  });
+
+  await afterDeleted({ ...forGood, report: { deleted: 0, refused: [] }, gone: 1204 });
+  expect(getNews(), "every file had gone").toEqual({
+    kind: "said",
+    line: "Permanently deleted 0 of 1,204 files. 1,204 were no longer in the library.",
+  });
+
+  setNews(null);
+  await afterDeleted({
+    ...forGood,
+    report: { deleted: 0, refused: [] },
+    gone: 4,
+    cancelled: true,
+  });
+  expect(getNews(), "cancelled as it waited").toEqual({
+    kind: "said",
+    line: "Permanently deleted 0 of 1,204 files. 4 were no longer in the library.",
+  });
+
+  const kept: Stayed = {
+    kind: "file",
+    id: 5,
+    name: "DSC_0102.jpg",
+    at: { kind: "folder", folderId: 1, path: ["Stick", "Lisbon"] },
+    reason: { kind: "inUse" },
+  };
+  await afterDeleted({ ...forGood, report: { deleted: 1200, refused: [kept] }, gone: 3 });
+  expect(getNews()).toEqual({
+    kind: "kept",
+    line: "Permanently deleted 1,200 of 1,204 files. 3 were no longer in the library, and DSC_0102.jpg could not be deleted and stays in Lisbon.",
+  });
+
+  const stopped = { kind: "diskFull" } as const;
+  await afterDeleted({ ...forGood, report: { deleted: 0, refused: [] }, gone: 4, stopped });
+  expect(getNews()).toEqual({
+    kind: "keyRefused",
+    line: "Permanently deleted 0 of 1,204 files. 4 were no longer in the library.",
+    detail: "The disk is full.",
+  });
 });
 
 const folder: Extract<Deleted, { kind: "folder" }> = {

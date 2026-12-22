@@ -67,7 +67,9 @@ for the whole selection: the drive, how many files and how much space, and that 
 with no Undo. Cancel has the focus. In a mixed selection the rest go to the bin at once, with
 Undo, and only these are asked about; a folder's Delete Files Too becomes Delete Files
 Permanently there, and the folder goes once its files have. A file that would not go, open in
-another app or read-only, stays where it was, and the foot names it.
+another app or read-only, stays where it was, and the foot names it. A delete of many files that
+closing the app or a crash cut short goes on at the next launch: the foot counts the files no longer
+in the library by then, and one that was changed or replaced meanwhile stays.
 
 The Trash looks in the bin at launch and whenever it opens. A file emptied from the bin outside
 the app leaves the Trash, its row retired, and Ctrl+Z skips it as it skips a file Empty Trash…

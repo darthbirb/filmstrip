@@ -52,6 +52,8 @@ pub enum Reason {
     NotOnDisk {
         name: String,
     },
+    /// Not as it was when it was asked about, so it may be another file at its name.
+    Changed,
     /// A file the app does not show keeps a folder from going.
     Holds {
         name: String,
@@ -128,6 +130,7 @@ impl fmt::Display for Reason {
             Reason::InUse => f.write_str("another app has it open"),
             Reason::PermissionDenied => f.write_str("permission denied"),
             Reason::NotOnDisk { name } => write!(f, "{name} is no longer on disk"),
+            Reason::Changed => f.write_str("it has changed since it was asked about"),
             Reason::Holds { name, more: 0 } => write!(f, "it holds {name}"),
             Reason::Holds { name, more } => write!(f, "it holds {name} and {more} more"),
             Reason::AlreadyIn { place } => write!(f, "it is already in {place}"),

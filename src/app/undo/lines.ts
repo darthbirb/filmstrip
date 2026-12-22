@@ -471,21 +471,28 @@ export function forGoodLine(deleted: number, drives: readonly string[], one?: st
     : `Permanently deleted ${what}.`;
 }
 
-/**
- * The line at the foot after a permanent delete on the queue that did not reach every file it was
- * asked for: what went against what was asked.
- */
-export const forGoodPartLine = (deleted: number, whole: number) =>
-  `Permanently deleted ${formatCount(deleted)} of ${files(whole)}.`;
+const goneBefore = (gone: number) =>
+  `${formatCount(gone)} ${gone === 1 ? "was" : "were"} no longer in the library`;
 
 /**
- * The line at the foot when files would not go permanently: what went, then where the rest stay.
- * `whole` is what was asked, when more than those two.
+ * The line at the foot after a permanent delete on the queue that did not delete every file it was
+ * asked for: what went against what was asked, then those no longer in the library.
+ */
+export function forGoodPartLine(deleted: number, whole: number, gone = 0) {
+  const lead = `Permanently deleted ${formatCount(deleted)} of ${files(whole)}.`;
+  return gone === 0 ? lead : `${lead} ${goneBefore(gone)}.`;
+}
+
+/**
+ * The line at the foot when files would not go permanently: what went, then those no longer in the
+ * library and where the rest stay. `whole` is what was asked, when more than those that went or
+ * stayed.
  */
 export function forGoodKeptLine(
   rows: readonly Stayed[],
   deleted: number,
   whole = deleted + rows.length,
+  gone = 0,
 ) {
   const [first] = rows;
   const places = new Set(rows.map(folderOf));
@@ -496,7 +503,8 @@ export function forGoodKeptLine(
       ? `${first.name} could not be deleted and stays${place ? ` in ${place}` : " where it was"}.`
       : `${files(rows.length)} could not be deleted and stay${where}.`;
   if (deleted === 0 && whole === rows.length) return kept;
-  return `${forGoodPartLine(deleted, whole)} ${kept}`;
+  const lead = forGoodPartLine(deleted, whole);
+  return gone === 0 ? `${lead} ${kept}` : `${lead} ${goneBefore(gone)}, and ${kept}`;
 }
 
 /** How many of a folder's gone files went permanently, when some went to the Trash instead. */
@@ -579,6 +587,8 @@ export function reasonText(reason: Reason): string {
       return "Permission denied";
     case "notOnDisk":
       return "No longer on disk";
+    case "changed":
+      return "Changed since you asked";
     case "holds":
       return reason.more > 0
         ? `Holds ${reason.name} and ${formatCount(reason.more)} more`

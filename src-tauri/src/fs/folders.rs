@@ -352,7 +352,7 @@ fn send_one(
     report: &mut DeleteReport,
 ) -> Result<()> {
     let went = if contents == Contents::Permanently && binless::is_binless(conn, item_id)? {
-        binless::delete_unjournalled(conn, item_id).map(|()| report.outright += 1)
+        binless::delete_unjournalled(conn, item_id, None).map(|()| report.outright += 1)
     } else {
         trash::trash_unjournalled(conn, item_id, Some(batch_id))
     };

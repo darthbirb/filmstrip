@@ -1,4 +1,4 @@
-import { emit } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -6,7 +6,15 @@ import { render } from "vitest-browser-react";
 import { onDriveWithoutBin, refuseDeleting, resetBin } from "../../dev/mock";
 import { recording } from "../../dev/recording";
 import type { Deleted } from "../../ipc/bindings/Deleted";
-import { folderItems, indexProgress, moveItems, undoLast } from "../../ipc/commands";
+import type { Progress } from "../../ipc/bindings/Progress";
+import {
+  cancelDelete,
+  deleteForGood,
+  folderItems,
+  indexProgress,
+  moveItems,
+  undoLast,
+} from "../../ipc/commands";
 import { formatBytes } from "../../lib/format";
 import { afterDeleted, watchDeletes } from "../deleted";
 import { Frame } from "../frame/Frame";
@@ -23,6 +31,7 @@ import { type Place, setPlace } from "../place";
 import { getReport, showReport } from "../undo/report-store";
 import { deleteFiles } from "./delete";
 import { getFullScreen, setFullScreen, useFullScreen } from "./full-screen";
+import { jobsListed } from "./going";
 import { NoBinQuestion, resetNoBinQuestion } from "./no-bin";
 
 // Against the dev mock: Cairo (6) holds felucca.mp4, pyramid.jpg and sphinx.jpg, 2.4 MB each.
@@ -171,6 +180,7 @@ test("more files than go at once go permanently as a job, which holds them until
     kind: "forGood",
     jobId: 88,
     report: { deleted: 12, refused: [] },
+    gone: 0,
     whole: 12,
     drives: ["USB Drive (E:)"],
     cancelled: false,
@@ -193,6 +203,68 @@ test("more files than go at once go permanently as a job, which holds them until
           ? { kind: "done", batch: null, report: { trashed: 0, refused: [] } }
           : undefined,
   );
+});
+
+test("files a delete job held go again once it leaves the queue with no end heard", async () => {
+  const idle = { ...(await indexProgress()), moves: [], deletes: [] };
+  const screen = await render(<Harness />);
+  const held = (jobId: number, first: number, noBin: boolean) => {
+    const ids = Array.from({ length: 12 }, (_, n) => first + n);
+    const file = (id: number) => ({ id, name: `DSC_${id}.jpg`, bytes: 1000 });
+    const drives = noBin ? [{ drive: "USB Drive (E:)", files: ids.map(file) }] : [];
+    const line = { jobId, kind: noBin ? "forGood" : "files", name: "", done: 0, whole: 12 };
+    const answer = (cmd: string) => {
+      if (cmd === "binless_items") return drives;
+      if (cmd === "delete_for_good" || cmd === "trash_items") return { kind: "started", jobId };
+      if (cmd === "index_progress") return { ...idle, deletes: [line] };
+    };
+    return { ids, answer };
+  };
+  for (const { ids, answer } of [held(94, 1000, false), held(95, 1020, true)]) {
+    await recording(async (calls) => {
+      await deleteFiles(ids);
+      const permanently = screen.getByRole("button", { name: "Delete Permanently" });
+      if (permanently.query()) await permanently.click();
+      await expect.poll(() => calls.some(([cmd]) => cmd === "index_progress")).toBe(true);
+      calls.length = 0;
+      await deleteFiles(ids);
+      expect(calls, "held while the job is there").toEqual([]);
+
+      jobsListed(idle);
+      await deleteFiles(ids);
+      expect(calls[0]).toEqual(["binless_items", { itemIds: ids }]);
+      resetNoBinQuestion();
+    }, answer);
+  }
+});
+
+test("the mock's permanent delete counts every file asked for, those no longer there too", async () => {
+  const pyramid = await id("pyramid.jpg");
+  onDriveWithoutBin([pyramid], "USB Drive (E:)");
+  const ids = [990, pyramid, ...Array.from({ length: 10 }, (_, n) => 991 + n)];
+  const wholes = new Set<number>();
+  const ends: Deleted[] = [];
+  const stops = await Promise.all([
+    listen<Deleted>("delete-done", ({ payload }) => void ends.push(payload)),
+    listen<Progress>("job-progress", ({ payload }) => {
+      for (const one of payload.deletes) {
+        wholes.add(one.whole);
+        if (one.done === 2) void cancelDelete(one.jobId);
+      }
+    }),
+  ]);
+  await deleteForGood(ids, ["USB Drive (E:)"]);
+  await expect.poll(() => ends, { timeout: 5000 }).toHaveLength(1);
+  for (const stop of stops) stop();
+
+  expect([...wholes]).toEqual([12]);
+  expect(ends[0]).toMatchObject({
+    kind: "forGood",
+    report: { deleted: 1, refused: [] },
+    gone: 1,
+    whole: 12,
+    cancelled: true,
+  });
 });
 
 test("a delete on the queue that ends before its start is answered still counts the files asked about", async () => {
@@ -262,6 +334,7 @@ test("a permanent delete on the queue that ends before its start is answered sti
       kind: "forGood",
       jobId: 87,
       report: { deleted: 12, refused: [] },
+      gone: 0,
       whole: 12,
       drives: (args as { drives: string[] }).drives,
       cancelled: false,
