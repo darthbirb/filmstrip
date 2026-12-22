@@ -282,7 +282,7 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     still moves back in one turn for its whole tree, as a folder's move does.
   - **Its files are going until it ends**, as a move's are, so a key that would send one of them
     elsewhere sends nothing; and cancelled, waiting or running, it clears the parts a crash left
-    in the folders its files were going back to.
+    of its files, and of a folder in the act, in the folders they were going back to.
   - **It takes its undo number as it is asked**, never as its first file comes back, and keeps it
     across a restart, so an older act undone while it waits, or between its runs, is redone
     first, and its own rows are one redo however many runs it took.
@@ -294,7 +294,7 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   is still Ctrl+Y's. Its act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over what it
   has carried out. A newer act stops it as it stops a redo inside the command, and its end says
   so. Its files are going until it ends, and cancelled, waiting or running, it clears the parts a
-  crash left in the folders they were going to.
+  crash left of them, and of a folder in the act, in the folders they were going to.
   - **It counts what went from the journal**, against what the act held as it was asked, so a run
     a crash killed is counted with the next. Its job carries only the files it let go, gone from
     the bin or bound for a drive with none, whose rows the journal no longer holds: a carry that

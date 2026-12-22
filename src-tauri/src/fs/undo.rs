@@ -128,9 +128,17 @@ pub(super) fn item_moves(
     entries: &[Entry],
     side: impl Fn(&Entry) -> &serde_json::Value,
 ) -> Vec<ItemMoved> {
+    moves_of(entries, journal::ITEM_MOVE, side)
+}
+
+fn moves_of<T: DeserializeOwned>(
+    entries: &[Entry],
+    op: &str,
+    side: impl Fn(&Entry) -> &serde_json::Value,
+) -> Vec<T> {
     entries
         .iter()
-        .filter(|row| row.op == journal::ITEM_MOVE && journal::gone(row).is_none())
+        .filter(|row| row.op == op && journal::gone(row).is_none())
         .filter_map(|row| serde_json::from_value(side(row).clone()).ok())
         .collect()
 }
@@ -169,11 +177,15 @@ pub(super) fn between_drives(conn: &Connection, going: &[Going]) -> Option<i64> 
     })
 }
 
-/// Clears the part each of these files has in the folder it was going to, left by a crash that
-/// cut its copy short, for a job that will not run again. A file whose paths cannot be told is
-/// passed over.
-pub(super) fn clear_parts_of(conn: &Connection, going: &[Going]) {
-    for one in going {
+/// Clears the part each file and folder these rows had still to move has in the folder it was
+/// going to, left by a crash that cut its copy short, for a job that will not run again; `side` is
+/// as `item_moves` reads it. One whose paths cannot be told is passed over.
+pub(super) fn clear_parts_of(
+    conn: &Connection,
+    entries: &[Entry],
+    side: impl Fn(&Entry) -> &serde_json::Value,
+) -> Result<()> {
+    for one in going(conn, item_moves(entries, &side))? {
         let (Ok(from), Ok(to)) = (
             paths::item_path(conn, one.file.folder_id, &one.file.disk_name),
             paths::folder_dir(conn, one.to_folder_id),
@@ -182,15 +194,28 @@ pub(super) fn clear_parts_of(conn: &Connection, going: &[Going]) {
         };
         relocate::clear_part_of(&from, &to.join(&one.file.disk_name));
     }
+    for one in moves_of::<FolderMoved>(entries, journal::FOLDER_MOVE, &side) {
+        if crate::db::folders::parent(conn, one.folder_id)? == Some(one.to_parent_id) {
+            continue;
+        }
+        let (Ok(from), Ok(to), Some(title)) = (
+            paths::folder_dir(conn, one.folder_id),
+            paths::folder_dir(conn, one.to_parent_id),
+            crate::db::folders::title(conn, one.folder_id)?,
+        ) else {
+            continue;
+        };
+        relocate::clear_part_of(&from, &to.join(title));
+    }
+    Ok(())
 }
 
-/// Clears the part each file an undo on the queue had still to bring back has in its folder, for
-/// an undo that will not run again.
+/// Clears the part each file and folder an undo on the queue had still to bring back has where it
+/// was going, for an undo that will not run again.
 pub fn clear_parts(conn: &Connection, batch_id: &str) -> Result<()> {
     let _turn = super::turn();
     let rows = journal::batch(conn, batch_id)?;
-    clear_parts_of(conn, &going(conn, item_moves(&rows, |row| &row.inverse))?);
-    Ok(())
+    clear_parts_of(conn, &rows, |row| &row.inverse)
 }
 
 /// Whether a batch still has anything an undo could take back: Empty Trash… and the look in the
@@ -1027,6 +1052,49 @@ mod tests {
             1,
             "only the one with no way back stays: {left:?}"
         );
+    }
+
+    #[test]
+    fn clearing_an_undo_s_parts_passes_over_a_folder_already_back_or_with_no_way_back() {
+        let dir = scratch("folder-parts-past-unknown");
+        std::fs::create_dir_all(dir.join("library/People")).unwrap();
+        let trips_dir = dir.join("library/Trips");
+        let names = ["Cairo", "Lisbon", "Porto"];
+        let part = |name: &str| trips_dir.join(format!(".{name}.filmstrip-part"));
+        for name in names {
+            for at in [trips_dir.join(name), part(name)] {
+                std::fs::create_dir_all(&at).unwrap();
+                std::fs::write(at.join("pyramid.jpg"), "p").unwrap();
+            }
+        }
+        let (conn, trips) = library(&dir);
+        let top = rows::source_root_folder(&conn, 1).unwrap();
+        let people = rows::child_id(&conn, top, "People").unwrap().unwrap();
+        let moved = names.map(|name| rows::child_id(&conn, trips, name).unwrap().unwrap());
+        let batch = journal::new_batch();
+        for folder_id in moved {
+            folders::move_into(&conn, folder_id, people, &batch).unwrap();
+        }
+        let porto = journal::batch(&conn, &batch).unwrap()[0].id;
+        conn.execute(
+            "UPDATE journal SET inverse = json_set(inverse, '$.toParentId', 9999) WHERE id = ?1",
+            [porto],
+        )
+        .unwrap();
+        folders::move_into(&conn, moved[1], trips, &journal::new_batch()).unwrap();
+
+        clear_parts(&conn, &batch).unwrap();
+        assert!(!part("Cairo").exists(), "still to come back");
+        assert!(part("Lisbon").join("pyramid.jpg").is_file(), "back already");
+        assert!(part("Porto").join("pyramid.jpg").is_file(), "no way back");
+        for whole in ["People/Cairo", "Trips/Lisbon", "People/Porto"] {
+            assert!(
+                dir.join("library")
+                    .join(whole)
+                    .join("pyramid.jpg")
+                    .is_file()
+            );
+        }
     }
 
     #[test]
