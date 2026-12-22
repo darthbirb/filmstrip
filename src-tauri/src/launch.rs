@@ -238,7 +238,8 @@ mod tests {
     fn a_launch_settles_a_permanent_delete_left_on_the_queue_before_anything_walks() {
         let path = scratch("settle-for-good");
         let conn = open_index(&path).unwrap();
-        let job_id = jobs::enqueue_for_good(&conn, &[1, 2], &[]).unwrap();
+        let stored = serde_json::json!({ "itemIds": [1, 2], "whole": 2 }).to_string();
+        let job_id = db::jobs::enqueue(&conn, jobs::kinds::FOR_GOOD, &stored, 0).unwrap();
         db::jobs::enqueue(&conn, jobs::kinds::FOR_GOOD, "not json", 0).unwrap();
         drop(conn);
 

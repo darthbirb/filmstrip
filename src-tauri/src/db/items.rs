@@ -362,33 +362,37 @@ pub fn is_live(conn: &Connection, id: i64) -> Result<bool> {
     )?)
 }
 
-/// How large a file was and when it last changed, as the index has it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Stamp {
+/// A file as the index has it. An id is given again once its row is forgotten; a uuid never is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Known {
+    pub uuid: String,
     pub size: i64,
     pub mtime: i64,
 }
 
 /// How an item's row stands: live, in the Trash, or gone, retired or forgotten.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Standing {
-    Live(Stamp),
+    Live(Known),
     Trashed,
     Gone,
 }
 
-pub fn standing(conn: &Connection, id: i64) -> Result<Standing> {
+/// How the row of an item stands, by its uuid too when that is known: a row of another uuid is
+/// another file's, which was given the id of one gone.
+pub fn standing(conn: &Connection, id: i64, uuid: Option<&str>) -> Result<Standing> {
     let held = conn
         .prepare_cached(
-            "SELECT deleted_at IS NULL, trashed_at IS NOT NULL, size_bytes, mtime
-               FROM item WHERE id = ?1",
+            "SELECT deleted_at IS NULL, trashed_at IS NOT NULL, uuid, size_bytes, mtime
+               FROM item WHERE id = ?1 AND uuid = COALESCE(?2, uuid)",
         )?
-        .query_row(params![id], |r| {
+        .query_row(params![id, uuid], |r| {
             let (live, trashed): (bool, bool) = (r.get(0)?, r.get(1)?);
             Ok(if live {
-                Standing::Live(Stamp {
-                    size: r.get(2)?,
-                    mtime: r.get(3)?,
+                Standing::Live(Known {
+                    uuid: r.get(2)?,
+                    size: r.get(3)?,
+                    mtime: r.get(4)?,
                 })
             } else if trashed {
                 Standing::Trashed

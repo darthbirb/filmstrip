@@ -159,6 +159,7 @@ test("each reason is said in the banner's own words", () => {
   expect(reasonText({ kind: "inUse" })).toBe("Open in another app");
   expect(reasonText({ kind: "permissionDenied" })).toBe("Permission denied");
   expect(reasonText({ kind: "notOnDisk", name: "a.jpg" })).toBe("No longer on disk");
+  expect(reasonText({ kind: "changed" })).toBe("Changed since you asked");
   expect(reasonText({ kind: "holds", name: "notes.txt", more: 0 })).toBe("Holds notes.txt");
   expect(reasonText({ kind: "holds", name: "notes.txt", more: 1 })).toBe(
     "Holds notes.txt and 1 more",
@@ -190,6 +191,7 @@ const EVERY: { [K in Reason["kind"]]: Extract<Reason, { kind: K }> } = {
   inUse: { kind: "inUse" },
   permissionDenied: { kind: "permissionDenied" },
   notOnDisk: { kind: "notOnDisk", name: "a.jpg" },
+  changed: { kind: "changed" },
   holds: { kind: "holds", name: "notes.txt", more: 2 },
   alreadyIn: { kind: "alreadyIn", place: "Cairo" },
   offline: { kind: "offline", source: "Phone" },

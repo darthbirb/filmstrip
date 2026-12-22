@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::db::items::Stamp;
+use crate::db::items::Known;
 
 pub const INDEX: &str = "index";
 pub const INDEX_FOLDER: &str = "index_folder";
@@ -151,10 +151,13 @@ pub struct DeleteFolderPayload {
 #[serde(rename_all = "camelCase")]
 pub struct ForGoodPayload {
     pub item_ids: Vec<i64>,
-    /// Each file left when a launch took the job up again, as the index had it then: one no longer
-    /// so may be another file at its name, and stays.
+    /// Each file as the index had it when the job was queued, or, for a job an earlier build
+    /// stored, when a launch first found it.
     #[serde(default)]
-    pub known: HashMap<i64, Stamp>,
+    pub known: HashMap<i64, Known>,
+    /// Left on the queue by a launch before, so one whose size or time has changed since stays.
+    #[serde(default)]
+    pub relaunched: bool,
     pub whole: u32,
     #[serde(default)]
     pub tried: u32,
@@ -167,6 +170,13 @@ pub struct ForGoodPayload {
     /// The drives its files are on, as the question named them.
     #[serde(default)]
     pub drives: Vec<String>,
+}
+
+/// How many files a permanent delete holds, read without the rest of its job, which can run to
+/// megabytes and is asked about at every report while it waits.
+#[derive(Debug, Deserialize)]
+pub struct ForGoodWhole {
+    pub whole: u32,
 }
 
 /// The files Empty Trash… counted, and what runs before a restart did with them, which no journal

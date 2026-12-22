@@ -110,9 +110,10 @@ pub fn forget_asked(conn: &Connection) -> Result<usize> {
 /// Queues files on `drives`, which have no Recycle Bin, deleted outright, and returns the job that
 /// deletes them.
 pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) -> Result<i64> {
-    let payload = kinds::ForGoodPayload {
+    let mut payload = kinds::ForGoodPayload {
         item_ids: item_ids.to_vec(),
         known: HashMap::new(),
+        relaunched: false,
         whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
         tried: 0,
         deleted: 0,
@@ -120,6 +121,7 @@ pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) 
         refused: Vec::new(),
         drives: drives.to_vec(),
     };
+    go_over(conn, &mut payload)?;
     table::enqueue(
         conn,
         kinds::FOR_GOOD,
@@ -128,33 +130,43 @@ pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) 
     )
 }
 
-/// Counts as gone each file the index no longer holds of a permanent delete a launch before left,
-/// and keeps how the index has the rest. Runs before anything walks: a walk gives a new file at a
-/// retired row's name that row's id, which would be deleted. DECISIONS.md "Background work".
+/// Goes over each permanent delete a launch before left, and has it keep any file changed since it
+/// was asked about. Runs before anything walks: a job of an earlier build goes by the rows as they
+/// are now. DECISIONS.md "Background work".
 pub fn settle_for_good(conn: &Connection) -> Result<()> {
     for job in table::queued(conn, kinds::FOR_GOOD)? {
         let Ok(mut payload) = serde_json::from_str::<kinds::ForGoodPayload>(&job.payload) else {
             continue;
         };
-        let over = payload.item_ids.len().min(payload.tried as usize);
-        let mut left = Vec::new();
-        for id in payload.item_ids.split_off(over) {
-            match items::standing(conn, id)? {
-                Standing::Live(stamp) => {
-                    payload.known.entry(id).or_insert(stamp);
-                    left.push(id);
-                }
-                Standing::Gone => {
-                    payload.gone += 1;
-                    payload.item_ids.push(id);
-                }
-                Standing::Trashed => payload.item_ids.push(id),
-            }
-        }
-        payload.tried = u32::try_from(payload.item_ids.len()).unwrap_or(u32::MAX);
-        payload.item_ids.extend(left);
+        payload.relaunched = true;
+        go_over(conn, &mut payload)?;
         table::carry(conn, job.id, &serde_json::to_string(&payload)?)?;
     }
+    Ok(())
+}
+
+/// Counts as gone each file not reached yet that the index no longer holds, never to be looked for
+/// again, and keeps how the index has each one left, unless that was kept before: a row read since
+/// may describe another file, at the name or under the id of the one asked about.
+fn go_over(conn: &Connection, payload: &mut kinds::ForGoodPayload) -> Result<()> {
+    let over = payload.item_ids.len().min(payload.tried as usize);
+    let mut left = Vec::new();
+    for id in payload.item_ids.split_off(over) {
+        let uuid = payload.known.get(&id).map(|known| known.uuid.as_str());
+        match items::standing(conn, id, uuid)? {
+            Standing::Live(now) => {
+                payload.known.entry(id).or_insert(now);
+                left.push(id);
+            }
+            Standing::Gone => {
+                payload.gone += 1;
+                payload.item_ids.push(id);
+            }
+            Standing::Trashed => payload.item_ids.push(id),
+        }
+    }
+    payload.tried = u32::try_from(payload.item_ids.len()).unwrap_or(u32::MAX);
+    payload.item_ids.extend(left);
     Ok(())
 }
 

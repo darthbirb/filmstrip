@@ -587,6 +587,8 @@ export function reasonText(reason: Reason): string {
       return "Permission denied";
     case "notOnDisk":
       return "No longer on disk";
+    case "changed":
+      return "Changed since you asked";
     case "holds":
       return reason.more > 0
         ? `Holds ${reason.name} and ${formatCount(reason.more)} more`

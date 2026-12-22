@@ -262,13 +262,28 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   while its source's folder is, as a crash between deleting a file and retiring its row leaves it;
   its row retires, as the next walk would have it. With the source away nothing says a file has
   gone, so it is refused as ever, and one in the Trash is passed over, counted neither way, since
-  it can still come back. But hours can pass between two runs, and a card can come back with new
-  pictures under the old names, where a walk gives a new file at a retired row's name that row's
-  id. So a launch goes over each permanent delete left on the queue before anything walks: a file
-  the index no longer holds is counted there and never looked for again, and the size and time the
-  index has for each one left are kept in the job. At its turn, one whose size or time has changed
-  stays and the foot names it, since another file may have its name. That keeps a file merely
-  edited meanwhile too; Delete asks about it again.
+  it can still come back.
+  - **What it was asked about is each file's uuid, size and time as the job was queued**, as the
+    index had them, kept in the job. A row read later may describe another file: a walk, a
+    launch's or a folder's Refresh, gives a new file at a retired row's name that row, id and uuid
+    both, and a paste, a move or a restore onto that name forgets the row, so SQLite can give its
+    id to a new one. A crash carries nothing, nor does a close that outlasts the grace period, so
+    either can have happened before the launch that takes the job up again.
+  - **A row of another uuid is never touched**, at any turn, restart or not: the file asked about
+    is gone, and is counted so. The check costs nothing, and an id can be given again in one
+    session.
+  - **Size and time count only once a launch has passed**, when hours can lie between two runs and
+    a card can come back with new pictures under the old names. One that differs stays, and the
+    foot names it as "Changed since you asked". That keeps a file merely edited meanwhile too;
+    Delete asks about it again. In one session a file edited while the job waits goes as asked.
+  - **A launch goes over what is left before anything walks**: a file the index no longer holds is
+    counted there and never looked for again.
+  - **A job an earlier build stored keeps the narrower guard**: it holds ids alone, so it goes by
+    the rows as the first launch finds them, and a file that took a row or an id before that launch
+    is taken for the one asked about.
+  - **One case nothing tells apart**: the same picture copied back from outside the app with its
+    own size and time, and read by Refresh before the crash, has the row, uuid, size and time of
+    the one deleted, and goes again.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
   has no dismiss and its description says why; only the app's closing stops it, between two files,
   and it goes on at the next launch from the next file, carrying what went and what stayed: a file

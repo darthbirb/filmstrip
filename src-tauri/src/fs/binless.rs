@@ -9,13 +9,14 @@ use rusqlite::Connection;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::db::items::{self, Stamp, Standing};
+use crate::db::items::{self, Known, Standing};
 use crate::db::{folders, journal};
 use crate::error::{AppError, Reason, Result};
 use crate::fs::paste::Halt;
 use crate::fs::recycle::{Bin, Shell};
 use crate::fs::stayed::{self, Stayed};
-use crate::fs::{paths, relocate, walk};
+use crate::fs::walk::mtime_secs;
+use crate::fs::{paths, relocate};
 
 /// A drive with no Recycle Bin, as Explorer names it, and the files asked about on it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -129,12 +130,13 @@ pub struct GoneOutcome {
 }
 
 /// Deletes files outright one to a turn of the disk from the first `tried` has not gone over, until
-/// `control` or an unreadable index stops it, keeping what it did. One the index no longer holds is
-/// never looked for on disk, and one in `known` goes only while it is still as it was then.
+/// `control` or an unreadable index stops it, keeping what it did. Only the file `known` has under
+/// an id is touched, and once `relaunched` only while its size and time are still as they were.
 pub fn delete_watched(
     conn: &Connection,
     item_ids: &[i64],
-    known: &HashMap<i64, Stamp>,
+    known: &HashMap<i64, Known>,
+    relaunched: bool,
     tried: u32,
     control: &impl relocate::Control,
 ) -> GoneOutcome {
@@ -150,9 +152,10 @@ pub fn delete_watched(
             break;
         }
         let _turn = super::turn();
-        match items::standing(conn, item_id) {
+        let asked = known.get(&item_id);
+        match items::standing(conn, item_id, asked.map(|known| known.uuid.as_str())) {
             Ok(Standing::Live(_)) => {
-                match delete_unless_gone(conn, item_id, known.get(&item_id).copied()) {
+                match delete_unless_gone(conn, item_id, asked.filter(|_| relaunched)) {
                     Ok(Went::Deleted) => outcome.report.deleted += 1,
                     Ok(Went::Gone) => outcome.gone += 1,
                     Err(err) => match stayed::file(conn, item_id, &err) {
@@ -182,8 +185,8 @@ enum Went {
 
 /// Deletes a live file outright. One already gone from disk, as a crash between deleting a file
 /// and retiring its row leaves it, only has its row retired.
-fn delete_unless_gone(conn: &Connection, item_id: i64, known: Option<Stamp>) -> Result<Went> {
-    let Err(err) = delete_unjournalled(conn, item_id, known) else {
+fn delete_unless_gone(conn: &Connection, item_id: i64, asked: Option<&Known>) -> Result<Went> {
+    let Err(err) = delete_unjournalled(conn, item_id, asked) else {
         return Ok(Went::Deleted);
     };
     let Ok(Some(from)) = gone_from(conn, item_id) else {
@@ -225,11 +228,11 @@ pub(super) fn is_binless_folder(conn: &Connection, folder_id: i64) -> Result<boo
 
 /// Deletes one file outright and retires its row, as a walk retires a file it finds gone. Only a
 /// file on a drive with no Recycle Bin ever is; one open in another app or read-only stays whole,
-/// and so does one no longer as `known` has it, since another file may have taken its name.
+/// and so does one no longer as it was `asked` about, since another file may have taken its name.
 pub(super) fn delete_unjournalled(
     conn: &Connection,
     item_id: i64,
-    known: Option<Stamp>,
+    asked: Option<&Known>,
 ) -> Result<()> {
     if !items::is_live(conn, item_id)? {
         return Err(AppError::refused(Reason::NotIndexed));
@@ -238,13 +241,18 @@ pub(super) fn delete_unjournalled(
         items::file_of(conn, item_id)?.ok_or_else(|| AppError::refused(Reason::NotIndexed))?;
     let from = paths::item_path(conn, file.folder_id, &file.disk_name)?;
     let meta = match std::fs::symlink_metadata(&from) {
-        Ok(meta) if meta.is_file() && known.is_none_or(|known| known == stamp(&meta)) => meta,
+        Ok(meta) if meta.is_file() => meta,
         _ => {
             return Err(AppError::refused(Reason::NotOnDisk {
                 name: file.disk_name,
             }));
         }
     };
+    if asked
+        .is_some_and(|asked| asked.size != meta.len() as i64 || asked.mtime != mtime_secs(&meta))
+    {
+        return Err(AppError::refused(Reason::Changed));
+    }
     if Shell.binless(&from).is_none() {
         return Err(AppError::invalid(format!(
             "{} is on a drive with a Recycle Bin, so it is never deleted outright",
@@ -258,13 +266,6 @@ pub(super) fn delete_unjournalled(
     std::fs::remove_file(&from)?;
     retire_deleted(conn, item_id, &from);
     Ok(())
-}
-
-fn stamp(meta: &std::fs::Metadata) -> Stamp {
-    Stamp {
-        size: meta.len() as i64,
-        mtime: walk::mtime_secs(meta),
-    }
 }
 
 /// Retires the row of a file gone from `from`. It is gone whatever the index says, so a row that
@@ -417,6 +418,7 @@ mod tests {
             &conn,
             &[pyramid, fado, tram],
             &HashMap::new(),
+            false,
             1,
             &relocate::Hearing(|done, whole| heard.borrow_mut().push((done, whole))),
         );
@@ -456,6 +458,7 @@ mod tests {
             &conn,
             &[tram, fado],
             &HashMap::new(),
+            false,
             0,
             &relocate::Unwatched,
         );
@@ -479,6 +482,7 @@ mod tests {
             &conn,
             &[tram, fado],
             &HashMap::new(),
+            false,
             0,
             &relocate::Unwatched,
         );
@@ -497,29 +501,67 @@ mod tests {
         settles_to(&away.join("Stick/Lisbon"), &["fado.mov", "tram.jpg"]);
     }
 
+    fn asked_about(conn: &Connection, ids: &[i64]) -> HashMap<i64, Known> {
+        ids.iter()
+            .map(|&id| match items::standing(conn, id, None).unwrap() {
+                Standing::Live(known) => (id, known),
+                other => panic!("item {id} is {other:?}"),
+            })
+            .collect()
+    }
+
     #[test]
-    fn deleting_on_the_queue_keeps_a_file_no_longer_as_the_index_knew_it() {
-        let (conn, root, _) = library("watched-known");
+    fn deleting_on_the_queue_keeps_a_file_changed_since_only_once_a_launch_has_passed() {
+        for relaunched in [true, false] {
+            let (conn, root, _) = library(&format!("watched-changed-{relaunched}"));
+            let tram = id_of(&conn, &["Stick", "Lisbon"], "tram.jpg");
+            let fado = id_of(&conn, &["Stick", "Lisbon"], "fado.mov");
+            let known = asked_about(&conn, &[tram, fado]);
+            let lisbon = root.join("Stick/Lisbon");
+            let longer_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+            std::fs::File::options()
+                .write(true)
+                .open(lisbon.join("tram.jpg"))
+                .unwrap()
+                .set_modified(longer_ago)
+                .unwrap();
+
+            let outcome = delete_watched(
+                &conn,
+                &[tram, fado],
+                &known,
+                relaunched,
+                0,
+                &relocate::Unwatched,
+            );
+
+            assert_eq!(outcome.gone, 0);
+            assert_eq!(items::is_live(&conn, tram).unwrap(), relaunched);
+            if relaunched {
+                assert_eq!(outcome.report.deleted, 1);
+                assert_eq!(outcome.report.refused.len(), 1);
+                let stayed = &outcome.report.refused[0];
+                assert_eq!((stayed.id, &stayed.reason), (tram, &Reason::Changed));
+                settles_to(&lisbon, &["tram.jpg"]);
+            } else {
+                assert_eq!(outcome.report.deleted, 2);
+                settles_to(&lisbon, &[]);
+            }
+        }
+    }
+
+    #[test]
+    fn deleting_on_the_queue_never_takes_a_file_given_the_id_of_one_asked_about() {
+        let (conn, root, _) = library("watched-id-again");
         let tram = id_of(&conn, &["Stick", "Lisbon"], "tram.jpg");
-        let fado = id_of(&conn, &["Stick", "Lisbon"], "fado.mov");
-        let lisbon = root.join("Stick/Lisbon");
-        let known: HashMap<i64, Stamp> = [(tram, "tram.jpg"), (fado, "fado.mov")]
-            .map(|(id, name)| (id, stamp(&std::fs::metadata(lisbon.join(name)).unwrap())))
-            .into();
-        let longer_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-        std::fs::File::options()
-            .write(true)
-            .open(lisbon.join("tram.jpg"))
-            .unwrap()
-            .set_modified(longer_ago)
-            .unwrap();
+        let mut known = asked_about(&conn, &[tram]);
+        known.get_mut(&tram).unwrap().uuid = "another".into();
 
-        let outcome = delete_watched(&conn, &[tram, fado], &known, 0, &relocate::Unwatched);
+        let outcome = delete_watched(&conn, &[tram], &known, false, 0, &relocate::Unwatched);
 
-        assert_eq!((outcome.report.deleted, outcome.gone), (1, 0));
-        assert_eq!(outcome.report.refused.len(), 1);
-        assert_eq!(outcome.report.refused[0].id, tram);
-        settles_to(&lisbon, &["tram.jpg"]);
+        assert_eq!((outcome.report.deleted, outcome.gone), (0, 1));
+        assert!(outcome.report.refused.is_empty());
+        settles_to(&root.join("Stick/Lisbon"), &["fado.mov", "tram.jpg"]);
         assert!(items::is_live(&conn, tram).unwrap());
     }
 
@@ -529,7 +571,14 @@ mod tests {
         let pyramid = id_of(&conn, &["Trips", "Cairo"], "pyramid.jpg");
         trash::trash_items(&conn, &[pyramid], &journal::new_batch()).unwrap();
 
-        let outcome = delete_watched(&conn, &[pyramid], &HashMap::new(), 0, &relocate::Unwatched);
+        let outcome = delete_watched(
+            &conn,
+            &[pyramid],
+            &HashMap::new(),
+            false,
+            0,
+            &relocate::Unwatched,
+        );
 
         assert_eq!(
             (outcome.tried, outcome.report.deleted, outcome.gone),
