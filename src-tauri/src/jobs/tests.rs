@@ -1642,12 +1642,24 @@ fn a_hold_takes_each_waiting_delete_off_the_queue_and_ends_its_line() {
 /// As `run_here`, the queue held once the job is claimed and before its line begins, as a
 /// restore of the index can hold it.
 fn run_held(inner: QueueInner, dir: &Path) -> worker::Done {
+    run_held_then(inner, dir, |_, _| {})
+}
+
+/// As `run_held`, telling `then` the queue and the job's id once the hold is taken.
+fn run_held_then(
+    inner: QueueInner,
+    dir: &Path,
+    then: impl FnOnce(&QueueInner, i64),
+) -> worker::Done {
     let queue = JobQueue {
         inner: Arc::new(inner),
         threads: Mutex::new(Vec::new()),
     };
     let mut hold = None;
-    let done = run_claimed(&queue.inner, dir, |_| hold = Some(queue.hold().unwrap()));
+    let done = run_claimed(&queue.inner, dir, |claimed| {
+        hold = Some(queue.hold().unwrap());
+        then(&queue.inner, claimed);
+    });
     drop(hold);
     done
 }
@@ -1722,6 +1734,33 @@ fn a_hold_stops_a_move_claimed_and_not_yet_begun() {
     );
     assert_eq!(in_folder(&conn, &ids, trips), 2, "nothing went");
     assert!(dir.join("library/Trips/IMG_1.jpg").is_file());
+}
+
+#[test]
+fn a_hold_leaves_an_empty_trash_claimed_and_not_yet_begun_to_run() {
+    let (conn, dir, _, ids) = library_to_delete("empty-held-claimed", 2);
+    crate::fs::trash::trash_items(&conn, &ids, &crate::db::journal::new_batch()).unwrap();
+    let job_id = enqueue_empty(&conn, crate::fs::empty::to_empty(&conn).unwrap().files).unwrap();
+    let (said, heard) = mpsc::channel();
+
+    let done = run_held_then(hearing_deletes(&dir, said), &dir, |inner, claimed| {
+        assert!(
+            !lock(&inner.cancelled).contains(&claimed),
+            "a hold marks no Empty Trash cancelled"
+        );
+    });
+    assert!(matches!(done, worker::Done::Finished));
+    let Deleted::Empty {
+        job_id: ended,
+        emptied,
+        cancelled,
+        ..
+    } = heard.try_recv().unwrap()
+    else {
+        panic!("the Trash was emptied");
+    };
+    assert_eq!((ended, emptied.deleted, cancelled), (job_id, 2, false));
+    assert!(crate::fs::empty::to_empty(&conn).unwrap().files.is_empty());
 }
 
 #[test]
