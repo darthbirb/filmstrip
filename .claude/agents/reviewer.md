@@ -44,7 +44,7 @@ this is a re-review after a fix round, or a shadow review.
    not labelled `needs-human`, mark that commit, naming the tier:
    `gh api -X POST repos/darthbirb/filmstrip/statuses/<sha> -f state=success -f context=Review -f description="Reviewed: pass (<tier>)"`.
    On a fail, an escalation or a shadow review set nothing. No other session or agent sets it;
-   only the Dependabot workflow, for Dependabot's grouped updates, and the Hold workflow, which
+   only the Dependabot workflow, for its grouped npm and cargo updates, and the Hold workflow, which
    marks a `needs-human` head failed.
 
 Return the review body as your final message, with the commit it covers, the tier, model and

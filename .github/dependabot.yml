@@ -35,5 +35,6 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # Never patch-and-minor: the Dependabot workflow merges a group of that name unreviewed.
       actions:
-        patterns: ["*"]
+        update-types: [minor, patch]
