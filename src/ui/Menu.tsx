@@ -228,8 +228,7 @@ export function Menu({ label, glyph, groups, align = "end" }: Props) {
  * `held` says the button was still down, as it is wherever the menu opens on press.
  */
 export type MenuAnchor =
-  | { x: number; y: number; held?: boolean }
-  | { element: HTMLElement; align?: "start" | "end" };
+  { x: number; y: number; held?: boolean } | { element: HTMLElement; align?: "start" | "end" };
 
 type ContextProps = {
   label: string;
