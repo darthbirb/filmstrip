@@ -31,6 +31,8 @@ struct Trip {
 /// How the delete ended.
 #[derive(Debug)]
 struct End {
+    /// Whether the end carries a batch, for Undo.
+    undo: bool,
     binned: u32,
     report: crate::fs::folders::DeleteReport,
     gone: u32,
@@ -153,6 +155,7 @@ impl Trip {
             panic!("a folder was deleted");
         };
         End {
+            undo: batch.is_some(),
             binned: batch.map_or(0, |went| went.files),
             report,
             gone,
@@ -171,6 +174,33 @@ fn each_way(name: &str, test: impl Fn(&Trip, Cut)) {
             let own = format!("folder-{name}-{contents:?}-{cut:?}").to_lowercase();
             test(&Trip::asked(&own, contents), cut);
         }
+    }
+}
+
+/// Runs `test` as `each_way` does, and on each delete that ends in the run it began in.
+fn each_run(name: &str, test: impl Fn(&Trip, Option<Cut>)) {
+    for contents in [Contents::Trash, Contents::Permanently] {
+        for cut in [None, Some(Cut::Closed), Some(Cut::Crashed)] {
+            eprintln!("{contents:?}, {cut:?}");
+            let own = format!("folder-{name}-{contents:?}-{cut:?}").to_lowercase();
+            test(&Trip::asked(&own.replace(['(', ')'], "-"), contents), cut);
+        }
+    }
+}
+
+/// Copies a directory whole, each file's time kept, as Explorer does.
+fn copied_whole(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let into = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copied_whole(&entry.path(), &into);
+            continue;
+        }
+        std::fs::copy(entry.path(), &into).unwrap();
+        let changed = entry.metadata().unwrap().modified().unwrap();
+        let copy = std::fs::File::options().write(true).open(&into).unwrap();
+        copy.set_modified(changed).unwrap();
     }
 }
 
@@ -356,6 +386,124 @@ fn a_folder_delete_going_on_leaves_another_directory_put_in_its_folder_s_place()
 }
 
 #[test]
+fn a_folder_delete_going_on_leaves_every_file_of_a_whole_copy_put_in_its_folder_s_place() {
+    for read_before in [false, true] {
+        each_way(&format!("copied-{read_before}"), |trip, cut| {
+            let backup = trip.dir.join("backup");
+            copied_whole(&trip.at(""), &backup);
+            trip.cut_after(4, cut);
+            std::fs::rename(trip.at(""), trip.dir.join("half")).unwrap();
+            std::fs::rename(&backup, trip.at("")).unwrap();
+            if read_before {
+                trip.walk();
+            }
+            trip.launch();
+
+            let end = trip.finish();
+            assert_eq!(on_disk(&trip.dir, 12), 12);
+            assert_eq!(trip.read("Day/sun.jpg"), "bytes");
+            assert!(!end.report.deleted);
+            let reasons: Vec<_> = end.report.refused.iter().map(|row| &row.reason).collect();
+            assert!(reasons.len() >= 9, "{reasons:?}");
+            assert!(reasons.iter().all(|reason| **reason == Reason::Changed));
+            // The four the killed run deleted have their rows again, so none of them is gone.
+            let four_back =
+                read_before && cut == Cut::Crashed && trip.contents == Contents::Permanently;
+            let went = if four_back { 0 } else { 4 };
+            assert_eq!(end.binned + end.report.outright + end.gone, went);
+            assert!(trip.is_live());
+        });
+    }
+}
+
+#[test]
+fn a_folder_delete_going_on_with_its_source_away_says_its_files_are_not_there() {
+    each_way("offline", |trip, cut| {
+        let library = trip.dir.join("library");
+        let away = trip.dir.join("away");
+        trip.cut_after(4, cut);
+        std::fs::rename(&library, &away).unwrap();
+        trip.launch();
+
+        let end = trip.finish();
+        std::fs::rename(&away, &library).unwrap();
+        assert_eq!(items::live_under(&trip.conn, trip.trips).unwrap().len(), 9);
+        assert_eq!(end.report.refused.len(), 9);
+        for row in &end.report.refused {
+            let name = row.name.clone();
+            assert_eq!(row.reason, Reason::NotOnDisk { name });
+        }
+        assert!(trip.is_live());
+    });
+}
+
+#[test]
+fn a_folder_delete_going_on_leaves_a_whole_copy_put_in_a_subfolder_s_place() {
+    each_way("copied-subfolder", |trip, cut| {
+        let backup = trip.dir.join("backup");
+        copied_whole(&trip.at("Day"), &backup);
+        trip.cut_after(4, cut);
+        std::fs::rename(trip.at("Day"), trip.dir.join("old-day")).unwrap();
+        std::fs::rename(&backup, trip.at("Day")).unwrap();
+        trip.launch();
+
+        let end = trip.finish();
+        assert_eq!(trip.read("Day/sun.jpg"), "bytes");
+        assert_eq!(on_disk(&trip.dir, 12), 0, "the rest go as asked");
+        let [stayed] = end.report.refused.as_slice() else {
+            panic!("one file stayed, not {:?}", end.report.refused);
+        };
+        assert_eq!(
+            (stayed.id, &stayed.reason),
+            (trip.ids[12], &Reason::Changed)
+        );
+        assert_eq!(end.binned + end.report.outright + end.gone, 12);
+        assert!(trip.is_live());
+    });
+}
+
+#[test]
+fn a_folder_delete_going_on_still_takes_a_folder_the_app_renamed_and_moved_between_the_runs() {
+    use crate::fs::folders as fs_folders;
+    use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
+
+    for before in [true, false] {
+        each_way(&format!("moved-{before}"), |trip, cut| {
+            if trip.contents == Contents::Permanently {
+                let mut bin = Fake::new(Stand::Recycles(trip.dir.join("bin")));
+                bin.binless = vec![(trip.dir.join("library"), "USB Drive (E:)".into())];
+                stand_in_as(bin);
+            }
+            std::fs::create_dir_all(trip.dir.join("library/Home")).unwrap();
+            trip.walk();
+            let root = folders::source_root_folder(&trip.conn, 1).unwrap();
+            let home = folders::child_id(&trip.conn, root, "Home");
+            let home = home.unwrap().unwrap();
+            let moved = || {
+                let batch = crate::db::journal::new_batch();
+                fs_folders::rename(&trip.conn, trip.day, "Night", &batch).unwrap();
+                fs_folders::rename(&trip.conn, trip.trips, "Egypt", &batch).unwrap();
+                fs_folders::move_into(&trip.conn, trip.trips, home, &batch).unwrap();
+            };
+            trip.cut_after(4, cut);
+            if before {
+                moved();
+            }
+            trip.launch();
+            if !before {
+                moved();
+            }
+            assert!(trip.dir.join("library/Home/Egypt/Night/sun.jpg").is_file());
+
+            let end = trip.finish();
+            assert!(end.report.deleted, "{end:?}");
+            assert!(!trip.dir.join("library/Home/Egypt").exists());
+            assert_eq!(end.binned + end.report.outright + end.gone, 13);
+        });
+    }
+}
+
+#[test]
 fn a_folder_delete_going_on_leaves_a_file_the_app_moved_in_between_the_runs() {
     each_way("moved-in", |trip, cut| {
         std::fs::create_dir_all(trip.dir.join("library/Home")).unwrap();
@@ -447,8 +595,29 @@ fn a_folder_delete_going_on_leaves_a_file_restored_from_the_trash_before_the_lau
         let end = trip.finish();
         assert_eq!(trip.read("IMG_1.jpg"), "bytes");
         kept_by(&end, "IMG_1.jpg", 0);
+        assert_eq!(
+            end.counts(),
+            (12, 0, 0, 13),
+            "the one put back is in no Trash"
+        );
         assert!(items::is_live(&trip.conn, trip.ids[1]).unwrap());
     }
+}
+
+#[test]
+fn a_folder_delete_cancelled_once_all_it_sent_is_put_back_has_nothing_to_undo() {
+    let trip = Trip::asked("folder-all-back", Contents::Trash);
+    trip.cut_after(4, Cut::Closed);
+    trip.launch();
+    let mut sent = trip.ids.clone();
+    sent.retain(|id| items::is_trashed(&trip.conn, *id).unwrap());
+    let batch = crate::db::journal::new_batch();
+    let back = crate::fs::trash::restore_items(&trip.conn, &sent, None, &batch).unwrap();
+    assert_eq!(back.restored, 4, "{back:?}");
+
+    assert!(trip.inner.cancel_delete(&trip.conn, trip.job_id).unwrap());
+    let end = trip.end();
+    assert_eq!((end.undo, end.counts()), (false, (0, 0, 0, 13)));
 }
 
 #[test]
@@ -599,4 +768,109 @@ fn a_folder_delete_of_an_earlier_build_whose_folder_has_gone_says_so_and_deletes
     let end = trip.finish();
     assert_eq!(end.stopped, Some(Reason::NotIndexed));
     assert!(trip.dir.join("library/Old/IMG_8.jpg").is_file());
+}
+
+/// What a run stopped on its own says went: `binned` when to the Recycle Bin, otherwise the
+/// first `outright`, but for those a crash cost the count of.
+fn went(trip: &Trip, cut: Option<Cut>, all: u32) -> (u32, u32, u32, u32) {
+    match (trip.contents, cut) {
+        (Contents::Trash, _) => (all, 0, 0, 13),
+        (_, Some(Cut::Crashed)) => (0, all - 4, 4, 13),
+        _ => (0, all, 0, 13),
+    }
+}
+
+#[test]
+fn a_folder_delete_stopped_by_an_unreadable_index_still_counts_what_went() {
+    each_run("unreadable", |trip, cut| {
+        if let Some(cut) = cut {
+            trip.cut_after(4, cut);
+            trip.launch();
+        }
+        let db_path = trip.dir.join("library.db");
+        let mut asked = 0;
+        crate::fs::just_after_queueing(move || {
+            asked += 1;
+            if asked == 4 {
+                db::open(&db_path)
+                    .unwrap()
+                    .execute_batch("ALTER TABLE item RENAME COLUMN mtime TO mtime_unreadable")
+                    .unwrap();
+            }
+        });
+
+        let end = trip.finish();
+        let before = if cut.is_some() { 4 } else { 0 };
+        assert_eq!(end.counts(), went(trip, cut, before + 2));
+        assert!(end.stopped.is_some(), "it says why it stopped");
+        assert!(!end.report.deleted && !end.cancelled);
+    });
+}
+
+#[cfg(windows)]
+#[test]
+fn a_folder_delete_whose_folder_is_open_in_another_app_still_counts_what_went() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+
+    each_run("held-open", |trip, cut| {
+        if let Some(cut) = cut {
+            trip.cut_after(4, cut);
+            trip.launch();
+        }
+        let mut held = None;
+        crate::fs::just_before_taking_away(move |at| {
+            if at.ends_with("Trips") {
+                held.get_or_insert_with(|| {
+                    std::fs::OpenOptions::new()
+                        .read(true)
+                        .share_mode(0)
+                        .custom_flags(BACKUP_SEMANTICS)
+                        .open(at)
+                        .unwrap()
+                });
+            }
+        });
+
+        let end = trip.finish();
+        crate::fs::just_before_taking_away(|_| {});
+        assert_eq!(end.counts(), went(trip, cut, 13));
+        assert_eq!(end.stopped, Some(Reason::InUse));
+        assert!(!end.report.deleted);
+        assert!(trip.at("").is_dir());
+        assert!(trip.is_live());
+    });
+}
+
+#[test]
+fn a_folder_delete_whose_source_is_away_as_its_folder_s_turn_comes_leaves_the_folder() {
+    each_run("source-away", |trip, cut| {
+        let library = trip.dir.join("library");
+        let away = trip.dir.join("away");
+        if let Some(cut) = cut {
+            trip.cut_after(13, cut);
+            trip.write("another.jpg", "a new picture");
+            std::fs::rename(&library, &away).unwrap();
+            trip.launch();
+        } else {
+            let (from, to) = (library.clone(), away.clone());
+            let mut asked = 0;
+            crate::fs::just_after_queueing(move || {
+                asked += 1;
+                if asked == 15 {
+                    std::fs::write(from.join("Trips/another.jpg"), "a new picture").unwrap();
+                    std::fs::rename(&from, &to).unwrap();
+                }
+            });
+        }
+
+        let end = trip.finish();
+        std::fs::rename(&away, &library).unwrap();
+        assert_eq!(trip.read("another.jpg"), "a new picture");
+        assert!(!end.report.deleted, "{end:?}");
+        let source = "Library".into();
+        assert_eq!(end.stopped, Some(Reason::Offline { source }));
+        assert_eq!(end.binned + end.report.outright + end.gone, 13);
+        assert!(trip.is_live());
+    });
 }

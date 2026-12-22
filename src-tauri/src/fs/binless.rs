@@ -690,8 +690,7 @@ mod tests {
         let mut known = crate::fs::folders::KnownFolder::now(&conn, lisbon).unwrap();
 
         let first =
-            crate::fs::folders::delete_watched(&conn, lisbon, &known, discard, &batch, 2, &stopped)
-                .unwrap();
+            crate::fs::folders::delete_watched(&conn, lisbon, &known, discard, &batch, 2, &stopped);
         assert_eq!(first.halted, Some(crate::fs::paste::Halt::Stop));
         assert_eq!(first.report.outright, 2);
         assert!(folders::is_live(&conn, lisbon).unwrap());
@@ -706,8 +705,7 @@ mod tests {
             &batch,
             2,
             &crate::fs::relocate::Unwatched,
-        )
-        .unwrap();
+        );
         assert!(rest.report.deleted, "{:?}", rest.report.refused);
         assert!(!root.join("Stick/Lisbon").exists());
         assert!(journal::batch(&conn, &batch).unwrap().is_empty());

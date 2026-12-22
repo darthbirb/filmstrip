@@ -2,6 +2,7 @@ pub mod acts;
 pub mod backups;
 pub mod binless;
 pub mod clipboard;
+pub mod directories;
 pub mod empty;
 pub mod export;
 pub mod folders;

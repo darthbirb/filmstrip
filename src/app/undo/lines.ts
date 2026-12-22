@@ -566,7 +566,7 @@ export function folderKeptLine(
 
 /**
  * The line at the foot after a folder's delete on the queue was cancelled, or stopped on its own:
- * what went and what was gone before, the folder staying; none when there was neither.
+ * what went and what was gone before, and that the folder `stays`; none when nothing went.
  */
 export function folderCancelledLine(
   name: string,
@@ -574,17 +574,19 @@ export function folderCancelledLine(
   outright: number,
   whole: number,
   gone = 0,
+  stays = true,
 ) {
+  const end = stays ? ` ${name} stays.` : "";
   const went = binned + outright;
   if (went === 0 && gone === 0) return null;
   if (went === 0)
-    return `${someOf(name, gone, whole)} ${were(gone)} no longer in the library. ${name} stays.`;
+    return `${someOf(name, gone, whole)} ${were(gone)} no longer in the library.${end}`;
   const what = someOf(name, went, whole);
   const act =
     outright === 0
       ? `Moved ${what} to the Recycle Bin.`
       : `Deleted ${what}${ofThem(binned, outright)}.`;
-  return `${act}${alsoGone(gone)} ${name} stays.`;
+  return `${act}${alsoGone(gone)}${end}`;
 }
 
 /** The banner's sentence for a folder that stayed while its files went permanently, or would not. */

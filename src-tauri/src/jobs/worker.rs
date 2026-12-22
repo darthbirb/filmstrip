@@ -15,7 +15,7 @@ use crate::fs::export as fs_export;
 use crate::fs::folders::{DeleteOutcome, DeleteReport};
 use crate::fs::paste::{self, Halt};
 use crate::fs::stayed::Stayed;
-use crate::fs::trash::TrashReport;
+use crate::fs::trash::{TrashReport, back_from_bin};
 use crate::fs::{items as fs_items, paths, redo as fs_redo, undo as fs_undo, walk};
 use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
@@ -433,11 +433,7 @@ fn delete_folder(
         &payload.batch_id,
         payload.whole,
         &control,
-    )
-    .unwrap_or_else(|err| DeleteOutcome {
-        stopped: Some(Reason::of(&err)),
-        ..DeleteOutcome::default()
-    });
+    );
     drop(control);
     outcome.report.outright += payload.outright;
     outcome.gone += payload.gone;
@@ -451,7 +447,8 @@ fn delete_folder(
     announce_folder(inner, conn, job_id, payload, outcome)
 }
 
-/// Says how a folder's delete ended; `outcome` counts what every run of it did.
+/// Says how a folder's delete ended; `outcome` counts what every run of it did, and the batch the
+/// files it sent to the Recycle Bin that no one has put back since.
 fn announce_folder(
     inner: &QueueInner,
     conn: &Connection,
@@ -459,12 +456,19 @@ fn announce_folder(
     payload: &DeleteFolderPayload,
     outcome: DeleteOutcome,
 ) -> Result<Done> {
+    let batch = batch_of(conn, &payload.batch_id)?
+        .map(|mut batch| {
+            let back = back_from_bin(conn, &payload.batch_id, &payload.known.files);
+            batch.files = batch.files.saturating_sub(back.unwrap_or_default());
+            batch
+        })
+        .filter(|batch| batch.files + batch.folders > 0);
     (inner.listeners.deleted)(&Deleted::Folder {
         job_id,
         folder_id: payload.folder_id,
         name: payload.name.clone(),
         contents: payload.contents.into(),
-        batch: batch_of(conn, &payload.batch_id)?,
+        batch,
         report: outcome.report,
         gone: outcome.gone,
         whole: payload.whole,

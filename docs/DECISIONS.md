@@ -300,17 +300,30 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     walk never revives a folder's row, so a new folder of the same name has another id, but
     SQLite can give a forgotten row's id again. The job then stops and says so.
   - **Its directories count only once a launch has passed.** The row stands for whatever directory
-    has that name, so another put in its place while the app was closed is not told by the index,
-    nor is a new subfolder with nothing in it. Either stays, and keeps the folder. In one session an
-    empty subfolder made meanwhile goes with the folder, as ever. Where a drive does not keep a
-    directory's identity, the folder stays rather than goes; where it gives one again, as exFAT,
-    FAT32 and some shares can, an empty directory in the place of an old one goes.
+    has that name, so the index cannot tell another put in its place while the app was closed: a
+    backup copied back whole, its files' names, sizes and times all kept, or another stick at the
+    same letter. So a file goes only from a directory the job recorded, and otherwise stays as
+    changed since it was asked about; and the folder goes only while each directory in it is one
+    recorded, which keeps a new subfolder with nothing in it. In one session an empty subfolder made
+    meanwhile goes with the folder, as ever.
+  - **A directory keeps its identity through a rename or a move on its drive**, so a folder the app
+    moved or renamed between the runs is still deleted. One moved to another drive is a copy there,
+    so what is left of it stays, as does a file moved into a subfolder made since.
+  - **A drive that does not keep identities between launches keeps the rest of the folder**, files
+    and all, and Delete asks about it again. One that gives them again, as exFAT, FAT32 and some
+    shares can, may take a copy for the directory it replaced, and then size and time alone decide.
+  - **What stops a run keeps what it did**: a folder open in another app, or an index that cannot
+    be read, ends the job with every file counted. With its source away at the folder's own turn the
+    directory is only out of reach, so the folder is refused as offline, never called deleted; so is
+    an empty one deleted inside the command.
   - **The line counts what was gone** as a permanent delete's does: "Deleted Lisbon and 30 of its
     40 files. 10 were no longer in the library." What went to the bin is counted from the journal,
-    a crash or not; what went for good before a crash is among the gone.
+    a crash or not, but for a file put back from the Trash since; what went for good before a crash
+    is among the gone.
   - **A job an earlier build stored keeps the narrower guard**: it names the folder alone, so its
     first launch records the folder as it finds it, before anything walks. A file added while the
-    app was closed stays, but one the index had already read by then goes with the folder.
+    app was closed stays, but one the index had already read by then goes with the folder, and
+    another directory already in the folder's place is taken for it.
 - **The queue reads only the head of a delete that waits.** Its record of 40,000 files is 3.8 MB of
   JSON, and the queue's report asks for its line twice a second.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line

@@ -169,7 +169,8 @@ export async function afterFolderDeleted(deleted: Extract<Deleted, { kind: "fold
   const folder = { id: deleted.folderId, name };
   const binned = batch?.files ?? 0;
   if (stopped || deleted.cancelled) {
-    const line = folderCancelledLine(name, binned, report.outright, whole, gone);
+    const stays = stopped?.kind !== "notIndexed";
+    const line = folderCancelledLine(name, binned, report.outright, whole, gone, stays);
     const why = stopped ? reasonSentence(stopped) : null;
     const said = [line, why].filter((part) => part !== null).join(" ");
     if (batch) afterAct(batch, 0, said);

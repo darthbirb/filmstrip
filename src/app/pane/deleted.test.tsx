@@ -344,6 +344,33 @@ test("a folder's delete that went on after a crash counts the files that were go
   });
 });
 
+test("a folder's delete stopped because the folder has gone never says the folder stays", async () => {
+  const stopped = { kind: "notIndexed" } as const;
+  const report = { deleted: false, refused: [], outright: 0 };
+  const batch: Batch = { ...cairo, act: { kind: "delete", from: null, one: null }, files: 4 };
+  await afterDeleted({ ...folder, batch, report, stopped });
+  expect(getNews()).toEqual({
+    kind: "done",
+    line: "Moved 4 of Cairo’s 12 files to the Recycle Bin. No longer in the index.",
+    batchId: "f1",
+  });
+
+  const permanently = { ...folder, contents: { kind: "permanently" }, batch: null } as const;
+  await afterDeleted({ ...permanently, report: { ...report, outright: 4 }, stopped });
+  expect(getNews()).toEqual({
+    kind: "keyRefused",
+    line: "Deleted 4 of Cairo’s 12 files permanently.",
+    detail: "No longer in the index.",
+  });
+
+  await afterDeleted({ ...permanently, report, gone: 4, stopped });
+  expect(getNews()).toEqual({
+    kind: "keyRefused",
+    line: "4 of Cairo’s 12 files were no longer in the library.",
+    detail: "No longer in the index.",
+  });
+});
+
 test("a folder kept by a file that came while the app was closed says what went, and Retry asks for the rest", async () => {
   const stayed: Stayed = {
     kind: "folder",
