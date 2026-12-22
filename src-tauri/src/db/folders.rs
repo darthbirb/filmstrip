@@ -453,6 +453,18 @@ pub fn is_live(conn: &Connection, folder_id: i64) -> Result<bool> {
     )?)
 }
 
+/// When a live folder's row was made, which tells it from another given its id since: an id is
+/// given again once its row is forgotten. Nothing for a folder not live.
+pub fn made(conn: &Connection, folder_id: i64) -> Result<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT created_at FROM folder WHERE id = ?1 AND deleted_at IS NULL",
+            params![folder_id],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
 /// Each folder in `ids` and every folder beneath it, retired or not.
 pub fn at_or_under(conn: &Connection, ids: &[i64]) -> Result<HashSet<i64>> {
     let mut found: HashSet<i64> = ids.iter().copied().collect();

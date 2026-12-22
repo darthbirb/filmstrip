@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::db::items::{ItemFile, ItemRow};
+use crate::db::items::{ItemFile, ItemRow, Known, Standing};
 use crate::db::journal::{Forgot, ItemRestored, ItemTrashed};
 use crate::db::recycling::{self, Sending};
 use crate::db::{folders, in_transaction, items, journal, now, sources, tags};
@@ -17,7 +17,7 @@ use crate::error::{AppError, Reason, Result};
 use crate::fs::paste::Halt;
 use crate::fs::recycle::{self, Bin, Binned, Sent, Shell};
 use crate::fs::stayed::{self, Stayed};
-use crate::fs::{paths, relocate};
+use crate::fs::{paths, relocate, walk};
 
 /// What sending several items to the trash did: how many went, and each one that did not, with why.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
@@ -130,7 +130,7 @@ fn trash_each(
         if sent.contains(&item_id) {
             outcome.report.trashed += 1;
         } else if !items::is_trashed(conn, item_id)? {
-            match trash_unjournalled(conn, item_id, Some(batch_id)) {
+            match trash_unjournalled(conn, item_id, Some(batch_id), None) {
                 Ok(()) => outcome.report.trashed += 1,
                 Err(err) => outcome
                     .report
@@ -144,7 +144,7 @@ fn trash_each(
 }
 
 /// The files a batch has already sent to the Recycle Bin.
-fn sent_under(conn: &Connection, batch_id: &str) -> Result<HashSet<i64>> {
+pub(super) fn sent_under(conn: &Connection, batch_id: &str) -> Result<HashSet<i64>> {
     Ok(journal::batch(conn, batch_id)?
         .into_iter()
         .filter(|entry| entry.op == journal::ITEM_TRASH)
@@ -153,13 +153,31 @@ fn sent_under(conn: &Connection, batch_id: &str) -> Result<HashSet<i64>> {
         .collect())
 }
 
+/// How many files a batch sent to the Recycle Bin are in the library again, put back since. Only
+/// the file `known` has under an id counts: an id can be given again.
+pub fn back_from_bin(
+    conn: &Connection,
+    batch_id: &str,
+    known: &HashMap<i64, Known>,
+) -> Result<u32> {
+    let mut back = 0;
+    for id in sent_under(conn, batch_id)? {
+        let uuid = known.get(&id).map(|file| &*file.uuid);
+        if let Standing::Live(_) = items::standing(conn, id, uuid)? {
+            back += 1;
+        }
+    }
+    Ok(back)
+}
+
 /// Sends one item's file to the Recycle Bin and records where the bin keeps it. Refused before the
-/// shell is asked: a row gone from the index, a file gone from disk, a drive with no bin, a path
-/// too long for the shell, a file that cannot be held. DECISIONS.md "Sending to the Recycle Bin".
+/// shell is asked: a row or file gone, one no longer as it was `asked` about, a drive with no bin, a
+/// path too long for it, a file that cannot be held. DECISIONS.md "Sending to the Recycle Bin".
 pub(super) fn trash_unjournalled(
     conn: &Connection,
     item_id: i64,
     batch_id: Option<&str>,
+    asked: Option<&Known>,
 ) -> Result<()> {
     if !items::is_live(conn, item_id)? {
         return Err(AppError::refused(Reason::NotIndexed));
@@ -167,10 +185,16 @@ pub(super) fn trash_unjournalled(
     let file =
         items::file_of(conn, item_id)?.ok_or_else(|| AppError::refused(Reason::NotIndexed))?;
     let from = paths::item_path(conn, file.folder_id, &file.disk_name)?;
-    if !from.is_file() {
-        return Err(AppError::refused(Reason::NotOnDisk {
-            name: file.disk_name,
-        }));
+    let meta = match std::fs::metadata(&from) {
+        Ok(meta) if meta.is_file() => meta,
+        _ => {
+            return Err(AppError::refused(Reason::NotOnDisk {
+                name: file.disk_name,
+            }));
+        }
+    };
+    if asked.is_some_and(|asked| !walk::reads_as(&meta, asked)) {
+        return Err(AppError::refused(Reason::Changed));
     }
     if let Some(drive) = Shell.binless(&from) {
         return Err(AppError::refused(Reason::NoBin { drive }));
@@ -637,7 +661,7 @@ fn let_go(binned: &Path) {
 /// Undoes a restore: the file goes back to the Recycle Bin, from the folder it had left and at the
 /// moment it first went, so the Trash shows it as it was.
 pub(super) fn unrestore(conn: &Connection, restored: &ItemRestored) -> Result<()> {
-    trash_unjournalled(conn, restored.item_id, None)?;
+    trash_unjournalled(conn, restored.item_id, None, None)?;
     in_transaction(conn, |tx| {
         if restored.left_folder_id != restored.to_folder_id {
             let file = items::file_of(tx, restored.item_id)?

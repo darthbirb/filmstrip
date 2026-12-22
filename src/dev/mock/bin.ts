@@ -331,7 +331,11 @@ export const commands: Handlers = {
     };
     if (held.length > AT_ONCE && (how?.kind === "trash" || how?.kind === "permanently")) {
       const ids = held.map((item) => item.id);
-      const each = (item: ItemRow | undefined) => item && sendOne(item);
+      let gone = 0;
+      const each = (item: ItemRow | undefined) => {
+        if (item) sendOne(item);
+        else gone += 1;
+      };
       const jobId = startDeleteJob("folder", node.title, ids, each, (jobId, cancelled) => {
         if (!cancelled) takeAway();
         return {
@@ -342,6 +346,7 @@ export const commands: Handlers = {
           contents: how,
           batch: record(steps),
           report: { deleted: !cancelled && refused.length === 0, refused, outright },
+          gone,
           whole: held.length,
           cancelled,
           stopped: null,

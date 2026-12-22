@@ -357,6 +357,14 @@ pub fn file_at(path: &Path) -> Option<String> {
         .flatten()
 }
 
+/// The directory at `path`, named as [`file_at`] names a file; nothing when none is there.
+pub fn dir_at(path: &Path) -> Option<String> {
+    let is_dir = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
+    is_dir
+        .then(|| identity(path).ok().map(|found| found.key()))
+        .flatten()
+}
+
 /// The serial of the volume `path` is on, at a drive letter or mounted at a folder, as
 /// [`Binned::file`] begins; nothing when it cannot be reached.
 pub fn volume_serial(path: &Path) -> Option<String> {

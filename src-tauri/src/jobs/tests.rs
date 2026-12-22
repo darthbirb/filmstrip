@@ -16,6 +16,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod folder_resumed;
+
 fn scratch(name: &str) -> PathBuf {
     let dir = crate::testing::scratch("queue", name);
     std::fs::create_dir_all(dir.join("library/Trips")).unwrap();
@@ -1690,10 +1692,30 @@ fn empty_trash_runs_as_a_job_with_its_line_and_no_cancel_once_it_runs() {
 }
 
 #[test]
+fn a_waiting_delete_says_its_line_without_the_record_of_its_files_being_read() {
+    let (conn, dir, _, _) = library_to_delete("delete-head", 0);
+    for kind in [kinds::FOR_GOOD, kinds::DELETE_FOLDER] {
+        let unread = r#"{"name": "Trips", "whole": 13, "known": "read when the job runs"}"#;
+        table::enqueue(&conn, kind, unread, kinds::PRIORITY_COPY).unwrap();
+    }
+    let (said, _heard) = mpsc::channel();
+    let deletes = hearing_deletes(&dir, said).progress(&conn).unwrap().deletes;
+
+    let says = |line: &Deleting| (line.kind, line.name.clone(), line.whole);
+    assert_eq!(
+        deletes.iter().map(says).collect::<Vec<_>>(),
+        [
+            (DeleteKind::ForGood, String::new(), 13),
+            (DeleteKind::Folder, "Trips".to_owned(), 13)
+        ]
+    );
+}
+
+#[test]
 fn a_hold_takes_each_waiting_delete_off_the_queue_and_ends_its_line() {
     let (conn, dir, trips, ids) = library_to_delete("delete-held", kinds::AT_ONCE + 1);
     let trash = enqueue_trash(&conn, &ids, 2).unwrap();
-    enqueue_delete_folder(&conn, trips, Discard::Trash, ids.len()).unwrap();
+    enqueue_delete_folder(&conn, trips, Discard::Trash).unwrap();
     enqueue_empty(&conn, Vec::new()).unwrap();
     enqueue_for_good(&conn, &ids, &stick()).unwrap();
     let (said, heard) = mpsc::channel();
@@ -1886,11 +1908,11 @@ fn an_empty_trash_going_on_after_a_restart_counts_what_its_first_run_deleted() {
 fn a_folder_delete_going_on_after_a_restart_counts_what_its_first_run_deleted_for_good() {
     use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
 
-    let (conn, dir, trips, ids) = library_to_delete("delete-folder-resumed", 4);
+    let (conn, dir, trips, _) = library_to_delete("delete-folder-resumed", 4);
     let mut bin = Fake::new(Stand::Recycles(dir.join("bin")));
     bin.binless = vec![(dir.join("library/Trips"), "USB Drive (E:)".into())];
     stand_in_as(bin);
-    enqueue_delete_folder(&conn, trips, Discard::Permanently, ids.len()).unwrap();
+    enqueue_delete_folder(&conn, trips, Discard::Permanently).unwrap();
     let (said, heard) = mpsc::channel();
     let inner = Arc::new(hearing_deletes(&dir, said));
     stop_at_turn(&inner, 3);
@@ -1935,9 +1957,9 @@ fn waits_unspent(conn: &Connection, job_id: i64) {
 
 #[test]
 fn a_folder_delete_whose_carry_cannot_be_written_still_pauses_and_goes_on_at_the_next_launch() {
-    let (conn, dir, trips, ids) = library_to_delete("delete-folder-uncarried", 4);
+    let (conn, dir, trips, _) = library_to_delete("delete-folder-uncarried", 4);
     trips_on_a_stick(&dir);
-    let job_id = enqueue_delete_folder(&conn, trips, Discard::Permanently, ids.len()).unwrap();
+    let job_id = enqueue_delete_folder(&conn, trips, Discard::Permanently).unwrap();
     let (said, heard) = mpsc::channel();
     let inner = Arc::new(hearing_deletes(&dir, said));
     stop_at_turn(&inner, 3);
@@ -1949,11 +1971,12 @@ fn a_folder_delete_whose_carry_cannot_be_written_still_pauses_and_goes_on_at_the
 
     inner.stop.store(false, Ordering::Relaxed);
     assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
-    let Deleted::Folder { report, .. } = heard.try_recv().unwrap() else {
+    let Deleted::Folder { report, gone, .. } = heard.try_recv().unwrap() else {
         panic!("a folder was deleted");
     };
     assert!(report.deleted, "{report:?}");
     assert_eq!(report.outright, 2, "what the first run did was not carried");
+    assert_eq!(gone, 2, "so it counts as gone");
     assert!(!dir.join("library/Trips").exists());
 }
 
@@ -2375,7 +2398,7 @@ fn delete_permanently_stopped_by_an_unreadable_index_still_counts_what_went() {
 /// What a launch does to the deletes the one before left, before anything walks.
 fn relaunch(conn: &Connection) {
     table::requeue_running(conn).unwrap();
-    settle_for_good(conn).unwrap();
+    settle_deletes(conn).unwrap();
 }
 
 /// Leaves a permanent delete of `ids` as a crash does: claimed, the first three of its files deleted,

@@ -572,7 +572,7 @@ fn reverse_only(conn: &Connection, entry: &Entry) -> Result<()> {
             if !crate::db::items::is_live(conn, came.item_id)? {
                 return Ok(());
             }
-            trash::trash_unjournalled(conn, came.item_id, None)
+            trash::trash_unjournalled(conn, came.item_id, None, None)
         }
         other => Err(AppError::invalid(format!("{other} cannot be undone"))),
     }

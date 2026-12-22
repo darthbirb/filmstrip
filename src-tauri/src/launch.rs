@@ -47,7 +47,7 @@ pub fn open_index(path: &Path) -> Result<Connection, Failure> {
         jobs::abandon_exports(&conn)?;
         db::jobs::requeue_running(&conn)?;
         jobs::forget_asked(&conn)?;
-        jobs::settle_for_good(&conn)?;
+        jobs::settle_deletes(&conn)?;
         jobs::enqueue_index(&conn)?;
         fs::trash::settle_unfinished_send(&conn)?;
         if let Err(err) = db::journal::prune(&conn) {
@@ -253,6 +253,34 @@ mod tests {
             )
             .unwrap();
         assert_eq!(settled, (2, 2), "neither file is in the index");
+    }
+
+    #[test]
+    fn a_launch_settles_a_folder_delete_left_on_the_queue_before_anything_walks() {
+        let path = scratch("settle-folder");
+        let conn = open_index(&path).unwrap();
+        let folder = serde_json::json!({
+            "batchId": "b", "folderId": 7, "contents": { "kind": "trash" }, "name": "Trips",
+            "whole": 2, "known": { "made": 1, "directories": [], "itemIds": [1, 2], "files": {},
+            "relaunched": false },
+        });
+        let kind = jobs::kinds::DELETE_FOLDER;
+        let job_id = db::jobs::enqueue(&conn, kind, &folder.to_string(), 0).unwrap();
+        db::jobs::enqueue(&conn, kind, "not json", 0).unwrap();
+        drop(conn);
+
+        let conn = open_index(&path).unwrap();
+        let settled: (bool, i64, String) = conn
+            .query_row(
+                "SELECT json_extract(payload, '$.known.relaunched'),
+                        json_extract(payload, '$.gone'),
+                        json_extract(payload, '$.known.itemIds')
+                   FROM job WHERE id = ?1",
+                [job_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(settled, (true, 2, "[]".into()), "no file is in the index");
     }
 
     #[test]

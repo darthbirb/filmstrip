@@ -255,19 +255,22 @@ test("a permanent delete says how many files were no longer in the library as it
   });
 });
 
+const cairo: Batch = {
+  batchId: "f1",
+  act: { kind: "deleteFolder", name: "Cairo", parent: "Trips", into: null },
+  files: 12,
+  folders: 1,
+};
+
 const folder: Extract<Deleted, { kind: "folder" }> = {
   kind: "folder",
   jobId: 10,
   folderId: 6,
   name: "Cairo",
   contents: { kind: "trash" },
-  batch: {
-    batchId: "f1",
-    act: { kind: "deleteFolder", name: "Cairo", parent: "Trips", into: null },
-    files: 12,
-    folders: 1,
-  },
+  batch: cairo,
   report: { deleted: true, refused: [], outright: 0 },
+  gone: 0,
   whole: 12,
   cancelled: false,
   stopped: null,
@@ -300,6 +303,109 @@ test("a folder's delete cancelled partway says what went and that the folder sta
     line: "Moved 5 of Cairo’s 12 files to the Recycle Bin. Cairo stays.",
     batchId: "f2",
   });
+});
+
+test("a folder's delete that went on after a crash counts the files that were gone in each end", async () => {
+  const permanently = { ...folder, contents: { kind: "permanently" }, batch: null } as const;
+  const gone = 4;
+  await afterDeleted({ ...folder, batch: { ...cairo, files: 8 }, gone });
+  expect(getNews()).toEqual({
+    kind: "done",
+    line: "Deleted Cairo and 8 of its 12 files. 4 were no longer in the library.",
+    batchId: "f1",
+  });
+
+  const deleted = { deleted: true, refused: [], outright: 8 };
+  await afterDeleted({ ...permanently, report: deleted, gone });
+  expect(getNews()).toEqual({
+    kind: "said",
+    line: "Deleted Cairo and 8 of its 12 files permanently. 4 were no longer in the library.",
+  });
+
+  await afterDeleted({ ...permanently, report: { ...deleted, outright: 0 }, gone: 12 });
+  expect(getNews()).toEqual({
+    kind: "said",
+    line: "Deleted Cairo. Its 12 files were no longer in the library.",
+  });
+
+  const part = { deleted: false, refused: [], outright: 3 };
+  await afterDeleted({ ...permanently, report: part, gone, cancelled: true });
+  expect(getNews()).toEqual({
+    kind: "said",
+    line: "Deleted 3 of Cairo’s 12 files permanently. 4 were no longer in the library. Cairo stays.",
+  });
+
+  const stopped = { kind: "diskFull" } as const;
+  await afterDeleted({ ...permanently, report: part, gone, stopped });
+  expect(getNews()).toEqual({
+    kind: "keyRefused",
+    line: "Deleted 3 of Cairo’s 12 files permanently. 4 were no longer in the library. Cairo stays.",
+    detail: "The disk is full.",
+  });
+});
+
+test("a folder's delete stopped because the folder has gone never says the folder stays", async () => {
+  const stopped = { kind: "notIndexed" } as const;
+  const report = { deleted: false, refused: [], outright: 0 };
+  const batch: Batch = { ...cairo, act: { kind: "delete", from: null, one: null }, files: 4 };
+  await afterDeleted({ ...folder, batch, report, stopped });
+  expect(getNews()).toEqual({
+    kind: "done",
+    line: "Moved 4 of Cairo’s 12 files to the Recycle Bin. No longer in the index.",
+    batchId: "f1",
+  });
+
+  const permanently = { ...folder, contents: { kind: "permanently" }, batch: null } as const;
+  await afterDeleted({ ...permanently, report: { ...report, outright: 4 }, stopped });
+  expect(getNews()).toEqual({
+    kind: "keyRefused",
+    line: "Deleted 4 of Cairo’s 12 files permanently.",
+    detail: "No longer in the index.",
+  });
+
+  await afterDeleted({ ...permanently, report, gone: 4, stopped });
+  expect(getNews()).toEqual({
+    kind: "keyRefused",
+    line: "4 of Cairo’s 12 files were no longer in the library.",
+    detail: "No longer in the index.",
+  });
+});
+
+test("a folder kept by a file that came while the app was closed says what went, and Retry asks for the rest", async () => {
+  const stayed: Stayed = {
+    kind: "folder",
+    id: 6,
+    name: "Cairo",
+    at: { kind: "folder", folderId: 4, path: ["Pictures", "Trips"] },
+    reason: { kind: "holds", name: "new.jpg", more: 0 },
+  };
+  for (const contents of [{ kind: "trash" }, { kind: "permanently" }] as const) {
+    const binned = contents.kind === "trash" ? 8 : 0;
+    await afterDeleted({
+      ...folder,
+      contents,
+      batch: binned > 0 ? { ...cairo, files: binned } : null,
+      report: { deleted: false, refused: [stayed], outright: 8 - binned },
+      gone: 3,
+    });
+    const went = binned > 0 ? "are in the Trash" : "are gone permanently";
+    expect(getReport()?.sentence).toBe(
+      `8 of Cairo’s 12 files ${went} · 3 were no longer in the library · Cairo stayed`,
+    );
+    expect(getReport()?.rows).toEqual([stayed]);
+
+    const again = { deleted: false, refused: [stayed], outright: 0 };
+    await recording(
+      async () => {
+        getReport()?.retry?.();
+        const could = contents.kind === "trash" ? "go to the Trash" : "be deleted";
+        await expect
+          .poll(() => getReport()?.sentence)
+          .toBe(`Cairo’s 1 file could not ${could} · Cairo stayed`);
+      },
+      (cmd) => (cmd === "delete_folder" ? { kind: "done", batch: null, report: again } : undefined),
+    );
+  }
 });
 
 test("a folder put in the pane while the folder above it is deleted leaves the pane once it has gone", async () => {

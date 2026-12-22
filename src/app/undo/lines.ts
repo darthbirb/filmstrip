@@ -351,22 +351,26 @@ export function restoredBannerLine(
 /** The question a folder with files in it asks before it is deleted. */
 export const holdsLine = (name: string, held: number) => `${name} holds ${files(held)}`;
 
+/** Some or all of a folder's files, counted: "Lisbon's 40 files", "9 of Lisbon's 40 files". */
+const someOf = (name: string, count: number, whole: number) =>
+  count === whole
+    ? `${whose(name)} ${files(whole)}`
+    : `${formatCount(count)} of ${whose(name)} ${files(whole)}`;
+
 /**
  * The line at the foot after a folder's delete that kept the folder: what went is the act, and
- * it is undone as any move or delete of files is. `into` is the sorting source, or the Recycle Bin.
+ * it is undone as any move or delete of files is. `into` is the sorting source, or the Recycle Bin;
+ * `gone` counts files no longer in the library when their turn came.
  */
 export function folderStayedLine(
   name: string,
   carried: number,
   whole: number,
   into: string | null,
+  gone = 0,
 ) {
-  const what =
-    carried === whole
-      ? `${whose(name)} ${files(whole)}`
-      : `${formatCount(carried)} of ${whose(name)} ${files(whole)}`;
-  const act = `Moved ${what} to ${into ?? "the Recycle Bin"}.`;
-  return `${act} ${name} is in the banner.`;
+  const act = `Moved ${someOf(name, carried, whole)} to ${into ?? "the Recycle Bin"}.`;
+  return `${act}${alsoGone(gone)} ${name} is in the banner.`;
 }
 
 /** The banner's sentence for a folder that stayed: where its files went, counted, or why not. */
@@ -375,15 +379,16 @@ export function folderStayedBanner(
   carried: number,
   whole: number,
   into: string | null,
+  gone = 0,
 ) {
   const place = into ?? "the Trash";
   if (whole === 0) return `${name} could not go`;
+  if (carried === 0 && gone > 0) return onlyGoneBanner(name, gone, whole);
   if (carried === whole)
     return `${name} could not go · its ${files(whole)} ${are(whole)} in ${place}`;
   if (carried === 0)
     return `${whose(name)} ${files(whole)} could not go to ${place} · ${name} stayed`;
-  const counted = `${formatCount(carried)} of ${whose(name)} ${files(whole)}`;
-  return `${counted} ${are(carried)} in ${place} · ${name} stayed`;
+  return `${someOf(name, carried, whole)} ${are(carried)} in ${place}${goneClause(gone)} · ${name} stayed`;
 }
 
 /** Where a file that stayed is, by its folder's name, when it is in one. */
@@ -471,8 +476,17 @@ export function forGoodLine(deleted: number, drives: readonly string[], one?: st
     : `Permanently deleted ${what}.`;
 }
 
-const goneBefore = (gone: number) =>
-  `${formatCount(gone)} ${gone === 1 ? "was" : "were"} no longer in the library`;
+const were = (count: number) => (count === 1 ? "was" : "were");
+
+const goneBefore = (gone: number) => `${formatCount(gone)} ${were(gone)} no longer in the library`;
+
+/** The sentence, or the banner's clause, a folder's delete adds for files gone before their turn. */
+const alsoGone = (gone: number) => (gone === 0 ? "" : ` ${goneBefore(gone)}.`);
+const goneClause = (gone: number) => (gone === 0 ? "" : ` · ${goneBefore(gone)}`);
+
+/** The banner's sentence for a folder that stayed when all its delete found was files gone before. */
+const onlyGoneBanner = (name: string, gone: number, whole: number) =>
+  `${someOf(name, gone, whole)} ${were(gone)} no longer in the library · ${name} stayed`;
 
 /**
  * The line at the foot after a permanent delete on the queue that did not delete every file it was
@@ -513,51 +527,83 @@ function ofThem(binned: number, outright: number) {
   return binned === 0 ? " permanently" : `, ${formatCount(outright)} of them permanently`;
 }
 
-/** The line at the foot after a folder and its files went, some or all of them permanently. */
-export const folderForGoodLine = (name: string, binned: number, outright: number) =>
-  `Deleted ${name} and its ${files(binned + outright)}${ofThem(binned, outright)}.`;
+/**
+ * The line at the foot after a folder and its files went, some or all of them permanently, or some
+ * of its `whole` found `gone` from the library before their turn.
+ */
+export function folderDeletedLine(
+  name: string,
+  binned: number,
+  outright: number,
+  whole = binned + outright,
+  gone = 0,
+) {
+  const went = binned + outright;
+  if (gone === 0) return `Deleted ${name} and its ${files(went)}${ofThem(binned, outright)}.`;
+  if (went === 0)
+    return `Deleted ${name}. Its ${files(gone)} ${were(gone)} no longer in the library.`;
+  const what = `${formatCount(went)} of its ${files(whole)}${ofThem(binned, outright)}`;
+  return `Deleted ${name} and ${what}.${alsoGone(gone)}`;
+}
 
 /**
  * The line at the foot after a folder's files went in part, some permanently, and the folder stayed;
  * none when nothing went, since the banner says it all.
  */
-export function folderKeptLine(name: string, binned: number, outright: number, whole: number) {
-  const gone = binned + outright;
-  if (gone === 0) return null;
-  if (outright === 0) return folderStayedLine(name, binned, whole, null);
-  const what =
-    gone === whole
-      ? `${whose(name)} ${files(whole)}`
-      : `${formatCount(gone)} of ${whose(name)} ${files(whole)}`;
-  return `Deleted ${what}${ofThem(binned, outright)}. ${name} is in the banner.`;
+export function folderKeptLine(
+  name: string,
+  binned: number,
+  outright: number,
+  whole: number,
+  gone = 0,
+) {
+  const went = binned + outright;
+  if (went === 0) return null;
+  if (outright === 0) return folderStayedLine(name, binned, whole, null, gone);
+  const act = `Deleted ${someOf(name, went, whole)}${ofThem(binned, outright)}.`;
+  return `${act}${alsoGone(gone)} ${name} is in the banner.`;
 }
 
 /**
- * The line at the foot after a folder's delete on the queue was cancelled: what went, the folder
- * staying; none when nothing went.
+ * The line at the foot after a folder's delete on the queue was cancelled, or stopped on its own:
+ * what went and what was gone before, and that the folder `stays`; none when nothing went.
  */
-export function folderCancelledLine(name: string, binned: number, outright: number, whole: number) {
-  const gone = binned + outright;
-  if (gone === 0) return null;
-  const what =
-    gone === whole
-      ? `${whose(name)} ${files(whole)}`
-      : `${formatCount(gone)} of ${whose(name)} ${files(whole)}`;
+export function folderCancelledLine(
+  name: string,
+  binned: number,
+  outright: number,
+  whole: number,
+  gone = 0,
+  stays = true,
+) {
+  const end = stays ? ` ${name} stays.` : "";
+  const went = binned + outright;
+  if (went === 0 && gone === 0) return null;
+  if (went === 0)
+    return `${someOf(name, gone, whole)} ${were(gone)} no longer in the library.${end}`;
+  const what = someOf(name, went, whole);
   const act =
     outright === 0
       ? `Moved ${what} to the Recycle Bin.`
       : `Deleted ${what}${ofThem(binned, outright)}.`;
-  return `${act} ${name} stays.`;
+  return `${act}${alsoGone(gone)}${end}`;
 }
 
 /** The banner's sentence for a folder that stayed while its files went permanently, or would not. */
-export function folderKeptBanner(name: string, binned: number, outright: number, whole: number) {
-  const gone = binned + outright;
-  if (gone === 0) return `${whose(name)} ${files(whole)} could not be deleted · ${name} stayed`;
-  if (outright === 0) return folderStayedBanner(name, binned, whole, null);
-  if (gone === whole)
+export function folderKeptBanner(
+  name: string,
+  binned: number,
+  outright: number,
+  whole: number,
+  gone = 0,
+) {
+  const went = binned + outright;
+  if (went === 0 && gone > 0) return onlyGoneBanner(name, gone, whole);
+  if (went === 0) return `${whose(name)} ${files(whole)} could not be deleted · ${name} stayed`;
+  if (outright === 0) return folderStayedBanner(name, binned, whole, null, gone);
+  if (went === whole)
     return `${name} could not go · its ${files(whole)} ${are(whole)} gone${ofThem(binned, outright)}`;
-  return `${formatCount(gone)} of ${whose(name)} ${files(whole)} ${are(gone)} gone${ofThem(binned, outright)} · ${name} stayed`;
+  return `${someOf(name, went, whole)} ${are(went)} gone${ofThem(binned, outright)}${goneClause(gone)} · ${name} stayed`;
 }
 
 /** Why it may have refused, said once, since the app cannot tell which it was. */

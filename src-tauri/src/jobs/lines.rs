@@ -205,6 +205,9 @@ pub enum Deleted {
         contents: Contents,
         batch: Option<Batch>,
         report: DeleteReport,
+        /// Files no longer in the library when their turn came, deleted by a run a crash killed or
+        /// gone some other way.
+        gone: u32,
         /// Every file it held as it was asked.
         whole: u32,
         cancelled: bool,

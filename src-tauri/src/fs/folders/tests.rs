@@ -380,7 +380,8 @@ fn a_folder_deleted_on_the_queue_sends_one_file_to_a_turn_and_goes_once_they_hav
     let control = relocate::HaltAfter::new(u32::MAX, Halt::Cancel);
     let batch = journal::new_batch();
 
-    let outcome = delete_watched(&conn, cairo, Discard::Trash, &batch, 2, &control).unwrap();
+    let known = KnownFolder::now(&conn, cairo).unwrap();
+    let outcome = delete_watched(&conn, cairo, &known, Discard::Trash, &batch, 2, &control);
 
     assert!(outcome.report.deleted, "{:?}", outcome.report);
     assert_eq!((outcome.halted, outcome.stopped), (None, None));
@@ -404,12 +405,12 @@ fn a_cancelled_folder_delete_keeps_the_folder_and_each_file_in_the_bin_or_where_
     let outcome = delete_watched(
         &conn,
         cairo,
+        &KnownFolder::now(&conn, cairo).unwrap(),
         Discard::Trash,
         &batch,
         2,
         &relocate::HaltAfter::new(1, Halt::Cancel),
-    )
-    .unwrap();
+    );
 
     assert_eq!(outcome.halted, Some(Halt::Cancel));
     assert!(!outcome.report.deleted);
@@ -436,12 +437,12 @@ fn a_file_moved_out_of_a_folder_as_it_is_deleted_stays_where_it_went() {
     let outcome = delete_watched(
         &conn,
         cairo,
+        &KnownFolder::now(&conn, cairo).unwrap(),
         Discard::Trash,
         &journal::new_batch(),
         2,
         &relocate::Unwatched,
-    )
-    .unwrap();
+    );
 
     assert!(outcome.report.deleted, "{:?}", outcome.report);
     assert!(items::is_live(&conn, stars).unwrap());
@@ -459,12 +460,12 @@ fn a_file_moved_into_a_folder_as_it_is_deleted_keeps_it_and_is_named() {
     let outcome = delete_watched(
         &conn,
         cairo,
+        &KnownFolder::now(&conn, cairo).unwrap(),
         Discard::Trash,
         &journal::new_batch(),
         2,
         &relocate::Unwatched,
-    )
-    .unwrap();
+    );
 
     assert!(!outcome.report.deleted);
     assert_eq!(
@@ -691,6 +692,26 @@ fn a_folder_that_will_not_go_and_cannot_then_be_read_fails_for_why_it_would_not_
     let err = delete(&conn, cairo, Some(Contents::Trash), &journal::new_batch()).unwrap_err();
     assert!(matches!(err, AppError::Io(_)), "{err:?}");
     assert!(folders::is_live(&conn, cairo).unwrap());
+}
+
+#[test]
+fn an_empty_folder_whose_source_is_away_is_refused_rather_than_said_to_be_deleted() {
+    let (conn, root, _, trips) = library("delete-away");
+    let night = create(&conn, trips, "Night", &journal::new_batch()).unwrap();
+    let away = root.with_file_name("away");
+    std::fs::rename(&root, &away).unwrap();
+
+    let asked = delete(&conn, night, None, &journal::new_batch()).unwrap_err();
+    let redone = redelete(&conn, night, 1).unwrap_err();
+    std::fs::rename(&away, &root).unwrap();
+    for err in [asked, redone] {
+        assert!(
+            matches!(err, AppError::Refused(Reason::Offline { .. })),
+            "{err:?}"
+        );
+    }
+    assert!(folders::is_live(&conn, night).unwrap());
+    assert!(root.join("Trips/Night").is_dir());
 }
 
 #[test]

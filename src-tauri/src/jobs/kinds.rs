@@ -128,7 +128,8 @@ pub struct TrashPayload {
     pub asked: u32,
 }
 
-/// A folder deleted, where its files go, and the batch its journal rows go under.
+/// A folder deleted, where its files go, the batch its journal rows go under, and what runs before
+/// a restart did with its files that no journal row counts.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeleteFolderPayload {
@@ -139,9 +140,16 @@ pub struct DeleteFolderPayload {
     pub name: String,
     /// The files it held as it was asked.
     pub whole: u32,
-    /// How many files runs before a restart permanently deleted, which no journal row counts.
+    /// How many of them went permanently.
     #[serde(default)]
     pub outright: u32,
+    /// How many were no longer in the library when their turn came.
+    #[serde(default)]
+    pub gone: u32,
+    /// The folder as the index and the disk had it when the job was queued, or, for a job an
+    /// earlier build stored, when a launch first found it.
+    #[serde(default)]
+    pub known: crate::fs::folders::KnownFolder,
 }
 
 /// The files Delete Permanently deletes outright, and what runs before a restart did with them,
@@ -172,10 +180,13 @@ pub struct ForGoodPayload {
     pub drives: Vec<String>,
 }
 
-/// How many files a permanent delete holds, read without the rest of its job, which can run to
-/// megabytes and is asked about at every report while it waits.
+/// What the line of a delete that waits says, read without the rest of its job, which can run to
+/// megabytes and is asked about at every report.
 #[derive(Debug, Deserialize)]
-pub struct ForGoodWhole {
+pub struct WaitingDelete {
+    /// The folder's title, for a folder's delete.
+    #[serde(default)]
+    pub name: String,
     pub whole: u32,
 }
 

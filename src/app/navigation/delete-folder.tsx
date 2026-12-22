@@ -15,7 +15,7 @@ import { getPreferences, updatePreferences } from "../preferences";
 import { SORTING_BOX, sortingDetail } from "../sorting-box";
 import {
   folderCancelledLine,
-  folderForGoodLine,
+  folderDeletedLine,
   folderKeptBanner,
   folderKeptLine,
   folderNoBinDetail,
@@ -92,7 +92,7 @@ async function settle(folder: Doomed, contents: Contents | null, held: number) {
     watchPane();
     return;
   }
-  settled(folder, contents, held, inPane, done.batch, done.report);
+  settled(folder, contents, held, inPane, done.batch, done.report, 0);
   await libraryChanged();
 }
 
@@ -117,6 +117,7 @@ function settled(
   inPane: number | null,
   batch: Batch | null,
   report: DeleteReport,
+  gone: number,
 ) {
   if (report.deleted && inPane !== null) dropPaneFolder((shown) => shown.folderId === inPane);
   const into = contents?.kind === "moveTo" ? SORTING_BOX : null;
@@ -124,26 +125,29 @@ function settled(
   const binned = batch?.files ?? 0;
   const { outright } = report;
   if (report.deleted) {
-    const line = outright > 0 ? folderForGoodLine(folder.name, binned, outright) : undefined;
+    const line =
+      outright > 0 || gone > 0
+        ? folderDeletedLine(folder.name, binned, outright, held, gone)
+        : undefined;
     if (batch) afterAct(batch, 0, line);
     else if (line) setNews({ kind: "said", line });
     showReport(null);
   } else if (forGood) {
-    const line = folderKeptLine(folder.name, binned, outright, held);
+    const line = folderKeptLine(folder.name, binned, outright, held, gone);
     if (line && batch) afterAct(batch, 0, line);
     else if (line) setNews({ kind: "said", line });
     showReport({
-      sentence: folderKeptBanner(folder.name, binned, outright, held),
+      sentence: folderKeptBanner(folder.name, binned, outright, held, gone),
       rows: report.refused,
-      retry: () => void settle(folder, contents, held - binned - outright),
+      retry: () => void settle(folder, contents, held - binned - outright - gone),
     });
   } else {
     const carried = batch?.files ?? 0;
-    if (batch) afterAct(batch, 0, folderStayedLine(folder.name, carried, held, into));
+    if (batch) afterAct(batch, 0, folderStayedLine(folder.name, carried, held, into, gone));
     showReport({
-      sentence: folderStayedBanner(folder.name, carried, held, into),
+      sentence: folderStayedBanner(folder.name, carried, held, into, gone),
       rows: report.refused,
-      retry: () => void settle(folder, contents, held - carried),
+      retry: () => void settle(folder, contents, held - carried - gone),
     });
   }
 }
@@ -161,19 +165,21 @@ export async function afterFolderDeleted(deleted: Extract<Deleted, { kind: "fold
   }
   const inPane = job ? await job.inPane : null;
   await libraryChanged();
-  const { batch, report, whole, name, stopped } = deleted;
+  const { batch, report, gone, whole, name, stopped } = deleted;
   const folder = { id: deleted.folderId, name };
   const binned = batch?.files ?? 0;
   if (stopped || deleted.cancelled) {
-    const line = folderCancelledLine(name, binned, report.outright, whole);
+    const stays = stopped?.kind !== "notIndexed";
+    const line = folderCancelledLine(name, binned, report.outright, whole, gone, stays);
     const why = stopped ? reasonSentence(stopped) : null;
     const said = [line, why].filter((part) => part !== null).join(" ");
     if (batch) afterAct(batch, 0, said);
-    else if (why) setNews({ kind: "keyRefused", line: `Could not delete ${name}.`, detail: why });
+    else if (why)
+      setNews({ kind: "keyRefused", line: line ?? `Could not delete ${name}.`, detail: why });
     else if (line) setNews({ kind: "said", line });
     return;
   }
-  settled(folder, deleted.contents, whole, inPane, batch, report);
+  settled(folder, deleted.contents, whole, inPane, batch, report, gone);
 }
 
 /** The folder the pane shows, when it is this one or inside it. */

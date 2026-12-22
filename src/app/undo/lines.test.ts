@@ -14,7 +14,8 @@ import {
   copyCancelledLine,
   deletedBannerLine,
   favouriteFailed,
-  folderForGoodLine,
+  folderCancelledLine,
+  folderDeletedLine,
   folderKeptBanner,
   folderKeptLine,
   folderNoBinDetail,
@@ -642,11 +643,11 @@ test("what went permanently is said with no Undo, and what would not go is named
   expect(forGoodKeptLine([kept("a.jpg"), kept("b.jpg", "Porto")], 0, 12, 10)).toBe(
     "Permanently deleted 0 of 12 files. 10 were no longer in the library, and 2 files could not be deleted and stay where they were.",
   );
-  expect(folderForGoodLine("Lisbon", 0, 214)).toBe("Deleted Lisbon and its 214 files permanently.");
-  expect(folderForGoodLine("Trips", 1, 2)).toBe(
+  expect(folderDeletedLine("Lisbon", 0, 214)).toBe("Deleted Lisbon and its 214 files permanently.");
+  expect(folderDeletedLine("Trips", 1, 2)).toBe(
     "Deleted Trips and its 3 files, 2 of them permanently.",
   );
-  expect(folderForGoodLine("Trips", 3, 0)).toBe("Deleted Trips and its 3 files.");
+  expect(folderDeletedLine("Trips", 3, 0)).toBe("Deleted Trips and its 3 files.");
   expect(folderKeptLine("Lisbon", 0, 213, 214)).toBe(
     "Deleted 213 of Lisbon’s 214 files permanently. Lisbon is in the banner.",
   );
@@ -669,6 +670,43 @@ test("what went permanently is said with no Undo, and what would not go is named
   expect(folderKeptBanner("Lisbon", 0, 214, 214)).toBe(
     "Lisbon could not go · its 214 files are gone permanently",
   );
+});
+
+test("a folder's delete counts the files no longer in the library beside those it deleted", () => {
+  expect(folderDeletedLine("Lisbon", 0, 30, 40, 10)).toBe(
+    "Deleted Lisbon and 30 of its 40 files permanently. 10 were no longer in the library.",
+  );
+  expect(folderDeletedLine("Lisbon", 39, 0, 40, 1)).toBe(
+    "Deleted Lisbon and 39 of its 40 files. 1 was no longer in the library.",
+  );
+  expect(folderDeletedLine("Lisbon", 0, 0, 40, 40)).toBe(
+    "Deleted Lisbon. Its 40 files were no longer in the library.",
+  );
+  expect(folderKeptLine("Lisbon", 0, 30, 40, 9)).toBe(
+    "Deleted 30 of Lisbon’s 40 files permanently. 9 were no longer in the library. Lisbon is in the banner.",
+  );
+  expect(folderKeptLine("Lisbon", 30, 0, 40, 9)).toBe(
+    "Moved 30 of Lisbon’s 40 files to the Recycle Bin. 9 were no longer in the library. Lisbon is in the banner.",
+  );
+  expect(folderKeptLine("Lisbon", 0, 0, 40, 9)).toBeNull();
+  expect(folderKeptBanner("Lisbon", 0, 30, 40, 9)).toBe(
+    "30 of Lisbon’s 40 files are gone permanently · 9 were no longer in the library · Lisbon stayed",
+  );
+  expect(folderKeptBanner("Lisbon", 30, 0, 40, 9)).toBe(
+    "30 of Lisbon’s 40 files are in the Trash · 9 were no longer in the library · Lisbon stayed",
+  );
+  for (const banner of [
+    folderKeptBanner("Lisbon", 0, 0, 40, 9),
+    folderStayedBanner("Lisbon", 0, 40, null, 9),
+  ])
+    expect(banner).toBe("9 of Lisbon’s 40 files were no longer in the library · Lisbon stayed");
+  expect(folderCancelledLine("Lisbon", 0, 3, 40, 4)).toBe(
+    "Deleted 3 of Lisbon’s 40 files permanently. 4 were no longer in the library. Lisbon stays.",
+  );
+  expect(folderCancelledLine("Lisbon", 0, 0, 40, 40)).toBe(
+    "Lisbon’s 40 files were no longer in the library. Lisbon stays.",
+  );
+  expect(folderCancelledLine("Lisbon", 0, 0, 40)).toBeNull();
 });
 
 test("a failed undo names its act in one sentence, or says only why when the act could not be read", () => {

@@ -25,6 +25,11 @@ whole: number,
  */
 asked: number, cancelled: boolean, stopped: Reason | null, } | { "kind": "folder", jobId: number, folderId: number, name: string, contents: Contents, batch: Batch | null, report: DeleteReport, 
 /**
+ * Files no longer in the library when their turn came, deleted by a run a crash killed or
+ * gone some other way.
+ */
+gone: number, 
+/**
  * Every file it held as it was asked.
  */
 whole: number, cancelled: boolean, stopped: Reason | null, } | { "kind": "empty", jobId: number, emptied: Emptied, 

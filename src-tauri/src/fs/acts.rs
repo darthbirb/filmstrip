@@ -102,6 +102,20 @@ pub fn describe(conn: &Connection, batch_id: &str) -> Result<Batch> {
     describe_rows(conn, batch_id, &journal::batch(conn, batch_id)?)
 }
 
+/// A delete's batch by its count alone, for when the index cannot be read for the names.
+pub fn describe_unnamed_delete(conn: &Connection, batch_id: &str) -> Result<Batch> {
+    let (files, folders) = count(conn, &journal::batch(conn, batch_id)?)?;
+    Ok(Batch {
+        batch_id: batch_id.to_string(),
+        act: Act::Delete {
+            from: None,
+            one: None,
+        },
+        files,
+        folders,
+    })
+}
+
 /// Describes what of a batch an undo took back, which a redo would carry out again.
 pub fn describe_undone(conn: &Connection, batch_id: &str) -> Result<Batch> {
     describe_rows(conn, batch_id, &journal::undone_batch(conn, batch_id)?)
