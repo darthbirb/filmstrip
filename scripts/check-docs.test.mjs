@@ -41,7 +41,7 @@ const LOCATIONS = [
   ".githooks/commit-msg",
   ".claude/agents/reviewer.md",
   ".claude/skills/deliver/SKILL.md",
-  ".claude/skills/deliver/porting.md",
+  ".claude/skills/deliver/reference.md",
   "src-tauri/clippy.toml",
 ];
 

@@ -222,7 +222,8 @@ in Auto mode, from the Code tab's mode picker, so nothing waits on a prompt; the
 GitHub holds the state, so a run stopped by a usage limit or a closed app resumes when asked to
 continue. Each issue adds a line to `.queue/log.md`, git-ignored: what merged, what waits on the
 owner, and what the next run should know. The repository's `.npmrc` pins npm and pnpm to the
-public registry, whatever the machine's own npm configuration says.
+public registry and has them check its certificate, over the machine's own `.npmrc`. The exception
+is pnpm's own version: pnpm reads only the machine's `.npmrc` when it fetches or records that.
 
 `.claude/settings.json` turns off Claude Code's attribution, so commits and pull requests carry
 none. `scripts/update-latest.ps1` fetches the Nightly into `latest\` to try by hand.
@@ -236,7 +237,7 @@ the `Review` commit status on the commit it reviewed; `main`'s ruleset requires 
 and Title. A push makes a new head with no status, so every change after a review is reviewed
 again. Labelling a pull request `needs-human` holds it: the Hold workflow marks its head
 Review = failure, and only a fresh passing review after the label comes off replaces it. The
-Dependabot workflow sets it for Dependabot's grouped patch and minor updates, which the gates
+Dependabot workflow sets it for Dependabot's grouped npm and cargo updates, which the gates
 review. Both run on `pull_request`, never `pull_request_target`, which GitHub blocks on public
 repositories unless a repository setting allows it: each pull request runs its own copy of them,
 checking out nothing, and the Dependabot workflow's `permissions:` raises the read-only token
@@ -355,52 +356,6 @@ once the Gates have passed on `main`'s latest commit: wait for that commit's pus
 green first. To test `main` sooner, run CI by hand from the Actions tab. `perf.yml` runs the
 frame-rate cases no gate runs at 02:47, between the two, and the Nightly never waits on it
 ("Tests" above). Why a schedule: DECISIONS.md "Testing main on a schedule".
-
-## Porting from ggallery
-
-ggallery, the private predecessor, sits beside this repository at `../ggallery` and holds a
-tested implementation of most of what this app does. It is a reference only: nothing there is
-edited, installed or run.
-
-**Look there before building anything.** A feature is ported when its slice needs it, not ahead
-of time, so each port is exercised as soon as it lands and stays small enough to review
-properly. Interface logic that is not markup — the grid's layout maths, the query term helpers —
-ports the same way; components and styles never do (DECISIONS.md "Built in slices, not ported").
-Its interface is never read for the look, which comes from Claude Design (DECISIONS.md "The look").
-
-**A port is a rewrite with the original open beside it**, never a copy:
-
-- Read the whole module and its callers first. Note what it assumes that no longer holds here —
-  one library root, paths stored per row, sweeps across every source — and what it got right
-  that would be easy to lose.
-- Fit it to this schema and to DECISIONS.md. Where they disagree this repository wins, and a
-  disagreement worth keeping goes into DECISIONS.md.
-- Carry its tests across and extend them; a port lands with tests like any other change.
-- Write every comment fresh, in this repository's convention. None are copied.
-- A dependency it used is a dependency to ask about, pinned to today's version.
-- The commit or pull request says what was ported and what changed on the way.
-
-| Feature | In ggallery | Brought in by |
-| --- | --- | --- |
-| Serving files to the window | `lib.rs`, the asset protocol's scope | grid and tiles |
-| Thumbnails, and image dimensions | `media/thumbs.rs`, `media/mod.rs` | grid and tiles |
-| Background jobs | `jobs/`, `db/jobs.rs`, `commands/jobs.rs` | grid and tiles |
-| Content hashing | `media/hash.rs` | grid and tiles |
-| Grid layout | `features/grid/useGridLayout.ts`, `layoutWorker.ts` | grid and tiles |
-| Performance fixture | `bin/synth_library.rs` | grid and tiles |
-| Probing video and capture dates | `media/probe.rs`, `sidecar/` | the pane |
-| Scrub sprites | `media/sprites.rs`, `sidecar/ffmpeg.rs` `frames` | scrubbing a video's tile |
-| Show in Explorer, Open with Default App | `commands/items.rs`, `tauri-plugin-opener` | the pane |
-| Copying a file, or its path, to the clipboard | `fs/clipboard.rs`, `commands/items.rs` `copy_item_path` | the pane |
-| Moving, renaming, undo | `fs/relocate.rs`, `fs/undo.rs`, `db/journal.rs`, `commands/triage.rs` | selection and moving |
-| Trash | `fs/trash.rs` | selection and moving |
-| The library's counts and totals | `commands/items.rs` `unsorted_count`, `trashed_count`, `library_totals`; `db/items.rs` `counts_by_kind` | the foot's totals |
-| Destination hotkeys | `db/hotkeys.rs`, `state/hotkeys.ts` | selection and moving |
-| Watching the disk | `fs/watch.rs` | selection and moving |
-| Search and the query language | `query/`, `db/search.rs`, `commands/search.rs`, `lib/queryTerm.ts` | search |
-| The tags screen | `commands/tags.rs` | settings and the tags screen |
-| Import, paste, export | `fs/import.rs`, `fs/paste.rs`, `fs/clipboard.rs`, `fs/export.rs` | not yet scheduled |
-| Backups | `db/backup.rs` | backing up the index |
 
 ## Keeping the docs true
 

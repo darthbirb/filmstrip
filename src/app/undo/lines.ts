@@ -600,7 +600,7 @@ export function reasonText(reason: Reason): string {
     case "pathTooLong":
       return "Path too long for the Recycle Bin";
     case "noHardLinks":
-      return `${reason.drive} has no hard links`;
+      return `${reason.drive} cannot give it a hard link`;
     case "busy":
       return "The index is busy";
     case "notIndexed":

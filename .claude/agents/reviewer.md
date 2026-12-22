@@ -19,7 +19,7 @@ this is a re-review after a fix round, or a shadow review.
    says what the tier changes, when to escalate, and how a re-review reads only the delta since
    the commit the last verdict covered, never a shadow review's or an escalation's
    (`gh api repos/darthbirb/filmstrip/pulls/<n>/reviews` lists them, each with its `commit_id`). You may run any of the repository's gates and tests,
-   read GitHub with `gh`, and read `../ggallery` for ports. To run
+   and read GitHub with `gh`. To run
    the branch, run `git fetch origin`, then check out that commit in a worktree of your own with
    `git show origin/main:scripts/review-worktree.sh | bash -s -- open <n> <sha>`, from any
    checkout of this repository, so the script is main's whatever branch that checkout is on.
@@ -44,7 +44,7 @@ this is a re-review after a fix round, or a shadow review.
    not labelled `needs-human`, mark that commit, naming the tier:
    `gh api -X POST repos/darthbirb/filmstrip/statuses/<sha> -f state=success -f context=Review -f description="Reviewed: pass (<tier>)"`.
    On a fail, an escalation or a shadow review set nothing. No other session or agent sets it;
-   only the Dependabot workflow, for Dependabot's grouped updates, and the Hold workflow, which
+   only the Dependabot workflow, for its grouped npm and cargo updates, and the Hold workflow, which
    marks a `needs-human` head failed.
 
 Return the review body as your final message, with the commit it covers, the tier, model and

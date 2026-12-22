@@ -20,7 +20,7 @@ tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
 tauri = { version = "2.12", features = ["protocol-asset"] }
-rusqlite = { version = "0.43", features = ["bundled", "backup", "collation"] }
+rusqlite = { version = "0.44", features = ["bundled", "backup", "collation"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
@@ -37,20 +37,27 @@ tauri-plugin-dialog = "2"
 # An export's zip, stored and never compressed, so no codec is built in.
 zip = { version = "=9.9.0", default-features = false }
 # An export names a file from when it was taken, in the zone the pane shows it in.
-chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
+chrono = { version = "=0.4.46", default-features = false, features = ["clock"] }
 
 # A real CF_HDROP copy, so pasting into Explorer produces the file and not its path.
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5"
 # MoveFileExW, for a rename that refuses a name already taken where std's replaces it; a file's
-# names, and SHFileOperationW, for a send to the Recycle Bin that never destroys a file; a drive's
-# kind, for one with no Recycle Bin.
+# names, for a send to the Recycle Bin that never destroys a file; a drive's kind, for one with no
+# Recycle Bin.
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",
     "Win32_System_WindowsProgramming",
+] }
+# IFileOperation and the progress sink that stops it deleting a file outright; windows-core is
+# what the sink's `#[implement]` expands to. Both already come in through Tauri's WebView2.
+windows = { version = "=0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
     "Win32_UI_Shell",
 ] }
+windows-core = "=0.62.2"
 
 [profile.release]
 opt-level = 3
@@ -60,7 +67,7 @@ strip = true
 
 [dev-dependencies]
 proptest = "1.11.0"
-rusqlite = { version = "0.43", features = ["extra_check"] }
+rusqlite = { version = "0.44", features = ["extra_check"] }
 
 # DeviceIoControl, for a test's own junction: Windows makes one without admin rights.
 [target.'cfg(windows)'.dev-dependencies]

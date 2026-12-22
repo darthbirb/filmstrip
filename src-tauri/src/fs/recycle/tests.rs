@@ -2,6 +2,7 @@ use super::*;
 use crate::fs::{settled_names, settles_to};
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 thread_local! {
     static STAND_IN: RefCell<Option<Rc<Fake>>> = const { RefCell::new(None) };
@@ -50,12 +51,17 @@ pub(crate) enum Stand {
     /// Moves it as [`Stand::Recycles`] does, and another file takes its name before the send
     /// returns.
     Occupied(PathBuf, RefCell<Option<PathBuf>>),
+    /// Moves it as [`Stand::Recycles`] does, and says it gave it the second name instead.
+    Misplaces(PathBuf, PathBuf),
 }
 
 pub(crate) struct Fake {
     pub(crate) stand: Stand,
-    /// Names the shell refuses, deleting them outright, whatever it does with the rest.
+    /// Names the shell deletes outright, saying it recycles them, whatever it does with the
+    /// rest.
     pub(crate) deletes: Vec<String>,
+    /// Names the shell says it cannot recycle, as for a file too large for the bin.
+    pub(crate) unrecyclable: Vec<String>,
     pub(crate) asked: RefCell<Vec<PathBuf>>,
     /// Each name a file was taken back out of.
     pub(crate) let_go: RefCell<Vec<PathBuf>>,
@@ -68,6 +74,7 @@ impl Fake {
         Fake {
             stand,
             deletes: Vec::new(),
+            unrecyclable: Vec::new(),
             asked: RefCell::default(),
             let_go: RefCell::default(),
             binless: Vec::new(),
@@ -80,7 +87,8 @@ impl Fake {
             Stand::Recycles(bin)
             | Stand::Relinks(bin)
             | Stand::Stops(bin)
-            | Stand::Occupied(bin, _) => Some(bin),
+            | Stand::Occupied(bin, _)
+            | Stand::Misplaces(bin, _) => Some(bin),
             _ => None,
         }
     }
@@ -99,42 +107,70 @@ fn binned_name(bin: &Path, file: &Path) -> PathBuf {
     at
 }
 
-impl Bin for Fake {
-    fn take(&self, file: &Path) -> io::Result<()> {
-        self.asked.borrow_mut().push(file.to_path_buf());
+impl Fake {
+    /// What the stand does with a file the shell goes on to delete, and the name it says it
+    /// gave it in the bin.
+    fn act(&self, file: &Path) -> io::Result<Option<PathBuf>> {
         let name = file.file_name().unwrap_or_default().to_string_lossy();
         if self.deletes.iter().any(|one| name.contains(one.as_str())) {
-            return std::fs::remove_file(file);
+            return std::fs::remove_file(file).map(|()| None);
         }
+        let recycle = |bin: &Path| -> io::Result<PathBuf> {
+            std::fs::create_dir_all(bin)?;
+            let at = binned_name(bin, file);
+            std::fs::rename(file, &at)?;
+            Ok(at)
+        };
         match &self.stand {
-            Stand::Recycles(bin) => {
-                std::fs::create_dir_all(bin)?;
-                std::fs::rename(file, binned_name(bin, file))
-            }
-            Stand::Deletes => std::fs::remove_file(file),
+            Stand::Recycles(bin) => recycle(bin).map(Some),
+            Stand::Deletes => std::fs::remove_file(file).map(|()| None),
             Stand::Fails => Err(io::Error::other("refused")),
             Stand::Relinks(bin) => {
                 std::fs::create_dir_all(bin)?;
                 let name = file.file_name().unwrap_or_default();
                 std::fs::rename(file, bin.join(name))?;
-                std::fs::hard_link(bin.join(name), bin.join("another"))
+                std::fs::hard_link(bin.join(name), bin.join("another"))?;
+                Ok(Some(bin.join(name)))
             }
             Stand::DeletesWhileLinked(outside) => {
                 std::fs::remove_file(file)?;
-                std::fs::hard_link(hold_of(file), outside)
+                std::fs::hard_link(hold_of(file), outside).map(|()| None)
             }
             Stand::Stops(bin) => {
-                std::fs::create_dir_all(bin)?;
-                std::fs::rename(file, binned_name(bin, file))?;
+                recycle(bin)?;
                 panic!("the app stopped");
             }
             Stand::Occupied(bin, taken) => {
-                std::fs::create_dir_all(bin)?;
-                std::fs::rename(file, binned_name(bin, file))?;
+                let at = recycle(bin)?;
                 *taken.borrow_mut() = Some(file.to_path_buf());
-                Ok(())
+                Ok(Some(at))
+            }
+            Stand::Misplaces(bin, said) => {
+                recycle(bin)?;
+                Ok(Some(said.clone()))
             }
         }
+    }
+}
+
+impl Bin for Fake {
+    /// Asks the app's own [`Watch`] before the stand acts, as the shell asks the sink, with
+    /// the flags the shell would give a file it can recycle or one it cannot.
+    fn take(&self, file: &Path) -> io::Result<Option<PathBuf>> {
+        self.asked.borrow_mut().push(file.to_path_buf());
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        let recyclable = !self
+            .unrecyclable
+            .iter()
+            .any(|one| name.contains(one.as_str()));
+        let mut watch = Watch::default();
+        if !watch.before_delete(if recyclable { RECYCLES } else { 0 }) {
+            return watch.outcome(Ok(()), true);
+        }
+        let done = self.act(file);
+        let newly = done.as_ref().ok().cloned().flatten();
+        watch.after_delete(done.is_ok(), newly);
+        watch.outcome(done.map(|_| ()), false)
     }
 
     fn holds(&self, name: &Path) -> bool {
@@ -341,14 +377,21 @@ fn a_file_has_every_one_of_its_names_and_the_shells_bin_is_at_its_volumes_root()
     assert!(shell.holds(&Path::new(&plain).join(r"$Recycle.Bin\S-1-5-21\$RAB12CD.jpg")));
 }
 
+/// How long `path` is as the shell counts it, in UTF-16 units.
+#[cfg(windows)]
+fn units(path: &Path) -> usize {
+    use std::os::windows::ffi::OsStrExt;
+    path.as_os_str().encode_wide().count()
+}
+
 #[cfg(windows)]
 #[test]
 fn a_file_whose_second_name_is_past_max_path_is_still_recycled() {
     let dir = scratch("long");
     let trash = dir.join("trash");
-    let room = 255 - trash.as_os_str().len();
+    let room = 255 - units(&trash);
     let file = trash.join(format!("{}.jpg", "a".repeat(room - 5)));
-    assert!(file.as_os_str().len() < 260 && hold_of(&file).as_os_str().len() >= 260);
+    assert!(units(&file) < 260 && units(&hold_of(&file)) >= 260);
     std::fs::write(&file, "one").unwrap();
     let bin = Fake::new(Stand::Recycles(dir.join("bin")));
 
@@ -379,13 +422,252 @@ fn a_file_that_cannot_be_given_a_second_name_is_never_handed_to_the_shell_and_sa
     let dir = scratch("unlinkable");
     let file = one_with_names(&dir, 0);
     let bin = Fake::new(Stand::Recycles(dir.join("bin")));
-    links_fail(1);
+    links_fail(87);
 
-    assert_eq!(send(&bin, &file).unwrap(), Sent::Unheld(Some(1)));
+    assert_eq!(send(&bin, &file).unwrap(), Sent::Unheld(Some(87)));
     assert!(bin.asked.borrow().is_empty());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "one");
     settles_to(&dir.join("trash"), &["one.jpg"]);
     assert_eq!(identity(&file).unwrap().links, 1);
+}
+
+#[test]
+fn a_file_gone_before_its_second_name_is_made_counts_as_gone() {
+    let dir = scratch("unlinkable-gone");
+    let file = one_with_names(&dir, 0);
+    let bin = Fake::new(Stand::Recycles(dir.join("bin")));
+    links_fail(2);
+
+    assert_eq!(send(&bin, &file).unwrap(), Sent::Gone);
+    assert!(bin.asked.borrow().is_empty());
+}
+
+/// What the disk says of a second name on a drive without hard links, and of one past the
+/// names NTFS allows a file.
+#[cfg(windows)]
+const NO_SECOND_NAME: [i32; 3] = [1, 50, 1142];
+
+#[cfg(windows)]
+#[test]
+fn a_file_that_can_never_have_a_second_name_is_recycled_where_the_shell_says() {
+    for code in NO_SECOND_NAME {
+        let dir = scratch(&format!("linkless-{code}"));
+        let file = one_with_names(&dir, 0);
+        let bin = Fake::new(Stand::Recycles(dir.join("bin")));
+        links_fail(code);
+
+        let recycled = dir.join("bin/one.jpg");
+        assert_eq!(
+            send(&bin, &file).unwrap(),
+            Sent::Recycled(Binned {
+                path: recycled.clone(),
+                file: file_at(&recycled).unwrap(),
+            }),
+            "{code}"
+        );
+        assert_eq!(bin.asked.borrow().as_slice(), std::slice::from_ref(&file));
+        assert_eq!(std::fs::read_to_string(&recycled).unwrap(), "one");
+        settles_to(&dir.join("trash"), &[]);
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_the_shell_says_it_cannot_recycle_is_never_deleted_on_any_drive() {
+    for code in [None, Some(1), Some(1142)] {
+        let at = code.map_or("linked".to_owned(), |code| code.to_string());
+        let dir = scratch(&format!("unrecyclable-{at}"));
+        let file = one_with_names(&dir, 1);
+        let mut bin = Fake::new(Stand::Deletes);
+        bin.unrecyclable.push("one".into());
+        if let Some(code) = code {
+            links_fail(code);
+        }
+
+        assert_eq!(send(&bin, &file).unwrap(), Sent::Refused, "{at}");
+        assert_eq!(bin.asked.borrow().as_slice(), std::slice::from_ref(&file));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "one");
+        settles_to(&dir.join("trash"), &["one.jpg"]);
+        assert_eq!(identity(&file).unwrap().links, 2);
+
+        assert_eq!(
+            send(&Fake::new(Stand::Fails), &file).unwrap(),
+            Sent::Refused
+        );
+        settles_to(&dir.join("trash"), &["one.jpg"]);
+    }
+}
+
+/// Writes `text` at `path`, last written at `when`.
+#[cfg(windows)]
+fn written(path: &Path, text: &str, when: SystemTime) {
+    std::fs::write(path, text).unwrap();
+    let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    file.set_modified(when).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_without_a_second_name_is_never_recorded_under_a_name_that_is_not_it() {
+    let dir = scratch("linkless-untraced");
+    let file = dir.join("trash/one.jpg");
+    links_fail(1);
+
+    std::fs::write(&file, "one").unwrap();
+    assert_eq!(
+        send(&Fake::new(Stand::Deletes), &file).unwrap(),
+        Sent::Untraced
+    );
+
+    let when = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    let longer = dir.join("bin/$Rlonger.jpg");
+    written(&longer, "another", when);
+    let later = dir.join("bin/$Rlater.jpg");
+    written(&later, "two", when + Duration::from_secs(60));
+    let outside = dir.join("outside.jpg");
+    written(&outside, "one", when);
+    for said in [&longer, &later, &outside] {
+        written(&file, "one", when);
+        let bin = Fake::new(Stand::Misplaces(dir.join("bin"), said.clone()));
+        let sent = send(&bin, &file).unwrap();
+        assert_eq!(sent, Sent::Untraced, "{}", said.display());
+    }
+    assert_eq!(std::fs::read_to_string(&longer).unwrap(), "another");
+    assert_eq!(std::fs::read_to_string(&later).unwrap(), "two");
+    settles_to(
+        &dir.join("bin"),
+        &[
+            "$R1-one.jpg",
+            "$R2-one.jpg",
+            "$Rlater.jpg",
+            "$Rlonger.jpg",
+            "one.jpg",
+        ],
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_without_a_second_name_is_never_recorded_in_the_bin_of_another_volume() {
+    let dir = scratch("linkless-elsewhere");
+    let file = one_with_names(&dir, 0);
+    links_fail(1);
+    volumes_read_as(Some("another"));
+
+    let bin = Fake::new(Stand::Recycles(dir.join("bin")));
+    assert_eq!(send(&bin, &file).unwrap(), Sent::Untraced);
+    settles_to(&dir.join("bin"), &["one.jpg"]);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_without_a_second_name_whose_volume_cannot_be_read_is_never_handed_to_the_shell() {
+    let dir = scratch("linkless-volume-unread");
+    let file = one_with_names(&dir, 0);
+    links_fail(1);
+    volumes_read_as(None);
+
+    let bin = Fake::new(Stand::Recycles(dir.join("bin")));
+    assert_eq!(send(&bin, &file).unwrap(), Sent::Unheld(None));
+    assert!(bin.asked.borrow().is_empty());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "one");
+    settles_to(&dir.join("trash"), &["one.jpg"]);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_without_a_second_name_the_disk_cannot_answer_for_is_refused_not_gone() {
+    const NOT_READY: i32 = 21;
+    for code in [NOT_READY, 32] {
+        let dir = scratch(&format!("linkless-unseen-{code}"));
+        let file = one_with_names(&dir, 0);
+        links_fail(1);
+        unseen_after(code);
+
+        assert_eq!(
+            send(&Fake::new(Stand::Fails), &file).unwrap(),
+            Sent::Refused,
+            "{code}"
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "one");
+    }
+}
+
+#[test]
+fn with_a_second_name_the_name_the_shell_says_it_gave_is_never_the_one_recorded() {
+    let dir = scratch("linked-misplaced");
+    let file = one_with_names(&dir, 0);
+    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    let other = dir.join("bin/$Rother.jpg");
+    std::fs::write(&other, "one").unwrap();
+    let bin = Fake::new(Stand::Misplaces(dir.join("bin"), other.clone()));
+
+    let recycled = dir.join("bin/one.jpg");
+    assert_eq!(
+        send(&bin, &file).unwrap(),
+        Sent::Recycled(Binned {
+            path: recycled.clone(),
+            file: file_at(&recycled).unwrap(),
+        })
+    );
+    assert_ne!(file_at(&other), file_at(&recycled));
+    settles_to(&dir.join("trash"), &[]);
+}
+
+#[test]
+fn the_sink_lets_the_shell_delete_only_into_the_bin() {
+    let others = 0x1 | 0x400 | 0x2000;
+    for (flags, recycles) in [
+        (RECYCLES, true),
+        (RECYCLES | others, true),
+        (0, false),
+        (others, false),
+    ] {
+        let mut watch = Watch::default();
+        assert_eq!(watch.before_delete(flags), recycles, "{flags:#x}");
+        watch.after_delete(true, Some(PathBuf::from("bin/$R1.jpg")));
+        let outcome = watch.outcome(Ok(()), !recycles);
+        assert_eq!(
+            outcome.ok(),
+            recycles.then(|| Some(PathBuf::from("bin/$R1.jpg"))),
+            "{flags:#x}"
+        );
+    }
+}
+
+#[test]
+fn the_sink_says_where_the_file_went_only_when_the_shell_asked_first_and_it_went() {
+    let bin = || Some(PathBuf::from("bin/$R1.jpg"));
+    let asked = |deleted, newly: Option<PathBuf>| {
+        let mut watch = Watch::default();
+        assert!(watch.before_delete(RECYCLES));
+        watch.after_delete(deleted, newly);
+        watch
+    };
+    let went = |watch: Watch| watch.outcome(Ok(()), false).unwrap();
+    assert_eq!(went(asked(true, bin())), bin());
+    assert_eq!(went(asked(true, None)), None);
+    assert_eq!(went(asked(false, bin())), None);
+    assert!(asked(true, bin()).outcome(Ok(()), true).is_err());
+    let failed = Err(io::Error::other("failed"));
+    assert!(asked(true, bin()).outcome(failed, false).is_err());
+
+    let mut unasked = Watch::default();
+    unasked.after_delete(true, bin());
+    assert!(unasked.outcome(Ok(()), false).is_err());
+
+    let mut stopped = Watch::default();
+    assert!(!stopped.before_delete(0));
+    stopped.after_delete(true, bin());
+    assert!(stopped.outcome(Ok(()), false).is_err());
+}
+
+#[cfg(windows)]
+#[test]
+fn the_sink_reads_the_flag_the_shell_sets() {
+    use windows::Win32::UI::Shell::TSF_DELETE_RECYCLE_IF_POSSIBLE;
+    assert_eq!(RECYCLES, TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32);
 }
 
 #[cfg(windows)]
@@ -394,9 +676,9 @@ fn a_file_whose_path_is_past_max_path_is_never_handed_to_the_shell_and_is_too_lo
     let dir = scratch("too-long");
     let trash = dir.join("trash");
     for (room, sent) in [(259, None), (260, Some(Sent::TooLong))] {
-        let name = format!("{}.jpg", "a".repeat(room - trash.as_os_str().len() - 5));
+        let name = format!("{}.jpg", "a".repeat(room - units(&trash) - 5));
         let file = trash.join(&name);
-        assert_eq!(file.as_os_str().len(), room);
+        assert_eq!(units(&file), room);
         std::fs::write(&file, "one").unwrap();
         let bin = Fake::new(Stand::Recycles(dir.join("bin")));
 
