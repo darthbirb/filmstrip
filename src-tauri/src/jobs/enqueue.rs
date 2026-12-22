@@ -1,7 +1,9 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
+use crate::db::items::{self, Standing};
 use crate::db::jobs as table;
 use crate::error::Result;
 use crate::fs::acts::Batch;
@@ -110,9 +112,11 @@ pub fn forget_asked(conn: &Connection) -> Result<usize> {
 pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) -> Result<i64> {
     let payload = kinds::ForGoodPayload {
         item_ids: item_ids.to_vec(),
+        known: HashMap::new(),
         whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
         tried: 0,
         deleted: 0,
+        gone: 0,
         refused: Vec::new(),
         drives: drives.to_vec(),
     };
@@ -122,6 +126,36 @@ pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) 
         &serde_json::to_string(&payload)?,
         kinds::PRIORITY_COPY,
     )
+}
+
+/// Counts as gone each file the index no longer holds of a permanent delete a launch before left,
+/// and keeps how the index has the rest. Runs before anything walks: a walk gives a new file at a
+/// retired row's name that row's id, which would be deleted. DECISIONS.md "Background work".
+pub fn settle_for_good(conn: &Connection) -> Result<()> {
+    for job in table::queued(conn, kinds::FOR_GOOD)? {
+        let Ok(mut payload) = serde_json::from_str::<kinds::ForGoodPayload>(&job.payload) else {
+            continue;
+        };
+        let over = payload.item_ids.len().min(payload.tried as usize);
+        let mut left = Vec::new();
+        for id in payload.item_ids.split_off(over) {
+            match items::standing(conn, id)? {
+                Standing::Live(stamp) => {
+                    payload.known.entry(id).or_insert(stamp);
+                    left.push(id);
+                }
+                Standing::Gone => {
+                    payload.gone += 1;
+                    payload.item_ids.push(id);
+                }
+                Standing::Trashed => payload.item_ids.push(id),
+            }
+        }
+        payload.tried = u32::try_from(payload.item_ids.len()).unwrap_or(u32::MAX);
+        payload.item_ids.extend(left);
+        table::carry(conn, job.id, &serde_json::to_string(&payload)?)?;
+    }
+    Ok(())
 }
 
 /// Queues a folder's delete under a batch of its own, its `held` files going as `discard` says,

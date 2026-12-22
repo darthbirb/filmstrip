@@ -362,6 +362,44 @@ pub fn is_live(conn: &Connection, id: i64) -> Result<bool> {
     )?)
 }
 
+/// How large a file was and when it last changed, as the index has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stamp {
+    pub size: i64,
+    pub mtime: i64,
+}
+
+/// How an item's row stands: live, in the Trash, or gone, retired or forgotten.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing {
+    Live(Stamp),
+    Trashed,
+    Gone,
+}
+
+pub fn standing(conn: &Connection, id: i64) -> Result<Standing> {
+    let held = conn
+        .prepare_cached(
+            "SELECT deleted_at IS NULL, trashed_at IS NOT NULL, size_bytes, mtime
+               FROM item WHERE id = ?1",
+        )?
+        .query_row(params![id], |r| {
+            let (live, trashed): (bool, bool) = (r.get(0)?, r.get(1)?);
+            Ok(if live {
+                Standing::Live(Stamp {
+                    size: r.get(2)?,
+                    mtime: r.get(3)?,
+                })
+            } else if trashed {
+                Standing::Trashed
+            } else {
+                Standing::Gone
+            })
+        })
+        .optional()?;
+    Ok(held.unwrap_or(Standing::Gone))
+}
+
 pub fn folder_of(conn: &Connection, id: i64) -> Result<Option<i64>> {
     Ok(conn
         .query_row(

@@ -534,7 +534,13 @@ fn for_good(
 ) -> Result<Done> {
     let line = deleting(job_id, DeleteKind::ForGood, "", payload.whole);
     let control = inner.deletes.begin(inner, job_id, line);
-    let ran = binless::delete_watched(conn, &payload.item_ids, payload.tried, &control);
+    let ran = binless::delete_watched(
+        conn,
+        &payload.item_ids,
+        &payload.known,
+        payload.tried,
+        &control,
+    );
     drop(control);
     let mut refused = payload.refused.clone();
     refused.extend(ran.report.refused);
@@ -542,10 +548,12 @@ fn for_good(
         deleted: payload.deleted + ran.report.deleted,
         refused,
     };
+    let gone = payload.gone + ran.gone;
     if ran.halted == Some(Halt::Stop) {
         let carried = ForGoodPayload {
             tried: ran.tried,
             deleted: report.deleted,
+            gone,
             refused: report.refused,
             ..payload.clone()
         };
@@ -554,6 +562,7 @@ fn for_good(
     (inner.listeners.deleted)(&Deleted::ForGood {
         job_id,
         report,
+        gone,
         whole: payload.whole,
         drives: payload.drives.clone(),
         cancelled: ran.halted == Some(Halt::Cancel),
@@ -596,6 +605,7 @@ pub fn deleted_waiting(
                     deleted: payload.deleted,
                     refused: payload.refused,
                 },
+                gone: payload.gone,
                 whole: payload.whole,
                 drives: payload.drives,
                 cancelled: true,

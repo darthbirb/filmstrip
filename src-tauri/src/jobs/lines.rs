@@ -223,6 +223,9 @@ pub enum Deleted {
         job_id: i64,
         /// What every run deleted outright, and each file that stayed.
         report: GoneReport,
+        /// Files no longer in the library when their turn came, deleted by a run a crash killed or
+        /// gone some other way.
+        gone: u32,
         /// Every file it was asked to delete.
         whole: u32,
         /// The drives its files are on, as the question named them.

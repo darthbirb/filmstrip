@@ -628,6 +628,18 @@ test("what went permanently is said with no Undo, and what would not go is named
   expect(forGoodKeptLine([kept("DSC_0102.jpg")], 0, 1204)).toBe(
     "Permanently deleted 0 of 1,204 files. DSC_0102.jpg could not be deleted and stays in Lisbon.",
   );
+  expect(forGoodPartLine(8, 12, 4)).toBe(
+    "Permanently deleted 8 of 12 files. 4 were no longer in the library.",
+  );
+  expect(forGoodPartLine(11, 12, 1)).toBe(
+    "Permanently deleted 11 of 12 files. 1 was no longer in the library.",
+  );
+  expect(forGoodKeptLine([kept("DSC_0102.jpg")], 1200, 1204, 3)).toBe(
+    "Permanently deleted 1,200 of 1,204 files. 3 were no longer in the library, and DSC_0102.jpg could not be deleted and stays in Lisbon.",
+  );
+  expect(forGoodKeptLine([kept("a.jpg"), kept("b.jpg", "Porto")], 0, 12, 10)).toBe(
+    "Permanently deleted 0 of 12 files. 10 were no longer in the library, and 2 files could not be deleted and stay where they were.",
+  );
   expect(folderForGoodLine("Lisbon", 0, 214)).toBe("Deleted Lisbon and its 214 files permanently.");
   expect(folderForGoodLine("Trips", 1, 2)).toBe(
     "Deleted Trips and its 3 files, 2 of them permanently.",

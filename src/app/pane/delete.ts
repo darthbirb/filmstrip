@@ -148,33 +148,41 @@ async function deleteFilesForGood(
       return;
     }
     const { report } = done;
-    sayForGood(report, files.length, drives, files.length === 1 ? files[0]?.name : undefined);
+    sayForGood(report, 0, files.length, drives, files.length === 1 ? files[0]?.name : undefined);
     moveOn(pane, report.refused);
     await libraryChanged();
   });
 }
 
-function sayForGood(report: GoneReport, whole: number, drives: readonly string[], one?: string) {
+function sayForGood(
+  report: GoneReport,
+  gone: number,
+  whole: number,
+  drives: readonly string[],
+  one?: string,
+) {
   const { deleted, refused } = report;
-  if (refused.length > 0) setNews({ kind: "kept", line: forGoodKeptLine(refused, deleted, whole) });
-  else if (deleted < whole) setNews({ kind: "said", line: forGoodPartLine(deleted, whole) });
+  if (refused.length > 0)
+    setNews({ kind: "kept", line: forGoodKeptLine(refused, deleted, whole, gone) });
+  else if (deleted < whole) setNews({ kind: "said", line: forGoodPartLine(deleted, whole, gone) });
   else setNews({ kind: "said", line: forGoodLine(deleted, drives, one) });
 }
 
 /**
  * How a permanent delete on the queue ended: as one inside the command does, counting what went
- * against what it was asked when it was cancelled or passed over files gone meanwhile. One that
- * stopped on its own says why.
+ * against what it was asked when it was cancelled, and those no longer in the library when their
+ * turn came. One that stopped on its own says why.
  */
-export async function afterForGood(gone: Extract<Deleted, { kind: "forGood" }>) {
-  jobEnded(gone.jobId);
+export async function afterForGood(ended: Extract<Deleted, { kind: "forGood" }>) {
+  jobEnded(ended.jobId);
   await libraryChanged();
-  const { report, whole, drives, stopped } = gone;
-  if (!stopped && report.deleted === 0 && report.refused.length === 0) return;
+  const { report, gone, whole, drives, stopped } = ended;
+  const none = report.deleted === 0 && gone === 0;
   if (stopped) {
-    const line = report.deleted > 0 ? forGoodPartLine(report.deleted, whole) : deletedFailed(whole);
+    const line = none ? deletedFailed(whole) : forGoodPartLine(report.deleted, whole, gone);
     setNews({ kind: "keyRefused", line, detail: reasonSentence(stopped) });
     return;
   }
-  sayForGood(report, whole, drives);
+  if (none && report.refused.length === 0) return;
+  sayForGood(report, gone, whole, drives);
 }

@@ -2,7 +2,11 @@
 //! nothing else is known until it runs, thumbnails follow it, and scrub frames come last, the
 //! dearest per file and the least missed.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
+
+use crate::db::items::Stamp;
 
 pub const INDEX: &str = "index";
 pub const INDEX_FOLDER: &str = "index_folder";
@@ -141,16 +145,23 @@ pub struct DeleteFolderPayload {
 }
 
 /// The files Delete Permanently deletes outright, and what runs before a restart did with them,
-/// which no journal row counts: how many of them they went over, how many went, and which stayed.
+/// which no journal row counts: how many of them they went over, how many went, how many were no
+/// longer in the library when their turn came, and which stayed.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ForGoodPayload {
     pub item_ids: Vec<i64>,
+    /// Each file left when a launch took the job up again, as the index had it then: one no longer
+    /// so may be another file at its name, and stays.
+    #[serde(default)]
+    pub known: HashMap<i64, Stamp>,
     pub whole: u32,
     #[serde(default)]
     pub tried: u32,
     #[serde(default)]
     pub deleted: u32,
+    #[serde(default)]
+    pub gone: u32,
     #[serde(default)]
     pub refused: Vec<crate::fs::stayed::Stayed>,
     /// The drives its files are on, as the question named them.

@@ -248,13 +248,27 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   the app's closing stops goes on at the next launch under the same batch, passing over what already
   went, and its job carries what no journal row counts, the files gone for good, so its Line counts
   both runs. A permanent delete carries how far it got, what went and what stayed, and goes on from
-  the next file; one a crash killed starts over, passing over each file no longer in the index, and
-  its line counts what went against what was asked. A folder whose files go for good on a drive with
-  no bin is no act however many runs it takes. A restore of the index cancels it as Cancel would.
+  the next file; one a crash killed carried nothing, so it goes on as the next bullet says. A folder
+  whose files go for good on a drive with no bin is no act however many runs it takes. A restore of
+  the index cancels it as Cancel would.
   A run whose carry cannot be written still pauses and goes on from what it carried before,
   rather than failing and, after a second time, leaving the rest undone: a delete's carry only
   feeds its Line, which then counts less than went, and an undo's or a redo's costs what its
   bullet says.
+- **A permanent delete taken up again counts what had gone, and deletes only what it was asked
+  about** (#357). A file no longer in the library when its turn comes, deleted by the run a crash
+  killed or gone some other way, is counted, and the line says so: "Permanently deleted 8 of 12
+  files. 4 were no longer in the library." So is one whose row is live but whose file is not there
+  while its source's folder is, as a crash between deleting a file and retiring its row leaves it;
+  its row retires, as the next walk would have it. With the source away nothing says a file has
+  gone, so it is refused as ever, and one in the Trash is passed over, counted neither way, since
+  it can still come back. But hours can pass between two runs, and a card can come back with new
+  pictures under the old names, where a walk gives a new file at a retired row's name that row's
+  id. So a launch goes over each permanent delete left on the queue before anything walks: a file
+  the index no longer holds is counted there and never looked for again, and the size and time the
+  index has for each one left are kept in the job. At its turn, one whose size or time has changed
+  stays and the foot names it, since another file may have its name. That keeps a file merely
+  edited meanwhile too; Delete asks about it again.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
   has no dismiss and its description says why; only the app's closing stops it, between two files,
   and it goes on at the next launch from the next file, carrying what went and what stayed: a file

@@ -1148,7 +1148,9 @@ toward the rest surface.
   bar; Empty Trash's is "Emptying the Trash…" with no dismiss, its description saying it cannot be
   cancelled, its figure at the line's end and its bar the full width. They stack with copies, moves
   and exports, the newest highest. Each ends as its act does inside the command; cancelled, the Line
-  counts what went against what was asked, and a folder's says the folder stays.
+  counts what went against what was asked, and a folder's says the folder stays. A permanent
+  delete's also counts the files that had gone before it reached them: "Permanently deleted 8 of 12
+  files. 4 were no longer in the library."
 - **Export line.** An export's line is the copy's: "Exporting Trips.zip…", its figure, Cancel
   Export on its dismiss, and the bar, its tooltip the whole path and what is left. Copies and
   exports stack together, the newest highest. It ends with the Line and Show in Explorer where
