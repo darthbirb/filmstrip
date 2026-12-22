@@ -12,6 +12,7 @@ use crate::db::items;
 use crate::db::journal;
 use crate::error::{AppError, Reason, Result};
 use crate::fs::acts::{self, Batch};
+use crate::fs::folders::left::LeftFile;
 use crate::fs::folders::{self as fs_folders, Contents, DeleteReport, Discard};
 use crate::fs::paths;
 use crate::jobs;
@@ -118,8 +119,9 @@ pub async fn folder_file_count(state: State<'_, AppState>, folder_id: i64) -> Re
     .await
 }
 
-/// What deleting a folder did, and the batch that undoes whatever of it happened; or, for one
-/// holding more files than a delete sends at once, the job that deletes it.
+/// What deleting a folder did, and the batch that undoes whatever of it happened; for one holding
+/// more files than a delete sends at once, the job that deletes it; or, for a Retry, that nothing
+/// was deleted, since the folder holds a file it was not asked about.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export)]
@@ -132,18 +134,21 @@ pub enum FolderDeleted {
         #[serde(rename = "jobId")]
         job_id: i64,
     },
+    Unasked,
 }
 
 /// A folder deleted; one that holds files needs `contents` to say where they go. One whose files go
-/// to the Recycle Bin, more of them than a delete sends at once, is deleted as a job.
+/// to the Recycle Bin, more of them than a delete sends at once, is deleted as a job. Retry passes
+/// the files the delete before `left`, and deletes nothing once the folder holds any other.
 #[tauri::command]
 pub async fn delete_folder(
     state: State<'_, AppState>,
     folder_id: i64,
     contents: Option<Contents>,
+    left: Option<Vec<LeftFile>>,
 ) -> Result<FolderDeleted> {
     run(&state, move |conn| {
-        start_folder_delete(conn, folder_id, contents)
+        start_folder_delete(conn, folder_id, contents, left.as_deref())
     })
     .await
 }
@@ -152,18 +157,32 @@ pub fn start_folder_delete(
     conn: &Connection,
     folder_id: i64,
     contents: Option<Contents>,
+    left: Option<&[LeftFile]>,
 ) -> Result<FolderDeleted> {
     if let Some(discard) = contents.and_then(Discard::of)
         && folders::is_live(conn, folder_id)?
     {
         let held = items::live_under(conn, folder_id)?.len();
         if held > crate::jobs::kinds::AT_ONCE {
-            let job_id = jobs::enqueue_delete_folder(conn, folder_id, discard)?;
-            return Ok(FolderDeleted::Started { job_id });
+            let started = match left {
+                None => Some(jobs::enqueue_delete_folder(conn, folder_id, discard)?),
+                Some(left) => jobs::enqueue_delete_folder_again(conn, folder_id, discard, left)?,
+            };
+            return Ok(
+                started.map_or(FolderDeleted::Unasked, |job_id| FolderDeleted::Started {
+                    job_id,
+                }),
+            );
         }
     }
     let batch_id = journal::new_batch();
-    let report = fs_folders::delete(conn, folder_id, contents, &batch_id)?;
+    let report = match left {
+        None => fs_folders::delete(conn, folder_id, contents, &batch_id)?,
+        Some(left) => match fs_folders::delete_again(conn, folder_id, contents, &batch_id, left)? {
+            Some(report) => report,
+            None => return Ok(FolderDeleted::Unasked),
+        },
+    };
     let journalled = !journal::batch(conn, &batch_id)?.is_empty();
     Ok(FolderDeleted::Done {
         batch: described(conn, journalled, &batch_id)?,

@@ -16,6 +16,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[cfg(windows)]
+mod folder_again;
 mod folder_resumed;
 
 fn scratch(name: &str) -> PathBuf {
@@ -1604,7 +1606,8 @@ fn a_delete_cancelled_between_its_claim_and_its_line_stops_at_its_first_halt() {
 #[test]
 fn a_folder_holding_more_files_than_go_at_once_is_deleted_as_a_job_with_its_line() {
     let (conn, dir, trips, _) = library_to_delete("delete-folder-job", kinds::AT_ONCE + 1);
-    let few = crate::commands::folders::start_folder_delete(&conn, trips, Some(Contents::Trash));
+    let few =
+        crate::commands::folders::start_folder_delete(&conn, trips, Some(Contents::Trash), None);
     let Ok(crate::commands::folders::FolderDeleted::Started { job_id }) = few else {
         panic!("a job: {few:?}");
     };

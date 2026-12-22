@@ -30,6 +30,7 @@ import type { ItemsRestored } from "./bindings/ItemsRestored";
 import type { ItemsTrashed } from "./bindings/ItemsTrashed";
 import type { KeyClashFor } from "./bindings/KeyClashFor";
 import type { LabelOffer } from "./bindings/LabelOffer";
+import type { LeftFile } from "./bindings/LeftFile";
 import type { LibraryTotals } from "./bindings/LibraryTotals";
 import type { Looked } from "./bindings/Looked";
 import type { Naming } from "./bindings/Naming";
@@ -120,8 +121,12 @@ export const restoreItems = (itemIds: number[], folderId: number | null) =>
 export const folderFileCount = (folderId: number) =>
   invoke<number>("folder_file_count", { folderId });
 
-export const deleteFolder = (folderId: number, contents: Contents | null) =>
-  invoke<FolderDeleted>("delete_folder", { folderId, contents });
+/** Retry passes the files the delete before `left`: nothing goes once the folder holds another. */
+export const deleteFolder = (
+  folderId: number,
+  contents: Contents | null,
+  left: readonly LeftFile[] | null = null,
+) => invoke<FolderDeleted>("delete_folder", { folderId, contents, left });
 
 export const undoLast = () => invoke<Undoing | null>("undo_last");
 

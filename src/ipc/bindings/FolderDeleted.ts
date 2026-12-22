@@ -3,7 +3,8 @@ import type { Batch } from "./Batch";
 import type { DeleteReport } from "./DeleteReport";
 
 /**
- * What deleting a folder did, and the batch that undoes whatever of it happened; or, for one
- * holding more files than a delete sends at once, the job that deletes it.
+ * What deleting a folder did, and the batch that undoes whatever of it happened; for one holding
+ * more files than a delete sends at once, the job that deletes it; or, for a Retry, that nothing
+ * was deleted, since the folder holds a file it was not asked about.
  */
-export type FolderDeleted = { "kind": "done", batch: Batch | null, report: DeleteReport, } | { "kind": "started", jobId: number, };
+export type FolderDeleted = { "kind": "done", batch: Batch | null, report: DeleteReport, } | { "kind": "started", jobId: number, } | { "kind": "unasked" };

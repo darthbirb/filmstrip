@@ -1417,6 +1417,17 @@ Shift+F10 did nothing at all.
 - **A folder that stayed is the move's banner.** What went before the refusal stays gone and is
   one batch, undone from the foot's line; the banner holds what kept the folder, grouped by where
   each is, and Retry tries the rest again.
+- **Retry asks again about a folder holding a file its delete was not asked about** (#426): one
+  added or moved in, one put back from the Trash, one edited or replaced, or one the delete itself
+  refused as changed. It is the folder's own question, with its count and the warning of a drive
+  with no Recycle Bin as they stand then, since a banner can stand for hours. The delete reports
+  each file it left, its size and time and the directory it is in, the marks that tell a file from
+  another after a restart (DECISIONS.md "Background work"); while the folder holds only those, or
+  fewer, Retry goes on without a question. They are compared in the delete's own turn of the disk,
+  or with the list a delete on the queue goes by, so nothing arrives between the look and the
+  delete. A file the index has not read yet is neither counted nor deleted, and keeps the folder.
+  × deletes nothing and leaves the banner as it was, under the question until then. With a default
+  sorting source the new file moves there without a question, as on Delete.
 - **Refresh walks one folder's subtree**, as the launch walk walks a source, judging nothing
   outside it. **Only one walk runs at a time:** each retires what it did not see, so a folder walk
   beside the whole walk would have the whole walk retire what the folder walk had just found.

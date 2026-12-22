@@ -5,6 +5,7 @@ import type { BinlessDrive } from "../../ipc/bindings/BinlessDrive";
 import type { Contents } from "../../ipc/bindings/Contents";
 import type { Deleted } from "../../ipc/bindings/Deleted";
 import type { DeleteReport } from "../../ipc/bindings/DeleteReport";
+import type { LeftFile } from "../../ipc/bindings/LeftFile";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import { binlessUnder, deleteFolder, folderDetail, folderFileCount } from "../../ipc/commands";
 import { Question } from "../../ui/Question";
@@ -24,10 +25,10 @@ import {
   holdsLine,
   reasonSentence,
 } from "../undo/lines";
-import { showReport } from "../undo/report-store";
+import { getReport, showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
 import { setNews } from "./foot-slot";
-import { useIndex } from "./index-store";
+import { getIndex, useIndex } from "./index-store";
 
 /** A folder about to be deleted. */
 export type Doomed = { id: number; name: string };
@@ -52,16 +53,22 @@ export function sortingSources(sources: readonly SourceSummary[] | null) {
   return (sources ?? []).filter((source) => source.kind === "sorting" && source.reachable);
 }
 
+const failing = (folder: Doomed) => (error: unknown) => {
+  sayFailed(`Could not delete ${folder.name}.`, error);
+  return null;
+};
+
 /**
  * Deletes a folder: an empty one at once, one with files into the default sorting source when
- * there is one, and otherwise after asking where its files go.
+ * there is one, and otherwise after asking where its files go. Asked `again` by a banner's Retry,
+ * the banner stays under the question.
  */
-export async function deleteFolderAsking(folder: Doomed, sources: readonly SourceSummary[]) {
-  const failing = (error: unknown) => {
-    sayFailed(`Could not delete ${folder.name}.`, error);
-    return null;
-  };
-  const held = await folderFileCount(folder.id).catch(failing);
+export async function deleteFolderAsking(
+  folder: Doomed,
+  sources: readonly SourceSummary[],
+  again = false,
+) {
+  const held = await folderFileCount(folder.id).catch(failing(folder));
   if (held === null) return;
   if (held === 0) return settle(folder, null, 0);
   const into = getPreferences().deleteInto;
@@ -69,31 +76,51 @@ export async function deleteFolderAsking(folder: Doomed, sources: readonly Sourc
     return settle(folder, { kind: "moveTo", sourceId: into }, held);
   }
   const focused = document.activeElement;
-  const binless = await binlessUnder(folder.id).catch(failing);
+  const binless = await binlessUnder(folder.id).catch(failing(folder));
   if (binless === null) return;
-  showReport(null);
+  if (!again) showReport(null);
   ask({ folder, held, back: focused instanceof HTMLElement ? focused : null, binless });
 }
 
 /**
  * Sends the folder where its files were told to go, and says what happened: the line at the foot
  * for what went, the banner over the grid for a folder that stayed. One holding more files than
- * a delete sends at once is a job, which says so when it ends. DECISIONS.md "Undo".
+ * a delete sends at once is a job, which says so when it ends. DECISIONS.md "Undo". Retry passes
+ * the files the delete before `left`, and is told `unasked` when the folder holds another.
  */
-async function settle(folder: Doomed, contents: Contents | null, held: number) {
+async function settle(
+  folder: Doomed,
+  contents: Contents | null,
+  held: number,
+  left: readonly LeftFile[] | null = null,
+): Promise<"unasked" | undefined> {
   const inPane = await showsInPane(folder.id);
-  const done = await deleteFolder(folder.id, contents).catch((error: unknown) => {
-    sayFailed(`Could not delete ${folder.name}.`, error);
-    return null;
-  });
+  const before = getReport();
+  const done = await deleteFolder(folder.id, contents, left).catch(failing(folder));
   if (!done) return;
+  if (done.kind === "unasked") return "unasked";
   if (done.kind === "started") {
     deleting.set(done.jobId, { folderId: folder.id, inPane: Promise.resolve(inPane) });
     watchPane();
+    // Its end can be heard before this answer, its own banner already up.
+    if (getReport() === before) showReport(null);
     return;
   }
   settled(folder, contents, held, inPane, done.batch, done.report, 0);
   await libraryChanged();
+}
+
+/**
+ * Retry on a folder its delete kept: it goes on while the folder holds only files that delete
+ * `left`, and otherwise asks the folder's question again. DECISIONS.md "Right-click menus".
+ */
+async function tryAgain(folder: Doomed, contents: Contents | null, left: readonly LeftFile[]) {
+  if (asking?.folder.id === folder.id) ask(null);
+  const held = await folderFileCount(folder.id).catch(failing(folder));
+  if (held === null) return;
+  if ((await settle(folder, contents, held, left)) === "unasked") {
+    await deleteFolderAsking(folder, getIndex().sources ?? [], true);
+  }
 }
 
 // Folders being deleted on the queue, by job, with the folder the pane last showed in them.
@@ -124,6 +151,7 @@ function settled(
   const forGood = contents?.kind === "permanently";
   const binned = batch?.files ?? 0;
   const { outright } = report;
+  const retry = () => void tryAgain(folder, contents, report.left);
   if (report.deleted) {
     const line =
       outright > 0 || gone > 0
@@ -139,7 +167,7 @@ function settled(
     showReport({
       sentence: folderKeptBanner(folder.name, binned, outright, held, gone),
       rows: report.refused,
-      retry: () => void settle(folder, contents, held - binned - outright - gone),
+      retry,
     });
   } else {
     const carried = batch?.files ?? 0;
@@ -147,7 +175,7 @@ function settled(
     showReport({
       sentence: folderStayedBanner(folder.name, carried, held, into, gone),
       rows: report.refused,
-      retry: () => void settle(folder, contents, held - carried - gone),
+      retry,
     });
   }
 }
@@ -225,6 +253,7 @@ function Asked({ folder, held, back, binless }: NonNullable<typeof asking>) {
   const answer = (contents: Contents) => {
     if (always && contents.kind === "moveTo") updatePreferences({ deleteInto: contents.sourceId });
     ask(null);
+    showReport(null);
     void settle(folder, contents, held);
   };
 

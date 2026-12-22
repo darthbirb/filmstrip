@@ -15,6 +15,7 @@ use crate::db::sources::{self, SourceKind};
 use crate::db::{folders, in_transaction, items, journal, now, tags};
 use crate::error::{AppError, Reason, Result};
 use crate::fs::directories::Directories;
+use crate::fs::folders::left::LeftFile;
 use crate::fs::paste::Halt;
 use crate::fs::recycle::{Bin, Shell};
 use crate::fs::stayed::{self, Stayed};
@@ -22,6 +23,8 @@ use crate::fs::{
     PASSING, binless, items as fs_items, noclobber, paths, relocate, sanitize, take_away, trash,
     walk,
 };
+
+pub mod left;
 
 /// Makes a folder inside `parent_id` under `title`, as a directory and then a row.
 pub fn create(conn: &Connection, parent_id: i64, title: &str, batch_id: &str) -> Result<i64> {
@@ -222,6 +225,36 @@ pub struct DeleteReport {
     pub refused: Vec<Stayed>,
     /// How many of its files were permanently deleted, from a drive with no Recycle Bin.
     pub outright: u32,
+    /// The files it was asked about that stayed, for Retry, but one that is no longer the file
+    /// asked about.
+    pub left: Vec<LeftFile>,
+}
+
+impl DeleteReport {
+    /// Reports a file that stayed, `asked` about as its delete on the queue had it.
+    fn refuse_file(
+        &mut self,
+        conn: &Connection,
+        item_id: i64,
+        err: &AppError,
+        asked: Option<&Known>,
+    ) -> Result<()> {
+        let row = stayed::file(conn, item_id, err)?;
+        if row.reason != Reason::Changed {
+            self.left.extend(LeftFile::now(conn, item_id, asked)?);
+        }
+        self.refused.push(row);
+        Ok(())
+    }
+
+    /// Reports a folder inside the one being deleted that stayed, and with it each file in it.
+    fn refuse_child(&mut self, conn: &Connection, folder_id: i64, err: &AppError) -> Result<()> {
+        self.refused.push(stayed::folder(conn, folder_id, err)?);
+        for item_id in items::live_under(conn, folder_id)? {
+            self.left.extend(LeftFile::now(conn, item_id, None)?);
+        }
+        Ok(())
+    }
 }
 
 /// Deletes a folder, trashing or moving what it holds first, under the same batch, as `contents`
@@ -234,6 +267,22 @@ pub fn delete(
 ) -> Result<DeleteReport> {
     let _turn = super::turn();
     delete_held(conn, folder_id, contents, batch_id)
+}
+
+/// `delete` tried again on a folder it kept. Nothing is deleted, and nothing returned, when the
+/// folder holds a file that is not one it `left`. DECISIONS.md "Right-click menus".
+pub fn delete_again(
+    conn: &Connection,
+    folder_id: i64,
+    contents: Option<Contents>,
+    batch_id: &str,
+    left: &[LeftFile],
+) -> Result<Option<DeleteReport>> {
+    let _turn = super::turn();
+    if !left::only(conn, &items::live_under(conn, folder_id)?, left)? {
+        return Ok(None);
+    }
+    delete_held(conn, folder_id, contents, batch_id).map(Some)
 }
 
 /// A folder as its delete on the queue was asked about it: all that delete may take.
@@ -514,7 +563,7 @@ fn send_one(
             }
         });
     if let Err(err) = &went {
-        report.refused.push(stayed::file(conn, item_id, err)?);
+        report.refuse_file(conn, item_id, err, file)?;
     }
     Ok(went.is_ok())
 }
@@ -542,7 +591,7 @@ fn delete_held(
             let inbox = sorting_root(conn, source_id)?;
             for child in folders::live_children(conn, folder_id)? {
                 if let Err(err) = move_unjournalled(conn, child, inbox, Some(batch_id)) {
-                    report.refused.push(stayed::folder(conn, child, &err)?);
+                    report.refuse_child(conn, child, &err)?;
                 }
             }
             for item_id in items::in_folder(conn, folder_id)?
@@ -551,7 +600,7 @@ fn delete_held(
             {
                 if let Err(err) = fs_items::move_unjournalled(conn, item_id, inbox, Some(batch_id))
                 {
-                    report.refused.push(stayed::file(conn, item_id, &err)?);
+                    report.refuse_file(conn, item_id, &err, None)?;
                 }
             }
         }

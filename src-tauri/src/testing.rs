@@ -23,3 +23,14 @@ pub(crate) fn conn() -> Connection {
     db::migrate(&mut conn).unwrap();
     conn
 }
+
+/// The file held open as another app holds it, so it cannot be deleted while this lives.
+#[cfg(windows)]
+pub(crate) fn open_alone(file: &Path) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(file)
+        .unwrap()
+}

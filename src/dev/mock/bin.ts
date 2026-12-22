@@ -9,6 +9,7 @@ import type { GoneReport } from "../../ipc/bindings/GoneReport";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import type { ItemsGone } from "../../ipc/bindings/ItemsGone";
 import type { ItemsTrashed } from "../../ipc/bindings/ItemsTrashed";
+import type { LeftFile } from "../../ipc/bindings/LeftFile";
 import type { Looked } from "../../ipc/bindings/Looked";
 import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
@@ -165,6 +166,14 @@ function trashOne(item: ItemRow, steps: Step[], refused: Stayed[]) {
   toTrash(item);
 }
 
+/** The files a folder's delete left, those in a subfolder that stayed among them. */
+const leftBy = (refused: readonly Stayed[]): LeftFile[] =>
+  refused
+    .flatMap((row) =>
+      row.kind === "folder" ? under(row.id) : everyItem().filter((item) => item.id === row.id),
+    )
+    .map((item) => ({ uuid: item.uuid, size: item.sizeBytes, mtime: item.mtime, dir: null }));
+
 /**
  * A delete on the queue, a file asked for a step, cancelled after the file in hand. `each` is
  * handed nothing for one no longer there when its turn comes.
@@ -302,12 +311,16 @@ export const commands: Handlers = {
   },
   folder_file_count: ({ folderId }) => under(folderId as number).length,
   // Everything under the folder goes where `contents` says, then the folder, as the Rust side does.
-  delete_folder: ({ folderId, contents }) => {
+  delete_folder: ({ folderId, contents, left }) => {
     const found = live(folderId as number);
     if (!found) return invalid();
     const { node, parent } = found;
     const held = under(node.id);
     const how = contents as Contents | null;
+    const known = left as LeftFile[] | null;
+    if (known && held.some((item) => !known.some((one) => one.uuid === item.uuid))) {
+      return { kind: "unasked" };
+    }
     if (held.length > 0 && !how) return invalid();
     const steps: Step[] = [];
     const refused: Stayed[] = [];
@@ -345,7 +358,12 @@ export const commands: Handlers = {
           name: node.title,
           contents: how,
           batch: record(steps),
-          report: { deleted: !cancelled && refused.length === 0, refused, outright },
+          report: {
+            deleted: !cancelled && refused.length === 0,
+            refused,
+            outright,
+            left: leftBy(refused),
+          },
           gone,
           whole: held.length,
           cancelled,
@@ -383,7 +401,7 @@ export const commands: Handlers = {
     return {
       kind: "done",
       batch: record(steps),
-      report: { deleted: refused.length === 0, refused, outright },
+      report: { deleted: refused.length === 0, refused, outright, left: leftBy(refused) },
     };
   },
   trash_listing: (): Trashed[] =>

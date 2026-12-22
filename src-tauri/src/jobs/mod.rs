@@ -9,10 +9,10 @@ mod queue;
 pub mod worker;
 
 pub use enqueue::{
-    abandon_exports, enqueue_copy, enqueue_delete_folder, enqueue_empty, enqueue_export,
-    enqueue_folder_walk, enqueue_for_good, enqueue_index, enqueue_index_again, enqueue_move_items,
-    enqueue_redo, enqueue_scrub, enqueue_thumb, enqueue_trash, enqueue_undo, forget_asked,
-    settle_deletes,
+    abandon_exports, enqueue_copy, enqueue_delete_folder, enqueue_delete_folder_again,
+    enqueue_empty, enqueue_export, enqueue_folder_walk, enqueue_for_good, enqueue_index,
+    enqueue_index_again, enqueue_move_items, enqueue_redo, enqueue_scrub, enqueue_thumb,
+    enqueue_trash, enqueue_undo, forget_asked, settle_deletes,
 };
 pub use lines::{
     COPIED_EVENT, Copied, Copying, DELETED_EVENT, DeleteKind, Deleted, Deleting, EXPORTED_EVENT,
