@@ -604,6 +604,7 @@ fn undo_on_a_drive_with_no_bin_does_not_take_a_file_of_theirs_for_a_forgotten_on
     crate::fs::remove_once_let_go(&landed);
     rows::forget(&conn, pasted, journal::Forgot::NotOnDisk).unwrap();
     let theirs = write(&dir.join("library/Trips/Lisbon/Alexandria/theirs.jpg"), "t");
+    settles_to(theirs.parent().unwrap(), &["theirs.jpg"]);
     walk::reconcile(&conn).unwrap();
     assert_eq!(rows::live_under(&conn, alexandria).unwrap(), [pasted]);
 

@@ -274,8 +274,10 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     session.
   - **Size and time count only once a launch has passed**, when hours can lie between two runs and
     a card can come back with new pictures under the old names. One that differs stays, and the
-    foot names it as "Changed since you asked". That keeps a file merely edited meanwhile too;
-    Delete asks about it again. In one session a file edited while the job waits goes as asked.
+    foot names it without the reason, as it does any file this delete leaves. That keeps a file
+    merely edited meanwhile too; Delete asks about it again. In one session a file edited while the
+    job waits goes as asked, and so does one put in its place from outside, as when a computer
+    wakes with another card in the slot, since nothing tells the two apart.
   - **A launch goes over what is left before anything walks**: a file the index no longer holds is
     counted there and never looked for again.
   - **A job an earlier build stored keeps the narrower guard**: it holds ids alone, so it goes by
