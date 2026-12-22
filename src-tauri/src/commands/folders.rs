@@ -12,7 +12,7 @@ use crate::db::items;
 use crate::db::journal;
 use crate::error::{AppError, Reason, Result};
 use crate::fs::acts::{self, Batch};
-use crate::fs::folders::left::LeftFile;
+use crate::fs::folders::left::LeftFolder;
 use crate::fs::folders::{self as fs_folders, Contents, DeleteReport, Discard};
 use crate::fs::paths;
 use crate::jobs;
@@ -139,16 +139,16 @@ pub enum FolderDeleted {
 
 /// A folder deleted; one that holds files needs `contents` to say where they go. One whose files go
 /// to the Recycle Bin, more of them than a delete sends at once, is deleted as a job. Retry passes
-/// the files the delete before `left`, and deletes nothing once the folder holds any other.
+/// what the delete before `left`, and deletes nothing once the folder holds any other file.
 #[tauri::command]
 pub async fn delete_folder(
     state: State<'_, AppState>,
     folder_id: i64,
     contents: Option<Contents>,
-    left: Option<Vec<LeftFile>>,
+    left: Option<LeftFolder>,
 ) -> Result<FolderDeleted> {
     run(&state, move |conn| {
-        start_folder_delete(conn, folder_id, contents, left.as_deref())
+        start_folder_delete(conn, folder_id, contents, left.as_ref())
     })
     .await
 }
@@ -157,7 +157,7 @@ pub fn start_folder_delete(
     conn: &Connection,
     folder_id: i64,
     contents: Option<Contents>,
-    left: Option<&[LeftFile]>,
+    left: Option<&LeftFolder>,
 ) -> Result<FolderDeleted> {
     if let Some(discard) = contents.and_then(Discard::of)
         && folders::is_live(conn, folder_id)?

@@ -24,6 +24,10 @@ export type Handlers = Record<string, (args: Args) => unknown>;
 export const invalid = () =>
   Promise.reject<AppError>({ kind: "invalid", reason: { kind: "other" } });
 
+/** What a folder gone from the index is refused with. */
+export const notIndexed = () =>
+  Promise.reject<AppError>({ kind: "refused", reason: { kind: "notIndexed" } });
+
 let nextItemId = 1;
 
 /** Landscape, portrait, square and panorama, so layouts and the pane have real shapes to fit. */

@@ -7,8 +7,18 @@ import { onDriveWithoutBin, refuseDeleting, refuseRecycling, resetBin } from "..
 import { recording } from "../../dev/recording";
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Deleted } from "../../ipc/bindings/Deleted";
-import type { LeftFile } from "../../ipc/bindings/LeftFile";
-import { folderChildren, folderItems, moveItems, renameItem, undoLast } from "../../ipc/commands";
+import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
+import {
+  createFolder,
+  deleteFolder,
+  folderChildren,
+  folderDetail,
+  folderItems,
+  moveItems,
+  renameFolder,
+  renameItem,
+  undoLast,
+} from "../../ipc/commands";
 import { watchDeletes } from "../deleted";
 import { updatePreferences } from "../preferences";
 import { ReportBanner } from "../undo/ReportBanner";
@@ -168,6 +178,84 @@ for (const kind of ["trash", "permanently"] as const) {
   });
 }
 
+for (const kind of ["trash", "permanently"] as const) {
+  test(`Retry calls a folder renamed since by its name now (${kind})`, async () => {
+    const { screen, retry, answer, question } = await kept(kind);
+    await renameFolder(6, "Egypt 2019");
+    const { folderId: cairo } = await createFolder(4, "Cairo");
+
+    await retry.click();
+    const could = kind === "trash" ? "go to the Trash" : "be deleted";
+    await expect
+      .element(screen.getByText(`Egypt 2019’s 1 file could not ${could} · Egypt 2019 stayed`))
+      .toBeVisible();
+
+    await arrive(kind, "hotel.jpg");
+    refuse(kind, []);
+    await retry.click();
+    await expect
+      .element(screen.getByRole("region", { name: "Egypt 2019 holds 2 files" }))
+      .toBeVisible();
+    expect(question.query()).toBeNull();
+
+    await answer.click();
+    await expect.poll(cairoStands).toBe(false);
+    const forGood = kind === "permanently" ? " permanently" : "";
+    await expect
+      .poll(getNews)
+      .toMatchObject({ line: `Deleted Egypt 2019 and its 2 files${forGood}.` });
+    expect((await folderChildren(4)).map((child) => child.id)).toContain(cairo);
+  });
+}
+
+const NOT_THERE = { kind: "failed", line: "Could not delete Cairo. No longer in the index." };
+
+test("Retry on a folder gone since asks nothing and says so", async () => {
+  const { retry, question } = await kept("trash");
+  refuse("trash", []);
+  await deleteFolder(6, { kind: "trash" });
+
+  await retry.click();
+  await expect.poll(getNews).toMatchObject(NOT_THERE);
+  expect(question.query()).toBeNull();
+});
+
+test("Retry never names or asks about another folder given the kept one's id", async () => {
+  const { screen, retry } = await kept("trash");
+  const people = await folderDetail(5);
+  await recording(
+    async (calls) => {
+      await retry.click();
+      await expect.poll(getNews).toMatchObject(NOT_THERE);
+      expect(calls.filter(([cmd]) => cmd === "delete_folder")).toHaveLength(1);
+    },
+    (cmd) => {
+      if (cmd === "folder_detail") return { ...people, id: 6 };
+      if (cmd === "folder_file_count") return 40;
+      if (cmd !== "delete_folder") return undefined;
+      return Promise.reject({ kind: "refused", reason: { kind: "notIndexed" } });
+    },
+  );
+  expect(screen.getByRole("region", { name: /holds/ }).query()).toBeNull();
+});
+
+test("Retry clicked twice deletes the folder once", async () => {
+  const { retry } = await keptOnQueue("trash");
+  const done = Promise.withResolvers<object>();
+  await recording(
+    async (calls) => {
+      const sent = () => calls.filter(([cmd]) => cmd === "delete_folder");
+      await retry.dblClick();
+      await expect.poll(sent).not.toHaveLength(0);
+      await names();
+      done.resolve({ kind: "started", jobId: 71 });
+      await expect.poll(getReport).toBeNull();
+      expect(sent()).toHaveLength(1);
+    },
+    (cmd) => (cmd === "delete_folder" ? done.promise : undefined),
+  );
+});
+
 test("Retry warns of a drive with no Recycle Bin the files are on by then", async () => {
   const { screen, retry, holds, pyramid } = await kept("trash");
   onDriveWithoutBin([pyramid, await arrive("trash", "hotel.jpg")], USB);
@@ -226,7 +314,10 @@ test("Retry moves a new file too where Settings always moves them to the Sorting
   expect(await names(2)).toEqual(expect.arrayContaining(["hotel.jpg", "pyramid.jpg"]));
 });
 
-const LEFT: LeftFile[] = [{ uuid: "mock-9", size: 5, mtime: 7, dir: "1:2" }];
+const LEFT: LeftFolder = {
+  made: 3,
+  files: [{ uuid: "mock-9", seen: { size: 5, mtime: 7, dir: "1:2" } }],
+};
 
 /** How a delete of Cairo on the queue ended: the folder gone with its 12 files, or kept with them. */
 function ended(kind: Kind, jobId: number, deleted: boolean): Deleted {
@@ -247,7 +338,7 @@ function ended(kind: Kind, jobId: number, deleted: boolean): Deleted {
       deleted,
       refused: [],
       outright: deleted && kind === "permanently" ? 12 : 0,
-      left: deleted ? [] : LEFT,
+      left: deleted ? { ...LEFT, files: [] } : LEFT,
     },
     gone: 0,
     whole: 12,

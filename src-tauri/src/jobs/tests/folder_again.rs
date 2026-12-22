@@ -6,7 +6,7 @@ use super::*;
 use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::db::{folders, items};
 use crate::fs::folders::DeleteReport;
-use crate::fs::folders::left::LeftFile;
+use crate::fs::folders::left::LeftFolder;
 use crate::fs::walk;
 use crate::testing::open_alone;
 
@@ -16,7 +16,7 @@ struct Kept {
     dir: PathBuf,
     trips: i64,
     contents: Contents,
-    left: Vec<LeftFile>,
+    left: LeftFolder,
 }
 
 impl Kept {
@@ -25,12 +25,14 @@ impl Kept {
         if contents == Contents::Permanently {
             trips_on_a_stick(&dir);
         }
+        conn.execute("UPDATE folder SET created_at = created_at - 60", [])
+            .unwrap();
         let mut kept = Kept {
             conn,
             dir,
             trips,
             contents,
-            left: Vec::new(),
+            left: LeftFolder::default(),
         };
         let open: Vec<_> = (1..count)
             .map(|n| open_alone(&kept.at(&format!("IMG_{n}.jpg"))))
@@ -46,7 +48,7 @@ impl Kept {
                 .all(|&id| items::is_live(&kept.conn, id).unwrap())
         );
         kept.left = report.left;
-        assert_eq!(kept.left.len(), count - 1);
+        assert_eq!(kept.left.files.len(), count - 1);
         kept
     }
 
@@ -70,7 +72,7 @@ impl Kept {
     }
 
     /// Deletes the folder to the end, on the queue when it holds enough; nothing when it asks.
-    fn run(&self, left: Option<&[LeftFile]>) -> Option<DeleteReport> {
+    fn run(&self, left: Option<&LeftFolder>) -> Option<DeleteReport> {
         let held = items::live_under(&self.conn, self.trips).unwrap().len();
         match start_folder_delete(&self.conn, self.trips, Some(self.contents), left).unwrap() {
             FolderDeleted::Unasked => None,
@@ -114,6 +116,20 @@ impl Kept {
         assert!(queued.is_empty());
     }
 
+    /// Retries, and has the folder said to be no longer in the index.
+    fn is_refused(&self) {
+        let again = start_folder_delete(
+            &self.conn,
+            self.trips,
+            Some(self.contents),
+            Some(&self.left),
+        );
+        match again {
+            Err(err) => assert_eq!(Reason::of(&err), Reason::NotIndexed),
+            Ok(done) => panic!("it is not the folder that was kept: {done:?}"),
+        }
+    }
+
     /// Retries, and has the folder go with everything in it.
     fn goes(&self) {
         let report = self.retry().expect("nothing to ask about");
@@ -139,19 +155,19 @@ impl Kept {
 
 /// Runs `test` on a delete to the Recycle Bin and a permanent one, each keeping a few files, which
 /// go inside the command, and enough of them for the queue.
-fn each_kept(name: &str, test: impl Fn(&Kept)) {
+fn each_kept(name: &str, test: impl Fn(&mut Kept)) {
     for contents in [Contents::Trash, Contents::Permanently] {
         for count in [4, kinds::AT_ONCE + 3] {
             eprintln!("{contents:?}, {count} files");
             let own = format!("again-{name}-{contents:?}-{count}").to_lowercase();
-            test(&Kept::of(&own, contents, count));
+            test(&mut Kept::of(&own, contents, count));
         }
     }
 }
 
 #[test]
 fn a_folder_kept_by_its_own_files_goes_on_without_a_question() {
-    each_kept("own", Kept::goes);
+    each_kept("own", |kept| kept.goes());
 }
 
 #[test]
@@ -189,7 +205,7 @@ fn a_new_file_the_index_has_not_read_stays_and_keeps_the_folder_and_once_read_as
         let report = kept.retry().expect("the index shows nothing new");
 
         assert!(!report.deleted);
-        assert!(report.left.is_empty(), "{:?}", report.left);
+        assert!(report.left.files.is_empty(), "{:?}", report.left);
         let [stayed] = report.refused.as_slice() else {
             panic!("the folder alone stayed: {:?}", report.refused);
         };
@@ -274,20 +290,86 @@ fn a_folder_renamed_or_moved_since_goes_on_without_a_question() {
 }
 
 #[test]
-fn a_folder_whose_drive_was_away_goes_on_once_it_is_back() {
-    for contents in [Contents::Trash, Contents::Permanently] {
-        let name = format!("again-away-{contents:?}").to_lowercase();
-        let mut kept = Kept::of(&name, contents, 4);
+fn a_folder_whose_drive_was_away_asks_once_it_or_a_copy_of_it_is_there() {
+    each_kept("away", |kept| {
         let library = kept.dir.join("library");
         let away = kept.dir.join("away");
+        let backup = kept.dir.join("backup");
+        copied_whole(&library, &backup);
         std::fs::rename(&library, &away).unwrap();
         let report = kept.retry().expect("nothing there to ask about");
         assert!(!report.deleted);
-        assert_eq!(report.left.len(), 3);
         kept.left = report.left;
 
+        std::fs::rename(&backup, &library).unwrap();
+        kept.asks();
+        std::fs::rename(&library, &backup).unwrap();
         std::fs::rename(&away, &library).unwrap();
-        kept.goes();
+        kept.asks();
+    });
+}
+
+#[test]
+fn another_folder_given_the_kept_one_s_id_is_refused_and_left_as_it_is() {
+    for emptied in [true, false] {
+        each_kept(&format!("id-{emptied}"), |kept| {
+            sources::remove(&kept.conn, 1).unwrap();
+            if emptied {
+                std::fs::remove_dir_all(kept.at("")).unwrap();
+                std::fs::create_dir(kept.at("")).unwrap();
+            }
+            let library = kept.dir.join("library");
+            sources::add(&kept.conn, &library, "Library", SourceKind::Library).unwrap();
+            kept.walk();
+            let root = folders::source_root_folder(&kept.conn, 1).unwrap();
+            let again = folders::child_id(&kept.conn, root, "Trips").unwrap();
+            assert_eq!(again, Some(kept.trips), "it is given the id again");
+            let before = kept.on_disk();
+
+            kept.is_refused();
+
+            assert_eq!(kept.on_disk(), before);
+            assert!(kept.at("").is_dir());
+            assert!(folders::is_live(&kept.conn, kept.trips).unwrap());
+        });
+    }
+}
+
+#[test]
+fn a_kept_folder_gone_since_is_refused() {
+    each_kept("gone", |kept| {
+        std::fs::remove_dir_all(kept.at("")).unwrap();
+        kept.walk();
+        kept.is_refused();
+    });
+}
+
+#[test]
+fn a_file_that_arrives_as_retry_waits_for_its_turn_is_asked_about() {
+    for contents in [Contents::Trash, Contents::Permanently] {
+        let name = format!("again-turn-{contents:?}").to_lowercase();
+        let kept = Kept::of(&name, contents, 4);
+        let outside = kept.dir.join("library/new.jpg");
+        std::fs::write(&outside, "a new picture").unwrap();
+        kept.walk();
+        let root = folders::parent(&kept.conn, kept.trips).unwrap().unwrap();
+        let new = items::existing_by_disk_name(&kept.conn, root, "new.jpg").unwrap();
+        let (new, trips) = (new.unwrap().id, kept.trips);
+        let (db_path, inside) = (kept.dir.join("library.db"), kept.at("new.jpg"));
+        crate::fs::just_after_queueing(move || {
+            if outside.exists() {
+                std::fs::rename(&outside, &inside).unwrap();
+                let other = db::open(&db_path).unwrap();
+                items::set_folder(&other, new, trips, "new.jpg").unwrap();
+            }
+        });
+
+        let again = kept.retry();
+        crate::fs::just_after_queueing(|| {});
+
+        assert!(again.is_none(), "{again:?}");
+        assert_eq!(kept.on_disk().len(), 4);
+        assert_eq!(items::live_under(&kept.conn, trips).unwrap().len(), 4);
     }
 }
 
@@ -308,12 +390,12 @@ fn kept_from_sorting(name: &str) -> (Kept, i64) {
         contents: Contents::MoveTo {
             source_id: source.id,
         },
-        left: Vec::new(),
+        left: LeftFolder::default(),
     };
     let report = kept.run(None).unwrap();
     assert_eq!(report.refused.len(), 2, "{:?}", report.refused);
     assert_eq!(
-        report.left.len(),
+        report.left.files.len(),
         2,
         "the folder that stayed brings its file"
     );

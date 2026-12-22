@@ -179,12 +179,17 @@ fn an_empty_folder_goes_without_being_asked_and_comes_back_with_one_undo() {
     let made = create(&conn, trips, "Lisbon", &journal::new_batch()).unwrap();
     std::fs::write(root.join("Trips/Lisbon/desktop.ini"), "litter").unwrap();
 
+    let left = LeftFolder {
+        made: folders::made(&conn, made).unwrap(),
+        files: Vec::new(),
+    };
     let batch = journal::new_batch();
     let report = delete(&conn, made, None, &batch).unwrap();
     assert_eq!(
         report,
         DeleteReport {
             deleted: true,
+            left,
             ..DeleteReport::default()
         }
     );

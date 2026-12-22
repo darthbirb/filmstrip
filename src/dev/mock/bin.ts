@@ -9,7 +9,7 @@ import type { GoneReport } from "../../ipc/bindings/GoneReport";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import type { ItemsGone } from "../../ipc/bindings/ItemsGone";
 import type { ItemsTrashed } from "../../ipc/bindings/ItemsTrashed";
-import type { LeftFile } from "../../ipc/bindings/LeftFile";
+import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
 import type { Looked } from "../../ipc/bindings/Looked";
 import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
@@ -30,6 +30,7 @@ import {
   invalid,
   live,
   liveFolder,
+  notIndexed,
   placeName,
   recount,
   relocate,
@@ -166,13 +167,18 @@ function trashOne(item: ItemRow, steps: Step[], refused: Stayed[]) {
   toTrash(item);
 }
 
-/** The files a folder's delete left, those in a subfolder that stayed among them. */
-const leftBy = (refused: readonly Stayed[]): LeftFile[] =>
-  refused
+/** What a folder's delete left, the files in a subfolder that stayed among them. */
+const leftBy = (refused: readonly Stayed[]): LeftFolder => ({
+  made: 0,
+  files: refused
     .flatMap((row) =>
       row.kind === "folder" ? under(row.id) : everyItem().filter((item) => item.id === row.id),
     )
-    .map((item) => ({ uuid: item.uuid, size: item.sizeBytes, mtime: item.mtime, dir: null }));
+    .map((item) => ({
+      uuid: item.uuid,
+      seen: { size: item.sizeBytes, mtime: item.mtime, dir: null },
+    })),
+});
 
 /**
  * A delete on the queue, a file asked for a step, cancelled after the file in hand. `each` is
@@ -313,11 +319,11 @@ export const commands: Handlers = {
   // Everything under the folder goes where `contents` says, then the folder, as the Rust side does.
   delete_folder: ({ folderId, contents, left }) => {
     const found = live(folderId as number);
-    if (!found) return invalid();
+    if (!found) return notIndexed();
     const { node, parent } = found;
     const held = under(node.id);
     const how = contents as Contents | null;
-    const known = left as LeftFile[] | null;
+    const known = (left as LeftFolder | null)?.files;
     if (known && held.some((item) => !known.some((one) => one.uuid === item.uuid))) {
       return { kind: "unasked" };
     }

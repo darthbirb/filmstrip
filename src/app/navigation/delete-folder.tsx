@@ -5,7 +5,7 @@ import type { BinlessDrive } from "../../ipc/bindings/BinlessDrive";
 import type { Contents } from "../../ipc/bindings/Contents";
 import type { Deleted } from "../../ipc/bindings/Deleted";
 import type { DeleteReport } from "../../ipc/bindings/DeleteReport";
-import type { LeftFile } from "../../ipc/bindings/LeftFile";
+import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import { binlessUnder, deleteFolder, folderDetail, folderFileCount } from "../../ipc/commands";
 import { Question } from "../../ui/Question";
@@ -86,17 +86,20 @@ export async function deleteFolderAsking(
  * Sends the folder where its files were told to go, and says what happened: the line at the foot
  * for what went, the banner over the grid for a folder that stayed. One holding more files than
  * a delete sends at once is a job, which says so when it ends. DECISIONS.md "Undo". Retry passes
- * the files the delete before `left`, and is told `unasked` when the folder holds another.
+ * what the delete before `left`, and is told `unasked` when the folder holds another file; refused,
+ * it says the folder as its banner `named` it, since the id can be another's by then.
  */
 async function settle(
   folder: Doomed,
   contents: Contents | null,
   held: number,
-  left: readonly LeftFile[] | null = null,
+  kept: { named: Doomed; left: LeftFolder } | null = null,
 ): Promise<"unasked" | undefined> {
   const inPane = await showsInPane(folder.id);
   const before = getReport();
-  const done = await deleteFolder(folder.id, contents, left).catch(failing(folder));
+  const done = await deleteFolder(folder.id, contents, kept?.left ?? null).catch(
+    failing(kept?.named ?? folder),
+  );
   if (!done) return;
   if (done.kind === "unasked") return "unasked";
   if (done.kind === "started") {
@@ -110,16 +113,29 @@ async function settle(
   await libraryChanged();
 }
 
+// The folders a Retry is in hand for, by id.
+const retrying = new Set<number>();
+
 /**
- * Retry on a folder its delete kept: it goes on while the folder holds only files that delete
- * `left`, and otherwise asks the folder's question again. DECISIONS.md "Right-click menus".
+ * Retry on a folder its delete kept, which can have been renamed since: it goes on while the folder
+ * holds only files that delete `left`, and otherwise asks the folder's question again. Another
+ * Retry before that is ignored. DECISIONS.md "Right-click menus".
  */
-async function tryAgain(folder: Doomed, contents: Contents | null, left: readonly LeftFile[]) {
-  if (asking?.folder.id === folder.id) ask(null);
-  const held = await folderFileCount(folder.id).catch(failing(folder));
-  if (held === null) return;
-  if ((await settle(folder, contents, held, left)) === "unasked") {
-    await deleteFolderAsking(folder, getIndex().sources ?? [], true);
+async function tryAgain(named: Doomed, contents: Contents | null, left: LeftFolder) {
+  if (retrying.has(named.id)) return;
+  retrying.add(named.id);
+  try {
+    if (asking?.folder.id === named.id) ask(null);
+    const detail = await folderDetail(named.id);
+    const folder = { ...named, name: detail?.path.at(-1)?.title ?? named.name };
+    const held = await folderFileCount(named.id);
+    if ((await settle(folder, contents, held, { named, left })) === "unasked") {
+      await deleteFolderAsking(folder, getIndex().sources ?? [], true);
+    }
+  } catch (error) {
+    failing(named)(error);
+  } finally {
+    retrying.delete(named.id);
   }
 }
 

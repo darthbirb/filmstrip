@@ -1423,11 +1423,18 @@ Shift+F10 did nothing at all.
   with no Recycle Bin as they stand then, since a banner can stand for hours. The delete reports
   each file it left, its size and time and the directory it is in, the marks that tell a file from
   another after a restart (DECISIONS.md "Background work"); while the folder holds only those, or
-  fewer, Retry goes on without a question. They are compared in the delete's own turn of the disk,
-  or with the list a delete on the queue goes by, so nothing arrives between the look and the
-  delete. A file the index has not read yet is neither counted nor deleted, and keeps the folder.
-  × deletes nothing and leaves the banner as it was, under the question until then. With a default
-  sorting source the new file moves there without a question, as on Delete.
+  fewer, Retry goes on without a question. A file out of reach as the delete ran has no marks, so
+  whatever is there later is asked about: a copy of the folder put at the drive's letter meanwhile
+  looks the same as the drive come back, and one more question once a drive has been away costs
+  less than deleting the copy. They are compared in the delete's own turn of the disk, or with the
+  list a delete on the queue goes by, so nothing arrives between the look and the delete. A file
+  the index has not read yet is neither counted nor deleted, and keeps the folder. The question
+  and the lines after it call the folder by its name at the Retry, since another can have been
+  given the old one. A folder gone by then, or whose id is another's, told by when its row was
+  made, is asked nothing about: Retry says it is no longer in the index. A second click while a
+  Retry is in hand does nothing. × deletes nothing and leaves the banner as it was, under the
+  question until then. With a default sorting source the new file moves there without a question,
+  as on Delete.
 - **Refresh walks one folder's subtree**, as the launch walk walks a source, judging nothing
   outside it. **Only one walk runs at a time:** each retires what it did not see, so a folder walk
   beside the whole walk would have the whole walk retire what the folder walk had just found.

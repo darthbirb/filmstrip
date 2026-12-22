@@ -15,7 +15,7 @@ use crate::db::sources::{self, SourceKind};
 use crate::db::{folders, in_transaction, items, journal, now, tags};
 use crate::error::{AppError, Reason, Result};
 use crate::fs::directories::Directories;
-use crate::fs::folders::left::LeftFile;
+use crate::fs::folders::left::{LeftFolder, Places};
 use crate::fs::paste::Halt;
 use crate::fs::recycle::{Bin, Shell};
 use crate::fs::stayed::{self, Stayed};
@@ -225,33 +225,38 @@ pub struct DeleteReport {
     pub refused: Vec<Stayed>,
     /// How many of its files were permanently deleted, from a drive with no Recycle Bin.
     pub outright: u32,
-    /// The files it was asked about that stayed, for Retry, but one that is no longer the file
-    /// asked about.
-    pub left: Vec<LeftFile>,
+    /// The folder and the files that stayed in it, for Retry to send back.
+    pub left: LeftFolder,
 }
 
 impl DeleteReport {
-    /// Reports a file that stayed, `asked` about as its delete on the queue had it.
+    /// Reports a file that stayed.
     fn refuse_file(
         &mut self,
         conn: &Connection,
         item_id: i64,
         err: &AppError,
-        asked: Option<&Known>,
+        places: &mut Places,
     ) -> Result<()> {
         let row = stayed::file(conn, item_id, err)?;
         if row.reason != Reason::Changed {
-            self.left.extend(LeftFile::now(conn, item_id, asked)?);
+            self.left.files.extend(places.left(conn, item_id)?);
         }
         self.refused.push(row);
         Ok(())
     }
 
     /// Reports a folder inside the one being deleted that stayed, and with it each file in it.
-    fn refuse_child(&mut self, conn: &Connection, folder_id: i64, err: &AppError) -> Result<()> {
+    fn refuse_child(
+        &mut self,
+        conn: &Connection,
+        folder_id: i64,
+        err: &AppError,
+        places: &mut Places,
+    ) -> Result<()> {
         self.refused.push(stayed::folder(conn, folder_id, err)?);
         for item_id in items::live_under(conn, folder_id)? {
-            self.left.extend(LeftFile::now(conn, item_id, None)?);
+            self.left.files.extend(places.left(conn, item_id)?);
         }
         Ok(())
     }
@@ -270,16 +275,16 @@ pub fn delete(
 }
 
 /// `delete` tried again on a folder it kept. Nothing is deleted, and nothing returned, when the
-/// folder holds a file that is not one it `left`. DECISIONS.md "Right-click menus".
+/// folder holds a file that is not one of those `left`. DECISIONS.md "Right-click menus".
 pub fn delete_again(
     conn: &Connection,
     folder_id: i64,
     contents: Option<Contents>,
     batch_id: &str,
-    left: &[LeftFile],
+    left: &LeftFolder,
 ) -> Result<Option<DeleteReport>> {
     let _turn = super::turn();
-    if !left::only(conn, &items::live_under(conn, folder_id)?, left)? {
+    if !left.covers(conn, folder_id, &items::live_under(conn, folder_id)?)? {
         return Ok(None);
     }
     delete_held(conn, folder_id, contents, batch_id).map(Some)
@@ -388,6 +393,7 @@ pub fn delete_watched(
         batch_id,
     };
     let mut outcome = DeleteOutcome::default();
+    outcome.report.left.made = known.made;
     if let Err(err) = asked.go_over(conn, whole, control, &mut outcome) {
         outcome.stopped = Some(Reason::of(&err));
     }
@@ -415,6 +421,7 @@ impl Asked<'_> {
             refuse_undeletable(conn, self.folder_id)?;
             trash::sent_under(conn, self.batch_id)?
         };
+        let mut places = Places::default();
         let held = &self.known.item_ids;
         let mut done = whole.saturating_sub(u32::try_from(held.len()).unwrap_or(u32::MAX));
         control.progress(done, whole);
@@ -425,10 +432,11 @@ impl Asked<'_> {
                 return Ok(());
             }
             let _turn = super::turn();
-            self.refuse_another(conn)?;
+            places.next_turn();
+            refuse_another(conn, self.folder_id, self.known.made)?;
             // One sent already is live again only because someone put it back.
             if !sent.contains(&item_id) {
-                self.take_file(conn, item_id, outcome)?;
+                self.take_file(conn, item_id, outcome, &mut places)?;
             }
             done += 1;
             control.progress(done, whole);
@@ -441,17 +449,8 @@ impl Asked<'_> {
             return Ok(());
         }
         let _turn = super::turn();
-        self.refuse_another(conn)?;
+        refuse_another(conn, self.folder_id, self.known.made)?;
         self.take_folder(conn, &mut outcome.report)
-    }
-
-    /// Refuses a folder no longer live, and another given the id of the one asked about.
-    fn refuse_another(&self, conn: &Connection) -> Result<()> {
-        let made = folders::made(conn, self.folder_id)?;
-        if made.is_none() || made != self.known.made {
-            return Err(AppError::refused(Reason::NotIndexed));
-        }
-        Ok(())
     }
 
     fn take_file(
@@ -459,6 +458,7 @@ impl Asked<'_> {
         conn: &Connection,
         item_id: i64,
         outcome: &mut DeleteOutcome,
+        places: &mut Places,
     ) -> Result<()> {
         let uuid = self.known.files.get(&item_id).map(|file| &*file.uuid);
         match items::standing(conn, item_id, uuid)? {
@@ -474,7 +474,15 @@ impl Asked<'_> {
                 if let Some(from) = gone {
                     binless::retire_deleted(conn, item_id, &from);
                     outcome.gone += 1;
-                } else if !send_one(conn, item_id, self.contents, self.batch_id, since, report)? {
+                } else if !send_one(
+                    conn,
+                    item_id,
+                    self.contents,
+                    self.batch_id,
+                    since,
+                    report,
+                    places,
+                )? {
                     outcome.left.push(item_id);
                 }
             }
@@ -527,6 +535,16 @@ fn is_under(conn: &Connection, item_id: i64, folder_id: i64) -> Result<bool> {
     Ok(false)
 }
 
+/// Refuses a folder no longer live, and another given the id of the one asked about, whose row was
+/// `made` at another time.
+fn refuse_another(conn: &Connection, folder_id: i64, made: Option<i64>) -> Result<()> {
+    let now = folders::made(conn, folder_id)?;
+    if now.is_none() || now != made {
+        return Err(AppError::refused(Reason::NotIndexed));
+    }
+    Ok(())
+}
+
 /// Refuses a folder that is gone, or is a source's own.
 fn refuse_undeletable(conn: &Connection, folder_id: i64) -> Result<()> {
     if !folders::is_live(conn, folder_id)? {
@@ -550,6 +568,7 @@ fn send_one(
     batch_id: &str,
     asked: Option<&KnownFolder>,
     report: &mut DeleteReport,
+    places: &mut Places,
 ) -> Result<bool> {
     let outright = contents == Contents::Permanently && binless::is_binless(conn, item_id)?;
     let file = asked.and_then(|known| known.files.get(&item_id));
@@ -563,7 +582,7 @@ fn send_one(
             }
         });
     if let Err(err) = &went {
-        report.refuse_file(conn, item_id, err, file)?;
+        report.refuse_file(conn, item_id, err, places)?;
     }
     Ok(went.is_ok())
 }
@@ -579,6 +598,8 @@ fn delete_held(
     let title = folders::title(conn, folder_id)?.unwrap_or_default();
     let held = items::live_under(conn, folder_id)?;
     let mut report = DeleteReport::default();
+    report.left.made = folders::made(conn, folder_id)?;
+    let mut places = Places::default();
     match (contents, held.is_empty()) {
         (_, true) => {}
         (None, false) => {
@@ -591,7 +612,7 @@ fn delete_held(
             let inbox = sorting_root(conn, source_id)?;
             for child in folders::live_children(conn, folder_id)? {
                 if let Err(err) = move_unjournalled(conn, child, inbox, Some(batch_id)) {
-                    report.refuse_child(conn, child, &err)?;
+                    report.refuse_child(conn, child, &err, &mut places)?;
                 }
             }
             for item_id in items::in_folder(conn, folder_id)?
@@ -600,13 +621,21 @@ fn delete_held(
             {
                 if let Err(err) = fs_items::move_unjournalled(conn, item_id, inbox, Some(batch_id))
                 {
-                    report.refuse_file(conn, item_id, &err, None)?;
+                    report.refuse_file(conn, item_id, &err, &mut places)?;
                 }
             }
         }
         (Some(contents), false) => {
             for item_id in held {
-                send_one(conn, item_id, contents, batch_id, None, &mut report)?;
+                send_one(
+                    conn,
+                    item_id,
+                    contents,
+                    batch_id,
+                    None,
+                    &mut report,
+                    &mut places,
+                )?;
             }
         }
     }

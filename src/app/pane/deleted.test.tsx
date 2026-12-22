@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 import { recording } from "../../dev/recording";
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Deleted } from "../../ipc/bindings/Deleted";
+import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
 import type { Progress } from "../../ipc/bindings/Progress";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import { folderFileCount, listSources } from "../../ipc/commands";
@@ -262,6 +263,8 @@ const cairo: Batch = {
   folders: 1,
 };
 
+const NONE_LEFT: LeftFolder = { made: 3, files: [] };
+
 const folder: Extract<Deleted, { kind: "folder" }> = {
   kind: "folder",
   jobId: 10,
@@ -269,7 +272,7 @@ const folder: Extract<Deleted, { kind: "folder" }> = {
   name: "Cairo",
   contents: { kind: "trash" },
   batch: cairo,
-  report: { deleted: true, refused: [], outright: 0, left: [] },
+  report: { deleted: true, refused: [], outright: 0, left: NONE_LEFT },
   gone: 0,
   whole: 12,
   cancelled: false,
@@ -295,7 +298,7 @@ test("a folder's delete cancelled partway says what went and that the folder sta
   await afterDeleted({
     ...folder,
     batch,
-    report: { deleted: false, refused: [], outright: 0, left: [] },
+    report: { deleted: false, refused: [], outright: 0, left: NONE_LEFT },
     cancelled: true,
   });
   expect(getNews()).toEqual({
@@ -315,7 +318,7 @@ test("a folder's delete that went on after a crash counts the files that were go
     batchId: "f1",
   });
 
-  const deleted = { deleted: true, refused: [], outright: 8, left: [] };
+  const deleted = { deleted: true, refused: [], outright: 8, left: NONE_LEFT };
   await afterDeleted({ ...permanently, report: deleted, gone });
   expect(getNews()).toEqual({
     kind: "said",
@@ -328,7 +331,7 @@ test("a folder's delete that went on after a crash counts the files that were go
     line: "Deleted Cairo. Its 12 files were no longer in the library.",
   });
 
-  const part = { deleted: false, refused: [], outright: 3, left: [] };
+  const part = { deleted: false, refused: [], outright: 3, left: NONE_LEFT };
   await afterDeleted({ ...permanently, report: part, gone, cancelled: true });
   expect(getNews()).toEqual({
     kind: "said",
@@ -346,7 +349,7 @@ test("a folder's delete that went on after a crash counts the files that were go
 
 test("a folder's delete stopped because the folder has gone never says the folder stays", async () => {
   const stopped = { kind: "notIndexed" } as const;
-  const report = { deleted: false, refused: [], outright: 0, left: [] };
+  const report = { deleted: false, refused: [], outright: 0, left: NONE_LEFT };
   const batch: Batch = { ...cairo, act: { kind: "delete", from: null, one: null }, files: 4 };
   await afterDeleted({ ...folder, batch, report, stopped });
   expect(getNews()).toEqual({
@@ -386,7 +389,7 @@ test("a folder kept by a file that came while the app was closed says what went,
       ...folder,
       contents,
       batch: binned > 0 ? { ...cairo, files: binned } : null,
-      report: { deleted: false, refused: [stayed], outright: 8 - binned, left: [] },
+      report: { deleted: false, refused: [stayed], outright: 8 - binned, left: NONE_LEFT },
       gone: 3,
     });
     const went = binned > 0 ? "are in the Trash" : "are gone permanently";
@@ -401,7 +404,7 @@ test("a folder kept by a file that came while the app was closed says what went,
       await expect
         .element(screen.getByRole("region", { name: "Cairo holds 3 files" }))
         .toBeVisible();
-      expect(calls).toContainEqual(["delete_folder", { folderId: 6, contents, left: [] }]);
+      expect(calls).toContainEqual(["delete_folder", { folderId: 6, contents, left: NONE_LEFT }]);
     });
     expect(getReport()?.sentence).toBe(sentence);
     expect(await folderFileCount(6)).toBe(3);
