@@ -1903,7 +1903,9 @@ waits, where Explorer can see it too.
   left until it is back, and so is one where another volume answers at its letter or folder,
   since its serial is not the one `bin_file` names: that volume's bin is not where the file went.
   A row with no record of where the bin keeps it is retired too: only a build before this one
-  made such rows, and no library predates it.
+  made such rows, and no library predates it. On FAT, whose index changes as a file moves, one put
+  back from Explorer is not known at its path and is taken for emptied:
+  DECISIONS.md "Sending to the Recycle Bin".
 - **A Restore or Ctrl+Z that reaches a file emptied from the bin says so**, before any look has
   found it: listed under Gone from the Recycle Bin, with no row button, its row retired. Retry
   stays only while a row still in the Trash could succeed.
@@ -2004,8 +2006,8 @@ which the app never shows on its behalf. Two guards keep the promise since #263:
 word on each file before it deletes it, on every drive, and the file's names read from the disk,
 wherever the drive has hard links.
 
-- **`IFileOperation`, with a sink that stops any delete outright**, as the careful sends of Electron
-  and send2trash do. Before the shell deletes the file it calls the sink's `PreDeleteItem`, and sets
+- **`IFileOperation`, with a sink that stops any delete outright**, as Electron's send to the bin
+  does. Before the shell deletes the file it calls the sink's `PreDeleteItem`, and sets
   `TSF_DELETE_RECYCLE_IF_POSSIBLE` only when the file is going to the bin; without it the sink
   answers `E_ABORT`, which Microsoft documents as cancelling that delete and the rest of the
   operation, and the file is refused where it was. The operation runs with `FOF_NO_UI` and
@@ -2065,13 +2067,15 @@ wherever the drive has hard links.
   bin, or for a file with no second name from its name in the bin afterwards.
   DECISIONS.md "The Trash is the Recycle Bin".
 - **A file that can never have a second name is sent on the shell's word** (#263). A fixed exFAT
-  or FAT32 drive has a bin but no hard links, which the disk says as `ERROR_INVALID_FUNCTION` or
-  `ERROR_NOT_SUPPORTED`, and a file with all the names NTFS allows one is refused another with
-  `ERROR_TOO_MANY_LINKS`. Such a file is handed to the shell with the sink alone. Still at its
-  path afterwards, or when the disk cannot say, it was refused. Gone, it counts as sent only under
-  the name `PostDeleteItem` gave, inside the bin of its own volume and still a file with the size
-  and last write it had; its identity is read there rather than before, since FAT gives a file a
-  new index when it moves to another folder.
+  or FAT32 drive has a bin but no hard links, which the disk is taken to say as
+  `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`, and a file with all the names NTFS allows one
+  is refused another with `ERROR_TOO_MANY_LINKS`. Such a file is handed to the shell with the sink
+  alone, and only once the serial of its volume has been read: without it no name the shell gives
+  can be told to be on that volume, so the file is refused without asking. Still at its path
+  afterwards, or when the disk cannot say, it was refused. Gone, it counts as sent only under the
+  name `PostDeleteItem` gave, inside the bin of its own volume and still a file with the size and
+  last write it had; its identity is read there rather than before, since FAT gives a file a new
+  index when it moves to another folder.
   Gone with no such name, it is said to be no longer on disk, and the log says the shell did not
   say where: the sink let it go only into the bin, so Explorer has it, but the Trash cannot list
   what it cannot find, and the next walk retires its row.
@@ -2083,9 +2087,12 @@ wherever the drive has hard links.
     Explorer still lists it, to put back or empty, and the next walk retires its row as a file it
     finds gone.
   - One put back from Explorer is not found at its own path by its identity on FAT, whose index
-    changed with the move, so the look in the bin retires its row as emptied and the walk brings
-    the file in again as new, without its tags. A Restore from the app moves it back as on any
-    drive.
+    changed with the move, so the look in the bin takes it for emptied and the journal lets it go.
+    Its tags depend on which comes first, the look or a walk. When the look does, its row retires
+    with its name and tags, and the walk that then finds the file brings that row back, tags and
+    all. When a walk does, it gives the file a new row without them, and the look then forgets the
+    old one, whose name is taken. A Restore from the app, while the file is in the bin, moves it
+    back as on any drive.
   - A Restore whose record then fails moves the file back into the bin, which on FAT gives it a
     new index, so its row's `bin_file` no longer names it and the next look in the bin retires
     the row as emptied while Explorer still lists the file.
@@ -2097,9 +2104,9 @@ wherever the drive has hard links.
   handed over to fail as the bin's refusal. A file gone before its second name is made is no
   longer on disk. When the disk says the file itself is the cause, another app holding it or
   access denied, that reason is given. Only where the disk refuses the second name for a reason
-  that says neither, or the names of one it made cannot be read, is the file refused naming its
-  drive as Explorer names it, since then neither guard can be trusted to run: the send never falls
-  back to the sink alone on an answer it cannot read.
+  that says neither, or the names of one it made cannot be read, or the volume of a file that can
+  have none, is the file refused naming its drive as Explorer names it, since then neither guard
+  can be trusted to run: the send never falls back to the sink alone on an answer it cannot read.
 - **The second name is made in the file's own folder.** Delete hands `send` a file where it is,
   so its second name is made there, hidden by its dot from the walk, and nothing else would ever
   find it. Its mark joins the list in `setting.recycling` before the send and leaves only once
@@ -2115,8 +2122,20 @@ wherever the drive has hard links.
   the shell gives a file it can recycle or one it cannot, so a file it says cannot be recycled is
   refused by the code the real sink runs. Its files start with one name and with several, one of
   them already in the bin, and gain one from outside while the shell acts. Names that cannot be
-  read, and second names the disk refuses, are made so by switches only tests have. No test covers
-  the COM between the shell and `Watch`, or what the real shell passes it.
+  read, second names the disk refuses, and a volume that cannot be read or is another, are made so
+  by switches only tests have. No test covers the COM between the shell and `Watch`, or what the
+  real shell passes it.
+- **The send without a second name was never tried on a real exFAT or FAT32 drive.** The owner took
+  it on what Electron does and Microsoft documents, and two facts under it are assumptions:
+  - That a hard link there fails with `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`. Microsoft
+    says only that hard links are for NTFS, not how another drive refuses one. On any other code
+    the file is refused where it was, naming its drive, so a wrong guess costs Delete on that
+    drive and never a file.
+  - That a file's index stays the same while it lies in the bin. Microsoft says FAT makes it from
+    the file's folder and its entry's place there, which some defragmenters move, and says nothing
+    of exFAT, taken here to do the same. Should it change, the look, Restore, Ctrl+Z and Empty
+    Trash… take the file for emptied: its row retires and nothing is deleted, but only Explorer
+    still lists the file.
 
 ## A drive with no Recycle Bin
 

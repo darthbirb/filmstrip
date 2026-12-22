@@ -71,7 +71,10 @@ another app or read-only, stays where it was, and the foot names it.
 
 The Trash looks in the bin at launch and whenever it opens. A file emptied from the bin outside
 the app leaves the Trash, its row retired, and Ctrl+Z skips it as it skips a file Empty Trash…
-deleted. One put back from Explorer is restored in the index, tags and all. When the look, or
+deleted. One put back from Explorer is restored in the index, tags and all. On an exFAT or FAT32
+drive the Trash cannot tell such a file from an emptied one. It leaves the Trash and comes back
+when the app next reads its folder, tags and all; if the app read the folder before the Trash
+looked, it is a new file there, without its tags. When the look, or
 removing a source, leaves an act with nothing to undo, the act's line at the foot keeps its
 sentence and loses its Undo. A Restore or Ctrl+Z that reaches a file emptied from the bin before
 the Trash has looked says so, under Gone from the Recycle Bin. Emptying the library's files from
