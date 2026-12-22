@@ -380,7 +380,9 @@ fn a_folder_deleted_on_the_queue_sends_one_file_to_a_turn_and_goes_once_they_hav
     let control = relocate::HaltAfter::new(u32::MAX, Halt::Cancel);
     let batch = journal::new_batch();
 
-    let outcome = delete_watched(&conn, cairo, Discard::Trash, &batch, 2, &control).unwrap();
+    let known = KnownFolder::now(&conn, cairo).unwrap();
+    let outcome =
+        delete_watched(&conn, cairo, &known, Discard::Trash, &batch, 2, &control).unwrap();
 
     assert!(outcome.report.deleted, "{:?}", outcome.report);
     assert_eq!((outcome.halted, outcome.stopped), (None, None));
@@ -404,6 +406,7 @@ fn a_cancelled_folder_delete_keeps_the_folder_and_each_file_in_the_bin_or_where_
     let outcome = delete_watched(
         &conn,
         cairo,
+        &KnownFolder::now(&conn, cairo).unwrap(),
         Discard::Trash,
         &batch,
         2,
@@ -436,6 +439,7 @@ fn a_file_moved_out_of_a_folder_as_it_is_deleted_stays_where_it_went() {
     let outcome = delete_watched(
         &conn,
         cairo,
+        &KnownFolder::now(&conn, cairo).unwrap(),
         Discard::Trash,
         &journal::new_batch(),
         2,
@@ -459,6 +463,7 @@ fn a_file_moved_into_a_folder_as_it_is_deleted_keeps_it_and_is_named() {
     let outcome = delete_watched(
         &conn,
         cairo,
+        &KnownFolder::now(&conn, cairo).unwrap(),
         Discard::Trash,
         &journal::new_batch(),
         2,

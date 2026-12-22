@@ -390,7 +390,7 @@ fn again(
         }
         journal::ITEM_TRASH => {
             let trashed: ItemTrashed = forward(entry)?;
-            trash::trash_unjournalled(conn, trashed.item_id, None)?;
+            trash::trash_unjournalled(conn, trashed.item_id, None, None)?;
             Ok(Again::Same)
         }
         journal::ITEM_RESTORE => {

@@ -10,7 +10,7 @@ use std::time::UNIX_EPOCH;
 use rusqlite::Connection;
 use walkdir::WalkDir;
 
-use crate::db::items::NewItem;
+use crate::db::items::{Known, NewItem};
 use crate::db::{folders, items, sources};
 use crate::error::Result;
 use crate::fs::paths;
@@ -56,6 +56,11 @@ pub fn mtime_secs(meta: &std::fs::Metadata) -> i64 {
         .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+/// Whether a file on disk still has the size and time the index had for it.
+pub(super) fn reads_as(meta: &std::fs::Metadata, known: &Known) -> bool {
+    known.size == meta.len() as i64 && known.mtime == mtime_secs(meta)
 }
 
 /// A dot-name, or an entry Windows marks hidden or system.

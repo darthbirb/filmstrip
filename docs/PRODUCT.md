@@ -69,7 +69,9 @@ Undo, and only these are asked about; a folder's Delete Files Too becomes Delete
 Permanently there, and the folder goes once its files have. A file that would not go, open in
 another app or read-only, stays where it was, and the foot names it. A delete of many files that
 closing the app or a crash cut short goes on at the next launch: the foot counts the files no longer
-in the library by then, and one that was changed or replaced meanwhile stays.
+in the library by then, and one that was changed or replaced meanwhile stays. A folder's delete that
+goes on so, to the Recycle Bin or permanently, takes only the files the folder held when it was
+asked: anything added to it since stays, and keeps the folder.
 
 The Trash looks in the bin at launch and whenever it opens. A file emptied from the bin outside
 the app leaves the Trash, its row retired, and Ctrl+Z skips it as it skips a file Empty Trash…

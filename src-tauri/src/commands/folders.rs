@@ -158,7 +158,7 @@ pub fn start_folder_delete(
     {
         let held = items::live_under(conn, folder_id)?.len();
         if held > crate::jobs::kinds::AT_ONCE {
-            let job_id = jobs::enqueue_delete_folder(conn, folder_id, discard, held)?;
+            let job_id = jobs::enqueue_delete_folder(conn, folder_id, discard)?;
             return Ok(FolderDeleted::Started { job_id });
         }
     }

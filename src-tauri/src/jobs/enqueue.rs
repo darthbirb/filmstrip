@@ -3,13 +3,13 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
-use crate::db::items::{self, Standing};
+use crate::db::items::{self, Known, Standing};
 use crate::db::jobs as table;
 use crate::error::Result;
 use crate::fs::acts::Batch;
 use crate::fs::empty::Counted;
 use crate::fs::export::{self, Naming, Scope};
-use crate::fs::folders::Discard;
+use crate::fs::folders::{Discard, KnownFolder};
 use crate::jobs::kinds;
 
 /// Queues a walk of every source, unless one is already waiting or running.
@@ -130,10 +130,10 @@ pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) 
     )
 }
 
-/// Goes over each permanent delete a launch before left, and has it keep any file changed since it
-/// was asked about. Runs before anything walks: a job of an earlier build goes by the rows as they
-/// are now. DECISIONS.md "Background work".
-pub fn settle_for_good(conn: &Connection) -> Result<()> {
+/// Goes over each permanent delete and each folder's delete a launch before left, and has it keep
+/// what has changed since it was asked about. Runs before anything walks: a job of an earlier build
+/// goes by the rows as they are now. DECISIONS.md "Background work".
+pub fn settle_deletes(conn: &Connection) -> Result<()> {
     for job in table::queued(conn, kinds::FOR_GOOD)? {
         let Ok(mut payload) = serde_json::from_str::<kinds::ForGoodPayload>(&job.payload) else {
             continue;
@@ -142,49 +142,88 @@ pub fn settle_for_good(conn: &Connection) -> Result<()> {
         go_over(conn, &mut payload)?;
         table::carry(conn, job.id, &serde_json::to_string(&payload)?)?;
     }
+    for job in table::queued(conn, kinds::DELETE_FOLDER)? {
+        let Ok(mut payload) = serde_json::from_str::<kinds::DeleteFolderPayload>(&job.payload)
+        else {
+            continue;
+        };
+        let known = &mut payload.known;
+        if known.made.is_none() && !known.relaunched {
+            *known = KnownFolder::now(conn, payload.folder_id)?;
+        }
+        known.relaunched = true;
+        let over = still_to_go(conn, &known.item_ids, &mut known.files)?;
+        known.item_ids = over.left;
+        payload.gone += over.gone;
+        table::carry(conn, job.id, &serde_json::to_string(&payload)?)?;
+    }
     Ok(())
 }
 
-/// Counts as gone each file not reached yet that the index no longer holds, never to be looked for
-/// again, and keeps how the index has each one left, unless that was kept before: a row read since
-/// may describe another file, at the name or under the id of the one asked about.
+/// Moves each file a permanent delete has not reached and has nothing to do for behind the ones it
+/// went over, counting those gone.
 fn go_over(conn: &Connection, payload: &mut kinds::ForGoodPayload) -> Result<()> {
     let over = payload.item_ids.len().min(payload.tried as usize);
-    let mut left = Vec::new();
-    for id in payload.item_ids.split_off(over) {
-        let uuid = payload.known.get(&id).map(|known| known.uuid.as_str());
-        match items::standing(conn, id, uuid)? {
-            Standing::Live(now) => {
-                payload.known.entry(id).or_insert(now);
-                left.push(id);
-            }
-            Standing::Gone => {
-                payload.gone += 1;
-                payload.item_ids.push(id);
-            }
-            Standing::Trashed => payload.item_ids.push(id),
-        }
-    }
+    let unreached = payload.item_ids.split_off(over);
+    let over = still_to_go(conn, &unreached, &mut payload.known)?;
+    payload.gone += over.gone;
+    payload.item_ids.extend(over.done);
     payload.tried = u32::try_from(payload.item_ids.len()).unwrap_or(u32::MAX);
-    payload.item_ids.extend(left);
+    payload.item_ids.extend(over.left);
     Ok(())
 }
 
-/// Queues a folder's delete under a batch of its own, its `held` files going as `discard` says,
-/// and returns the job that deletes it.
-pub fn enqueue_delete_folder(
+/// Files a delete was asked about, gone over against the index: those still to go, those it has
+/// nothing to do for, and how many of these the index no longer holds.
+struct Over {
+    left: Vec<i64>,
+    done: Vec<i64>,
+    gone: u32,
+}
+
+/// Tells the files still to go from those gone or in the Trash, never to be looked for again, and
+/// keeps how the index has each one left, unless that was kept before: a row read since may
+/// describe another file, at the name or under the id of the one asked about.
+fn still_to_go(
     conn: &Connection,
-    folder_id: i64,
-    discard: Discard,
-    held: usize,
-) -> Result<i64> {
+    item_ids: &[i64],
+    known: &mut HashMap<i64, Known>,
+) -> Result<Over> {
+    let mut over = Over {
+        left: Vec::new(),
+        done: Vec::new(),
+        gone: 0,
+    };
+    for &id in item_ids {
+        let uuid = known.get(&id).map(|known| known.uuid.as_str());
+        match items::standing(conn, id, uuid)? {
+            Standing::Live(now) => {
+                known.entry(id).or_insert(now);
+                over.left.push(id);
+            }
+            Standing::Gone => {
+                over.gone += 1;
+                over.done.push(id);
+            }
+            Standing::Trashed => over.done.push(id),
+        }
+    }
+    Ok(over)
+}
+
+/// Queues a folder's delete under a batch of its own, the files it holds now going as `discard`
+/// says, and returns the job that deletes it.
+pub fn enqueue_delete_folder(conn: &Connection, folder_id: i64, discard: Discard) -> Result<i64> {
+    let known = KnownFolder::now(conn, folder_id)?;
     let payload = kinds::DeleteFolderPayload {
         batch_id: crate::db::journal::new_batch(),
         folder_id,
         contents: discard,
         name: crate::db::folders::title(conn, folder_id)?.unwrap_or_default(),
-        whole: u32::try_from(held).unwrap_or(u32::MAX),
+        whole: u32::try_from(known.item_ids.len()).unwrap_or(u32::MAX),
         outright: 0,
+        gone: 0,
+        known,
     };
     table::enqueue(
         conn,

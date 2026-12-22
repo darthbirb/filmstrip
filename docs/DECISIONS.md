@@ -248,9 +248,9 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   the app's closing stops goes on at the next launch under the same batch, passing over what already
   went, and its job carries what no journal row counts, the files gone for good, so its Line counts
   both runs. A permanent delete carries how far it got, what went and what stayed, and goes on from
-  the next file; one a crash killed carried nothing, so it goes on as the next bullet says. A folder
-  whose files go for good on a drive with no bin is no act however many runs it takes. A restore of
-  the index cancels it as Cancel would.
+  the next file; one a crash killed carried nothing, so it goes on as the next bullet says, and a
+  folder's as the one after it does. A folder whose files go for good on a drive with no bin is no
+  act however many runs it takes. A restore of the index cancels it as Cancel would.
   A run whose carry cannot be written still pauses and goes on from what it carried before,
   rather than failing and, after a second time, leaving the rest undone: a delete's carry only
   feeds its Line, which then counts less than went, and an undo's or a redo's costs what its
@@ -286,6 +286,33 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **One case nothing tells apart**: the same picture copied back from outside the app with its
     own size and time, and read by Refresh before the crash, has the row, uuid, size and time of
     the one deleted, and goes again.
+- **A folder's delete takes only the folder it was asked about** (#424), whether its files go to the
+  Recycle Bin or for good. It used to list the folder's files as each run started, so one going on
+  at a launch took whatever had been added while the app was closed.
+  - **The job keeps the folder as it was queued**: when its row was made, each file's uuid, size
+    and time, as a permanent delete keeps them, and the identity on disk of its directory and each
+    below it. The list of files never grows. One added after Delete was chosen, by whatever way,
+    keeps the folder and is named, as one that arrives while the job runs always was.
+  - **Each file goes by the permanent delete's rules above**, to the bin as well: another uuid is
+    never touched, and size and time count once a launch has passed. One restored from the Trash
+    after an earlier run sent it stays too, and keeps the folder.
+  - **The folder's row must be the one asked about**, at every turn: live, and made when it was. A
+    walk never revives a folder's row, so a new folder of the same name has another id, but
+    SQLite can give a forgotten row's id again. The job then stops and says so.
+  - **Its directories count only once a launch has passed.** The row stands for whatever directory
+    has that name, so another put in its place while the app was closed is not told by the index,
+    nor is a new subfolder with nothing in it. Either stays, and keeps the folder. In one session an
+    empty subfolder made meanwhile goes with the folder, as ever. Where a drive does not keep a
+    directory's identity, the folder stays rather than goes; where it gives one again, as exFAT,
+    FAT32 and some shares can, an empty directory in the place of an old one goes.
+  - **The line counts what was gone** as a permanent delete's does: "Deleted Lisbon and 30 of its
+    40 files. 10 were no longer in the library." What went to the bin is counted from the journal,
+    a crash or not; what went for good before a crash is among the gone.
+  - **A job an earlier build stored keeps the narrower guard**: it names the folder alone, so its
+    first launch records the folder as it finds it, before anything walks. A file added while the
+    app was closed stays, but one the index had already read by then goes with the folder.
+- **The queue reads only the head of a delete that waits.** Its record of 40,000 files is 3.8 MB of
+  JSON, and the queue's report asks for its line twice a second.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
   has no dismiss and its description says why; only the app's closing stops it, between two files,
   and it goes on at the next launch from the next file, carrying what went and what stayed: a file

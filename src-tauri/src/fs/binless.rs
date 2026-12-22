@@ -15,8 +15,7 @@ use crate::error::{AppError, Reason, Result};
 use crate::fs::paste::Halt;
 use crate::fs::recycle::{Bin, Shell};
 use crate::fs::stayed::{self, Stayed};
-use crate::fs::walk::mtime_secs;
-use crate::fs::{paths, relocate};
+use crate::fs::{paths, relocate, walk};
 
 /// A drive with no Recycle Bin, as Explorer names it, and the files asked about on it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -198,7 +197,7 @@ fn delete_unless_gone(conn: &Connection, item_id: i64, asked: Option<&Known>) ->
 
 /// Where a live file was, when it is no longer there and its source's folder is, as a walk judges
 /// it: with its drive away, nothing says it has gone.
-fn gone_from(conn: &Connection, item_id: i64) -> Result<Option<PathBuf>> {
+pub(super) fn gone_from(conn: &Connection, item_id: i64) -> Result<Option<PathBuf>> {
     let (Some(file), Some(root)) = (
         items::file_of(conn, item_id)?,
         items::live_root(conn, item_id)?,
@@ -248,9 +247,7 @@ pub(super) fn delete_unjournalled(
             }));
         }
     };
-    if asked
-        .is_some_and(|asked| asked.size != meta.len() as i64 || asked.mtime != mtime_secs(&meta))
-    {
+    if asked.is_some_and(|asked| !walk::reads_as(&meta, asked)) {
         return Err(AppError::refused(Reason::Changed));
     }
     if Shell.binless(&from).is_none() {
@@ -270,7 +267,7 @@ pub(super) fn delete_unjournalled(
 
 /// Retires the row of a file gone from `from`. It is gone whatever the index says, so a row that
 /// cannot be retired stays live for the next walk to retire.
-fn retire_deleted(conn: &Connection, item_id: i64, from: &Path) {
+pub(super) fn retire_deleted(conn: &Connection, item_id: i64, from: &Path) {
     if let Err(err) = items::retire(conn, item_id) {
         eprintln!(
             "binless: {} is gone, its row not yet: {err}",
@@ -690,15 +687,21 @@ mod tests {
         let discard = crate::fs::folders::Discard::Permanently;
         let stopped = crate::fs::relocate::HaltAfter::new(2, crate::fs::paste::Halt::Stop);
 
-        let first = crate::fs::folders::delete_watched(&conn, lisbon, discard, &batch, 2, &stopped)
-            .unwrap();
+        let mut known = crate::fs::folders::KnownFolder::now(&conn, lisbon).unwrap();
+
+        let first =
+            crate::fs::folders::delete_watched(&conn, lisbon, &known, discard, &batch, 2, &stopped)
+                .unwrap();
         assert_eq!(first.halted, Some(crate::fs::paste::Halt::Stop));
         assert_eq!(first.report.outright, 2);
         assert!(folders::is_live(&conn, lisbon).unwrap());
 
+        known.item_ids = first.left;
+        known.relaunched = true;
         let rest = crate::fs::folders::delete_watched(
             &conn,
             lisbon,
+            &known,
             discard,
             &batch,
             2,

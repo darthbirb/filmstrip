@@ -12,14 +12,15 @@ use crate::error::{AppError, Reason, Result};
 use crate::fs::binless::{self, GoneReport};
 use crate::fs::empty::Emptied;
 use crate::fs::export as fs_export;
-use crate::fs::folders::DeleteReport;
+use crate::fs::folders::{DeleteOutcome, DeleteReport};
 use crate::fs::paste::{self, Halt};
 use crate::fs::stayed::Stayed;
 use crate::fs::trash::TrashReport;
 use crate::fs::{items as fs_items, paths, redo as fs_redo, undo as fs_undo, walk};
 use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
-    ForGoodPayload, ForGoodWhole, ItemPayload, MovePayload, RedoPayload, TrashPayload, UndoPayload,
+    ForGoodPayload, ItemPayload, MovePayload, RedoPayload, TrashPayload, UndoPayload,
+    WaitingDelete,
 };
 use crate::jobs::line_table::{Line, LineGuard};
 use crate::jobs::queue::{exported, lock, thumbed};
@@ -424,47 +425,39 @@ fn delete_folder(
 ) -> Result<Done> {
     let line = deleting(job_id, DeleteKind::Folder, &payload.name, payload.whole);
     let control = inner.deletes.begin(inner, job_id, line);
-    let outcome = crate::fs::folders::delete_watched(
+    let mut outcome = crate::fs::folders::delete_watched(
         conn,
         payload.folder_id,
+        &payload.known,
         payload.contents,
         &payload.batch_id,
         payload.whole,
         &control,
     )
-    .unwrap_or_else(|err| crate::fs::folders::DeleteOutcome {
+    .unwrap_or_else(|err| DeleteOutcome {
         stopped: Some(Reason::of(&err)),
-        ..Default::default()
+        ..DeleteOutcome::default()
     });
     drop(control);
-    let mut report = outcome.report;
-    report.outright += payload.outright;
+    outcome.report.outright += payload.outright;
+    outcome.gone += payload.gone;
     if outcome.halted == Some(Halt::Stop) {
-        let carried = DeleteFolderPayload {
-            outright: report.outright,
-            ..payload.clone()
-        };
+        let mut carried = payload.clone();
+        carried.outright = outcome.report.outright;
+        carried.gone = outcome.gone;
+        carried.known.item_ids = outcome.left;
         return Ok(pause(conn, job_id, &carried));
     }
-    announce_folder(
-        inner,
-        conn,
-        job_id,
-        payload,
-        report,
-        outcome.halted == Some(Halt::Cancel),
-        outcome.stopped,
-    )
+    announce_folder(inner, conn, job_id, payload, outcome)
 }
 
+/// Says how a folder's delete ended; `outcome` counts what every run of it did.
 fn announce_folder(
     inner: &QueueInner,
     conn: &Connection,
     job_id: i64,
     payload: &DeleteFolderPayload,
-    report: DeleteReport,
-    cancelled: bool,
-    stopped: Option<Reason>,
+    outcome: DeleteOutcome,
 ) -> Result<Done> {
     (inner.listeners.deleted)(&Deleted::Folder {
         job_id,
@@ -472,10 +465,11 @@ fn announce_folder(
         name: payload.name.clone(),
         contents: payload.contents.into(),
         batch: batch_of(conn, &payload.batch_id)?,
-        report,
+        report: outcome.report,
+        gone: outcome.gone,
         whole: payload.whole,
-        cancelled,
-        stopped,
+        cancelled: outcome.halted == Some(Halt::Cancel),
+        stopped: outcome.stopped,
     });
     Ok(Done::Finished)
 }
@@ -615,11 +609,16 @@ pub fn deleted_waiting(
         }
         kinds::DELETE_FOLDER => {
             let payload: DeleteFolderPayload = serde_json::from_str(payload)?;
-            let report = DeleteReport {
-                outright: payload.outright,
-                ..DeleteReport::default()
+            let outcome = DeleteOutcome {
+                report: DeleteReport {
+                    outright: payload.outright,
+                    ..DeleteReport::default()
+                },
+                gone: payload.gone,
+                halted: Some(Halt::Cancel),
+                ..DeleteOutcome::default()
             };
-            announce_folder(inner, conn, job_id, &payload, report, true, None)?;
+            announce_folder(inner, conn, job_id, &payload, outcome)?;
             return Ok(());
         }
         _ => {
@@ -664,11 +663,11 @@ impl Line for Deleting {
                 deleting(job_id, DeleteKind::Files, "", payload.whole)
             }
             kinds::DELETE_FOLDER => {
-                let payload: DeleteFolderPayload = serde_json::from_str(payload).ok()?;
+                let payload: WaitingDelete = serde_json::from_str(payload).ok()?;
                 deleting(job_id, DeleteKind::Folder, &payload.name, payload.whole)
             }
             kinds::FOR_GOOD => {
-                let payload: ForGoodWhole = serde_json::from_str(payload).ok()?;
+                let payload: WaitingDelete = serde_json::from_str(payload).ok()?;
                 deleting(job_id, DeleteKind::ForGood, "", payload.whole)
             }
             kinds::EMPTY => {
