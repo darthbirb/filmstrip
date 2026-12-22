@@ -222,7 +222,8 @@ in Auto mode, from the Code tab's mode picker, so nothing waits on a prompt; the
 GitHub holds the state, so a run stopped by a usage limit or a closed app resumes when asked to
 continue. Each issue adds a line to `.queue/log.md`, git-ignored: what merged, what waits on the
 owner, and what the next run should know. The repository's `.npmrc` pins npm and pnpm to the
-public registry, whatever the machine's own npm configuration says.
+public registry and has them check its certificate, whatever the machine's own npm configuration
+says.
 
 `.claude/settings.json` turns off Claude Code's attribution, so commits and pull requests carry
 none. `scripts/update-latest.ps1` fetches the Nightly into `latest\` to try by hand.
