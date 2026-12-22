@@ -2007,8 +2007,8 @@ wherever the drive has hard links.
 - **`IFileOperation`, with a sink that stops any delete outright**, as the careful sends of
   Electron and send2trash do. Before the shell deletes the file it calls the sink's
   `PreDeleteItem`, and sets `TSF_DELETE_RECYCLE_IF_POSSIBLE` only when the file is going to the
-  bin; without it the sink answers `E_ABORT`, which cancels that delete and the operation, and the
-  file is refused where it was. The operation runs with `FOF_NO_UI` and `FOFX_RECYCLEONDELETE`, so
+  bin; without it the sink answers `E_ABORT`, which Microsoft documents as cancelling that delete
+  and the rest of the operation, and the file is refused where it was. The operation runs with `FOF_NO_UI` and `FOFX_RECYCLEONDELETE`, so
   the shell asks nothing, on a thread of its own in a single-threaded apartment, which the
   interface needs and the app's other threads are never asked to be. `PostDeleteItem` hands back
   the file's new name in the bin. What the sink answers is decided by `fs::recycle::Watch`, plain
@@ -2116,9 +2116,8 @@ wherever the drive has hard links.
   the shell gives a file it can recycle or one it cannot, so a file it says cannot be recycled is
   refused by the code the real sink runs. Its files start with one name and with several, one of
   them already in the bin, and gain one from outside while the shell acts. Names that cannot be
-  read, and second names the disk refuses, are made so by switches only tests have. The COM
-  between the shell and `Watch`, and what the real shell passes it, are left to a check by hand
-  on a real drive.
+  read, and second names the disk refuses, are made so by switches only tests have. No test covers
+  the COM between the shell and `Watch`, or what the real shell passes it.
 
 ## A drive with no Recycle Bin
 
