@@ -701,12 +701,15 @@ fn an_empty_folder_whose_source_is_away_is_refused_rather_than_said_to_be_delete
     let away = root.with_file_name("away");
     std::fs::rename(&root, &away).unwrap();
 
-    let err = delete(&conn, night, None, &journal::new_batch()).unwrap_err();
+    let asked = delete(&conn, night, None, &journal::new_batch()).unwrap_err();
+    let redone = redelete(&conn, night, 1).unwrap_err();
     std::fs::rename(&away, &root).unwrap();
-    assert!(
-        matches!(err, AppError::Refused(Reason::Offline { .. })),
-        "{err:?}"
-    );
+    for err in [asked, redone] {
+        assert!(
+            matches!(err, AppError::Refused(Reason::Offline { .. })),
+            "{err:?}"
+        );
+    }
     assert!(folders::is_live(&conn, night).unwrap());
     assert!(root.join("Trips/Night").is_dir());
 }

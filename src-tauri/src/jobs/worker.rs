@@ -456,7 +456,8 @@ fn announce_folder(
     payload: &DeleteFolderPayload,
     outcome: DeleteOutcome,
 ) -> Result<Done> {
-    let batch = batch_of(conn, &payload.batch_id)?
+    let batch = batch_of(conn, &payload.batch_id)
+        .or_else(|_| crate::fs::acts::describe_unnamed_delete(conn, &payload.batch_id).map(Some))?
         .map(|mut batch| {
             let back = back_from_bin(conn, &payload.batch_id, &payload.known.files);
             batch.files = batch.files.saturating_sub(back.unwrap_or_default());

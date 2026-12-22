@@ -794,7 +794,7 @@ fn a_folder_delete_stopped_by_an_unreadable_index_still_counts_what_went() {
             if asked == 4 {
                 db::open(&db_path)
                     .unwrap()
-                    .execute_batch("ALTER TABLE item RENAME COLUMN mtime TO mtime_unreadable")
+                    .execute_batch("ALTER TABLE item RENAME TO item_unreadable")
                     .unwrap();
             }
         });
