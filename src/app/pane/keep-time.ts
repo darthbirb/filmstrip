@@ -19,6 +19,7 @@ export const KEEP = {
 export type Reading = {
   /** Its clock, in seconds. */
   time: number;
+  /** In seconds: Infinity until the end loads where the file gives no length, NaN before it opens. */
   duration: number;
   dropped: number;
   due: number;
@@ -138,7 +139,7 @@ function measure(
   for (const [id, now] of to) {
     const was = from.get(id);
     if (!was || now.paused || was.paused || now.time < was.time || now.due < was.due) continue;
-    if (!Number.isFinite(now.duration) || now.duration * 1000 < 2 * KEEP.span) continue;
+    if (Number.isNaN(now.duration) || now.duration * 1000 < 2 * KEEP.span) continue;
     span.moved += now.time - was.time;
     span.seconds += seconds;
     span.dropped += now.dropped - was.dropped;

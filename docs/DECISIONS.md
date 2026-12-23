@@ -1161,6 +1161,14 @@ and one height in justified rows is equal cells by another measure.
     on dropped frames is looser, below. The first span after any change is not measured, since a
     clip starting up is slow on any machine. A clip that looped in a span, or that runs under two spans, is left out of it,
     because its clock cannot tell a loop from a stall.
+  - **A clip whose length is not known yet is measured.** A WebM written as it records, by a
+    browser's `MediaRecorder` or a recorder cut off, gives no length: `duration` reads Infinity
+    until the clip's end has loaded, and no clip loops before then. The measure once left those
+    clips out, so a set of them was never paused in its first play through, however far behind.
+    The timing test's recorded clip is one. On a fast enough runner its end loaded in time to be
+    measured; on a slower one, twelve ran at 0.43 to 0.51 of their pace for the whole count, in
+    runs 47265050765, 47266710587, 51048713808 and 51453341157. The recording was not at fault:
+    it showed about 26.5 frames for each second of clip in those runs, as in those that passed.
   - **A fall pauses as many as the measure says cannot hold.** The clips showed a share of the
     frames due at their pace: their pace times the share not dropped. That budget keeps the
     playing count times that share, over 0.95, rounded down, and the pane plays that many: at
