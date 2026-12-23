@@ -12,6 +12,7 @@ use ts_rs::TS;
 use crate::db::items::{self, Known, Standing};
 use crate::db::{folders, journal};
 use crate::error::{AppError, Reason, Result};
+use crate::fs::directories::{self, Homes};
 use crate::fs::paste::Halt;
 use crate::fs::recycle::{Bin, Shell};
 use crate::fs::stayed::{self, Stayed};
@@ -129,13 +130,13 @@ pub struct GoneOutcome {
 }
 
 /// Deletes files outright one to a turn of the disk from the first `tried` has not gone over, until
-/// `control` or an unreadable index stops it, keeping what it did. Only the file `known` has under
-/// an id is touched, and once `relaunched` only while its size and time are still as they were.
+/// `control` or an unreadable index stops it. Only the file `known` has under an id is touched, and
+/// with `homes`, in a job left by a launch before, only while it is as and where it was.
 pub fn delete_watched(
     conn: &Connection,
     item_ids: &[i64],
     known: &HashMap<i64, Known>,
-    relaunched: bool,
+    homes: Option<&Homes>,
     tried: u32,
     control: &impl relocate::Control,
 ) -> GoneOutcome {
@@ -153,16 +154,14 @@ pub fn delete_watched(
         let _turn = super::turn();
         let asked = known.get(&item_id);
         match items::standing(conn, item_id, asked.map(|known| known.uuid.as_str())) {
-            Ok(Standing::Live(_)) => {
-                match delete_unless_gone(conn, item_id, asked.filter(|_| relaunched)) {
-                    Ok(Went::Deleted) => outcome.report.deleted += 1,
-                    Ok(Went::Gone) => outcome.gone += 1,
-                    Err(err) => match stayed::file(conn, item_id, &err) {
-                        Ok(row) => outcome.report.refused.push(row),
-                        Err(unread) => eprintln!("binless: item {item_id} stays: {err}; {unread}"),
-                    },
-                }
-            }
+            Ok(Standing::Live(_)) => match delete_unless_gone(conn, item_id, asked, homes) {
+                Ok(Went::Deleted) => outcome.report.deleted += 1,
+                Ok(Went::Gone) => outcome.gone += 1,
+                Err(err) => match stayed::file(conn, item_id, &err) {
+                    Ok(row) => outcome.report.refused.push(row),
+                    Err(unread) => eprintln!("binless: item {item_id} stays: {err}; {unread}"),
+                },
+            },
             Ok(Standing::Gone) => outcome.gone += 1,
             Ok(Standing::Trashed) => {}
             Err(err) => {
@@ -182,10 +181,21 @@ enum Went {
     Gone,
 }
 
-/// Deletes a live file outright. One already gone from disk, as a crash between deleting a file
-/// and retiring its row leaves it, only has its row retired.
-fn delete_unless_gone(conn: &Connection, item_id: i64, asked: Option<&Known>) -> Result<Went> {
-    let Err(err) = delete_unjournalled(conn, item_id, asked) else {
+/// Deletes a live file outright, but with `homes` one no longer as and where it was `asked` about.
+/// One already gone from disk, as a crash between deleting a file and retiring its row leaves it,
+/// only has its row retired.
+fn delete_unless_gone(
+    conn: &Connection,
+    item_id: i64,
+    asked: Option<&Known>,
+    homes: Option<&Homes>,
+) -> Result<Went> {
+    let went = match homes {
+        Some(homes) => directories::refuse_elsewhere(conn, item_id, |dir| homes.had(item_id, dir))
+            .and_then(|()| delete_unjournalled(conn, item_id, asked)),
+        None => delete_unjournalled(conn, item_id, None),
+    };
+    let Err(err) = went else {
         return Ok(Went::Deleted);
     };
     let Ok(Some(from)) = gone_from(conn, item_id) else {
@@ -417,7 +427,7 @@ mod tests {
             &conn,
             &[pyramid, fado, tram],
             &HashMap::new(),
-            false,
+            None,
             1,
             &relocate::Hearing(|done, whole| heard.borrow_mut().push((done, whole))),
         );
@@ -457,7 +467,7 @@ mod tests {
             &conn,
             &[tram, fado],
             &HashMap::new(),
-            false,
+            None,
             0,
             &relocate::Unwatched,
         );
@@ -481,7 +491,7 @@ mod tests {
             &conn,
             &[tram, fado],
             &HashMap::new(),
-            false,
+            None,
             0,
             &relocate::Unwatched,
         );
@@ -516,6 +526,7 @@ mod tests {
             let tram = id_of(&conn, &["Stick", "Lisbon"], "tram.jpg");
             let fado = id_of(&conn, &["Stick", "Lisbon"], "fado.mov");
             let known = asked_about(&conn, &[tram, fado]);
+            let homes = Homes::of(&conn, &[tram, fado]).unwrap();
             let lisbon = root.join("Stick/Lisbon");
             let longer_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
             std::fs::File::options()
@@ -529,7 +540,7 @@ mod tests {
                 &conn,
                 &[tram, fado],
                 &known,
-                relaunched,
+                relaunched.then_some(&homes),
                 0,
                 &relocate::Unwatched,
             );
@@ -556,7 +567,7 @@ mod tests {
         let mut known = asked_about(&conn, &[tram]);
         known.get_mut(&tram).unwrap().uuid = "another".into();
 
-        let outcome = delete_watched(&conn, &[tram], &known, false, 0, &relocate::Unwatched);
+        let outcome = delete_watched(&conn, &[tram], &known, None, 0, &relocate::Unwatched);
 
         assert_eq!((outcome.report.deleted, outcome.gone), (0, 1));
         assert!(outcome.report.refused.is_empty());
@@ -574,7 +585,7 @@ mod tests {
             &conn,
             &[pyramid],
             &HashMap::new(),
-            false,
+            None,
             0,
             &relocate::Unwatched,
         );

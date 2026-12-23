@@ -357,12 +357,19 @@ pub fn file_at(path: &Path) -> Option<String> {
         .flatten()
 }
 
-/// The directory at `path`, named as [`file_at`] names a file; nothing when none is there.
-pub fn dir_at(path: &Path) -> Option<String> {
+/// The directory at `path`, named as [`file_at`] names a file, and when it was made, on a drive
+/// that says; nothing when none is there.
+pub fn dir_at(path: &Path) -> Option<(String, Option<u64>)> {
     let is_dir = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
-    is_dir
-        .then(|| identity(path).ok().map(|found| found.key()))
-        .flatten()
+    let found = is_dir.then(|| identity(path).ok()).flatten()?;
+    #[cfg(not(test))]
+    let made = found.made;
+    #[cfg(test)]
+    let made = MADE.with(|hook| match hook.borrow_mut().as_mut() {
+        Some(says) => says(found.made),
+        None => found.made,
+    });
+    Some((found.key(), (made != 0).then_some(made)))
 }
 
 /// The serial of the volume `path` is on, at a drive letter or mounted at a folder, as
@@ -448,6 +455,8 @@ struct Identity {
     links: u32,
     volume: u64,
     index: u64,
+    /// When it was made, only ever compared; zero on a drive that does not say.
+    made: u64,
 }
 
 impl Identity {
@@ -494,6 +503,8 @@ fn held(file: &std::fs::File) -> io::Result<(Identity, u32)> {
         links: info.nNumberOfLinks,
         volume: u64::from(info.dwVolumeSerialNumber),
         index: (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
+        made: (u64::from(info.ftCreationTime.dwHighDateTime) << 32)
+            | u64::from(info.ftCreationTime.dwLowDateTime),
     };
     Ok((found, info.dwFileAttributes))
 }
@@ -507,6 +518,12 @@ fn identity(path: &Path) -> io::Result<Identity> {
         links: u32::try_from(meta.nlink()).unwrap_or(u32::MAX),
         volume: meta.dev(),
         index: meta.ino(),
+        made: meta
+            .created()
+            .ok()
+            .and_then(|made| made.duration_since(std::time::UNIX_EPOCH).ok())
+            .and_then(|made| u64::try_from(made.as_nanos()).ok())
+            .unwrap_or_default(),
     })
 }
 
@@ -556,6 +573,17 @@ thread_local! {
     static UNSEEN: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
     static VOLUME: std::cell::Cell<Option<Option<&'static str>>> =
         const { std::cell::Cell::new(None) };
+    static MADE: std::cell::RefCell<Option<Says>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+type Says = Box<dyn FnMut(u64) -> u64>;
+
+/// Has the disk say on this thread that each directory was made when `says` answers, given the
+/// truth: zero, as on a drive that keeps no such time, or another at each look.
+#[cfg(test)]
+pub(crate) fn directories_made(says: impl FnMut(u64) -> u64 + 'static) {
+    MADE.with(|hook| *hook.borrow_mut() = Some(Box::new(says)));
 }
 
 /// Makes every volume's serial read as `serial` on this thread, or not at all, as on a drive that

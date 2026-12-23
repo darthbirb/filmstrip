@@ -14,7 +14,7 @@ use crate::db::items::{Known, Standing};
 use crate::db::sources::{self, SourceKind};
 use crate::db::{folders, in_transaction, items, journal, now, tags};
 use crate::error::{AppError, Reason, Result};
-use crate::fs::directories::Directories;
+use crate::fs::directories::{self, Directories};
 use crate::fs::folders::left::{LeftFolder, Places};
 use crate::fs::paste::Halt;
 use crate::fs::recycle::{Bin, Shell};
@@ -230,7 +230,7 @@ pub struct DeleteReport {
 }
 
 impl DeleteReport {
-    /// Reports a file that stayed.
+    /// Reports a file that stayed, on an offline source when that is where it is.
     fn refuse_file(
         &mut self,
         conn: &Connection,
@@ -238,7 +238,11 @@ impl DeleteReport {
         err: &AppError,
         places: &mut Places,
     ) -> Result<()> {
-        let row = stayed::file(conn, item_id, err)?;
+        let away = match items::folder_of(conn, item_id)? {
+            Some(folder_id) => refuse_away(conn, folder_id).err(),
+            None => None,
+        };
+        let row = stayed::file(conn, item_id, away.as_ref().unwrap_or(err))?;
         if row.reason != Reason::Changed {
             self.left.files.extend(places.left(conn, item_id)?);
         }
@@ -254,7 +258,9 @@ impl DeleteReport {
         err: &AppError,
         places: &mut Places,
     ) -> Result<()> {
-        self.refused.push(stayed::folder(conn, folder_id, err)?);
+        let away = refuse_away(conn, folder_id).err();
+        let why = away.as_ref().unwrap_or(err);
+        self.refused.push(stayed::folder(conn, folder_id, why)?);
         for item_id in items::live_under(conn, folder_id)? {
             self.left.files.extend(places.left(conn, item_id)?);
         }
@@ -326,24 +332,6 @@ impl KnownFolder {
             }
         }
         Ok(known)
-    }
-
-    /// Refuses a file whose directory is not one asked about: a copy put in the folder's place has
-    /// files of the same names, sizes and times.
-    fn refuse_file_elsewhere(&self, conn: &Connection, item_id: i64) -> Result<()> {
-        let file =
-            items::file_of(conn, item_id)?.ok_or_else(|| AppError::refused(Reason::NotIndexed))?;
-        let dir = paths::folder_dir(conn, file.folder_id)?;
-        if self.directories.have(&dir) {
-            return Ok(());
-        }
-        Err(AppError::refused(if dir.is_dir() {
-            Reason::Changed
-        } else {
-            Reason::NotOnDisk {
-                name: file.disk_name,
-            }
-        }))
     }
 
     /// Refuses a folder whose directory, or one below it, is not one asked about: made or moved
@@ -573,7 +561,9 @@ fn send_one(
     let outright = contents == Contents::Permanently && binless::is_binless(conn, item_id)?;
     let file = asked.and_then(|known| known.files.get(&item_id));
     let went = asked
-        .map_or(Ok(()), |known| known.refuse_file_elsewhere(conn, item_id))
+        .map_or(Ok(()), |known| {
+            directories::refuse_elsewhere(conn, item_id, |dir| known.directories.have(dir))
+        })
         .and_then(|()| {
             if outright {
                 binless::delete_unjournalled(conn, item_id, file).map(|()| report.outright += 1)
@@ -686,7 +676,7 @@ pub(super) fn redelete(conn: &Connection, folder_id: i64, retired_at: i64) -> Re
     take_away_emptied(conn, folder_id, retired_at, None)
 }
 
-/// Refuses a folder whose source is away: its directory is not gone, only out of reach.
+/// Refuses a folder whose source is away: it and its files are not gone, only out of reach.
 fn refuse_away(conn: &Connection, folder_id: i64) -> Result<()> {
     let source = folders::location(conn, folder_id)?.source_id;
     match sources::get(conn, source)? {

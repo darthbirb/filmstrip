@@ -278,11 +278,20 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     merely edited meanwhile too; Delete asks about it again. In one session a file edited while the
     job waits goes as asked, and so does one put in its place from outside, as when a computer
     wakes with another card in the slot, since nothing tells the two apart.
+  - **So does the directory each file was in** (#427). A copy put in a folder's place, a backup moved
+    there or a backup stick at the same letter, has files of the same names, sizes and times, which
+    the index takes for the old ones. So the job also records the directory of each file, known as
+    a folder's delete knows one, below, and once a launch has passed a file goes only from that
+    directory. A folder the app renamed or moved on its drive is still the same one; a file moved to
+    another folder stays, as changed since it was asked about, even when the selection had files
+    there too. Each directory is looked up once as the job is queued. In a job going on after a
+    launch a file's own is looked up again at its turn, never remembered from the turn before, since
+    a stick can be changed for another part-way through.
   - **A launch goes over what is left before anything walks**: a file the index no longer holds is
     counted there and never looked for again.
-  - **A job an earlier build stored keeps the narrower guard**: it holds ids alone, so it goes by
-    the rows as the first launch finds them, and a file that took a row or an id before that launch
-    is taken for the one asked about.
+  - **A job an earlier build stored keeps the narrower guard**: what it did not record, the rows or
+    the directories, it goes by as the first launch finds them. A file that took a row or an id
+    before that launch, or a copy already in a directory's place, is taken for the one asked about.
   - **One case nothing tells apart**: the same picture copied back from outside the app with its
     own size and time, and read by Refresh before the crash, has the row, uuid, size and time of
     the one deleted, and goes again.
@@ -306,16 +315,31 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     changed since it was asked about; and the folder goes only while each directory in it is one
     recorded, which keeps a new subfolder with nothing in it. In one session an empty subfolder made
     meanwhile goes with the folder, as ever.
-  - **A directory keeps its identity through a rename or a move on its drive**, so a folder the app
-    moved or renamed between the runs is still deleted. One moved to another drive is a copy there,
-    so what is left of it stays, as does a file moved into a subfolder made since.
-  - **A drive that does not keep identities between launches keeps the rest of the folder**, files
-    and all, and Delete asks about it again. One that gives them again, as exFAT, FAT32 and some
-    shares can, may take a copy for the directory it replaced, and then size and time alone decide.
+  - **A directory is known by its drive's serial, its index there and when it was made** (#427). On
+    NTFS the index is a directory's own until it is deleted, through any rename or move on the
+    drive, so a folder the app moved or renamed between the runs is still deleted. On FAT32, and
+    exFAT is taken to be the same, the index is the place of its entry in its parent: a move to
+    another folder changes it, as a longer name can, and what is left of such a folder stays. One
+    moved to another drive is a copy there, so what is left of it stays too, as does a file moved
+    into a subfolder made since.
+  - **The time is what tells a copy that got the old one's index**, as one put where the old
+    directory was can on FAT: a directory has the time it was itself made, whatever its files keep.
+    Windows gives a file put at a name just given up the time of the one before, but no directory.
+  - **On a drive that does not say when a directory was made, what is left stays**, files and all,
+    in a job going on after a launch, and Delete asks about it again. So it does where the time or
+    the index reads otherwise at the next launch, as on some shares, and on FAT32 once the clocks
+    change, since it keeps local time. A delete no launch has cut in two looks at none of this.
+  - **What is left on FAT32 and exFAT** is a copy with the old one's index and its time both, made
+    by a tool that keeps a directory's creation time, as robocopy does with `/DCOPY:T`. A directory
+    FAT holds no date for, as a camera's can be, is another: Microsoft's published driver says 1
+    January 1980 for each. There uuid, size and time alone decide, as on any drive cloned bit for
+    bit, its serial with it. What FAT does here is as Microsoft documents it, never tried on such a
+    drive: the tests give a copy the recorded index instead.
   - **What stops a run keeps what it did**: a folder open in another app, or an index that cannot
     be read, ends the job with every file counted. With its source away at the folder's own turn the
     directory is only out of reach, so the folder is refused as offline, never called deleted; so is
-    an empty one deleted inside the command.
+    an empty one deleted inside the command, and so is each file or subfolder that stays while its
+    source is away, on the queue or not.
   - **The line counts what was gone** as a permanent delete's does: "Deleted Lisbon and 30 of its
     40 files. 10 were no longer in the library." What went to the bin is counted from the journal,
     a crash or not, but for a file put back from the Trash since; what went for good before a crash
@@ -323,9 +347,10 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **A job an earlier build stored keeps the narrower guard**: it names the folder alone, so its
     first launch records the folder as it finds it, before anything walks. A file added while the
     app was closed stays, but one the index had already read by then goes with the folder, and
-    another directory already in the folder's place is taken for it.
-- **The queue reads only the head of a delete that waits.** Its record of 40,000 files is 3.8 MB of
-  JSON, and the queue's report asks for its line twice a second.
+    another directory already in the folder's place is taken for it. One stored before a directory's
+    time was kept goes by the index alone, as the build that stored it did.
+- **The queue reads only the head of a delete that waits.** Its record of 40,000 files is some 4 MB
+  of JSON, and the queue's report asks for its line twice a second.
 - **Empty Trash has no Cancel**: what has gone has gone, as "Emptying the Trash" says. Its line
   has no dismiss and its description says why; only the app's closing stops it, between two files,
   and it goes on at the next launch from the next file, carrying what went and what stayed: a file
@@ -1427,17 +1452,18 @@ Shift+F10 did nothing at all.
   whatever is there at the Retry is asked about: a copy of the folder put at the drive's letter
   meanwhile looks the same as the drive come back, and one more question once a drive has been away
   costs less than deleting the copy. Inside the command they are compared in the delete's own turn
-  of the disk, so nothing arrives between the look and the delete. On the queue they are compared as
-  the job is queued, with the list it goes by: a file added later stays, but one put in a listed
-  file's place before the job's turn goes as asked, as with any queued delete in one session
-  (DECISIONS.md "Background work"). So does a copy put in the place of a drive still away at the
-  Retry, since nothing was there to ask about. A file the index has not read yet is neither counted
-  nor deleted, and keeps the folder. The question and the lines after it call the folder by its name
-  at the Retry, since another can have been given the old one. A folder gone by then, or whose id is
-  another's, told by when its row was made, is asked nothing about: Retry says it is no longer in
-  the index. A second click while a Retry is in hand does nothing. × deletes nothing and leaves the
-  banner as it was, under the question until then. With a default sorting source the new file moves
-  there without a question, as on Delete.
+  of the disk, so nothing arrives between the look and the delete. Where the drive does not say when
+  a directory was made, it goes by its index alone here, which still tells a copy with an index of
+  its own. On the queue they are compared as the job is queued, with the list it goes by: a file
+  added later stays, but one put in a listed file's place before the job's turn goes as asked, as
+  with any queued delete in one session (DECISIONS.md "Background work"). So does a copy put in the
+  place of a drive still away at the Retry, since nothing was there to ask about. A file the index
+  has not read yet is neither counted nor deleted, and keeps the folder. The question and the lines
+  after it call the folder by its name at the Retry, since another can have been given the old one.
+  A folder gone by then, or whose id is another's, told by when its row was made, is asked nothing
+  about: Retry says it is no longer in the index. A second click while a Retry is in hand does
+  nothing. × deletes nothing and leaves the banner as it was, under the question until then. With a
+  default sorting source the new file moves there without a question, as on Delete.
 - **Refresh walks one folder's subtree**, as the launch walk walks a source, judging nothing
   outside it. **Only one walk runs at a time:** each retires what it did not see, so a folder walk
   beside the whole walk would have the whole walk retire what the folder walk had just found.

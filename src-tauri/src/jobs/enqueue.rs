@@ -7,6 +7,7 @@ use crate::db::items::{self, Known, Standing};
 use crate::db::jobs as table;
 use crate::error::Result;
 use crate::fs::acts::Batch;
+use crate::fs::directories::Homes;
 use crate::fs::empty::Counted;
 use crate::fs::export::{self, Naming, Scope};
 use crate::fs::folders::left::LeftFolder;
@@ -114,6 +115,7 @@ pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) 
     let mut payload = kinds::ForGoodPayload {
         item_ids: item_ids.to_vec(),
         known: HashMap::new(),
+        homes: None,
         relaunched: false,
         whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
         tried: 0,
@@ -133,7 +135,7 @@ pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) 
 
 /// Goes over each permanent delete and each folder's delete a launch before left, and has it keep
 /// what has changed since it was asked about. Runs before anything walks: a job of an earlier build
-/// goes by the rows as they are now. DECISIONS.md "Background work".
+/// goes by the rows and the directories as they are now. DECISIONS.md "Background work".
 pub fn settle_deletes(conn: &Connection) -> Result<()> {
     for job in table::queued(conn, kinds::FOR_GOOD)? {
         let Ok(mut payload) = serde_json::from_str::<kinds::ForGoodPayload>(&job.payload) else {
@@ -162,11 +164,14 @@ pub fn settle_deletes(conn: &Connection) -> Result<()> {
 }
 
 /// Moves each file a permanent delete has not reached and has nothing to do for behind the ones it
-/// went over, counting those gone.
+/// went over, counting those gone, and keeps where each one left is, unless that was kept before.
 fn go_over(conn: &Connection, payload: &mut kinds::ForGoodPayload) -> Result<()> {
     let over = payload.item_ids.len().min(payload.tried as usize);
     let unreached = payload.item_ids.split_off(over);
     let over = still_to_go(conn, &unreached, &mut payload.known)?;
+    if payload.homes.is_none() {
+        payload.homes = Some(Homes::of(conn, &over.left)?);
+    }
     payload.gone += over.gone;
     payload.item_ids.extend(over.done);
     payload.tried = u32::try_from(payload.item_ids.len()).unwrap_or(u32::MAX);

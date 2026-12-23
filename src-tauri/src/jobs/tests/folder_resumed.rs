@@ -3,11 +3,11 @@
 use super::*;
 use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::db::{folders, items};
-use crate::fs::walk;
+use crate::fs::{directories, walk};
 
 /// How the run before the launch ended.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Cut {
+pub(super) enum Cut {
     /// The app closed: the run stopped between two files and carried what it did.
     Closed,
     /// The app was killed: its job was left running, as it was stored when it was queued.
@@ -202,6 +202,45 @@ pub(super) fn copied_whole(from: &Path, to: &Path) {
         let copy = std::fs::File::options().write(true).open(&into).unwrap();
         copy.set_modified(changed).unwrap();
     }
+}
+
+/// Each of these directories, and how a delete asked about it now knows it.
+pub(super) fn known_now(dirs: &[PathBuf]) -> Vec<(PathBuf, String)> {
+    let known = |dir: &PathBuf| directories::identity(dir).unwrap();
+    dirs.iter().map(|dir| (dir.clone(), known(dir))).collect()
+}
+
+/// `was`, how a directory was known, had it the index of the one now at `dir`: on FAT the index is
+/// a place in the parent, which the next directory put there can be given.
+pub(super) fn with_the_index_now_at(dir: &Path, was: &str) -> String {
+    let (at, _) = crate::fs::recycle::dir_at(dir).unwrap();
+    let (before, made) = was.rsplit_once('-').unwrap();
+    assert_ne!(before, at, "another directory is there now");
+    format!("{at}-{made}")
+}
+
+/// Has the delete on the queue know each directory that `was` there by the index of the one there
+/// now.
+pub(super) fn given_the_index_again(conn: &Connection, was: &[(PathBuf, String)]) {
+    for (dir, was) in was {
+        let again = with_the_index_now_at(dir, was);
+        let rewritten = conn
+            .execute(
+                "UPDATE job SET payload = replace(payload, ?1, ?2) WHERE instr(payload, ?1)",
+                [format!("\"{was}\""), format!("\"{again}\"")],
+            )
+            .unwrap();
+        assert_eq!(rewritten, 1, "the job recorded it");
+    }
+}
+
+/// Has every directory on this thread's drive say no time it was made, or `another` at each look.
+pub(super) fn say_no_time_made(another: bool) {
+    let mut looks = 0;
+    crate::fs::recycle::directories_made(move |_| {
+        looks += 1;
+        if another { looks } else { 0 }
+    });
 }
 
 fn kept_by(end: &End, name: &str, more: u32) {
@@ -419,21 +458,126 @@ fn a_folder_delete_going_on_leaves_every_file_of_a_whole_copy_put_in_its_folder_
 }
 
 #[test]
-fn a_folder_delete_going_on_with_its_source_away_says_its_files_are_not_there() {
-    each_way("offline", |trip, cut| {
-        let library = trip.dir.join("library");
-        let away = trip.dir.join("away");
+fn a_folder_delete_going_on_leaves_every_file_of_a_copy_given_the_index_of_the_directory_it_replaced()
+ {
+    each_way("copied-index", |trip, cut| {
+        let backup = trip.dir.join("backup");
+        copied_whole(&trip.at(""), &backup);
+        let was = known_now(&[trip.at(""), trip.at("Day")]);
         trip.cut_after(4, cut);
-        std::fs::rename(&library, &away).unwrap();
+        std::fs::rename(trip.at(""), trip.dir.join("half")).unwrap();
+        std::fs::rename(&backup, trip.at("")).unwrap();
+        given_the_index_again(&trip.conn, &was);
         trip.launch();
 
         let end = trip.finish();
-        std::fs::rename(&away, &library).unwrap();
-        assert_eq!(items::live_under(&trip.conn, trip.trips).unwrap().len(), 9);
+        assert_eq!(on_disk(&trip.dir, 12), 12);
+        assert_eq!(trip.read("Day/sun.jpg"), "bytes");
+        assert!(!end.report.deleted);
         assert_eq!(end.report.refused.len(), 9);
+        let mut reasons = end.report.refused.iter().map(|row| &row.reason);
+        assert!(reasons.all(|reason| *reason == Reason::Changed));
+        assert_eq!(end.report.left.files, [], "Retry asks about each");
+        assert!(trip.is_live());
+    });
+}
+
+#[test]
+fn a_folder_delete_going_on_leaves_an_empty_directory_given_the_index_of_the_one_it_replaced() {
+    each_way("replaced-index", |trip, cut| {
+        let was = known_now(&[trip.at("")]);
+        trip.cut_after(4, cut);
+        let old = trip.dir.join("library/Old");
+        std::fs::rename(trip.at(""), &old).unwrap();
+        std::fs::create_dir(trip.at("")).unwrap();
+        given_the_index_again(&trip.conn, &was);
+        trip.launch();
+
+        let end = trip.finish();
+        assert!(trip.at("").is_dir());
+        assert!(old.join("IMG_8.jpg").is_file());
+        kept_as(&end, &Reason::Changed);
+        assert!(trip.is_live());
+    });
+}
+
+#[test]
+fn a_folder_delete_goes_on_by_the_index_alone_when_an_earlier_build_stored_no_time() {
+    for copied in [false, true] {
+        each_way(&format!("index-alone-{copied}"), |trip, cut| {
+            let backup = trip.dir.join("backup");
+            copied_whole(&trip.at(""), &backup);
+            trip.cut_after(4, cut);
+            for (_, known) in known_now(&[trip.at(""), trip.at("Day")]) {
+                let (alone, _) = known.rsplit_once('-').unwrap();
+                let stored = trip.conn.execute(
+                    "UPDATE job SET payload = replace(payload, ?1, ?2) WHERE instr(payload, ?1)",
+                    [&known, alone],
+                );
+                assert_eq!(stored.unwrap(), 1);
+            }
+            if copied {
+                std::fs::rename(trip.at(""), trip.dir.join("half")).unwrap();
+                std::fs::rename(&backup, trip.at("")).unwrap();
+            }
+            trip.launch();
+
+            let end = trip.finish();
+            assert_eq!(end.report.deleted, !copied, "{end:?}");
+            assert_eq!(trip.at("").is_dir(), copied);
+            if copied {
+                assert_eq!(on_disk(&trip.dir, 12), 12);
+            }
+        });
+    }
+}
+
+#[test]
+fn a_folder_delete_going_on_leaves_all_on_a_drive_that_does_not_say_when_a_directory_was_made() {
+    for another in [false, true] {
+        say_no_time_made(another);
+        each_run(&format!("no-time-{another}"), |trip, cut| {
+            let Some(cut) = cut else {
+                let end = trip.finish();
+                assert!(end.report.deleted, "{end:?}");
+                assert!(!trip.at("").exists());
+                return;
+            };
+            trip.cut_after(4, cut);
+            trip.launch();
+
+            let end = trip.finish();
+            assert_eq!(on_disk(&trip.dir, 12), 8);
+            assert_eq!(trip.read("Day/sun.jpg"), "bytes");
+            assert_eq!(end.report.refused.len(), 9);
+            let mut reasons = end.report.refused.iter().map(|row| &row.reason);
+            assert!(reasons.all(|reason| *reason == Reason::Changed));
+            assert!(trip.is_live());
+        });
+    }
+}
+
+#[test]
+fn a_folder_delete_with_its_source_away_says_so_of_each_file() {
+    each_run("offline", |trip, cut| {
+        let library = trip.dir.join("library");
+        let away = trip.dir.join("away");
+        if let Some(cut) = cut {
+            trip.cut_after(4, cut);
+        }
+        std::fs::rename(&library, &away).unwrap();
+        if cut.is_some() {
+            trip.launch();
+        }
+
+        let end = trip.finish();
+        std::fs::rename(&away, &library).unwrap();
+        let left = if cut.is_some() { 9 } else { 13 };
+        let live = items::live_under(&trip.conn, trip.trips).unwrap();
+        assert_eq!((live.len(), end.report.refused.len()), (left, left));
         for row in &end.report.refused {
-            let name = row.name.clone();
-            assert_eq!(row.reason, Reason::NotOnDisk { name });
+            let source = "Library".into();
+            assert_eq!(row.reason, Reason::Offline { source });
         }
         assert!(trip.is_live());
     });
