@@ -11,7 +11,7 @@ export type FootNews =
   /** Files the Recycle Bin would not take, which stay where they were; nothing was deleted. */
   | { kind: "binRefused"; line: string; detail: string }
   /** Files a permanent delete would not remove, which stay where they were; nothing to undo. */
-  | { kind: "kept"; line: string }
+  | { kind: "kept"; line: string; detail?: string }
   /** An act that could not be done, then why. */
   | { kind: "failed"; line: string }
   /** Files Empty Trash skipped, and the first of those that stay in the Trash, to show there. */

@@ -181,6 +181,7 @@ fn an_empty_folder_goes_without_being_asked_and_comes_back_with_one_undo() {
 
     let left = AskedFolder {
         made: folders::made(&conn, made).unwrap(),
+        on: Drives::under(&conn, made).unwrap(),
         files: Vec::new(),
     };
     let batch = journal::new_batch();
@@ -793,4 +794,13 @@ fn a_source_is_never_deleted_and_files_only_move_to_a_sorting_source() {
     let into_library = Some(Contents::MoveTo { source_id: 1 });
     assert!(delete(&conn, cairo, into_library, &journal::new_batch()).is_err());
     assert!(folders::is_live(&conn, cairo).unwrap());
+}
+
+#[test]
+fn deleting_a_folder_the_index_never_held_says_it_is_no_longer_there() {
+    let (conn, ..) = library("never-held");
+    for contents in [None, Some(Contents::Trash), Some(Contents::Permanently)] {
+        let refused = delete(&conn, 9999, contents, "b").unwrap_err();
+        assert!(matches!(refused, AppError::Refused(Reason::NotIndexed)));
+    }
 }

@@ -435,6 +435,7 @@ test("Retry moves a new file too where Settings always moves them to the Sorting
 
 const LEFT: AskedFolder = {
   made: 3,
+  on: { 1: ["1a2b3c4d"] },
   files: [{ uuid: "mock-9", seen: { size: 5, mtime: 7, dir: "1:2" } }],
 };
 
@@ -442,6 +443,7 @@ const LEFT: AskedFolder = {
 const THIRTEEN: ToDelete = {
   asked: {
     made: 3,
+    on: { 1: ["1a2b3c4d"] },
     files: Array.from({ length: 13 }, (_, n) => ({ uuid: `mock-${n}`, seen: null })),
   },
   binless: [],

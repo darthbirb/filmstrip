@@ -202,7 +202,7 @@ for (const kind of KINDS) {
         deleted: false,
         refused: [refused],
         outright: kind === "permanently" ? 1 : 0,
-        left: { made: 0, files: [] },
+        left: { made: 0, on: {}, files: [] },
       },
       stopped: { kind: "other" },
     };

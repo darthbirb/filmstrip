@@ -6,15 +6,16 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::db::items::{self, ItemFile, Known, Standing};
 use crate::db::journal;
 use crate::error::{AppError, Reason, Result};
-use crate::fs::directories::{self, Homes};
+use crate::fs::directories::{self, Drives, Homes};
 use crate::fs::paste::Halt;
-use crate::fs::recycle::{Bin, Shell};
+use crate::fs::paths::Place;
+use crate::fs::recycle::{self, Bin, Shell};
 use crate::fs::stayed::{self, Stayed};
 use crate::fs::{paths, relocate, walk};
 
@@ -24,7 +25,27 @@ use crate::fs::{paths, relocate, walk};
 #[ts(export)]
 pub struct BinlessDrive {
     pub drive: String,
+    /// What tells it from another drive put in at its letter while the question is up.
+    pub on: Drives,
     pub files: Vec<BinlessFile>,
+}
+
+/// A drive a permanent delete was asked about, as its question named it and as it was then.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AskedDrive {
+    pub drive: String,
+    pub on: Drives,
+}
+
+impl AskedDrive {
+    /// Every one of them, as one.
+    pub fn all(asked: &[AskedDrive]) -> Drives {
+        asked
+            .iter()
+            .fold(Drives::default(), |all, one| all.and(&one.on))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -54,11 +75,16 @@ pub fn among(conn: &Connection, item_ids: &[i64]) -> Result<Vec<BinlessDrive>> {
 pub fn among_read(conn: &Connection, held: Vec<(i64, ItemFile)>) -> Result<Vec<BinlessDrive>> {
     let mut drives: Vec<BinlessDrive> = Vec::new();
     let mut folders: HashMap<i64, Option<String>> = HashMap::new();
+    let mut on: HashMap<String, Drives> = HashMap::new();
     for (item_id, file) in held {
         let drive = match folders.get(&file.folder_id) {
             Some(drive) => drive.clone(),
             None => {
-                let drive = Shell.binless(&paths::folder_dir(conn, file.folder_id)?);
+                let place = paths::place(conn, file.folder_id)?;
+                let drive = Shell.binless(&place.dir);
+                if let Some(drive) = &drive {
+                    on.entry(drive.clone()).or_default().add(&place);
+                }
                 folders.insert(file.folder_id, drive.clone());
                 drive
             }
@@ -75,9 +101,13 @@ pub fn among_read(conn: &Connection, held: Vec<(i64, ItemFile)>) -> Result<Vec<B
             Some(held) => held.files.push(one),
             None => drives.push(BinlessDrive {
                 drive,
+                on: Drives::default(),
                 files: vec![one],
             }),
         }
+    }
+    for held in &mut drives {
+        held.on = on.remove(&held.drive).unwrap_or_default();
     }
     Ok(drives)
 }
@@ -91,13 +121,18 @@ pub struct GoneReport {
     pub refused: Vec<Stayed>,
 }
 
-/// Deletes each file outright from its drive with no Recycle Bin, once asked; nothing is journalled,
-/// so nothing can bring them back.
-pub fn delete_items(conn: &Connection, item_ids: &[i64]) -> Result<GoneReport> {
+/// Deletes each file outright from its drive with no Recycle Bin, once asked and while it is on one
+/// of the drives asked about; nothing is journalled, so nothing can bring them back.
+pub fn delete_items(
+    conn: &Connection,
+    item_ids: &[i64],
+    asked: &[AskedDrive],
+) -> Result<GoneReport> {
     let _turn = super::turn();
+    let on = AskedDrive::all(asked).or(Drives::of(conn, item_ids)?);
     let mut report = GoneReport::default();
     for &item_id in item_ids {
-        match delete_unjournalled(conn, item_id, None) {
+        match delete_unjournalled(conn, item_id, None, &on) {
             Ok(()) => report.deleted += 1,
             Err(err) => report.refused.push(stayed::file(conn, item_id, &err)?),
         }
@@ -119,12 +154,13 @@ pub struct GoneOutcome {
 }
 
 /// Deletes files outright one to a turn of the disk from the first `tried` has not gone over, until
-/// `control` or an unreadable index stops it. Only the file `known` has under an id is touched, and
-/// with `homes`, in a job left by a launch before, only while it is as and where it was.
+/// `control` or an unreadable index stops it. Only the file `known` has under an id, `on` a drive
+/// asked about, goes, and with `homes`, after a restart, only while it is as and where it was.
 pub fn delete_watched(
     conn: &Connection,
     item_ids: &[i64],
     known: &HashMap<i64, Known>,
+    on: &Drives,
     homes: Option<&Homes>,
     tried: u32,
     control: &impl relocate::Control,
@@ -143,7 +179,7 @@ pub fn delete_watched(
         let _turn = super::turn();
         let asked = known.get(&item_id);
         match items::standing(conn, item_id, asked.map(|known| known.uuid.as_str())) {
-            Ok(Standing::Live(_)) => match delete_unless_gone(conn, item_id, asked, homes) {
+            Ok(Standing::Live(_)) => match delete_unless_gone(conn, item_id, asked, on, homes) {
                 Ok(Went::Deleted) => outcome.report.deleted += 1,
                 Ok(Went::Gone) => outcome.gone += 1,
                 Err(err) => match stayed::file(conn, item_id, &err) {
@@ -177,17 +213,20 @@ fn delete_unless_gone(
     conn: &Connection,
     item_id: i64,
     asked: Option<&Known>,
+    on: &Drives,
     homes: Option<&Homes>,
 ) -> Result<Went> {
     let went = match homes {
-        Some(homes) => directories::refuse_elsewhere(conn, item_id, |dir| homes.had(item_id, dir))
-            .and_then(|()| delete_unjournalled(conn, item_id, asked)),
-        None => delete_unjournalled(conn, item_id, None),
+        Some(homes) => {
+            directories::refuse_elsewhere(conn, item_id, on, |dir| homes.had(item_id, dir))
+                .and_then(|()| delete_unjournalled(conn, item_id, asked, on))
+        }
+        None => delete_unjournalled(conn, item_id, None, on),
     };
     let Err(err) = went else {
         return Ok(Went::Deleted);
     };
-    let Ok(Some(from)) = gone_from(conn, item_id) else {
+    let Ok(Some(from)) = gone_from(conn, item_id, on) else {
         return Err(err);
     };
     retire_deleted(conn, item_id, &from);
@@ -195,18 +234,20 @@ fn delete_unless_gone(
 }
 
 /// Where a live file was, when it is no longer there and its source's folder is, as a walk judges
-/// it: with its drive away, nothing says it has gone.
-pub(super) fn gone_from(conn: &Connection, item_id: i64) -> Result<Option<PathBuf>> {
+/// it: with its drive away, or not one asked about, nothing says it has gone.
+pub(super) fn gone_from(conn: &Connection, item_id: i64, on: &Drives) -> Result<Option<PathBuf>> {
     let (Some(file), Some(root)) = (
         items::file_of(conn, item_id)?,
         items::live_root(conn, item_id)?,
     ) else {
         return Ok(None);
     };
-    let from = paths::item_path(conn, file.folder_id, &file.disk_name)?;
+    let place = paths::place(conn, file.folder_id)?;
+    let from = place.dir.join(&file.disk_name);
     let missing = std::fs::symlink_metadata(&from)
         .is_err_and(|err| err.kind() == std::io::ErrorKind::NotFound);
-    Ok((missing && Path::new(&root).is_dir()).then_some(from))
+    let gone = missing && Path::new(&root).is_dir() && on.refuse_other(&place).is_ok();
+    Ok(gone.then_some(from))
 }
 
 /// Whether a live file is on a drive with no Recycle Bin.
@@ -225,43 +266,65 @@ pub(super) fn is_binless_folder(conn: &Connection, folder_id: i64) -> Result<boo
 }
 
 /// Deletes one file outright and retires its row, as a walk retires a file it finds gone. Only a
-/// file on a drive with no Recycle Bin ever is; one open in another app or read-only stays whole,
-/// and so does one no longer as it was `asked` about, since another file may have taken its name.
+/// file on a drive with no Recycle Bin ever is; one open in another app or read-only stays whole, and
+/// so does one no longer as it was `asked` about, or not `on` a drive asked about.
 pub(super) fn delete_unjournalled(
     conn: &Connection,
     item_id: i64,
     asked: Option<&Known>,
+    on: &Drives,
 ) -> Result<()> {
     if !items::is_live(conn, item_id)? {
         return Err(AppError::refused(Reason::NotIndexed));
     }
     let file =
         items::file_of(conn, item_id)?.ok_or_else(|| AppError::refused(Reason::NotIndexed))?;
-    let from = paths::item_path(conn, file.folder_id, &file.disk_name)?;
-    let meta = match std::fs::symlink_metadata(&from) {
+    let place = paths::place(conn, file.folder_id)?;
+    let from = place.dir.join(&file.disk_name);
+    if let Err(err) = delete_at(conn, &place, &from, file.disk_name, asked, on) {
+        on.refuse_other(&place)?;
+        return Err(err);
+    }
+    retire_deleted(conn, item_id, &from);
+    Ok(())
+}
+
+/// Deletes the file at `from`, called `name` in `place`, unless it is one to keep.
+fn delete_at(
+    conn: &Connection,
+    place: &Place,
+    from: &Path,
+    name: String,
+    asked: Option<&Known>,
+    on: &Drives,
+) -> Result<()> {
+    let meta = match std::fs::symlink_metadata(from) {
         Ok(meta) if meta.is_file() => meta,
-        _ => {
-            return Err(AppError::refused(Reason::NotOnDisk {
-                name: file.disk_name,
-            }));
-        }
+        _ => return Err(AppError::refused(Reason::NotOnDisk { name })),
     };
     if asked.is_some_and(|asked| !walk::reads_as(&meta, asked)) {
         return Err(AppError::refused(Reason::Changed));
     }
-    if Shell.binless(&from).is_none() {
+    if Shell.binless(from).is_none() {
         return Err(AppError::invalid(format!(
-            "{} is on a drive with a Recycle Bin, so it is never deleted outright",
-            file.disk_name
+            "{name} is on a drive with a Recycle Bin, so it is never deleted outright"
         )));
     }
     if meta.permissions().readonly() {
         return Err(AppError::refused(Reason::PermissionDenied));
     }
-    journal::drop_redo(conn)?;
-    std::fs::remove_file(&from)?;
-    retire_deleted(conn, item_id, &from);
-    Ok(())
+    let mut dropped = Ok(());
+    let went = recycle::delete_on(from, |serial| {
+        on.have(place, from, serial) && {
+            dropped = journal::drop_redo(conn);
+            dropped.is_ok()
+        }
+    });
+    dropped?;
+    if went? {
+        return Ok(());
+    }
+    Err(AppError::refused(Reason::OtherDrive))
 }
 
 /// Retires the row of a file gone from `from`. It is gone whatever the index says, so a row that
@@ -331,6 +394,7 @@ mod tests {
             among(&conn, &[pyramid, tram, fado]).unwrap(),
             [BinlessDrive {
                 drive: "USB Drive (E:)".into(),
+                on: Drives::of(&conn, &[tram]).unwrap(),
                 files: vec![
                     BinlessFile {
                         id: tram,
@@ -381,7 +445,7 @@ mod tests {
         let tram = id_of(&conn, &["Stick", "Lisbon"], "tram.jpg");
         let fado = id_of(&conn, &["Stick", "Lisbon"], "fado.mov");
 
-        let report = delete_items(&conn, &[tram, fado]).unwrap();
+        let report = delete_items(&conn, &[tram, fado], &[]).unwrap();
 
         assert_eq!(
             report,
@@ -413,6 +477,7 @@ mod tests {
             &conn,
             &[pyramid, fado, tram],
             &HashMap::new(),
+            &Drives::default(),
             None,
             1,
             &relocate::Hearing(|done, whole| heard.borrow_mut().push((done, whole))),
@@ -453,6 +518,7 @@ mod tests {
             &conn,
             &[tram, fado],
             &HashMap::new(),
+            &Drives::default(),
             None,
             0,
             &relocate::Unwatched,
@@ -477,6 +543,7 @@ mod tests {
             &conn,
             &[tram, fado],
             &HashMap::new(),
+            &Drives::default(),
             None,
             0,
             &relocate::Unwatched,
@@ -512,7 +579,7 @@ mod tests {
             let tram = id_of(&conn, &["Stick", "Lisbon"], "tram.jpg");
             let fado = id_of(&conn, &["Stick", "Lisbon"], "fado.mov");
             let known = asked_about(&conn, &[tram, fado]);
-            let homes = Homes::of(&conn, &[tram, fado]).unwrap();
+            let (homes, on) = Homes::of(&conn, &[tram, fado]).unwrap();
             let lisbon = root.join("Stick/Lisbon");
             let longer_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
             std::fs::File::options()
@@ -526,6 +593,7 @@ mod tests {
                 &conn,
                 &[tram, fado],
                 &known,
+                &on,
                 relaunched.then_some(&homes),
                 0,
                 &relocate::Unwatched,
@@ -553,7 +621,15 @@ mod tests {
         let mut known = asked_about(&conn, &[tram]);
         known.get_mut(&tram).unwrap().uuid = "another".into();
 
-        let outcome = delete_watched(&conn, &[tram], &known, None, 0, &relocate::Unwatched);
+        let outcome = delete_watched(
+            &conn,
+            &[tram],
+            &known,
+            &Drives::default(),
+            None,
+            0,
+            &relocate::Unwatched,
+        );
 
         assert_eq!((outcome.report.deleted, outcome.gone), (0, 1));
         assert!(outcome.report.refused.is_empty());
@@ -571,6 +647,7 @@ mod tests {
             &conn,
             &[pyramid],
             &HashMap::new(),
+            &Drives::default(),
             None,
             0,
             &relocate::Unwatched,
@@ -589,7 +666,7 @@ mod tests {
         let (conn, root, bin) = library("has-a-bin");
         let pyramid = id_of(&conn, &["Trips", "Cairo"], "pyramid.jpg");
 
-        let report = delete_items(&conn, &[pyramid]).unwrap();
+        let report = delete_items(&conn, &[pyramid], &[]).unwrap();
 
         assert_eq!(report.deleted, 0);
         assert_eq!(report.refused[0].id, pyramid);
@@ -611,7 +688,7 @@ mod tests {
         permissions.set_readonly(true);
         std::fs::set_permissions(&kept, permissions).unwrap();
 
-        let report = delete_items(&conn, &[tram, fado]).unwrap();
+        let report = delete_items(&conn, &[tram, fado], &[]).unwrap();
 
         assert_eq!(report.deleted, 1);
         assert_eq!(report.refused.len(), 1);
@@ -637,7 +714,7 @@ mod tests {
         let tram = id_of(&conn, &["Stick", "Lisbon"], "tram.jpg");
         let open = open_alone(&root.join("Stick/Lisbon/tram.jpg"));
 
-        let report = delete_items(&conn, &[tram]).unwrap();
+        let report = delete_items(&conn, &[tram], &[]).unwrap();
         drop(open);
 
         assert_eq!(report.deleted, 0);
@@ -845,7 +922,7 @@ mod tests {
         let tram = id_of(&conn, &["Stick", "Lisbon"], "tram.jpg");
         std::fs::remove_file(root.join("Stick/Lisbon/tram.jpg")).unwrap();
 
-        let report = delete_items(&conn, &[tram]).unwrap();
+        let report = delete_items(&conn, &[tram], &[]).unwrap();
 
         assert_eq!(
             report.refused[0].reason,
@@ -854,6 +931,38 @@ mod tests {
             }
         );
         settles_to(&root.join("Stick/Lisbon"), &["fado.mov"]);
+    }
+
+    #[test]
+    fn redo_is_let_go_only_once_a_file_is_on_the_drive_it_was_asked_about_on() {
+        let (conn, root, _bin) = library("redo-kept");
+        let pyramid = id_of(&conn, &["Trips", "Cairo"], "pyramid.jpg");
+        let tram = id_of(&conn, &["Stick", "Lisbon"], "tram.jpg");
+        trash::trash_items(&conn, &[pyramid], &journal::new_batch()).unwrap();
+        undo::undo_last(&conn).unwrap().unwrap();
+        let to_redo = || -> i64 {
+            conn.query_row(
+                "SELECT COUNT(*) FROM journal WHERE undone IS NOT NULL",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(to_redo(), 1);
+
+        let mut another = Drives::default();
+        another.record(1, Some("another drive's".into()));
+        let asked = AskedDrive {
+            drive: "USB Drive (E:)".into(),
+            on: another,
+        };
+        let report = delete_items(&conn, &[tram], &[asked]).unwrap();
+        assert_eq!(report.refused[0].reason, Reason::OtherDrive);
+        assert!(root.join("Stick/Lisbon/tram.jpg").is_file());
+        assert_eq!(to_redo(), 1);
+
+        assert_eq!(delete_items(&conn, &[tram], &[]).unwrap().deleted, 1);
+        assert_eq!(to_redo(), 0);
     }
 
     #[test]

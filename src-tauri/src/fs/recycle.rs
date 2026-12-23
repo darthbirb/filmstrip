@@ -276,48 +276,24 @@ fn not_itself(path: &Path) -> io::Error {
 /// handle, so nothing can take the name between the two. Its other names, if any, stay.
 #[cfg(windows)]
 fn destroy(path: &Path, itself: &str) -> io::Result<()> {
-    use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::{
         ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
     };
     use windows_sys::Win32::Storage::FileSystem::{
-        DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
-        FILE_DISPOSITION_FLAG_DELETE, FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
-        FILE_DISPOSITION_FLAG_POSIX_SEMANTICS, FILE_DISPOSITION_INFO, FILE_DISPOSITION_INFO_EX,
-        FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
-        FILE_SHARE_WRITE, FileDispositionInfo, FileDispositionInfoEx, SetFileInformationByHandle,
+        FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
     };
 
-    let file = std::fs::OpenOptions::new()
-        .access_mode(DELETE | FILE_READ_ATTRIBUTES)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .open(path)?;
+    let file = open_to_delete(path)?;
     let (found, attributes) = held(&file)?;
     if attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) != 0
         || found.key() != itself
     {
         return Err(not_itself(path));
     }
-    let set = |class, info: *const core::ffi::c_void, size: usize| {
-        // SAFETY: the handle is open for as long as `file` lives, and `info` points at `size` bytes
-        // of the structure `class` names, which outlives the call.
-        unsafe { SetFileInformationByHandle(file.as_raw_handle(), class, info, size as u32) != 0 }
-    };
-    let ex = FILE_DISPOSITION_INFO_EX {
-        Flags: FILE_DISPOSITION_FLAG_DELETE
-            | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS
-            | FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
-    };
-    if set(
-        FileDispositionInfoEx,
-        (&raw const ex).cast(),
-        size_of::<FILE_DISPOSITION_INFO_EX>(),
-    ) {
+    let Err(err) = dispose_at_once(&file, FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE) else {
         return Ok(());
-    }
-    let err = io::Error::last_os_error();
+    };
     let older = [
         ERROR_INVALID_PARAMETER,
         ERROR_NOT_SUPPORTED,
@@ -329,15 +305,90 @@ fn destroy(path: &Path, itself: &str) -> io::Result<()> {
     {
         return Err(err);
     }
-    let plain = FILE_DISPOSITION_INFO { DeleteFile: true };
-    if set(
-        FileDispositionInfo,
-        (&raw const plain).cast(),
-        size_of::<FILE_DISPOSITION_INFO>(),
-    ) {
-        return Ok(());
+    dispose(&file)
+}
+
+/// Deletes the file at `path` once `its_drive` takes the serial of the drive it is on, zero from one
+/// that gives none; whether it did. Read and deleted through one handle, which stays with its drive:
+/// another put in at the letter between the two is never touched.
+#[cfg(windows)]
+pub fn delete_on(path: &Path, its_drive: impl FnOnce(&str) -> bool) -> io::Result<bool> {
+    let file = open_to_delete(path)?;
+    let volume = held(&file).map_or(0, |(found, _)| found.volume);
+    if !its_drive(&format!("{:x}", volume_read(path, volume))) {
+        return Ok(false);
     }
-    Err(io::Error::last_os_error())
+    dispose_at_once(&file, 0).or_else(|_| dispose(&file))?;
+    Ok(true)
+}
+
+#[cfg(unix)]
+pub fn delete_on(path: &Path, its_drive: impl FnOnce(&str) -> bool) -> io::Result<bool> {
+    let volume = drive_serial(path).ok_or(io::ErrorKind::NotFound)?;
+    if !its_drive(&volume) {
+        return Ok(false);
+    }
+    std::fs::remove_file(path)?;
+    Ok(true)
+}
+
+/// Opens a file, or the link itself where one is, to be deleted through the handle.
+#[cfg(windows)]
+fn open_to_delete(path: &Path) -> io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        DELETE, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE,
+        FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+
+    std::fs::OpenOptions::new()
+        .access_mode(DELETE | FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .open(path)
+}
+
+/// Deletes an open file so that its name goes at once, whoever else has it open: only where the
+/// drive can, as NTFS does.
+#[cfg(windows)]
+fn dispose_at_once(file: &std::fs::File, flags: u32) -> io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_DISPOSITION_FLAG_DELETE, FILE_DISPOSITION_FLAG_POSIX_SEMANTICS,
+        FILE_DISPOSITION_INFO_EX, FileDispositionInfoEx,
+    };
+
+    #[cfg(test)]
+    if OLDER.get() {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+    let info = FILE_DISPOSITION_INFO_EX {
+        Flags: FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS | flags,
+    };
+    set_on(file, FileDispositionInfoEx, &info)
+}
+
+/// Deletes an open file as every drive can, once the last handle to it closes.
+#[cfg(windows)]
+fn dispose(file: &std::fs::File) -> io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::{FILE_DISPOSITION_INFO, FileDispositionInfo};
+
+    let info = FILE_DISPOSITION_INFO { DeleteFile: true };
+    set_on(file, FileDispositionInfo, &info)
+}
+
+/// Sets one kind of information on an open file, `T` being the structure `class` names.
+#[cfg(windows)]
+fn set_on<T>(file: &std::fs::File, class: i32, info: &T) -> io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::SetFileInformationByHandle;
+
+    let (info, size) = ((&raw const *info).cast(), size_of::<T>() as u32);
+    // SAFETY: the handle is open for as long as `file` lives, and `info` points at `size` bytes of
+    // the structure `class` names, which outlives the call.
+    if unsafe { SetFileInformationByHandle(file.as_raw_handle(), class, info, size) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 #[cfg(unix)]
@@ -395,6 +446,16 @@ fn serial_at(dir: &Path) -> Option<String> {
                 .map(|found| format!("{:x}", found.volume))
         })
         .flatten()
+}
+
+/// The serial of the drive the file or directory at `path` is on, as [`Binned::file`] begins: zero
+/// from a drive that gives none, and nothing when `path` is not there.
+pub fn drive_serial(path: &Path) -> Option<String> {
+    let volume = match identity(path) {
+        Ok(found) => found.volume,
+        Err(_) => std::fs::metadata(path).ok().map(|_| 0)?,
+    };
+    Some(format!("{volume:x}"))
 }
 
 /// The serial of the volume a file named as [`Binned::file`] names it is on.
@@ -482,7 +543,11 @@ fn identity(path: &Path) -> io::Result<Identity> {
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
         .open(path)?;
-    held(&file).map(|(found, _)| found)
+    let (found, _) = held(&file)?;
+    Ok(Identity {
+        volume: volume_read(path, found.volume),
+        ..found
+    })
 }
 
 /// What an open file is, and its attributes.
@@ -516,7 +581,7 @@ fn identity(path: &Path) -> io::Result<Identity> {
     let meta = std::fs::metadata(path)?;
     Ok(Identity {
         links: u32::try_from(meta.nlink()).unwrap_or(u32::MAX),
-        volume: meta.dev(),
+        volume: volume_read(path, meta.dev()),
         index: meta.ino(),
         made: meta
             .created()
@@ -525,6 +590,17 @@ fn identity(path: &Path) -> io::Result<Identity> {
             .and_then(|made| u64::try_from(made.as_nanos()).ok())
             .unwrap_or_default(),
     })
+}
+
+/// The serial `path`'s drive was read as.
+fn volume_read(_path: &Path, volume: u64) -> u64 {
+    #[cfg(test)]
+    return DRIVES.with(|hook| match hook.borrow_mut().as_mut() {
+        Some(says) => says(_path, volume),
+        None => volume,
+    });
+    #[cfg(not(test))]
+    volume
 }
 
 #[cfg(windows)]
@@ -573,7 +649,17 @@ thread_local! {
     static UNSEEN: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
     static VOLUME: std::cell::Cell<Option<Option<&'static str>>> =
         const { std::cell::Cell::new(None) };
+    #[cfg(windows)]
+    static OLDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static MADE: std::cell::RefCell<Option<Says>> = const { std::cell::RefCell::new(None) };
+    static DRIVES: std::cell::RefCell<Option<SaysOf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Has this thread's drive refuse to delete a file's name at once, as one other than NTFS can, so
+/// that a permanent delete goes through the older call.
+#[cfg(all(test, windows))]
+pub(crate) fn deletes_the_older_way() {
+    OLDER.set(true);
 }
 
 #[cfg(test)]
@@ -584,6 +670,16 @@ type Says = Box<dyn FnMut(u64) -> u64>;
 #[cfg(test)]
 pub(crate) fn directories_made(says: impl FnMut(u64) -> u64 + 'static) {
     MADE.with(|hook| *hook.borrow_mut() = Some(Box::new(says)));
+}
+
+#[cfg(test)]
+type SaysOf = Box<dyn FnMut(&Path, u64) -> u64>;
+
+/// Has the drive each path is on read on this thread as the serial `says` answers, given the truth:
+/// another once another drive is in its place, zero on one that gives none, or another at each look.
+#[cfg(test)]
+pub(crate) fn drives_read_as(says: impl FnMut(&Path, u64) -> u64 + 'static) {
+    DRIVES.with(|hook| *hook.borrow_mut() = Some(Box::new(says)));
 }
 
 /// Makes every volume's serial read as `serial` on this thread, or not at all, as on a drive that

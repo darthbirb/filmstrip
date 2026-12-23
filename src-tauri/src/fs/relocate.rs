@@ -684,54 +684,6 @@ mod tests {
         );
     }
 
-    /// A junction at `link` to `target`, as anyone can make one.
-    #[cfg(windows)]
-    fn junction(link: &Path, target: &Path) {
-        use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
-        use windows_sys::Win32::Storage::FileSystem::{
-            FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-        };
-        use windows_sys::Win32::System::IO::DeviceIoControl;
-        use windows_sys::Win32::System::Ioctl::FSCTL_SET_REPARSE_POINT;
-        use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_MOUNT_POINT;
-
-        std::fs::create_dir(link).unwrap();
-        let target = target.to_string_lossy().replace('/', "\\");
-        let mut name: Vec<u16> = format!(r"\??\{target}").encode_utf16().collect();
-        let named = u16::try_from(name.len() * 2).unwrap();
-        name.extend([0, 0]);
-        let mut buffer = Vec::new();
-        buffer.extend(IO_REPARSE_TAG_MOUNT_POINT.to_le_bytes());
-        buffer.extend(u16::try_from(8 + name.len() * 2).unwrap().to_le_bytes());
-        for field in [0, 0, named, named + 2, 0] {
-            buffer.extend(u16::to_le_bytes(field));
-        }
-        for unit in name {
-            buffer.extend(unit.to_le_bytes());
-        }
-        let dir = std::fs::OpenOptions::new()
-            .write(true)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
-            .open(link)
-            .unwrap();
-        let mut returned = 0;
-        // SAFETY: the handle is open for the whole call, and `buffer` is a whole mount point's
-        // reparse data of the length given.
-        let set = unsafe {
-            DeviceIoControl(
-                dir.as_raw_handle(),
-                FSCTL_SET_REPARSE_POINT,
-                buffer.as_ptr().cast(),
-                u32::try_from(buffer.len()).unwrap(),
-                std::ptr::null_mut(),
-                0,
-                &mut returned,
-                std::ptr::null_mut(),
-            )
-        };
-        assert_ne!(set, 0, "{}", std::io::Error::last_os_error());
-    }
-
     #[cfg(windows)]
     #[test]
     fn a_link_in_a_part_or_as_it_is_never_followed_as_the_part_is_cleared() {
@@ -751,7 +703,7 @@ mod tests {
             if link == ".Cairo.filmstrip-part" {
                 std::fs::remove_dir(dir.join(link)).unwrap();
             }
-            junction(&dir.join(link), &dir.join("elsewhere"));
+            crate::testing::junction(&dir.join(link), &dir.join("elsewhere"));
 
             assert!(copy_across(&dir.join("from/Cairo"), &dir.join("Cairo")).is_err());
             for theirs in ["pyramid.jpg", "stars.jpg", "Night/stars.jpg"] {

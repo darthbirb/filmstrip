@@ -12,25 +12,25 @@ use crate::fs::{directories, recycle, walk};
 /// Trips holding twelve files, Trips/Day holding sun.jpg, and Trips/Eve holding dusk.jpg and a
 /// sun.jpg like Day's, on a drive with no Recycle Bin; and Delete Permanently on the queue for all
 /// but Eve's sun.jpg.
-struct Picked {
-    conn: Connection,
-    dir: PathBuf,
-    trips: i64,
-    day: i64,
+pub(super) struct Picked {
+    pub(super) conn: Connection,
+    pub(super) dir: PathBuf,
+    pub(super) trips: i64,
+    pub(super) day: i64,
     /// IMG_0.jpg to IMG_11.jpg, Day's sun.jpg, then dusk.jpg.
-    ids: Vec<i64>,
-    job_id: i64,
-    stored: String,
-    inner: Arc<QueueInner>,
-    heard: mpsc::Receiver<Deleted>,
+    pub(super) ids: Vec<i64>,
+    pub(super) job_id: i64,
+    pub(super) stored: String,
+    pub(super) inner: Arc<QueueInner>,
+    pub(super) heard: mpsc::Receiver<Deleted>,
 }
 
 /// How the delete ended.
 #[derive(Debug)]
-struct Ended {
-    deleted: u32,
-    gone: u32,
-    refused: Vec<Stayed>,
+pub(super) struct Ended {
+    pub(super) deleted: u32,
+    pub(super) gone: u32,
+    pub(super) refused: Vec<Stayed>,
 }
 
 impl Ended {
@@ -44,7 +44,7 @@ impl Ended {
 }
 
 impl Picked {
-    fn asked(name: &str) -> Picked {
+    pub(super) fn asked(name: &str) -> Picked {
         let (conn, dir, trips, mut ids) = library_to_delete(name, kinds::AT_ONCE + 2);
         trips_on_a_stick(&dir);
         let taken = std::time::SystemTime::now() - Duration::from_secs(3600);
@@ -62,7 +62,7 @@ impl Picked {
             let file = items::existing_by_disk_name(&conn, folder, name).unwrap();
             ids.push(file.unwrap().id);
         }
-        let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
+        let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
         let stored = table::queued(&conn, kinds::FOR_GOOD)
             .unwrap()
             .remove(0)
@@ -82,12 +82,12 @@ impl Picked {
         }
     }
 
-    fn at(&self, path: &str) -> PathBuf {
+    pub(super) fn at(&self, path: &str) -> PathBuf {
         self.dir.join("library/Trips").join(path)
     }
 
     /// Runs the delete until its first four files have gone, and has it cut short there.
-    fn cut_after_four(&self, cut: Cut) {
+    pub(super) fn cut_after_four(&self, cut: Cut) {
         stop_at_turn(&self.inner, 4);
         assert!(matches!(
             run_here(&self.inner, &self.dir),
@@ -116,12 +116,12 @@ impl Picked {
     }
 
     /// Opens the app again: what is left on the queue settled, then the walk of every launch.
-    fn launch(&self) {
+    pub(super) fn launch(&self) {
         relaunch(&self.conn);
         self.walk();
     }
 
-    fn finish(&self) -> Ended {
+    pub(super) fn finish(&self) -> Ended {
         assert!(matches!(
             run_here(&self.inner, &self.dir),
             worker::Done::Finished

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::db::items::Known;
-use crate::fs::directories::Homes;
+use crate::fs::directories::{Drives, Homes};
 
 pub const INDEX: &str = "index";
 pub const INDEX_FOLDER: &str = "index_folder";
@@ -167,6 +167,10 @@ pub struct ForGoodPayload {
     /// The directory each was in then; nothing until a launch, in a job an earlier build stored.
     #[serde(default)]
     pub homes: Option<Homes>,
+    /// The drives they were on as they were asked about, by what tells each from another; nothing in
+    /// a job an earlier build stored.
+    #[serde(default)]
+    pub on: Drives,
     /// Left on the queue by a launch before, so one not as it was, or not where it was, stays.
     #[serde(default)]
     pub relaunched: bool,
