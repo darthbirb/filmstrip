@@ -950,18 +950,19 @@ pub struct ItemFile {
 
 pub fn file_of(conn: &Connection, id: i64) -> Result<Option<ItemFile>> {
     Ok(conn
-        .prepare_cached(
+        .query_row(
             "SELECT folder_id, disk_name, uuid, kind, duration_ms FROM item WHERE id = ?1",
-        )?
-        .query_row(params![id], |r| {
-            Ok(ItemFile {
-                folder_id: r.get(0)?,
-                disk_name: r.get(1)?,
-                uuid: r.get(2)?,
-                kind: r.get(3)?,
-                duration_ms: r.get(4)?,
-            })
-        })
+            params![id],
+            |r| {
+                Ok(ItemFile {
+                    folder_id: r.get(0)?,
+                    disk_name: r.get(1)?,
+                    uuid: r.get(2)?,
+                    kind: r.get(3)?,
+                    duration_ms: r.get(4)?,
+                })
+            },
+        )
         .optional()?)
 }
 

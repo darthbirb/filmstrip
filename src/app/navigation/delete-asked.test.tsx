@@ -114,25 +114,29 @@ for (const kind of KINDS) {
       hold(count, kind);
       const { holds, answer } = await asked(kind);
       await expect.element(holds(`${count} files`)).toBeVisible();
-      await recording(async (calls) => {
-        for (const [more, name] of NEW.entries()) {
-          await arrive(name, kind);
-          const { asked: counted } = await folderToDelete(6);
-          expect(counted.files).toHaveLength(count + more + 1);
+      let queued: FolderDeleted | undefined;
+      await recording(
+        async (calls) => {
+          for (const [more, name] of NEW.entries()) {
+            await arrive(name, kind);
+            await answer.click();
+            await expect.element(holds(`${count + more + 1} files`)).toBeVisible();
+            expect(deletes(calls)).toHaveLength(more + 1);
+            expect(await names()).toHaveLength(count + more + 1);
+          }
+          const now = await folderToDelete(6);
+          expect(now.asked.files).toHaveLength(count + 2);
+          if (count > 10) queued = { kind: "started", jobId: 70 };
           await answer.click();
-          await expect.element(holds(`${count + more + 1} files`)).toBeVisible();
-          expect(deletes(calls)).toHaveLength(more + 1);
-          expect(await names()).toHaveLength(count + more + 1);
-        }
-        const now = await folderToDelete(6);
-        await answer.click();
-        await expect.poll(() => deletes(calls)).toHaveLength(3);
-        expect(deletes(calls).at(-1)).toEqual([
-          "delete_folder",
-          { folderId: 6, contents: { kind }, asked: now.asked },
-        ]);
-      });
-      if (count > 10) return;
+          await expect.poll(() => deletes(calls)).toHaveLength(3);
+          expect(deletes(calls).at(-1)).toEqual([
+            "delete_folder",
+            { folderId: 6, contents: { kind }, asked: now.asked },
+          ]);
+        },
+        (cmd) => (cmd === "delete_folder" ? queued : undefined),
+      );
+      if (queued) return;
       await expect.poll(() => stands()).toBe(false);
       const forGood = kind === "permanently" ? " permanently" : "";
       await expect.poll(getNews).toMatchObject({

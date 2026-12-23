@@ -119,8 +119,7 @@ pub async fn folder_file_count(state: State<'_, AppState>, folder_id: i64) -> Re
     .await
 }
 
-/// A folder as the question its delete asks puts it, for the answer to send back what was asked: with
-/// no files in it, nothing is asked.
+/// What the question about deleting a folder says and covers; an empty folder is asked nothing.
 #[tauri::command]
 pub async fn folder_to_delete(state: State<'_, AppState>, folder_id: i64) -> Result<ToDelete> {
     run(&state, move |conn| ToDelete::now(conn, folder_id)).await

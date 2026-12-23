@@ -85,9 +85,8 @@ const failing =
 
 /**
  * Deletes a folder: into the default sorting source when there is one, an empty one at once, and
- * otherwise after asking where its files go. The banner and the question that are up go first; asked
- * `again`, by a banner's Retry or once an answer covers no longer all it holds, both stay. A question
- * never takes the place of another folder's, whose answer a click could be on its way to.
+ * otherwise after asking where its files go. The banner and the question that are up go first, but
+ * not when it is asked about `again`, by Retry or an answer that no longer covers all it holds.
  */
 export async function deleteFolderAsking(
   folder: Doomed,
@@ -112,6 +111,7 @@ export async function deleteFolderAsking(
     else await goOn(folder, null, found.asked);
     return;
   }
+  // Never in the place of another folder's question, whose answer a click could be on its way to.
   if (asking && asking.folder.id !== folder.id) {
     await answered();
     return deleteFolderAsking(folder, sources, true);
