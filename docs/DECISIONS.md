@@ -2507,6 +2507,21 @@ and judges every job itself. A path no rule names runs everything, and `main` al
 job, so a break that crosses areas without crossing paths is caught on its push run, before the
 Nightly is built from it.
 
+**Every pull request builds the production frontend.** Only the release used to, so a bundler
+update in one of Dependabot's grouped pull requests, which the gates alone review, could break
+that build or let the dev mock into it and still reach `main`. `check:bundle` runs the release's
+own build command, then looks in what it built for text only the mock carries. It runs in `docs`,
+which no path rule skips, because the paths cannot say what changes the bundle: Tailwind looks for
+class names in every text file Git does not ignore, and one written in a docs page can fail the
+build. It runs again in `frontend`, since the bundler's native code differs by platform and the
+release is built on Windows. Each takes seconds in a job that has already installed, so it has no
+job of its own.
+
+**The Rust release profile is not built on a pull request.** In December 2026 the Nightly took
+5m49s to build it with only the app's own code to compile, and 9m32s after a change to
+`Cargo.lock`, on top of the debug build the `rust` job tests. What breaks in that profile alone
+fails the next Nightly instead: the last one stays up, and GitHub mails the owner.
+
 ## Hold and Dependabot on pull_request
 
 The Hold workflow and the Dependabot workflow ran on `pull_request_target`, for the base

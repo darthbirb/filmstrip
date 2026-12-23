@@ -105,6 +105,10 @@ jobs:
       - name: Typecheck
         run: npx --yes pnpm@12.4.1 check
 
+      # Every run, since Tailwind reads the docs and the Rust too: DECISIONS.md "Review tiers".
+      - name: Production build, without the dev mock
+        run: npx --yes pnpm@12.4.1 check:bundle
+
       - name: Script tests
         run: npx --yes pnpm@12.4.1 test:scripts
 
@@ -127,6 +131,9 @@ jobs:
 
       - name: Install
         run: npx --yes pnpm@12.4.1 install --frozen-lockfile
+
+      - name: Production build on Windows, without the dev mock
+        run: npx --yes pnpm@12.4.1 check:bundle
 
       - name: Component tests
         run: npx --yes pnpm@12.4.1 test
