@@ -19,7 +19,9 @@ not sit inside another. Removing a source forgets the index and never the files 
 its files in the trash stay in the Windows Recycle Bin, out of the app.
 
 Deleting a folder asks: move what is inside to the Sorting Box, or send it to the trash as
-well. An empty folder goes without asking. Each sorting source is its own answer, and one can be kept
+well. The answer covers the files the question counted: if one was added, put back or changed while
+it was up, nothing is deleted and it is asked again, counted afresh. An empty folder goes without
+asking. Each sorting source is its own answer, and one can be kept
 as the default: from then on a folder with files in it moves there without asking at all, until
 Settings changes the default or goes back to asking each time. With no sorting source there is no Sorting Box to move to, so the only answer is the
 trash. A folder that could not go stays, with Retry in the banner: it goes on without asking while

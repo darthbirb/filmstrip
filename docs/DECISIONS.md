@@ -1462,28 +1462,46 @@ Shift+F10 did nothing at all.
   as that of a move between drives that ends, stays with its list and its Retry. **A Retry puts away
   only its own banner**, and only once its question is answered or its delete has gone through,
   stopped part-way or been queued.
-- **Retry asks again about a folder holding a file its delete was not asked about** (#426): one
-  added or moved in, one put back from the Trash, one edited or replaced, or one the delete itself
-  refused as changed. It is the folder's own question, with its count and the warning of a drive
-  with no Recycle Bin as they stand then, since a banner can stand for hours. The delete reports
-  each file it left, its size and time and the directory it is in, the marks that tell a file from
-  another after a restart (DECISIONS.md "Background work"); while the folder holds only those, or
-  fewer, Retry goes on without a question. A file out of reach as the delete ran has no marks, so
-  whatever is there at the Retry is asked about: a copy of the folder put at the drive's letter
-  meanwhile looks the same as the drive come back, and one more question once a drive has been away
-  costs less than deleting the copy. Inside the command they are compared in the delete's own turn
-  of the disk, so nothing arrives between the look and the delete. Where the drive does not say when
-  a directory was made, it goes by its index alone here, which still tells a copy with an index of
-  its own. On the queue they are compared as the job is queued, with the list it goes by: a file
-  added later stays, but one put in a listed file's place before the job's turn goes as asked, as
-  with any queued delete in one session (DECISIONS.md "Background work"). So does a copy put in the
-  place of a drive still away at the Retry, since nothing was there to ask about. A file the index
-  has not read yet is neither counted nor deleted, and keeps the folder. The question and the lines
-  after it call the folder by its name at the Retry, since another can have been given the old one.
-  A folder gone by then, or whose id is another's, told by when its row was made, is asked nothing
-  about: Retry says it is no longer in the index. A second click while a Retry is in hand does
-  nothing. × deletes nothing and leaves the banner as it was, under the question until then. With a
-  default sorting source the new file moves there without a question, as on Delete.
+- **A folder's delete takes only the files it was asked about.** An answer covers the files its
+  question counted (#430), and Retry those the delete before left (#426), since a question or a
+  banner can stand for hours. A folder holding any other file by then has nothing deleted, and its
+  question is asked again with its count and the warning of a drive with no Recycle Bin as they
+  stand then: one added or moved in, one put back from the Trash, one edited or replaced, or one the
+  delete itself refused as changed. Every answer is checked so, and nothing goes on without one. A
+  folder holding only the files asked about, or fewer, goes without another question.
+  - **Each file is known by the marks that tell it from another after a restart**, its uuid, size and
+    time and the directory it is in (DECISIONS.md "Background work"), read from the disk. By the
+    index's size and time, a file edited and not read again since would be asked about without end.
+    Where the drive does not say when a directory was made, it goes by its index alone here, which
+    still tells a copy with an index of its own.
+  - **A file out of reach when it was asked about has no marks**, so whatever is there later is asked
+    about: a copy of the folder put at the drive's letter meanwhile looks the same as the drive come
+    back, and one more question once a drive has been away costs less than deleting the copy.
+  - **Inside the command they are compared in the delete's own turn of the disk**, so nothing arrives
+    between the look and the delete. On the queue they are compared as the job is queued, with the
+    list it goes by: a file added later stays, but one put in a listed file's place before the job's
+    turn goes as asked, as with any queued delete in one session (DECISIONS.md "Background work"). So
+    does a copy put in the place of a drive still away then, since nothing was there to ask about.
+  - **A file the index has not read yet** is neither counted nor deleted, and keeps the folder.
+  - **The question's count, warning and list are one reading of the folder**, `folder_to_delete`, so
+    they always agree. The list goes to the window and back with the answer, as Retry's does, rather
+    than staying in Rust under a token: one way for both, and nothing to expire or to lose. For
+    40,000 files it is some 5 MB of JSON, and the question comes up some 3 s after Delete in a debug
+    build, nearly all of it the look at each file on disk.
+  - **An empty folder goes with its empty list**, so one that has gained a file by its delete is asked
+    about. One empty again by then is tried once more with no list, which Rust refuses for a folder
+    holding files, and never a third time.
+  - **With a default sorting source there is no question and no list**: whatever the folder holds by
+    its delete moves there.
+  - **The folder is called by its name as it is answered or tried again**, since another can have been
+    given the old one. A folder gone by then, or whose id is another's, told by when its row was
+    made, is asked nothing about, and is said to be no longer in the index.
+  - **× deletes nothing** and leaves a Retry's banner as it was, under the question until then. A
+    second click on Retry while one is in hand does nothing.
+- **A question never takes the place of another folder's**, whose answer a click could be on its way
+  to. One that comes up late, its folder a large one or its answer short of a file, waits until the
+  one that is up is answered or put away; Delete on a folder puts that one away at once. The second
+  click of a double click answers nothing either: it would land on the question asked again.
 - **Refresh walks one folder's subtree**, as the launch walk walks a source, judging nothing
   outside it. **Only one walk runs at a time:** each retires what it did not see, so a folder walk
   beside the whole walk would have the whole walk retire what the folder walk had just found.
