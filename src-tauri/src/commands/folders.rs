@@ -12,7 +12,7 @@ use crate::db::items;
 use crate::db::journal;
 use crate::error::{AppError, Reason, Result};
 use crate::fs::acts::{self, Batch};
-use crate::fs::folders::left::LeftFolder;
+use crate::fs::folders::asked::{AskedFolder, ToDelete};
 use crate::fs::folders::{self as fs_folders, Contents, DeleteReport, Discard};
 use crate::fs::paths;
 use crate::jobs;
@@ -110,7 +110,7 @@ pub async fn move_folder(
     .await
 }
 
-/// How many files are at or below a folder: none, and deleting it asks nothing.
+/// How many files are at or below a folder.
 #[tauri::command]
 pub async fn folder_file_count(state: State<'_, AppState>, folder_id: i64) -> Result<u32> {
     run(&state, move |conn| {
@@ -119,9 +119,20 @@ pub async fn folder_file_count(state: State<'_, AppState>, folder_id: i64) -> Re
     .await
 }
 
+/// What the question about deleting a folder says and covers; an empty folder is asked nothing.
+/// Asked `again`, each file is opened to be read.
+#[tauri::command]
+pub async fn folder_to_delete(
+    state: State<'_, AppState>,
+    folder_id: i64,
+    again: bool,
+) -> Result<ToDelete> {
+    run(&state, move |conn| ToDelete::now(conn, folder_id, again)).await
+}
+
 /// What deleting a folder did, the batch that undoes it, and why it `stopped` early, if it did; for
-/// one holding more files than a delete sends at once, the job that deletes it; or, for a Retry,
-/// that nothing was deleted, since the folder holds a file it was not asked about.
+/// one holding more files than a delete sends at once, the job that deletes it; or that nothing was
+/// deleted, since the folder holds a file it was not asked about.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export)]
@@ -139,17 +150,17 @@ pub enum FolderDeleted {
 }
 
 /// A folder deleted; one that holds files needs `contents` to say where they go. One whose files go
-/// to the Recycle Bin, more of them than a delete sends at once, is deleted as a job. Retry passes
-/// what the delete before `left`, and deletes nothing once the folder holds any other file.
+/// to the Recycle Bin, more of them than a delete sends at once, is deleted as a job. With what was
+/// `asked` about, by its question or for a Retry, nothing is deleted once it holds any other file.
 #[tauri::command]
 pub async fn delete_folder(
     state: State<'_, AppState>,
     folder_id: i64,
     contents: Option<Contents>,
-    left: Option<LeftFolder>,
+    asked: Option<AskedFolder>,
 ) -> Result<FolderDeleted> {
     run(&state, move |conn| {
-        start_folder_delete(conn, folder_id, contents, left.as_ref())
+        start_folder_delete(conn, folder_id, contents, asked.as_ref())
     })
     .await
 }
@@ -158,16 +169,16 @@ pub fn start_folder_delete(
     conn: &Connection,
     folder_id: i64,
     contents: Option<Contents>,
-    left: Option<&LeftFolder>,
+    asked: Option<&AskedFolder>,
 ) -> Result<FolderDeleted> {
     if let Some(discard) = contents.and_then(Discard::of)
         && folders::is_live(conn, folder_id)?
     {
         let held = items::live_under(conn, folder_id)?.len();
         if held > crate::jobs::kinds::AT_ONCE {
-            let started = match left {
+            let started = match asked {
                 None => Some(jobs::enqueue_delete_folder(conn, folder_id, discard)?),
-                Some(left) => jobs::enqueue_delete_folder_again(conn, folder_id, discard, left)?,
+                Some(asked) => jobs::enqueue_delete_folder_asked(conn, folder_id, discard, asked)?,
             };
             return Ok(
                 started.map_or(FolderDeleted::Unasked, |job_id| FolderDeleted::Started {
@@ -177,12 +188,14 @@ pub fn start_folder_delete(
         }
     }
     let batch_id = journal::new_batch();
-    let done = match left {
+    let done = match asked {
         None => fs_folders::delete(conn, folder_id, contents, &batch_id)?,
-        Some(left) => match fs_folders::delete_again(conn, folder_id, contents, &batch_id, left)? {
-            Some(done) => done,
-            None => return Ok(FolderDeleted::Unasked),
-        },
+        Some(asked) => {
+            match fs_folders::delete_asked(conn, folder_id, contents, &batch_id, asked)? {
+                Some(done) => done,
+                None => return Ok(FolderDeleted::Unasked),
+            }
+        }
     };
     let batch = journal::batch(conn, &batch_id)
         .and_then(|rows| described(conn, !rows.is_empty(), &batch_id))

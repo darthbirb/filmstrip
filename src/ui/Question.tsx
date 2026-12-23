@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { FilesToggle } from "./Banner";
 import { Button } from "./Button";
@@ -45,6 +45,14 @@ type Props = Choices & {
   /** Cancel stands on the line after the answers, where × would be at the end of the question. */
   cancelOnLine?: boolean;
   onDismiss: () => void;
+};
+
+/**
+ * A click on an answer, but for the second of a double click: the first can have brought up another
+ * question in the same place, which that one would answer unread.
+ */
+const once = (choose: () => void) => (event: MouseEvent) => {
+  if (event.detail < 2) choose();
 };
 
 /**
@@ -100,7 +108,7 @@ export function Question({
   }, [labels]);
 
   const lastButton = last && (
-    <Button tone="danger" onClick={last.onChoose}>
+    <Button tone="danger" onClick={once(last.onChoose)}>
       {last.label}
     </Button>
   );
@@ -122,7 +130,7 @@ export function Question({
     </Button>
   );
   const everyChoice = choices.map((choice) => (
-    <Button key={choice.id} detail={choice.detail} onClick={choice.onChoose}>
+    <Button key={choice.id} detail={choice.detail} onClick={once(choice.onChoose)}>
       {choice.label}
     </Button>
   ));

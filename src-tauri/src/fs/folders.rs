@@ -16,7 +16,7 @@ use crate::db::{folders, in_transaction, items, journal, now, tags};
 use crate::error::{AppError, Reason, Result};
 use crate::fs::acts::{Act, Batch};
 use crate::fs::directories::{self, Directories};
-use crate::fs::folders::left::{LeftFolder, Places};
+use crate::fs::folders::asked::{AskedFolder, Places};
 use crate::fs::paste::Halt;
 use crate::fs::recycle::{Bin, Shell};
 use crate::fs::stayed::{self, Stayed};
@@ -25,7 +25,7 @@ use crate::fs::{
     walk,
 };
 
-pub mod left;
+pub mod asked;
 
 /// Makes a folder inside `parent_id` under `title`, as a directory and then a row.
 pub fn create(conn: &Connection, parent_id: i64, title: &str, batch_id: &str) -> Result<i64> {
@@ -227,7 +227,7 @@ pub struct DeleteReport {
     /// How many of its files were permanently deleted, from a drive with no Recycle Bin.
     pub outright: u32,
     /// The folder and the files that stayed in it, for Retry to send back.
-    pub left: LeftFolder,
+    pub left: AskedFolder,
 }
 
 impl DeleteReport {
@@ -331,17 +331,17 @@ pub fn delete(
     delete_held(conn, folder_id, contents, batch_id)
 }
 
-/// `delete` tried again on a folder it kept. Nothing is deleted, and nothing returned, when the
-/// folder holds a file that is not one of those `left`. DECISIONS.md "Right-click menus".
-pub fn delete_again(
+/// `delete` for no more than what was `asked` about: nothing is deleted, and nothing returned, when
+/// the folder holds any other file. DECISIONS.md "Right-click menus".
+pub fn delete_asked(
     conn: &Connection,
     folder_id: i64,
     contents: Option<Contents>,
     batch_id: &str,
-    left: &LeftFolder,
+    asked: &AskedFolder,
 ) -> Result<Option<DeletedAtOnce>> {
     let _turn = super::turn();
-    if !left.covers(conn, folder_id, &items::live_under(conn, folder_id)?)? {
+    if !asked.covers(conn, folder_id, &items::live_under(conn, folder_id)?)? {
         return Ok(None);
     }
     delete_held(conn, folder_id, contents, batch_id).map(Some)

@@ -330,6 +330,27 @@ pub fn branch_files(conn: &Connection, folder_id: i64) -> Result<Vec<BranchFile>
     Ok(files)
 }
 
+/// Every live file at or below a folder, in [`branch_query`]'s order and all of one reading.
+pub fn files_under(conn: &Connection, folder_id: i64) -> Result<Vec<(i64, ItemFile)>> {
+    let mut stmt = conn.prepare(&branch_query(
+        "i.id, i.folder_id, i.disk_name, i.uuid, i.kind, i.duration_ms",
+        true,
+    ))?;
+    let files = stmt
+        .query_map(params![folder_id], |r| {
+            let file = ItemFile {
+                folder_id: r.get(1)?,
+                disk_name: r.get(2)?,
+                uuid: r.get(3)?,
+                kind: r.get(4)?,
+                duration_ms: r.get(5)?,
+            };
+            Ok((r.get(0)?, file))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(files)
+}
+
 /// By name whatever the case, then by id where two folders of a branch share a name.
 fn branch_query(columns: &str, deep: bool) -> String {
     let (subtree, within) = if deep {

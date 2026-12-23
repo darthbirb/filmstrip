@@ -20,7 +20,7 @@ function Asked({ width, names, chosen }: { width: string; names: string[]; chose
         choices={answers(names, chosen)}
         choiceGlyph="sortingBox"
         fold="Move Files to…"
-        last={{ label: "Delete Files Too", onChoose: () => undefined }}
+        last={{ label: "Delete Files Too", onChoose: () => chosen?.push("the Trash") }}
         box={{ label: "Always Move to the One I Choose", checked: false, onChange: () => {} }}
         onDismiss={() => undefined}
       />
@@ -48,6 +48,18 @@ test("while every answer fits beside the trash, each is its own button", async (
     "Delete Files Too",
   ]);
   await expect.element(screen.getByRole("checkbox")).not.toBeChecked();
+});
+
+test("a double click on an answer gives it once, and the keyboard gives it each time", async () => {
+  const chosen: string[] = [];
+  const screen = await render(<Asked width="40rem" names={["Inbox"]} chosen={chosen} />);
+  const move = screen.getByRole("button", { name: "Move Files to Inbox" });
+  await move.dblClick({ delay: 100 });
+  expect(chosen).toEqual(["Inbox"]);
+  await userEvent.keyboard("{Enter}{Enter}");
+  expect(chosen).toEqual(["Inbox", "Inbox", "Inbox"]);
+  await screen.getByRole("button", { name: "Delete Files Too" }).dblClick({ delay: 100 });
+  expect(chosen).toEqual(["Inbox", "Inbox", "Inbox", "the Trash"]);
 });
 
 test("the moment they do not, all of them fold into one, whose menu names each", async () => {

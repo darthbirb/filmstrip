@@ -1,26 +1,35 @@
-//! Retry on a folder its delete kept: files the delete left go without a question, and any other
-//! has it asked again.
+//! What a folder's delete was asked about, by its question or, for Retry, by the files the delete
+//! before left: those go without another question, and any other file has it asked again.
 
 use super::folder_resumed::{copied_whole, known_now, say_no_time_made, with_the_index_now_at};
 use super::*;
 use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::db::{folders, items};
 use crate::fs::folders::DeleteReport;
-use crate::fs::folders::left::LeftFolder;
+use crate::fs::folders::asked::{AskedFolder, ToDelete};
 use crate::fs::walk;
 use crate::testing::open_alone;
 
-/// Trips, kept by its delete: IMG_0.jpg went, and every other file was open in another app.
+/// Trips holding IMG_1.jpg on, and what its delete was asked about.
 struct Kept {
     conn: Connection,
     dir: PathBuf,
     trips: i64,
     contents: Contents,
-    left: LeftFolder,
+    asked: AskedFolder,
+}
+
+/// Which list a delete goes by.
+#[derive(Debug, Clone, Copy)]
+enum By {
+    /// What its question counted.
+    Question,
+    /// What the delete before left: IMG_0.jpg went, every other file open in another app.
+    Retry,
 }
 
 impl Kept {
-    fn of(name: &str, contents: Contents, count: usize) -> Kept {
+    fn of(by: By, name: &str, contents: Contents, count: usize) -> Kept {
         let (conn, dir, trips, ids) = library_to_delete(name, count);
         if contents == Contents::Permanently {
             trips_on_a_stick(&dir);
@@ -32,8 +41,15 @@ impl Kept {
             dir,
             trips,
             contents,
-            left: LeftFolder::default(),
+            asked: AskedFolder::default(),
         };
+        if let By::Question = by {
+            std::fs::remove_file(kept.at("IMG_0.jpg")).unwrap();
+            kept.walk();
+            kept.asked = kept.question(false);
+            assert_eq!(kept.asked.files.len(), count - 1);
+            return kept;
+        }
         let open: Vec<_> = (1..count)
             .map(|n| open_alone(&kept.at(&format!("IMG_{n}.jpg"))))
             .collect();
@@ -47,9 +63,18 @@ impl Kept {
                 .iter()
                 .all(|&id| items::is_live(&kept.conn, id).unwrap())
         );
-        kept.left = report.left;
-        assert_eq!(kept.left.files.len(), count - 1);
+        kept.asked = report.left;
+        assert_eq!(kept.asked.files.len(), count - 1);
         kept
+    }
+
+    /// What the folder's question asks about now, every file on the stick in its warning.
+    fn question(&self, again: bool) -> AskedFolder {
+        let ToDelete { asked, binless } = ToDelete::now(&self.conn, self.trips, again).unwrap();
+        let warned: usize = binless.iter().map(|drive| drive.files.len()).sum();
+        let permanently = self.contents == Contents::Permanently;
+        assert_eq!(warned, if permanently { asked.files.len() } else { 0 });
+        asked
     }
 
     fn at(&self, path: &str) -> PathBuf {
@@ -72,9 +97,9 @@ impl Kept {
     }
 
     /// Deletes the folder to the end, on the queue when it holds enough; nothing when it asks.
-    fn run(&self, left: Option<&LeftFolder>) -> Option<DeleteReport> {
+    fn run(&self, asked: Option<&AskedFolder>) -> Option<DeleteReport> {
         let held = items::live_under(&self.conn, self.trips).unwrap().len();
-        match start_folder_delete(&self.conn, self.trips, Some(self.contents), left).unwrap() {
+        match start_folder_delete(&self.conn, self.trips, Some(self.contents), asked).unwrap() {
             FolderDeleted::Unasked => None,
             FolderDeleted::Done { report, .. } => {
                 assert!(held <= kinds::AT_ONCE);
@@ -94,17 +119,18 @@ impl Kept {
         }
     }
 
-    fn retry(&self) -> Option<DeleteReport> {
-        self.run(Some(&self.left))
+    /// Answers the question, or retries.
+    fn go_on(&self) -> Option<DeleteReport> {
+        self.run(Some(&self.asked))
     }
 
-    /// Retries, and has nothing deleted or queued.
+    /// Goes on, and has nothing deleted or queued.
     fn asks(&self) {
         let before = self.on_disk();
         let live = items::live_under(&self.conn, self.trips).unwrap();
         let latest = crate::db::journal::latest_batch(&self.conn).unwrap();
 
-        assert!(self.retry().is_none(), "the question comes first");
+        assert!(self.go_on().is_none(), "the question comes first");
 
         assert_eq!(self.on_disk(), before);
         assert_eq!(items::live_under(&self.conn, self.trips).unwrap(), live);
@@ -116,23 +142,23 @@ impl Kept {
         assert!(queued.is_empty());
     }
 
-    /// Retries, and has the folder said to be no longer in the index.
+    /// Goes on, and has the folder said to be no longer in the index.
     fn is_refused(&self) {
         let again = start_folder_delete(
             &self.conn,
             self.trips,
             Some(self.contents),
-            Some(&self.left),
+            Some(&self.asked),
         );
         match again {
             Err(err) => assert_eq!(Reason::of(&err), Reason::NotIndexed),
-            Ok(done) => panic!("it is not the folder that was kept: {done:?}"),
+            Ok(done) => panic!("it is not the folder asked about: {done:?}"),
         }
     }
 
-    /// Retries, and has the folder go with everything in it.
+    /// Goes on, and has the folder go with everything in it.
     fn goes(&self) {
-        let report = self.retry().expect("nothing to ask about");
+        let report = self.go_on().expect("nothing to ask about");
         assert!(report.deleted, "{:?}", report.refused);
         assert!(!self.at("").exists());
         assert!(!folders::is_live(&self.conn, self.trips).unwrap());
@@ -153,21 +179,38 @@ impl Kept {
     }
 }
 
-/// Runs `test` on a delete to the Recycle Bin and a permanent one, each keeping a few files, which
-/// go inside the command, and enough of them for the queue.
+/// Runs `test` on a delete to the Recycle Bin and a permanent one, by its question and by Retry,
+/// each with a few files, which go inside the command, and enough of them for the queue.
 fn each_kept(name: &str, test: impl Fn(&mut Kept)) {
-    for contents in [Contents::Trash, Contents::Permanently] {
-        for count in [4, kinds::AT_ONCE + 3] {
-            eprintln!("{contents:?}, {count} files");
-            let own = format!("again-{name}-{contents:?}-{count}").to_lowercase();
-            test(&mut Kept::of(&own, contents, count));
+    for by in [By::Question, By::Retry] {
+        for contents in [Contents::Trash, Contents::Permanently] {
+            for count in [4, kinds::AT_ONCE + 3] {
+                eprintln!("{by:?}, {contents:?}, {count} files");
+                let own = format!("again-{name}-{by:?}-{contents:?}-{count}").to_lowercase();
+                test(&mut Kept::of(by, &own, contents, count));
+            }
         }
     }
 }
 
 #[test]
-fn a_folder_kept_by_its_own_files_goes_on_without_a_question() {
+fn a_folder_holding_only_files_asked_about_goes_on_without_another_question() {
     each_kept("own", |kept| kept.goes());
+}
+
+#[test]
+fn a_question_asked_again_covers_the_file_that_had_arrived_and_none_since() {
+    each_kept("twice", |kept| {
+        for (n, new) in ["new.jpg", "newer.jpg"].into_iter().enumerate() {
+            kept.write(new, "a new picture");
+            kept.walk();
+            kept.asks();
+            let before = kept.asked.files.len();
+            kept.asked = kept.question(true);
+            assert_eq!(kept.asked.files.len(), before + 1, "question {n}");
+        }
+        kept.goes();
+    });
 }
 
 #[test]
@@ -202,7 +245,7 @@ fn a_new_file_the_index_has_not_read_stays_and_keeps_the_folder_and_once_read_as
     each_kept("unread", |kept| {
         kept.write("new.jpg", "a new picture");
 
-        let report = kept.retry().expect("the index shows nothing new");
+        let report = kept.go_on().expect("the index shows nothing new");
 
         assert!(!report.deleted);
         assert!(report.left.files.is_empty(), "{:?}", report.left);
@@ -237,7 +280,8 @@ fn files_gone_or_moved_out_since_are_no_reason_to_ask() {
 #[test]
 fn a_file_the_delete_sent_to_the_bin_and_someone_put_back_asks() {
     for count in [4, kinds::AT_ONCE + 3] {
-        let kept = Kept::of(&format!("again-back-{count}"), Contents::Trash, count);
+        let name = format!("again-back-{count}");
+        let kept = Kept::of(By::Retry, &name, Contents::Trash, count);
         crate::fs::undo::undo_last(&kept.conn).unwrap().unwrap();
         assert!(kept.at("IMG_0.jpg").is_file());
         kept.asks();
@@ -253,6 +297,94 @@ fn a_file_replaced_since_asks_whether_or_not_the_index_has_read_it() {
         kept.walk();
         kept.asks();
     });
+}
+
+#[test]
+fn a_file_edited_since_or_moved_in_by_the_app_asks() {
+    each_kept("edited", |kept| {
+        kept.write("IMG_1.jpg", "the same picture, edited");
+        kept.asks();
+        kept.walk();
+        kept.asks();
+    });
+    each_kept("moved-in", |kept| {
+        let outside = kept.dir.join("library/new.jpg");
+        std::fs::write(&outside, "a new picture").unwrap();
+        kept.walk();
+        let root = folders::parent(&kept.conn, kept.trips).unwrap().unwrap();
+        let new = items::existing_by_disk_name(&kept.conn, root, "new.jpg").unwrap();
+        let batch = crate::db::journal::new_batch();
+        crate::fs::items::move_items(&kept.conn, &[new.unwrap().id], kept.trips, &batch).unwrap();
+        assert!(kept.at("new.jpg").is_file());
+        kept.asks();
+    });
+}
+
+#[test]
+fn an_edit_the_listing_does_not_show_asks_once_more_and_then_goes() {
+    for (contents, count, twice) in [
+        (Contents::Trash, 4, false),
+        (Contents::Trash, 4, true),
+        (Contents::Permanently, 4, true),
+        (Contents::Trash, kinds::AT_ONCE + 3, true),
+        (Contents::Permanently, kinds::AT_ONCE + 3, true),
+    ] {
+        let name = format!("again-linked-{contents:?}-{count}-{twice}").to_lowercase();
+        let mut kept = Kept::of(By::Question, &name, contents, count);
+        let elsewhere = kept.dir.join("linked.jpg");
+        std::fs::hard_link(kept.at("IMG_1.jpg"), &elsewhere).unwrap();
+        std::fs::write(&elsewhere, "edited by its other name").unwrap();
+        assert_eq!(kept.question(false), kept.asked, "it is listed as it was");
+        kept.asks();
+
+        // Opening the file for that answer brought its listing up to date.
+        if twice {
+            std::fs::write(&elsewhere, "edited by its other name once more").unwrap();
+            let listed = kept.question(false);
+            assert_ne!(listed, kept.question(true), "it is listed as it was again");
+            std::fs::write(&elsewhere, "edited by its other name, a third time").unwrap();
+        }
+        kept.asked = kept.question(true);
+        kept.goes();
+    }
+}
+
+#[test]
+fn a_folder_s_listing_and_each_file_opened_are_read_alike() {
+    let (conn, dir, trips, _) = library_to_delete("again-alike", 3);
+    let trip = dir.join("library/Trips");
+    std::fs::create_dir(trip.join("Día")).unwrap();
+    let names = [
+        "Día/空.jpg",
+        "Día/Ünïcode 🌅.jpg",
+        "two  spaces.jpg",
+        "none.jpg",
+    ];
+    for (n, name) in names.into_iter().enumerate() {
+        std::fs::write(trip.join(name), "x".repeat(n * 5_000)).unwrap();
+    }
+    let at = std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    for (n, nanos) in [0, 1, 499_999_900, 500_000_000, 999_999_900]
+        .into_iter()
+        .enumerate()
+    {
+        let path = trip.join(format!("time-{n}.jpg"));
+        std::fs::write(&path, "timed").unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(at + Duration::new(n as u64, nanos))
+            .unwrap();
+    }
+    walk::reconcile(&conn).unwrap();
+    std::fs::rename(trip.join("IMG_1.jpg"), trip.join("img_1.JPG")).unwrap();
+    std::fs::remove_file(trip.join("IMG_2.jpg")).unwrap();
+
+    let listed = ToDelete::now(&conn, trips, false).unwrap().asked;
+    let opened = ToDelete::now(&conn, trips, true).unwrap().asked;
+
+    assert_eq!(listed, opened);
+    assert_eq!(listed.files.len(), 12);
+    let unseen = listed.files.iter().filter(|file| file.seen.is_none());
+    assert_eq!(unseen.count(), 1, "only the one gone");
 }
 
 #[test]
@@ -275,7 +407,7 @@ fn a_whole_copy_given_the_index_of_the_folder_it_replaced_asks() {
         std::fs::rename(kept.at(""), kept.dir.join("taken out")).unwrap();
         std::fs::rename(kept.dir.join("copy"), kept.at("")).unwrap();
         let again = with_the_index_now_at(&kept.at(""), &was[0].1);
-        for file in &mut kept.left.files {
+        for file in &mut kept.asked.files {
             let seen = file.seen.as_mut().unwrap();
             assert_eq!(seen.dir.as_ref(), Some(&was[0].1));
             seen.dir = Some(again.clone());
@@ -314,10 +446,36 @@ fn a_folder_renamed_or_moved_since_goes_on_without_a_question() {
             stand_in_as(bin);
         }
 
-        let report = kept.retry().expect("nothing to ask about");
+        let report = kept.go_on().expect("nothing to ask about");
         assert!(report.deleted, "{:?}", report.refused);
         assert!(!kept.dir.join("library/2026/Lisbon").exists());
     });
+}
+
+#[test]
+fn a_folder_whose_drive_went_and_came_back_goes_on_without_a_question() {
+    each_kept("there-again", |kept| {
+        let (library, away) = (kept.dir.join("library"), kept.dir.join("away"));
+        std::fs::rename(&library, &away).unwrap();
+        std::fs::rename(&away, &library).unwrap();
+        kept.goes();
+    });
+}
+
+#[test]
+fn a_question_asked_with_the_drive_away_is_asked_again_once_it_is_back() {
+    for contents in [Contents::Trash, Contents::Permanently] {
+        let name = format!("again-asked-away-{contents:?}").to_lowercase();
+        let mut kept = Kept::of(By::Question, &name, contents, 4);
+        let (library, away) = (kept.dir.join("library"), kept.dir.join("away"));
+        std::fs::rename(&library, &away).unwrap();
+        kept.asked = kept.question(false);
+        assert_eq!(kept.asked.files.len(), 3);
+        std::fs::rename(&away, &library).unwrap();
+        kept.asks();
+        kept.asked = kept.question(true);
+        kept.goes();
+    }
 }
 
 #[test]
@@ -328,9 +486,9 @@ fn a_folder_whose_drive_was_away_asks_once_it_or_a_copy_of_it_is_there() {
         let backup = kept.dir.join("backup");
         copied_whole(&library, &backup);
         std::fs::rename(&library, &away).unwrap();
-        let report = kept.retry().expect("nothing there to ask about");
+        let report = kept.go_on().expect("nothing there to ask about");
         assert!(!report.deleted);
-        kept.left = report.left;
+        kept.asked = report.left;
 
         std::fs::rename(&backup, &library).unwrap();
         kept.asks();
@@ -367,19 +525,26 @@ fn another_folder_given_the_kept_one_s_id_is_refused_and_left_as_it_is() {
 }
 
 #[test]
-fn a_kept_folder_gone_since_is_refused() {
+fn a_folder_gone_since_is_refused_and_has_no_question() {
     each_kept("gone", |kept| {
         std::fs::remove_dir_all(kept.at("")).unwrap();
         kept.walk();
         kept.is_refused();
+        let asked = ToDelete::now(&kept.conn, kept.trips, false);
+        assert_eq!(Reason::of(&asked.unwrap_err()), Reason::NotIndexed);
     });
 }
 
 #[test]
-fn a_file_that_arrives_as_retry_waits_for_its_turn_is_asked_about() {
-    for contents in [Contents::Trash, Contents::Permanently] {
-        let name = format!("again-turn-{contents:?}").to_lowercase();
-        let kept = Kept::of(&name, contents, 4);
+fn a_file_that_arrives_as_a_delete_waits_for_its_turn_is_asked_about() {
+    for (by, contents) in [
+        (By::Question, Contents::Trash),
+        (By::Question, Contents::Permanently),
+        (By::Retry, Contents::Trash),
+        (By::Retry, Contents::Permanently),
+    ] {
+        let name = format!("again-turn-{by:?}-{contents:?}").to_lowercase();
+        let kept = Kept::of(by, &name, contents, 4);
         let outside = kept.dir.join("library/new.jpg");
         std::fs::write(&outside, "a new picture").unwrap();
         kept.walk();
@@ -395,7 +560,7 @@ fn a_file_that_arrives_as_retry_waits_for_its_turn_is_asked_about() {
             }
         });
 
-        let again = kept.retry();
+        let again = kept.go_on();
         crate::fs::just_after_queueing(|| {});
 
         assert!(again.is_none(), "{again:?}");
@@ -421,7 +586,7 @@ fn kept_from_sorting(name: &str) -> (Kept, i64) {
         contents: Contents::MoveTo {
             source_id: source.id,
         },
-        left: LeftFolder::default(),
+        asked: AskedFolder::default(),
     };
     let report = kept.run(None).unwrap();
     assert_eq!(report.refused.len(), 2, "{:?}", report.refused);
@@ -430,7 +595,7 @@ fn kept_from_sorting(name: &str) -> (Kept, i64) {
         2,
         "the folder that stayed brings its file"
     );
-    kept.left = report.left;
+    kept.asked = report.left;
     std::fs::rename(incoming.join("IMG_1.jpg"), incoming.join("theirs.jpg")).unwrap();
     std::fs::rename(incoming.join("Day"), incoming.join("Theirs")).unwrap();
     let day = folders::child_id(&kept.conn, trips, "Day")
@@ -473,4 +638,93 @@ fn an_empty_folder_kept_by_a_file_the_index_then_read_asks_where_it_goes() {
     let again = start_folder_delete(&conn, trips, None, Some(&report.left)).unwrap();
     assert!(matches!(again, FolderDeleted::Unasked), "{again:?}");
     assert!(dir.join("library/Trips/new.jpg").is_file());
+}
+
+#[test]
+fn an_empty_folder_that_has_gained_a_file_since_asks_where_it_goes() {
+    let (conn, dir, trips, _) = library_to_delete("again-gained", 0);
+    let found = ToDelete::now(&conn, trips, false).unwrap();
+    assert!(found.asked.files.is_empty() && found.binless.is_empty());
+    std::fs::write(dir.join("library/Trips/new.jpg"), "a new picture").unwrap();
+    walk::reconcile(&conn).unwrap();
+
+    let deleted = start_folder_delete(&conn, trips, None, Some(&found.asked)).unwrap();
+    assert!(matches!(deleted, FolderDeleted::Unasked), "{deleted:?}");
+    assert!(start_folder_delete(&conn, trips, None, None).is_err());
+    assert!(dir.join("library/Trips/new.jpg").is_file());
+
+    std::fs::remove_file(dir.join("library/Trips/new.jpg")).unwrap();
+    walk::reconcile(&conn).unwrap();
+    let deleted = start_folder_delete(&conn, trips, None, Some(&found.asked)).unwrap();
+    let FolderDeleted::Done { report, .. } = deleted else {
+        panic!("an empty folder goes at once: {deleted:?}");
+    };
+    assert!(report.deleted && !dir.join("library/Trips").exists());
+}
+
+#[test]
+fn the_question_counts_and_warns_about_the_same_files() {
+    use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
+    let (conn, dir, trips, ids) = library_to_delete("again-question", 4);
+    for day in ["Day", "Night"] {
+        std::fs::create_dir(dir.join("library/Trips").join(day)).unwrap();
+        std::fs::write(dir.join("library/Trips").join(day).join("sun.jpg"), "sun").unwrap();
+    }
+    std::fs::write(dir.join("library/beside.jpg"), "beside").unwrap();
+    walk::reconcile(&conn).unwrap();
+    let mut bin = Fake::new(Stand::Recycles(dir.join("bin")));
+    bin.binless = vec![(dir.join("library/Trips/Day"), "USB Drive (E:)".into())];
+    stand_in_as(bin);
+    let batch = crate::db::journal::new_batch();
+    crate::fs::trash::trash_items(&conn, &ids[..1], &batch).unwrap();
+
+    let ToDelete { asked, binless } = ToDelete::now(&conn, trips, false).unwrap();
+
+    let live = items::live_under(&conn, trips).unwrap();
+    assert_eq!(live.len(), 5);
+    let uuid = |id: i64| items::file_of(&conn, id).unwrap().unwrap().uuid;
+    let mut counted: Vec<String> = asked.files.iter().map(|file| file.uuid.clone()).collect();
+    let mut expected: Vec<String> = live.into_iter().map(uuid).collect();
+    counted.sort();
+    expected.sort();
+    assert_eq!(counted, expected);
+    assert!(asked.files.iter().all(|file| file.seen.is_some()));
+    let [stick] = binless.as_slice() else {
+        panic!("one drive has no bin: {binless:?}");
+    };
+    let [sun] = stick.files.as_slice() else {
+        panic!("one file is on it: {stick:?}");
+    };
+    assert_eq!((sun.name.as_str(), sun.bytes), ("sun.jpg", 3));
+    assert!(counted.contains(&uuid(sun.id)));
+}
+
+#[test]
+fn a_file_added_before_the_answer_goes_to_the_sorting_box_only_with_a_standing_one() {
+    for count in [3, kinds::AT_ONCE + 2] {
+        let name = format!("again-standing-{count}");
+        let (conn, dir, trips, _) = library_to_delete(&name, count);
+        let incoming = dir.join("incoming");
+        std::fs::create_dir(&incoming).unwrap();
+        let source = sources::add(&conn, &incoming, "Incoming", SourceKind::Sorting).unwrap();
+        let source_id = source.id;
+        let mut kept = Kept {
+            conn,
+            dir,
+            trips,
+            contents: Contents::MoveTo { source_id },
+            asked: AskedFolder::default(),
+        };
+        kept.asked = kept.question(false);
+        kept.write("new.jpg", "a new picture");
+        kept.walk();
+        kept.asks();
+
+        let moved = start_folder_delete(&kept.conn, trips, Some(kept.contents), None).unwrap();
+        let FolderDeleted::Done { report, .. } = moved else {
+            panic!("a move to a sorting source never waits on the queue: {moved:?}");
+        };
+        assert!(report.deleted, "{report:?}");
+        assert!(incoming.join("new.jpg").is_file());
+    }
 }

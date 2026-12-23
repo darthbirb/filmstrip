@@ -6,7 +6,7 @@ use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::db::{folders, items};
 use crate::fs::acts::{Act, Batch};
 use crate::fs::folders::DeleteReport;
-use crate::fs::folders::left::LeftFolder;
+use crate::fs::folders::asked::AskedFolder;
 use crate::fs::{undo, walk};
 use crate::testing::open_alone;
 
@@ -87,7 +87,7 @@ impl Trip {
         folders::is_live(&self.conn, self.trips).unwrap()
     }
 
-    fn try_to_delete(&self, left: Option<&LeftFolder>) -> Result<End> {
+    fn try_to_delete(&self, left: Option<&AskedFolder>) -> Result<End> {
         let small = self.ids.len() < kinds::AT_ONCE;
         match start_folder_delete(&self.conn, self.trips, Some(self.contents), left)? {
             FolderDeleted::Done {

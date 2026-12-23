@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AddOutcome } from "./bindings/AddOutcome";
+import type { AskedFolder } from "./bindings/AskedFolder";
 import type { Backup } from "./bindings/Backup";
 import type { Batch } from "./bindings/Batch";
 import type { BinlessDrive } from "./bindings/BinlessDrive";
@@ -30,7 +31,6 @@ import type { ItemsRestored } from "./bindings/ItemsRestored";
 import type { ItemsTrashed } from "./bindings/ItemsTrashed";
 import type { KeyClashFor } from "./bindings/KeyClashFor";
 import type { LabelOffer } from "./bindings/LabelOffer";
-import type { LeftFolder } from "./bindings/LeftFolder";
 import type { LibraryTotals } from "./bindings/LibraryTotals";
 import type { Looked } from "./bindings/Looked";
 import type { Naming } from "./bindings/Naming";
@@ -47,6 +47,7 @@ import type { SourceKind } from "./bindings/SourceKind";
 import type { SourceSummary } from "./bindings/SourceSummary";
 import type { Suggestions } from "./bindings/Suggestions";
 import type { TagOffer } from "./bindings/TagOffer";
+import type { ToDelete } from "./bindings/ToDelete";
 import type { ToEmpty } from "./bindings/ToEmpty";
 import type { Trashed } from "./bindings/Trashed";
 import type { Undoing } from "./bindings/Undoing";
@@ -109,9 +110,6 @@ export const trashItems = (itemIds: number[], asked: number) =>
 export const binlessItems = (itemIds: number[]) =>
   invoke<BinlessDrive[]>("binless_items", { itemIds });
 
-export const binlessUnder = (folderId: number) =>
-  invoke<BinlessDrive[]>("binless_under", { folderId });
-
 export const deleteForGood = (itemIds: number[], drives: readonly string[]) =>
   invoke<ItemsGone>("delete_for_good", { itemIds, drives });
 
@@ -121,12 +119,16 @@ export const restoreItems = (itemIds: number[], folderId: number | null) =>
 export const folderFileCount = (folderId: number) =>
   invoke<number>("folder_file_count", { folderId });
 
-/** Retry passes what the delete before `left`: nothing goes once the folder holds another file. */
+/** Asked `again`, by Retry or an answer another file came before, each file is opened to be read. */
+export const folderToDelete = (folderId: number, again = false) =>
+  invoke<ToDelete>("folder_to_delete", { folderId, again });
+
+/** With what was `asked` about, nothing goes once the folder holds another file. */
 export const deleteFolder = (
   folderId: number,
   contents: Contents | null,
-  left: LeftFolder | null = null,
-) => invoke<FolderDeleted>("delete_folder", { folderId, contents, left });
+  asked: AskedFolder | null = null,
+) => invoke<FolderDeleted>("delete_folder", { folderId, contents, asked });
 
 export const undoLast = () => invoke<Undoing | null>("undo_last");
 

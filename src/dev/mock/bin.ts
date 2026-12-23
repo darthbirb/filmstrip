@@ -1,4 +1,5 @@
 import { emit } from "@tauri-apps/api/event";
+import type { AskedFolder } from "../../ipc/bindings/AskedFolder";
 import type { BinlessDrive } from "../../ipc/bindings/BinlessDrive";
 import type { Contents } from "../../ipc/bindings/Contents";
 import type { Counted } from "../../ipc/bindings/Counted";
@@ -9,10 +10,10 @@ import type { GoneReport } from "../../ipc/bindings/GoneReport";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import type { ItemsGone } from "../../ipc/bindings/ItemsGone";
 import type { ItemsTrashed } from "../../ipc/bindings/ItemsTrashed";
-import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
 import type { Looked } from "../../ipc/bindings/Looked";
 import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
+import type { ToDelete } from "../../ipc/bindings/ToDelete";
 import type { ToEmpty } from "../../ipc/bindings/ToEmpty";
 import type { Trashed } from "../../ipc/bindings/Trashed";
 import type { AppError } from "../../ipc/commands";
@@ -168,18 +169,22 @@ function trashOne(item: ItemRow, steps: Step[], refused: Stayed[]) {
   toTrash(item);
 }
 
-/** What a folder's delete left, the files in a subfolder that stayed among them. */
-const leftBy = (refused: readonly Stayed[]): LeftFolder => ({
+/** A folder holding these files, as its delete is asked about it. */
+const askedAbout = (held: readonly ItemRow[]): AskedFolder => ({
   made: 0,
-  files: refused
-    .flatMap((row) =>
-      row.kind === "folder" ? under(row.id) : everyItem().filter((item) => item.id === row.id),
-    )
-    .map((item) => ({
-      uuid: item.uuid,
-      seen: { size: item.sizeBytes, mtime: item.mtime, dir: null },
-    })),
+  files: held.map((item) => ({
+    uuid: item.uuid,
+    seen: { size: item.sizeBytes, mtime: item.mtime, dir: null },
+  })),
 });
+
+/** What a folder's delete left, the files in a subfolder that stayed among them. */
+const leftBy = (refused: readonly Stayed[]) =>
+  askedAbout(
+    refused.flatMap((row) =>
+      row.kind === "folder" ? under(row.id) : everyItem().filter((item) => item.id === row.id),
+    ),
+  );
 
 /**
  * A delete on the queue, a file asked for a step, cancelled after the file in hand. `each` is
@@ -248,7 +253,6 @@ export const commands: Handlers = {
   },
   binless_items: ({ itemIds }) =>
     binlessAmong((itemIds as number[]).flatMap((id) => everyItem().filter((one) => one.id === id))),
-  binless_under: ({ folderId }) => binlessAmong(under(folderId as number)),
   delete_for_good: ({ itemIds, drives }): ItemsGone => {
     const report: GoneReport = { deleted: 0, refused: [] };
     const ids = itemIds as number[];
@@ -317,14 +321,20 @@ export const commands: Handlers = {
     return { batch: record(steps), report: { restored: steps.length, refused } };
   },
   folder_file_count: ({ folderId }) => under(folderId as number).length,
+  folder_to_delete: ({ folderId }) => {
+    if (!live(folderId as number)) return notIndexed();
+    const held = under(folderId as number);
+    const found: ToDelete = { asked: askedAbout(held), binless: binlessAmong(held) };
+    return found;
+  },
   // Everything under the folder goes where `contents` says, then the folder, as the Rust side does.
-  delete_folder: ({ folderId, contents, left }) => {
+  delete_folder: ({ folderId, contents, asked }) => {
     const found = live(folderId as number);
     if (!found) return notIndexed();
     const { node, parent } = found;
     const held = under(node.id);
     const how = contents as Contents | null;
-    const known = (left as LeftFolder | null)?.files;
+    const known = (asked as AskedFolder | null)?.files;
     if (known && held.some((item) => !known.some((one) => one.uuid === item.uuid))) {
       return { kind: "unasked" };
     }
