@@ -46,7 +46,7 @@ function pathsNamed(file, prefix, doc, link) {
   return paths;
 }
 
-function filesIn(root, dir) {
+export function filesIn(root, dir) {
   return readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));

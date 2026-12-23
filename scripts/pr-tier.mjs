@@ -46,6 +46,7 @@ const JOB_RULES = [
   [/^scripts\/pr-tier(\.test)?\.mjs$/, JOBS],
   [/^\.githooks\/|^scripts\/[^/]+\.test\.mjs$/, []],
   [/^scripts\/check-docs\.mjs$|^scripts\/update-latest\.ps1$/, []],
+  [/^scripts\/check-bundle\.mjs$/, ["frontend"]],
   [/^biome\.json$|^lint\//, []],
   [/^src\/ipc\/|^tests\/fixtures\//, ["frontend", "rust"]],
   [

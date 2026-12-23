@@ -239,6 +239,26 @@ describe("jobsOf", () => {
     }
   });
 
+  it("needs frontend, which builds the bundle on Windows, for a lockfile alone and all it builds", () => {
+    for (const path of [
+      "pnpm-lock.yaml",
+      "package.json",
+      "pnpm-workspace.yaml",
+      ".npmrc",
+      ".nvmrc",
+      "vite.config.ts",
+      "tsconfig.json",
+      "index.html",
+      "public/icon.svg",
+      "src/main.tsx",
+      "src/dev/mock/index.ts",
+      "src/styles/app.css",
+    ]) {
+      assert.equal(jobsOf([one(path)]).frontend, true, path);
+    }
+    assert.deepEqual(jobsOf([one("scripts/check-bundle.mjs")]), { ...none, frontend: true });
+  });
+
   it("needs only the job that runs a test file, as the docs job typechecks every one", () => {
     assert.deepEqual(jobsOf([one("src/app/grid/grid.test.tsx")]), { ...none, frontend: true });
     assert.deepEqual(jobsOf([one("tests/e2e/zoom.spec.ts")]), { ...none, frontend: true });

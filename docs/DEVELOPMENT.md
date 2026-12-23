@@ -25,7 +25,8 @@ version through `npx`:
 | `npx --yes pnpm@12.4.1 test:perf` | the frame-rate cases no gate runs, one file at a time |
 | `npx --yes pnpm@12.4.1 test:e2e` | end-to-end tests |
 | `npx --yes pnpm@12.4.1 check:docs` | doc pointers resolve, comments stay short |
-| `npx --yes pnpm@12.4.1 test:scripts` | tests of the scripts in `scripts/` and of the workflows' triggers, in Node |
+| `npx --yes pnpm@12.4.1 check:bundle` | the production build of the frontend, as the release makes it, and no dev mock in it |
+| `npx --yes pnpm@12.4.1 test:scripts` | tests of the scripts in `scripts/` and of the workflows' triggers and build steps, in Node |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Rust format |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | Rust lint |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust tests; also writes `src/ipc/bindings` |
@@ -35,8 +36,8 @@ version through `npx`:
 
 Every script is in `package.json`, and the tools they call are in `node_modules/.bin`, so where
 `npx --yes pnpm@12.4.1` cannot run, npm runs the same scripts from what is already installed:
-`npm run lint`, `check`, `check:docs`, `test`, `test:timing`, `test:perf`, `test:e2e`,
-`test:scripts`, `dev` and `tauri`.
+`npm run lint`, `check`, `check:docs`, `check:bundle`, `test`, `test:timing`, `test:perf`,
+`test:e2e`, `test:scripts`, `dev` and `tauri`.
 Flags for the script go after `--`: `npm run dev -- --port 1422 --strictPort`,
 `npm run tauri -- dev`.
 
@@ -58,10 +59,11 @@ Three ways, cheapest first.
 1. **A browser, against mocks.** `dev` serves the app, and `src/dev/mock/` installs Tauri's
    own `mockIPC` and `mockWindows` when `__TAURI_INTERNALS__` is absent and the build is a dev
    build. It answers every command from a small library typed by the Rust bindings — good
-   enough for layout, states and copy. It is dev-only, and the production bundle
-   is checked to contain none of it. Each area's commands live in their own file, merged in
-   `index.ts`; `state.ts` holds what more than one file sets, `library.ts` the fixtures, and
-   `controls.ts` the URL toggles and the controls tests import.
+   enough for layout, states and copy. It is dev-only: `check:bundle`, which CI runs on every
+   pull request, builds the production bundle and fails if the mock's own error text is in it.
+   Each area's commands live in their own file, merged in `index.ts`; `state.ts` holds what more
+   than one file sets, `library.ts` the fixtures, and `controls.ts` the URL toggles and the
+   controls tests import.
 2. **The Playwright MCP.** It drives a headed browser, so time actually passes there and its
    screenshots come back as images that can be looked at. **The editor's Browser pane cannot
    do this**: it never draws, so it takes no screenshots, fires no animation frames, and a CSS
@@ -323,11 +325,14 @@ of the commit the first `light` review covered. It is posted as a comment ending
 nothing about the merge: its findings are never asked of a fix round. `.queue/log.md` keeps the tally of whether the two agreed; the `queue`
 skill has its form.
 
-**CI by path.** `ci.yml` runs `docs` (lint, `check:docs`, `check`, `test:scripts`) on every
-run, so every TypeScript change is typechecked. On a pull request a `changes` job asks
-`node scripts/pr-tier.mjs --jobs <n>` which of `frontend` (`test`, `test:e2e`), `frontend-timing` (`test:timing`, for the paths "Tests" lists), `rust` (every Rust gate, the
-ffmpeg script's test and the bindings check) and `worktree-script` the changed paths need; a
-path no rule names needs them all, and so does a change to the classifier. A file a Rust test
+**CI by path.** `ci.yml` runs `docs` (lint, `check:docs`, `check`, `check:bundle`,
+`test:scripts`) on every run, so every TypeScript change is typechecked and every pull request,
+Dependabot's among them, builds the production frontend. On a pull request a `changes` job asks
+`node scripts/pr-tier.mjs --jobs <n>` which of `frontend` (`check:bundle` again, on the Windows
+the release is built on, `test`, `test:e2e`), `frontend-timing` (`test:timing`, for the paths
+"Tests" lists), `rust` (every Rust gate, the ffmpeg script's test and the bindings check) and
+`worktree-script` the changed paths need; a path no rule names needs them all, and so does a
+change to the classifier. A file a Rust test
 reads from outside `src-tauri/`, such as `src/ipc/commands.ts`, `tests/fixtures/` or
 `package.json`, needs `rust`. Push, scheduled and manual runs run every job. `Gates`, the
 one check of `ci.yml` that `main`'s ruleset requires, waits for all of them and fails on any
