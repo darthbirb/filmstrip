@@ -5,7 +5,7 @@ import type { Reason } from "./Reason";
 
 /**
  * What deleting a folder did, the batch that undoes it, and why it `stopped` early, if it did; for
- * one holding more files than a delete sends at once, the job that deletes it; or, for a Retry,
- * that nothing was deleted, since the folder holds a file it was not asked about.
+ * one holding more files than a delete sends at once, the job that deletes it; or that nothing was
+ * deleted, since the folder holds a file it was not asked about.
  */
 export type FolderDeleted = { "kind": "done", batch: Batch | null, report: DeleteReport, stopped: Reason | null, } | { "kind": "started", jobId: number, } | { "kind": "unasked" };

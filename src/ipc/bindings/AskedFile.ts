@@ -2,9 +2,9 @@
 import type { SeenFile } from "./SeenFile";
 
 /**
- * A file that a delete of its folder left.
+ * A file that a delete of its folder is asked about.
  */
-export type LeftFile = { uuid: string, 
+export type AskedFile = { uuid: string, 
 /**
  * As it was on disk; nothing when it was out of reach, so whatever is there later is another.
  */

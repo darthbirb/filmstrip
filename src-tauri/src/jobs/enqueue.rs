@@ -10,7 +10,7 @@ use crate::fs::acts::Batch;
 use crate::fs::directories::Homes;
 use crate::fs::empty::Counted;
 use crate::fs::export::{self, Naming, Scope};
-use crate::fs::folders::left::LeftFolder;
+use crate::fs::folders::asked::AskedFolder;
 use crate::fs::folders::{Discard, KnownFolder};
 use crate::jobs::kinds;
 
@@ -223,16 +223,16 @@ pub fn enqueue_delete_folder(conn: &Connection, folder_id: i64, discard: Discard
     enqueue_known(conn, folder_id, discard, KnownFolder::now(conn, folder_id)?)
 }
 
-/// `enqueue_delete_folder` for a folder a delete kept. Nothing is queued, and nothing returned,
-/// when the folder holds a file that is not one of those `left`. DECISIONS.md "Right-click menus".
-pub fn enqueue_delete_folder_again(
+/// `enqueue_delete_folder` for no more than what was `asked` about: nothing is queued, and nothing
+/// returned, when the folder holds any other file. DECISIONS.md "Right-click menus".
+pub fn enqueue_delete_folder_asked(
     conn: &Connection,
     folder_id: i64,
     discard: Discard,
-    left: &LeftFolder,
+    asked: &AskedFolder,
 ) -> Result<Option<i64>> {
     let known = KnownFolder::now(conn, folder_id)?;
-    if !left.covers(conn, folder_id, &known.item_ids)? {
+    if !asked.covers(conn, folder_id, &known.item_ids)? {
         return Ok(None);
     }
     enqueue_known(conn, folder_id, discard, known).map(Some)

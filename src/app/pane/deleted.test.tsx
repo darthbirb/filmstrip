@@ -3,9 +3,9 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { recording } from "../../dev/recording";
+import type { AskedFolder } from "../../ipc/bindings/AskedFolder";
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Deleted } from "../../ipc/bindings/Deleted";
-import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
 import type { Progress } from "../../ipc/bindings/Progress";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import { folderFileCount, listSources } from "../../ipc/commands";
@@ -263,7 +263,7 @@ const cairo: Batch = {
   folders: 1,
 };
 
-const NONE_LEFT: LeftFolder = { made: 3, files: [] };
+const NONE_LEFT: AskedFolder = { made: 3, files: [] };
 
 const folder: Extract<Deleted, { kind: "folder" }> = {
   kind: "folder",
@@ -404,7 +404,7 @@ test("a folder kept by a file that came while the app was closed says what went,
       await expect
         .element(screen.getByRole("region", { name: "Cairo holds 3 files" }))
         .toBeVisible();
-      expect(calls).toContainEqual(["delete_folder", { folderId: 6, contents, left: NONE_LEFT }]);
+      expect(calls).toContainEqual(["delete_folder", { folderId: 6, contents, asked: NONE_LEFT }]);
     });
     expect(getReport()?.sentence).toBe(sentence);
     expect(await folderFileCount(6)).toBe(3);

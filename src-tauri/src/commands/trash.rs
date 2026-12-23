@@ -63,15 +63,6 @@ pub async fn binless_items(
     run(&state, move |conn| binless::among(conn, &item_ids)).await
 }
 
-/// The files at or below a folder on a drive with no Recycle Bin, for its delete to ask about.
-#[tauri::command]
-pub async fn binless_under(
-    state: State<'_, AppState>,
-    folder_id: i64,
-) -> Result<Vec<BinlessDrive>> {
-    run(&state, move |conn| binless::under(conn, folder_id)).await
-}
-
 /// What deleting files outright did; or, for more than a delete sends at once, the job that
 /// deletes them.
 #[derive(Debug, Clone, Serialize, TS)]

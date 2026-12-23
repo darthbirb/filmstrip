@@ -5,15 +5,17 @@ import { render } from "vitest-browser-react";
 
 import { onDriveWithoutBin, refuseDeleting, refuseRecycling, resetBin } from "../../dev/mock";
 import { recording, theMock } from "../../dev/recording";
+import type { AskedFolder } from "../../ipc/bindings/AskedFolder";
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Deleted } from "../../ipc/bindings/Deleted";
-import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
+import type { ToDelete } from "../../ipc/bindings/ToDelete";
 import {
   createFolder,
   deleteFolder,
   folderChildren,
   folderDetail,
   folderItems,
+  folderToDelete,
   moveItems,
   renameFolder,
   renameItem,
@@ -358,7 +360,7 @@ test("a renamed folder's Retry that fails says its name now, and can be clicked 
       const inUse = "Could not delete Egypt 2019. It is open in another app.";
       await says("folder_file_count", inUse);
       await says("delete_folder", inUse);
-      await says("binless_under", inUse);
+      await says("folder_to_delete", inUse);
       await says("folder_detail", "Could not delete Cairo. It is open in another app.");
       reason = "notIndexed";
       await says("delete_folder", NOT_THERE.line);
@@ -431,9 +433,18 @@ test("Retry moves a new file too where Settings always moves them to the Sorting
   expect(await names(2)).toEqual(expect.arrayContaining(["hotel.jpg", "pyramid.jpg"]));
 });
 
-const LEFT: LeftFolder = {
+const LEFT: AskedFolder = {
   made: 3,
   files: [{ uuid: "mock-9", seen: { size: 5, mtime: 7, dir: "1:2" } }],
+};
+
+/** Cairo as its question finds it with 13 files, one more than its delete on the queue left. */
+const THIRTEEN: ToDelete = {
+  asked: {
+    made: 3,
+    files: Array.from({ length: 13 }, (_, n) => ({ uuid: `mock-${n}`, seen: null })),
+  },
+  binless: [],
 };
 
 /** How a delete of Cairo on the queue ended: the folder gone with its 12 files, or kept with them. */
@@ -483,8 +494,8 @@ for (const kind of ["trash", "permanently"] as const) {
       async (calls) => {
         await retry.click();
         await expect.element(question).toHaveAccessibleName("Cairo holds 13 files");
-        const asked = { folderId: 6, contents: { kind }, left: LEFT };
-        expect(calls).toContainEqual(["delete_folder", asked]);
+        const retried = { folderId: 6, contents: { kind }, asked: LEFT };
+        expect(calls).toContainEqual(["delete_folder", retried]);
         await userEvent.keyboard("{Escape}");
         expect(getReport()).toBe(banner);
         expect(calls.filter(([cmd]) => cmd === "delete_folder")).toHaveLength(1);
@@ -494,7 +505,8 @@ for (const kind of ["trash", "permanently"] as const) {
         await expect.poll(getReport).toBeNull();
         expect(question.query()).toBeNull();
       },
-      (cmd) => (cmd === "delete_folder" ? answer : cmd === "folder_file_count" ? 13 : undefined),
+      (cmd) =>
+        cmd === "delete_folder" ? answer : cmd === "folder_to_delete" ? THIRTEEN : undefined,
     );
     await emit("delete-done", ended(kind, 71, true));
     const forGood = kind === "permanently" ? " permanently" : "";
@@ -590,8 +602,9 @@ test("answering the question puts the banner away before its delete is done", as
   await recording(
     async (calls) => {
       await answer.click();
-      const asked = { folderId: 6, contents: { kind: "trash" }, left: null };
-      await expect.poll(() => calls).toContainEqual(["delete_folder", asked]);
+      const { asked } = await folderToDelete(6);
+      const answered = { folderId: 6, contents: { kind: "trash" }, asked };
+      await expect.poll(() => calls).toContainEqual(["delete_folder", answered]);
       expect(getReport()).toBeNull();
       done.resolve({ kind: "started", jobId: 72 });
     },

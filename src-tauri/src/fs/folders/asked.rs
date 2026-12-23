@@ -1,5 +1,5 @@
-//! What a folder's delete left behind, by which Retry knows a file it was not asked about.
-//! DECISIONS.md "Right-click menus".
+//! What a folder's delete is asked about, by its question or by Retry, which goes by the files the
+//! delete before left: by it a delete knows any other file. DECISIONS.md "Right-click menus".
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -9,26 +9,29 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::db::folders;
 use crate::db::items::{self, ItemFile};
-use crate::error::Result;
+use crate::error::{AppError, Reason, Result};
+use crate::fs::binless::{self, BinlessDrive};
 use crate::fs::{directories, paths, walk};
 
-/// A folder its delete kept, and each file left in it.
+/// A folder, and each file in it that its delete is asked about.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct LeftFolder {
+pub struct AskedFolder {
     /// When its row was made, which tells it from another folder given its id since.
     pub made: Option<i64>,
-    /// Each that stayed, but one that was no longer the file asked about.
-    pub files: Vec<LeftFile>,
+    /// Each it held as its question counted them; or, for Retry, each that stayed, but one that was
+    /// no longer the file asked about.
+    pub files: Vec<AskedFile>,
 }
 
-/// A file that a delete of its folder left.
+/// A file that a delete of its folder is asked about.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct LeftFile {
+pub struct AskedFile {
     pub uuid: String,
     /// As it was on disk; nothing when it was out of reach, so whatever is there later is another.
     pub seen: Option<SeenFile>,
@@ -45,19 +48,50 @@ pub struct SeenFile {
     pub dir: Option<String>,
 }
 
-impl LeftFolder {
+/// A folder as the question its delete asks puts it: `asked` is what it counts and all an answer
+/// covers, and `binless` what it warns about, both from one reading of the index.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ToDelete {
+    pub asked: AskedFolder,
+    /// Those of the files on a drive with no Recycle Bin, under each drive.
+    pub binless: Vec<BinlessDrive>,
+}
+
+impl ToDelete {
+    /// The folder as the index and the disk have it now; refused when it has gone.
+    pub fn now(conn: &Connection, folder_id: i64) -> Result<ToDelete> {
+        let made = folders::made(conn, folder_id)?;
+        if made.is_none() {
+            return Err(AppError::refused(Reason::NotIndexed));
+        }
+        let held = items::files_under(conn, folder_id)?;
+        let mut places = Places::default();
+        let files = held
+            .iter()
+            .map(|(_, file)| places.asked(conn, file))
+            .collect::<Result<_>>()?;
+        Ok(ToDelete {
+            asked: AskedFolder { made, files },
+            binless: binless::among_read(conn, held)?,
+        })
+    }
+}
+
+impl AskedFolder {
     /// Whether every file `held` in the folder is one of these, as it was. One not on disk now is
     /// no reason to ask. Refused when the folder has gone, or its id is another folder's.
     pub fn covers(&self, conn: &Connection, folder_id: i64, held: &[i64]) -> Result<bool> {
         super::refuse_another(conn, folder_id, self.made)?;
-        let left: HashMap<&str, &LeftFile> =
+        let asked: HashMap<&str, &AskedFile> =
             self.files.iter().map(|one| (&*one.uuid, one)).collect();
         let mut places = Places::default();
         for &item_id in held {
             let Some(file) = items::file_of(conn, item_id)? else {
                 continue;
             };
-            let Some(was) = left.get(&*file.uuid) else {
+            let Some(was) = asked.get(&*file.uuid) else {
                 return Ok(false);
             };
             let now = places.seen(conn, &file)?;
@@ -84,18 +118,19 @@ impl Places {
     }
 
     /// A live file as its folder's delete leaves it.
-    pub fn left(&mut self, conn: &Connection, item_id: i64) -> Result<Option<LeftFile>> {
+    pub fn left(&mut self, conn: &Connection, item_id: i64) -> Result<Option<AskedFile>> {
         if !items::is_live(conn, item_id)? {
             return Ok(None);
         }
-        let Some(file) = items::file_of(conn, item_id)? else {
-            return Ok(None);
-        };
-        let seen = self.seen(conn, &file)?;
-        Ok(Some(LeftFile {
-            uuid: file.uuid,
-            seen,
-        }))
+        let file = items::file_of(conn, item_id)?;
+        file.map(|file| self.asked(conn, &file)).transpose()
+    }
+
+    fn asked(&mut self, conn: &Connection, file: &ItemFile) -> Result<AskedFile> {
+        Ok(AskedFile {
+            uuid: file.uuid.clone(),
+            seen: self.seen(conn, file)?,
+        })
     }
 
     fn seen(&mut self, conn: &Connection, file: &ItemFile) -> Result<Option<SeenFile>> {

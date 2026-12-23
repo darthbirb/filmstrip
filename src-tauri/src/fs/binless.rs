@@ -9,8 +9,8 @@ use rusqlite::Connection;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::db::items::{self, Known, Standing};
-use crate::db::{folders, journal};
+use crate::db::items::{self, ItemFile, Known, Standing};
+use crate::db::journal;
 use crate::error::{AppError, Reason, Result};
 use crate::fs::directories::{self, Homes};
 use crate::fs::paste::Halt;
@@ -39,15 +39,22 @@ pub struct BinlessFile {
 /// Which of these live files are on a drive with no Recycle Bin, under each drive in the order
 /// they first come; the rest are left out, to be sent as ever.
 pub fn among(conn: &Connection, item_ids: &[i64]) -> Result<Vec<BinlessDrive>> {
+    let mut held = Vec::new();
+    for &item_id in item_ids {
+        if items::is_live(conn, item_id)?
+            && let Some(file) = items::file_of(conn, item_id)?
+        {
+            held.push((item_id, file));
+        }
+    }
+    among_read(conn, held)
+}
+
+/// `among` for files the index has already been read for.
+pub fn among_read(conn: &Connection, held: Vec<(i64, ItemFile)>) -> Result<Vec<BinlessDrive>> {
     let mut drives: Vec<BinlessDrive> = Vec::new();
     let mut folders: HashMap<i64, Option<String>> = HashMap::new();
-    for &item_id in item_ids {
-        if !items::is_live(conn, item_id)? {
-            continue;
-        }
-        let Some(file) = items::file_of(conn, item_id)? else {
-            continue;
-        };
+    for (item_id, file) in held {
         let drive = match folders.get(&file.folder_id) {
             Some(drive) => drive.clone(),
             None => {
@@ -73,24 +80,6 @@ pub fn among(conn: &Connection, item_ids: &[i64]) -> Result<Vec<BinlessDrive>> {
         }
     }
     Ok(drives)
-}
-
-/// The files at or below a folder that are on a drive with no Recycle Bin. Its folders are looked
-/// at first, so a folder on a drive with a bin answers without reading each of its files.
-pub fn under(conn: &Connection, folder_id: i64) -> Result<Vec<BinlessDrive>> {
-    let mut folders = folders::descendants(conn, folder_id)?;
-    folders.push(folder_id);
-    let mut none = true;
-    for folder in folders {
-        if Shell.binless(&paths::folder_dir(conn, folder)?).is_some() {
-            none = false;
-            break;
-        }
-    }
-    if none {
-        return Ok(Vec::new());
-    }
-    among(conn, &items::live_under(conn, folder_id)?)
 }
 
 /// What permanently deleting files did: how many went, and each one that stayed, with why.
@@ -290,7 +279,7 @@ pub(super) fn retire_deleted(conn: &Connection, item_id: i64, from: &Path) {
 mod tests {
     use super::*;
     use crate::db::sources::{self, SourceKind};
-    use crate::db::{self, journal};
+    use crate::db::{self, folders, journal};
     use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
     use crate::fs::{settles_to, trash, undo, walk};
     #[cfg(windows)]
@@ -359,12 +348,9 @@ mod tests {
         assert!(among(&conn, &[pyramid]).unwrap().is_empty());
         let top = folders::source_root_folder(&conn, 1).unwrap();
         let trips = folders::child_id(&conn, top, "Trips").unwrap().unwrap();
-        assert!(under(&conn, trips).unwrap().is_empty());
-        let under_top: Vec<i64> = under(&conn, top).unwrap()[0]
-            .files
-            .iter()
-            .map(|file| file.id)
-            .collect();
+        let under = |folder| among_read(&conn, items::files_under(&conn, folder).unwrap()).unwrap();
+        assert!(under(trips).is_empty());
+        let under_top: Vec<i64> = under(top)[0].files.iter().map(|file| file.id).collect();
         assert_eq!(under_top.len(), 2);
         assert!(under_top.contains(&tram) && under_top.contains(&fado));
 
