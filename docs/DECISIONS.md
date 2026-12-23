@@ -1458,8 +1458,9 @@ Shift+F10 did nothing at all.
     one already removed in Explorer stays removed.
 - **Delete on a folder puts away the banner that is up**, whatever it is about and whether or not the
   delete asks a question: it can be about that folder, a file in it or a folder inside it, and would
-  still say so once they had gone. One shown later, while the question is up or the delete runs, such
-  as that of a move between drives that ends, stays with its list and its Retry. **A Retry puts away
+  still say so once they had gone. One shown later, while the folder is read, the question is up or
+  the delete runs, such as that of a move between drives that ends, stays with its list and its
+  Retry. **A Retry puts away
   only its own banner**, and only once its question is answered or its delete has gone through,
   stopped part-way or been queued.
 - **A folder's delete takes only the files it was asked about.** An answer covers the files its
@@ -1470,10 +1471,10 @@ Shift+F10 did nothing at all.
   delete itself refused as changed. Every answer is checked so, and nothing goes on without one. A
   folder holding only the files asked about, or fewer, goes without another question.
   - **Each file is known by the marks that tell it from another after a restart**, its uuid, size and
-    time and the directory it is in (DECISIONS.md "Background work"), read from the disk. By the
-    index's size and time, a file edited and not read again since would be asked about without end.
-    Where the drive does not say when a directory was made, it goes by its index alone here, which
-    still tells a copy with an index of its own.
+    time in whole seconds and the directory it is in (DECISIONS.md "Background work"), read from the
+    disk. By the index's size and time, a file edited and not read again since would be asked about
+    without end. Where the drive does not say when a directory was made, it goes by its index alone
+    here, which still tells a copy with an index of its own.
   - **A file out of reach when it was asked about has no marks**, so whatever is there later is asked
     about: a copy of the folder put at the drive's letter meanwhile looks the same as the drive come
     back, and one more question once a drive has been away costs less than deleting the copy.
@@ -1486,8 +1487,13 @@ Shift+F10 did nothing at all.
   - **The question's count, warning and list are one reading of the folder**, `folder_to_delete`, so
     they always agree. The list goes to the window and back with the answer, as Retry's does, rather
     than staying in Rust under a token: one way for both, and nothing to expire or to lose. For
-    40,000 files it is some 5 MB of JSON, and the question comes up some 3 s after Delete in a debug
-    build, nearly all of it the look at each file on disk.
+    40,000 files it is some 5 MB of JSON.
+  - **The first question reads each folder's listing, and every later look opens each file.** For
+    40,000 files the first takes some 0.4 s in a debug build, 0.8 s with no Recycle Bin, and opening
+    them some 2 s. A listing can miss an edit: NTFS leaves it as it was when a file is edited through
+    another hard link, until the file is opened by this name. So the answer opens each file, and an
+    edit the listing missed brings one more question, never a delete. That question opens them too:
+    by a listing it could miss the next such edit, and its answer would ask yet again.
   - **An empty folder goes with its empty list**, so one that has gained a file by its delete is asked
     about. One empty again by then is tried once more with no list, which Rust refuses for a folder
     holding files, and never a third time.
@@ -1496,12 +1502,17 @@ Shift+F10 did nothing at all.
   - **The folder is called by its name as it is answered or tried again**, since another can have been
     given the old one. A folder gone by then, or whose id is another's, told by when its row was
     made, is asked nothing about, and is said to be no longer in the index.
-  - **× deletes nothing** and leaves a Retry's banner as it was, under the question until then. A
-    second click on Retry while one is in hand does nothing.
-- **A question never takes the place of another folder's**, whose answer a click could be on its way
-  to. One that comes up late, its folder a large one or its answer short of a file, waits until the
-  one that is up is answered or put away; Delete on a folder puts that one away at once. The second
-  click of a double click answers nothing either: it would land on the question asked again.
+  - **× deletes nothing** and leaves a Retry's banner as it was, under the question until then.
+  - **One thing at a time is done to a folder.** Delete on a folder whose question is up, or is being
+    read, does nothing, nor does Delete or Retry while an answer or a Retry is being carried out. Two
+    reads would ask twice, the second changing the count of the question under a click, or saying
+    the folder just deleted is no longer in the index.
+- **A question never takes another's place**, whose answer a click could be on its way to. One that
+  comes up late, its folder a large one or its answer short of a file, waits until the one that is up
+  is answered or put away. Delete on another folder, or Retry, puts that one away as it is pressed;
+  whether Retry will need to ask is known only later, when taking the place would be under a click.
+  The second click of a double click answers nothing either: it would land on the question asked
+  again.
 - **Refresh walks one folder's subtree**, as the launch walk walks a source, judging nothing
   outside it. **Only one walk runs at a time:** each retires what it did not see, so a folder walk
   beside the whole walk would have the whole walk retire what the folder walk had just found.

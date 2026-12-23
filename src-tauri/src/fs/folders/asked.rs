@@ -3,7 +3,9 @@
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
-use std::path::PathBuf;
+use std::ffi::{OsStr, OsString};
+use std::fs::Metadata;
+use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -48,6 +50,17 @@ pub struct SeenFile {
     pub dir: Option<String>,
 }
 
+impl SeenFile {
+    /// By size and whole seconds, which a listing and an opened file give alike.
+    fn of(meta: &Metadata, dir: Option<String>) -> SeenFile {
+        SeenFile {
+            size: meta.len() as i64,
+            mtime: walk::mtime_secs(meta),
+            dir,
+        }
+    }
+}
+
 /// A folder as the question its delete asks puts it: `asked` is what it counts and all an answer
 /// covers, and `binless` what it warns about, both from one reading of the index.
 #[derive(Debug, Clone, Serialize, TS)]
@@ -60,8 +73,10 @@ pub struct ToDelete {
 }
 
 impl ToDelete {
-    /// The folder as the index and the disk have it now; refused when it has gone.
-    pub fn now(conn: &Connection, folder_id: i64) -> Result<ToDelete> {
+    /// The folder as the index and the disk have it now; refused when it has gone. Its files are
+    /// read from their directories' listings, which can miss an edit. Asked `again`, each is opened,
+    /// as it is to check an answer, so that the next answer covers what this one finds.
+    pub fn now(conn: &Connection, folder_id: i64, again: bool) -> Result<ToDelete> {
         let made = folders::made(conn, folder_id)?;
         if made.is_none() {
             return Err(AppError::refused(Reason::NotIndexed));
@@ -70,7 +85,17 @@ impl ToDelete {
         let mut places = Places::default();
         let files = held
             .iter()
-            .map(|(_, file)| places.asked(conn, file))
+            .map(|(_, file)| {
+                let seen = if again {
+                    places.seen(conn, file)?
+                } else {
+                    places.listed(conn, file)?
+                };
+                Ok(AskedFile {
+                    uuid: file.uuid.clone(),
+                    seen,
+                })
+            })
             .collect::<Result<_>>()?;
         Ok(ToDelete {
             asked: AskedFolder { made, files },
@@ -109,6 +134,8 @@ pub struct Places {
     /// Each folder's directory, for as long as one turn of the disk.
     dirs: HashMap<i64, PathBuf>,
     identities: HashMap<PathBuf, Option<String>>,
+    /// The files each folder's directory lists, by name.
+    listings: HashMap<i64, HashMap<OsString, SeenFile>>,
 }
 
 impl Places {
@@ -122,17 +149,31 @@ impl Places {
         if !items::is_live(conn, item_id)? {
             return Ok(None);
         }
-        let file = items::file_of(conn, item_id)?;
-        file.map(|file| self.asked(conn, &file)).transpose()
+        let Some(file) = items::file_of(conn, item_id)? else {
+            return Ok(None);
+        };
+        let seen = self.seen(conn, &file)?;
+        Ok(Some(AskedFile {
+            uuid: file.uuid,
+            seen,
+        }))
     }
 
-    fn asked(&mut self, conn: &Connection, file: &ItemFile) -> Result<AskedFile> {
-        Ok(AskedFile {
-            uuid: file.uuid.clone(),
-            seen: self.seen(conn, file)?,
-        })
+    /// A file as its directory lists it, one read for all of them; opened when it is not listed.
+    fn listed(&mut self, conn: &Connection, file: &ItemFile) -> Result<Option<SeenFile>> {
+        let listing = match self.listings.entry(file.folder_id) {
+            Entry::Occupied(found) => found.into_mut(),
+            Entry::Vacant(unknown) => {
+                unknown.insert(files_in(&paths::folder_dir(conn, file.folder_id)?))
+            }
+        };
+        match listing.get(OsStr::new(&file.disk_name)) {
+            Some(found) => Ok(Some(found.clone())),
+            None => self.seen(conn, file),
+        }
     }
 
+    /// A file as it is once opened.
     fn seen(&mut self, conn: &Connection, file: &ItemFile) -> Result<Option<SeenFile>> {
         let dir = match self.dirs.entry(file.folder_id) {
             Entry::Occupied(found) => found.into_mut(),
@@ -146,10 +187,21 @@ impl Places {
         let identity = identities
             .entry(dir.clone())
             .or_insert_with_key(|dir| directories::identity(dir));
-        Ok(Some(SeenFile {
-            size: meta.len() as i64,
-            mtime: walk::mtime_secs(&meta),
-            dir: identity.clone(),
-        }))
+        Ok(Some(SeenFile::of(&meta, identity.clone())))
     }
+}
+
+/// The files a directory lists, as far as it can be read.
+fn files_in(dir: &Path) -> HashMap<OsString, SeenFile> {
+    let identity = directories::identity(dir);
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return HashMap::new();
+    };
+    entries
+        .map_while(|entry| entry.ok())
+        .filter_map(|entry| {
+            let meta = entry.metadata().ok().filter(Metadata::is_file)?;
+            Some((entry.file_name(), SeenFile::of(&meta, identity.clone())))
+        })
+        .collect()
 }

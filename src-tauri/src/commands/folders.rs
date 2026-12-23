@@ -120,9 +120,14 @@ pub async fn folder_file_count(state: State<'_, AppState>, folder_id: i64) -> Re
 }
 
 /// What the question about deleting a folder says and covers; an empty folder is asked nothing.
+/// Asked `again`, each file is opened to be read.
 #[tauri::command]
-pub async fn folder_to_delete(state: State<'_, AppState>, folder_id: i64) -> Result<ToDelete> {
-    run(&state, move |conn| ToDelete::now(conn, folder_id)).await
+pub async fn folder_to_delete(
+    state: State<'_, AppState>,
+    folder_id: i64,
+    again: bool,
+) -> Result<ToDelete> {
+    run(&state, move |conn| ToDelete::now(conn, folder_id, again)).await
 }
 
 /// What deleting a folder did, the batch that undoes it, and why it `stopped` early, if it did; for

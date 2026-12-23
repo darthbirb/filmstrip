@@ -119,8 +119,9 @@ export const restoreItems = (itemIds: number[], folderId: number | null) =>
 export const folderFileCount = (folderId: number) =>
   invoke<number>("folder_file_count", { folderId });
 
-export const folderToDelete = (folderId: number) =>
-  invoke<ToDelete>("folder_to_delete", { folderId });
+/** Asked `again`, by Retry or an answer another file came before, each file is opened to be read. */
+export const folderToDelete = (folderId: number, again = false) =>
+  invoke<ToDelete>("folder_to_delete", { folderId, again });
 
 /** With what was `asked` about, nothing goes once the folder holds another file. */
 export const deleteFolder = (

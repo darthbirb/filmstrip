@@ -46,7 +46,7 @@ impl Kept {
         if let By::Question = by {
             std::fs::remove_file(kept.at("IMG_0.jpg")).unwrap();
             kept.walk();
-            kept.asked = kept.question();
+            kept.asked = kept.question(false);
             assert_eq!(kept.asked.files.len(), count - 1);
             return kept;
         }
@@ -69,8 +69,8 @@ impl Kept {
     }
 
     /// What the folder's question asks about now, every file on the stick in its warning.
-    fn question(&self) -> AskedFolder {
-        let ToDelete { asked, binless } = ToDelete::now(&self.conn, self.trips).unwrap();
+    fn question(&self, again: bool) -> AskedFolder {
+        let ToDelete { asked, binless } = ToDelete::now(&self.conn, self.trips, again).unwrap();
         let warned: usize = binless.iter().map(|drive| drive.files.len()).sum();
         let permanently = self.contents == Contents::Permanently;
         assert_eq!(warned, if permanently { asked.files.len() } else { 0 });
@@ -206,7 +206,7 @@ fn a_question_asked_again_covers_the_file_that_had_arrived_and_none_since() {
             kept.walk();
             kept.asks();
             let before = kept.asked.files.len();
-            kept.asked = kept.question();
+            kept.asked = kept.question(true);
             assert_eq!(kept.asked.files.len(), before + 1, "question {n}");
         }
         kept.goes();
@@ -321,6 +321,73 @@ fn a_file_edited_since_or_moved_in_by_the_app_asks() {
 }
 
 #[test]
+fn an_edit_the_listing_does_not_show_asks_once_more_and_then_goes() {
+    for (contents, count, twice) in [
+        (Contents::Trash, 4, false),
+        (Contents::Trash, 4, true),
+        (Contents::Permanently, 4, true),
+        (Contents::Trash, kinds::AT_ONCE + 3, true),
+        (Contents::Permanently, kinds::AT_ONCE + 3, true),
+    ] {
+        let name = format!("again-linked-{contents:?}-{count}-{twice}").to_lowercase();
+        let mut kept = Kept::of(By::Question, &name, contents, count);
+        let elsewhere = kept.dir.join("linked.jpg");
+        std::fs::hard_link(kept.at("IMG_1.jpg"), &elsewhere).unwrap();
+        std::fs::write(&elsewhere, "edited by its other name").unwrap();
+        assert_eq!(kept.question(false), kept.asked, "it is listed as it was");
+        kept.asks();
+
+        // Opening the file for that answer brought its listing up to date.
+        if twice {
+            std::fs::write(&elsewhere, "edited by its other name once more").unwrap();
+            let listed = kept.question(false);
+            assert_ne!(listed, kept.question(true), "it is listed as it was again");
+            std::fs::write(&elsewhere, "edited by its other name, a third time").unwrap();
+        }
+        kept.asked = kept.question(true);
+        kept.goes();
+    }
+}
+
+#[test]
+fn a_folder_s_listing_and_each_file_opened_are_read_alike() {
+    let (conn, dir, trips, _) = library_to_delete("again-alike", 3);
+    let trip = dir.join("library/Trips");
+    std::fs::create_dir(trip.join("Día")).unwrap();
+    let names = [
+        "Día/空.jpg",
+        "Día/Ünïcode 🌅.jpg",
+        "two  spaces.jpg",
+        "none.jpg",
+    ];
+    for (n, name) in names.into_iter().enumerate() {
+        std::fs::write(trip.join(name), "x".repeat(n * 5_000)).unwrap();
+    }
+    let at = std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    for (n, nanos) in [0, 1, 499_999_900, 500_000_000, 999_999_900]
+        .into_iter()
+        .enumerate()
+    {
+        let path = trip.join(format!("time-{n}.jpg"));
+        std::fs::write(&path, "timed").unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(at + Duration::new(n as u64, nanos))
+            .unwrap();
+    }
+    walk::reconcile(&conn).unwrap();
+    std::fs::rename(trip.join("IMG_1.jpg"), trip.join("img_1.JPG")).unwrap();
+    std::fs::remove_file(trip.join("IMG_2.jpg")).unwrap();
+
+    let listed = ToDelete::now(&conn, trips, false).unwrap().asked;
+    let opened = ToDelete::now(&conn, trips, true).unwrap().asked;
+
+    assert_eq!(listed, opened);
+    assert_eq!(listed.files.len(), 12);
+    let unseen = listed.files.iter().filter(|file| file.seen.is_none());
+    assert_eq!(unseen.count(), 1, "only the one gone");
+}
+
+#[test]
 fn a_whole_copy_put_in_the_folder_s_place_asks() {
     each_kept("copy", |kept| {
         copied_whole(&kept.at(""), &kept.dir.join("copy"));
@@ -402,11 +469,11 @@ fn a_question_asked_with_the_drive_away_is_asked_again_once_it_is_back() {
         let mut kept = Kept::of(By::Question, &name, contents, 4);
         let (library, away) = (kept.dir.join("library"), kept.dir.join("away"));
         std::fs::rename(&library, &away).unwrap();
-        kept.asked = kept.question();
+        kept.asked = kept.question(false);
         assert_eq!(kept.asked.files.len(), 3);
         std::fs::rename(&away, &library).unwrap();
         kept.asks();
-        kept.asked = kept.question();
+        kept.asked = kept.question(true);
         kept.goes();
     }
 }
@@ -463,7 +530,7 @@ fn a_folder_gone_since_is_refused_and_has_no_question() {
         std::fs::remove_dir_all(kept.at("")).unwrap();
         kept.walk();
         kept.is_refused();
-        let asked = ToDelete::now(&kept.conn, kept.trips);
+        let asked = ToDelete::now(&kept.conn, kept.trips, false);
         assert_eq!(Reason::of(&asked.unwrap_err()), Reason::NotIndexed);
     });
 }
@@ -576,7 +643,7 @@ fn an_empty_folder_kept_by_a_file_the_index_then_read_asks_where_it_goes() {
 #[test]
 fn an_empty_folder_that_has_gained_a_file_since_asks_where_it_goes() {
     let (conn, dir, trips, _) = library_to_delete("again-gained", 0);
-    let found = ToDelete::now(&conn, trips).unwrap();
+    let found = ToDelete::now(&conn, trips, false).unwrap();
     assert!(found.asked.files.is_empty() && found.binless.is_empty());
     std::fs::write(dir.join("library/Trips/new.jpg"), "a new picture").unwrap();
     walk::reconcile(&conn).unwrap();
@@ -611,7 +678,7 @@ fn the_question_counts_and_warns_about_the_same_files() {
     let batch = crate::db::journal::new_batch();
     crate::fs::trash::trash_items(&conn, &ids[..1], &batch).unwrap();
 
-    let ToDelete { asked, binless } = ToDelete::now(&conn, trips).unwrap();
+    let ToDelete { asked, binless } = ToDelete::now(&conn, trips, false).unwrap();
 
     let live = items::live_under(&conn, trips).unwrap();
     assert_eq!(live.len(), 5);
@@ -648,7 +715,7 @@ fn a_file_added_before_the_answer_goes_to_the_sorting_box_only_with_a_standing_o
             contents: Contents::MoveTo { source_id },
             asked: AskedFolder::default(),
         };
-        kept.asked = kept.question();
+        kept.asked = kept.question(false);
         kept.write("new.jpg", "a new picture");
         kept.walk();
         kept.asks();

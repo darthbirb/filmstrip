@@ -32,7 +32,7 @@ import {
   holdsLine,
   reasonSentence,
 } from "../undo/lines";
-import { getReport, showReport } from "../undo/report-store";
+import { getReport, type Report, showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
 import { setNews } from "./foot-slot";
 import { getIndex, useIndex } from "./index-store";
@@ -83,41 +83,70 @@ const failing =
     return null;
   };
 
+// The folders a Delete, an answer or a Retry is in hand for, by id.
+const inHand = new Set<number>();
+
+/** Does one thing at a time to a folder: until `work` is done, another is ignored. */
+async function takeInHand(folder: Doomed, work: () => Promise<void>) {
+  if (inHand.has(folder.id)) return;
+  inHand.add(folder.id);
+  try {
+    await work();
+  } finally {
+    inHand.delete(folder.id);
+  }
+}
+
 /**
  * Deletes a folder: into the default sorting source when there is one, an empty one at once, and
- * otherwise after asking where its files go. The banner and the question that are up go first, but
- * not when it is asked about `again`, by Retry or an answer that no longer covers all it holds.
+ * otherwise after asking where its files go. The banner that is up goes, and another folder's
+ * question at once; one whose own question is up or being read is left as it is.
  */
-export async function deleteFolderAsking(
+export async function deleteFolderAsking(folder: Doomed, sources: readonly SourceSummary[]) {
+  const banner = getReport();
+  if (asking?.folder.id === folder.id) return;
+  if (asking) ask(null);
+  await takeInHand(folder, () => deleteOrAsk(folder, sources, { banner }));
+}
+
+/**
+ * What Delete does, or, asked `again` by Retry or an answer that no longer covers all the folder
+ * holds, what it does then. `banner` is the one that was up at Delete: any other stays.
+ */
+async function deleteOrAsk(
   folder: Doomed,
   sources: readonly SourceSummary[],
-  again = false,
+  { again = false, banner = null }: { again?: boolean; banner?: Report | null },
 ) {
-  if (!again) ask(null);
-  const into = getPreferences().deleteInto;
-  if (sortingSources(sources).some((source) => source.id === into) && into !== undefined) {
-    const held = await folderFileCount(folder.id).catch(failing(folder));
-    if (held === null) return;
-    if (!again) showReport(null);
-    await settle(folder, { kind: "moveTo", sourceId: into }, held);
-    return;
-  }
-  const found = await folderToDelete(folder.id).catch(failing(folder));
-  if (found === null) return;
-  if (!again) showReport(null);
-  if (found.asked.files.length === 0) {
-    // Tried once more with no list, which Rust refuses if a file is there again: never a loop.
-    if (again) await settle(folder, null, 0);
-    else await goOn(folder, null, found.asked);
-    return;
-  }
-  // Never in the place of another folder's question, whose answer a click could be on its way to.
-  if (asking && asking.folder.id !== folder.id) {
+  const putAwayOld = () => {
+    if (banner && getReport() === banner) showReport(null);
+  };
+  for (;;) {
+    const into = getPreferences().deleteInto;
+    if (sortingSources(sources).some((source) => source.id === into) && into !== undefined) {
+      const held = await folderFileCount(folder.id).catch(failing(folder));
+      if (held === null) return;
+      putAwayOld();
+      await settle(folder, { kind: "moveTo", sourceId: into }, held);
+      return;
+    }
+    const found = await folderToDelete(folder.id, again).catch(failing(folder));
+    if (found === null) return;
+    putAwayOld();
+    if (found.asked.files.length === 0) {
+      // Tried once more with no list, which Rust refuses if a file is there again: never a loop.
+      if (again) await settle(folder, null, 0);
+      else await goOn(folder, null, found.asked);
+      return;
+    }
+    if (!asking) {
+      const focused = document.activeElement;
+      ask({ folder, back: focused instanceof HTMLElement ? focused : null, ...found });
+      return;
+    }
+    // Never in another question's place, whose answer a click could be on its way to.
     await answered();
-    return deleteFolderAsking(folder, sources, true);
   }
-  const focused = document.activeElement;
-  ask({ folder, back: focused instanceof HTMLElement ? focused : null, ...found });
 }
 
 /** Puts away the banner an earlier delete of this folder left, and never another action's. */
@@ -172,23 +201,17 @@ async function goOn(named: Doomed, contents: Contents | null, asked: AskedFolder
     folder = { ...named, name: detail?.path.at(-1)?.title ?? named.name };
     const held = await folderFileCount(named.id);
     if ((await settle(folder, contents, held, { named, asked })) === "unasked") {
-      await deleteFolderAsking(folder, getIndex().sources ?? [], true);
+      await deleteOrAsk(folder, getIndex().sources ?? [], { again: true });
     }
   } catch (error) {
     failing(folder, named)(error);
   }
 }
 
-// The folders a Retry is in hand for, by id.
-const retrying = new Set<number>();
-
-/** Retry on a folder its delete kept, by what it `left`. Another before that is done is ignored. */
-async function tryAgain(folder: Doomed, contents: Contents | null, left: AskedFolder) {
-  if (retrying.has(folder.id)) return;
-  retrying.add(folder.id);
-  if (asking?.folder.id === folder.id) ask(null);
-  await goOn(folder, contents, left);
-  retrying.delete(folder.id);
+/** Retry on a folder its delete kept, by what it `left`. A question that is up goes, as at Delete. */
+function tryAgain(folder: Doomed, contents: Contents | null, left: AskedFolder) {
+  if (asking) ask(null);
+  return takeInHand(folder, () => goOn(folder, contents, left));
 }
 
 // Folders being deleted on the queue, by job, with the folder the pane last showed in them.
@@ -336,7 +359,7 @@ function Asked({ folder, asked, back, binless }: NonNullable<typeof asking>) {
     if (always && contents.kind === "moveTo") updatePreferences({ deleteInto: contents.sourceId });
     ask(null);
     putAwayBanner(folder);
-    void goOn(folder, contents, asked);
+    void takeInHand(folder, () => goOn(folder, contents, asked));
   };
 
   const held = asked.files.length;
@@ -385,7 +408,8 @@ function Asked({ folder, asked, back, binless }: NonNullable<typeof asking>) {
   );
 }
 
-/** Puts the question away, for tests. */
+/** Puts the question away and forgets what is in hand, for tests. */
 export function resetDeleteQuestion() {
+  inHand.clear();
   ask(null);
 }

@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { onDriveWithoutBin, resetBin } from "../../dev/mock";
+import { onDriveWithoutBin, refuseRecycling, resetBin } from "../../dev/mock";
 import { ITEMS, invalid, items, recount } from "../../dev/mock/library";
 import { recording, theMock } from "../../dev/recording";
 import type { FolderDeleted } from "../../ipc/bindings/FolderDeleted";
@@ -44,6 +44,8 @@ const names = async (folderId = 6) =>
 
 const stands = async (id = 6, parent = 4) =>
   (await folderChildren(parent)).some((child) => child.id === id);
+
+const press = (folder = CAIRO) => deleteFolderAsking(folder, getIndex().sources ?? []);
 
 const deletes = (calls: [string, unknown][]) => calls.filter(([cmd]) => cmd === "delete_folder");
 
@@ -95,7 +97,7 @@ async function asked(kind: Kind = "trash") {
   const screen = await render(<Harness />);
   const row = screen.getByRole("button", { name: "Cairo’s row" });
   await row.click();
-  await deleteFolderAsking(CAIRO, getIndex().sources ?? []);
+  await press();
   const question = screen.getByRole("region", { name: /holds/ });
   await expect.element(question).toBeVisible();
   return {
@@ -106,6 +108,27 @@ async function asked(kind: Kind = "trash") {
     answer: screen.getByRole("button", { name: ANSWER[kind] }),
     move: screen.getByRole("button", { name: "Move Files to Sorting Box" }),
   };
+}
+
+/**
+ * Runs `work` with every call of `held` waiting, as on a very large folder: each entry in `waiting`
+ * lets one go on.
+ */
+async function holding(
+  held: string,
+  work: (waiting: (() => void)[], calls: [string, unknown][]) => Promise<void>,
+) {
+  const mock = theMock();
+  const waiting: (() => void)[] = [];
+  await recording(
+    (calls) => work(waiting, calls),
+    (cmd, args) => {
+      if (cmd !== held) return undefined;
+      const { promise, resolve } = Promise.withResolvers<void>();
+      waiting.push(resolve);
+      return promise.then(() => mock(cmd, args));
+    },
+  );
 }
 
 for (const kind of KINDS) {
@@ -356,3 +379,223 @@ test("an empty folder whose file comes and goes is given up on, never tried with
   });
   expect(await stands(5, 1)).toBe(true);
 });
+
+for (const [what, folder, into, held] of [
+  ["its question", CAIRO, undefined, "folder_to_delete"],
+  ["an empty folder", PEOPLE, undefined, "folder_to_delete"],
+  ["the standing answer", CAIRO, 2, "folder_file_count"],
+] as const) {
+  test(`a banner that comes up while the folder is read stays, for ${what}`, async () => {
+    updatePreferences({ deleteInto: into });
+    await render(<Harness />);
+    showReport({ ...TRAM, sentence: "hotel.jpg could not go to People" });
+    await holding(held, async (waiting) => {
+      const pressed = press(folder);
+      showReport(TRAM);
+      for (const go of waiting) go();
+      if (folder === CAIRO && !into) await pressed;
+      else {
+        await expect.poll(() => waiting.length).toBeGreaterThan(0);
+        for (const go of waiting) go();
+        await expect.poll(() => stands(folder.id, folder === CAIRO ? 4 : 1)).toBe(false);
+      }
+    });
+    expect(getReport()).toBe(TRAM);
+  });
+}
+
+for (const [ends, count] of [
+  ["answered", 3],
+  ["answered", 12],
+  ["cancelled", 3],
+  ["still up as a file arrives", 3],
+] as const) {
+  test(`Delete pressed twice asks once, the question ${ends} (${count})`, async () => {
+    hold(count);
+    const screen = await render(<Harness />);
+    const question = screen.getByRole("region", { name: /holds/ });
+    let queued: FolderDeleted | undefined;
+    const mock = theMock();
+    await recording(
+      () =>
+        holding("folder_to_delete", async (waiting, calls) => {
+          void press();
+          void press();
+          await expect.poll(() => waiting.length).toBeGreaterThan(0);
+          waiting[0]?.();
+          await expect.element(question).toHaveAccessibleName(`Cairo holds ${count} files`);
+          if (ends === "answered") {
+            if (count > 10) queued = { kind: "started", jobId: 71 };
+            await screen.getByRole("button", { name: ANSWER.trash }).click();
+            await expect.poll(() => deletes(calls)).toHaveLength(1);
+            if (!queued) await expect.poll(() => stands()).toBe(false);
+          } else if (ends === "cancelled") {
+            await screen.getByRole("button", { name: "Cancel" }).click();
+            await expect.poll(() => question.query()).toBeNull();
+          } else await arrive("hotel.jpg");
+          expect(waiting).toHaveLength(1);
+        }),
+      (cmd, args) => (cmd === "delete_folder" ? (queued ?? mock(cmd, args)) : undefined),
+    );
+    if (ends === "still up as a file arrives") {
+      await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+      return;
+    }
+    expect(question.query()).toBeNull();
+    if (ends === "answered" && count === 3) {
+      expect(getNews()).toMatchObject({ line: "Deleted Cairo and its 3 files." });
+    }
+  });
+}
+
+test("Delete on a folder whose question is up changes nothing in it", async () => {
+  const { question, answer } = await asked();
+  await arrive("hotel.jpg");
+  await recording(async (calls) => {
+    await press();
+    expect(calls).toEqual([]);
+    await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+    await answer.click();
+    await expect.element(question).toHaveAccessibleName("Cairo holds 4 files");
+  });
+  await press();
+  await expect.element(question).toHaveAccessibleName("Cairo holds 4 files");
+});
+
+test("Delete asks again after an error, a cancel and an answer that failed", async () => {
+  const screen = await render(<Harness />);
+  const question = screen.getByRole("region", { name: "Cairo holds 3 files" });
+  const inUse = { kind: "refused", reason: { kind: "inUse" } };
+  const failing = (what: string, work: () => Promise<void>) =>
+    recording(work, (cmd) => (cmd === what ? Promise.reject(inUse) : undefined));
+
+  await failing("folder_to_delete", () => press());
+  expect(getNews()).toMatchObject({ line: "Could not delete Cairo. It is open in another app." });
+  expect(question.query()).toBeNull();
+
+  await press();
+  await expect.element(question).toBeVisible();
+  await screen.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => question.query()).toBeNull();
+
+  await press();
+  await expect.element(question).toBeVisible();
+  setNews(null);
+  await failing("delete_folder", async () => {
+    await screen.getByRole("button", { name: ANSWER.trash }).click();
+    await expect.poll(getNews).toMatchObject({ kind: "failed" });
+  });
+  expect(question.query()).toBeNull();
+
+  await press();
+  await expect.element(question).toBeVisible();
+});
+
+test("Delete on another folder while one is read, then on the first again, brings up the first", async () => {
+  const screen = await render(<Harness />);
+  const question = screen.getByRole("region", { name: /holds/ });
+  await holding("folder_to_delete", async (waiting) => {
+    void press();
+    await expect.poll(() => waiting.length).toBe(1);
+    void press(TRIPS);
+    await expect.poll(() => waiting.length).toBe(2);
+    waiting[1]?.();
+    await expect.element(question).toHaveAccessibleName(/^Trips holds/);
+
+    void press();
+    await expect.poll(() => question.query()).toBeNull();
+    for (const go of waiting) go();
+    await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+    expect(waiting).toHaveLength(2);
+  });
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => question.query()).toBeNull();
+  await press();
+  await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+});
+
+/** Has the Recycle Bin refuse Cairo's files, and its delete kept, with its banner's Retry up. */
+async function kept(before: () => Promise<void> = async () => {}) {
+  const found = await asked();
+  refuseRecycling((ITEMS[6] ?? []).map((row) => row.id));
+  await holding("delete_folder", async (waiting) => {
+    await found.answer.click();
+    await expect.poll(() => waiting.length).toBe(1);
+    await before();
+    waiting[0]?.();
+    await expect.poll(getReport).not.toBeNull();
+  });
+  refuseRecycling([]);
+  return { ...found, retry: found.screen.getByRole("button", { name: "Retry" }) };
+}
+
+test("Retry puts another folder's question away at once, and then asks its own", async () => {
+  const { question, retry } = await kept(() => press(TRIPS));
+  await expect.element(question).toHaveAccessibleName(/^Trips holds/);
+  await arrive("hotel.jpg");
+  await holding("folder_to_delete", async (waiting) => {
+    await retry.click();
+    await expect.poll(() => waiting.length).toBe(1);
+    expect(question.query()).toBeNull();
+    waiting[0]?.();
+    await expect.element(question).toHaveAccessibleName("Cairo holds 4 files");
+  });
+  expect(await names()).toHaveLength(4);
+});
+
+const reads = (calls: [string, unknown][]) =>
+  calls.filter(([cmd]) => cmd === "folder_to_delete").map(([, args]) => args);
+
+test("a question an answer brings back has each file opened, and the first does not", async () => {
+  await recording(async (calls) => {
+    const { holds, answer } = await asked();
+    await arrive("hotel.jpg");
+    await answer.click();
+    await expect.element(holds("4 files")).toBeVisible();
+    expect(reads(calls)).toEqual([
+      { folderId: 6, again: false },
+      { folderId: 6, again: true },
+    ]);
+  });
+});
+
+test("a question Retry brings up has each file opened", async () => {
+  const { holds, retry } = await kept();
+  await arrive("hotel.jpg");
+  await recording(async (calls) => {
+    await retry.click();
+    await expect.element(holds("4 files")).toBeVisible();
+    expect(reads(calls)).toEqual([{ folderId: 6, again: true }]);
+  });
+});
+
+test("Retry does nothing while its folder is read for Delete", async () => {
+  const { question, retry } = await kept();
+  await holding("folder_to_delete", async (waiting, calls) => {
+    void press();
+    await expect.poll(() => waiting.length).toBe(1);
+    await retry.click();
+    expect(calls.map(([cmd]) => cmd)).toEqual(["folder_to_delete"]);
+    waiting[0]?.();
+    await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+  });
+  expect(await names()).toEqual(OWN);
+});
+
+for (const what of ["an answer", "Retry"]) {
+  test(`Delete does nothing while ${what} about its folder is carried out`, async () => {
+    const { question, answer, retry } =
+      what === "Retry" ? await kept() : { ...(await asked()), retry: null };
+    await holding("delete_folder", async (waiting, calls) => {
+      await (retry ?? answer).click();
+      await expect.poll(() => waiting.length).toBe(1);
+      const before = calls.length;
+      await press();
+      expect(calls).toHaveLength(before);
+      waiting[0]?.();
+      await expect.poll(() => stands()).toBe(false);
+    });
+    await expect.poll(getNews).toMatchObject({ line: "Deleted Cairo and its 3 files." });
+    expect(question.query()).toBeNull();
+  });
+}
