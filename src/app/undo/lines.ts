@@ -598,6 +598,7 @@ export function folderKeptBanner(
   gone = 0,
 ) {
   const went = binned + outright;
+  if (whole === 0) return folderStayedBanner(name, 0, 0, null);
   if (went === 0 && gone > 0) return onlyGoneBanner(name, gone, whole);
   if (went === 0) return `${whose(name)} ${files(whole)} could not be deleted · ${name} stayed`;
   if (outright === 0) return folderStayedBanner(name, binned, whole, null, gone);

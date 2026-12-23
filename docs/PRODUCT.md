@@ -22,7 +22,9 @@ Deleting a folder asks: move what is inside to the Sorting Box, or send it to th
 well. An empty folder goes without asking. Each sorting source is its own answer, and one can be kept
 as the default: from then on a folder with files in it moves there without asking at all, until
 Settings changes the default or goes back to asking each time. With no sorting source there is no Sorting Box to move to, so the only answer is the
-trash.
+trash. A folder that could not go stays, with Retry in the banner: it goes on without asking while
+the folder holds only files the delete left, and asks the question again, counted afresh, once one
+was added, put back or changed since, or once a drive that was away as the delete ran is back.
 
 Files copied in Explorer are pasted into a folder or the Sorting Box, and files dragged from
 Explorer are dropped on one. Either way they are **copied in, never moved**, under their own names,

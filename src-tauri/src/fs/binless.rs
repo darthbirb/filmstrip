@@ -283,6 +283,8 @@ mod tests {
     use crate::db::{self, journal};
     use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
     use crate::fs::{settles_to, trash, undo, walk};
+    #[cfg(windows)]
+    use crate::testing::open_alone;
     use std::rc::Rc;
 
     /// Trips/Cairo holding pyramid.jpg and sphinx.jpg on a drive with a Recycle Bin, and Stick/Lisbon
@@ -833,17 +835,6 @@ mod tests {
         .unwrap();
         assert!(report.deleted, "{:?}", report.refused);
         assert!(!root.join("Stick/Lisbon").exists());
-    }
-
-    /// The file held open as another app holds it, so it cannot be deleted while this lives.
-    #[cfg(windows)]
-    fn open_alone(file: &Path) -> std::fs::File {
-        use std::os::windows::fs::OpenOptionsExt;
-        std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(0)
-            .open(file)
-            .unwrap()
     }
 
     #[test]

@@ -670,6 +670,7 @@ test("what went permanently is said with no Undo, and what would not go is named
   expect(folderKeptBanner("Lisbon", 0, 214, 214)).toBe(
     "Lisbon could not go · its 214 files are gone permanently",
   );
+  expect(folderKeptBanner("Lisbon", 0, 0, 0)).toBe("Lisbon could not go");
 });
 
 test("a folder's delete counts the files no longer in the library beside those it deleted", () => {

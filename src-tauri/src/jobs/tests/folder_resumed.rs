@@ -1,6 +1,7 @@
 //! A folder's delete that goes on at a launch, after the app closed or crashed part-way.
 
 use super::*;
+use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::db::{folders, items};
 use crate::fs::walk;
 
@@ -61,9 +62,8 @@ impl Trip {
         let day = folders::child_id(&conn, trips, "Day").unwrap().unwrap();
         let sun = items::existing_by_disk_name(&conn, day, "sun.jpg").unwrap();
         ids.push(sun.unwrap().id);
-        let started =
-            crate::commands::folders::start_folder_delete(&conn, trips, Some(contents)).unwrap();
-        let crate::commands::folders::FolderDeleted::Started { job_id } = started else {
+        let started = start_folder_delete(&conn, trips, Some(contents), None).unwrap();
+        let FolderDeleted::Started { job_id } = started else {
             panic!("a job: {started:?}");
         };
         let stored = table::queued(&conn, kinds::DELETE_FOLDER)
@@ -189,7 +189,7 @@ fn each_run(name: &str, test: impl Fn(&Trip, Option<Cut>)) {
 }
 
 /// Copies a directory whole, each file's time kept, as Explorer does.
-fn copied_whole(from: &Path, to: &Path) {
+pub(super) fn copied_whole(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().flatten() {
         let into = to.join(entry.file_name());
@@ -288,6 +288,7 @@ fn a_folder_delete_going_on_leaves_a_new_file_at_the_name_of_one_it_deleted_or_h
             stayed.any(|row| row.id == id && row.reason == Reason::Changed)
         };
         assert!(changed(trip.ids[8]), "{:?}", end.report.refused);
+        assert_eq!(end.report.left.files, [], "Retry asks about each");
         assert!(trip.is_live());
         assert_eq!(items::live_under(&trip.conn, trip.trips).unwrap().len(), 2);
     });
@@ -406,6 +407,7 @@ fn a_folder_delete_going_on_leaves_every_file_of_a_whole_copy_put_in_its_folder_
             let reasons: Vec<_> = end.report.refused.iter().map(|row| &row.reason).collect();
             assert!(reasons.len() >= 9, "{reasons:?}");
             assert!(reasons.iter().all(|reason| **reason == Reason::Changed));
+            assert_eq!(end.report.left.files, [], "Retry asks about each");
             // The four the killed run deleted have their rows again, so none of them is gone.
             let four_back =
                 read_before && cut == Cut::Crashed && trip.contents == Contents::Permanently;
@@ -434,6 +436,24 @@ fn a_folder_delete_going_on_with_its_source_away_says_its_files_are_not_there() 
             assert_eq!(row.reason, Reason::NotOnDisk { name });
         }
         assert!(trip.is_live());
+    });
+}
+
+#[test]
+fn retry_once_the_drive_is_back_asks() {
+    each_way("offline-back", |trip, cut| {
+        let library = trip.dir.join("library");
+        let away = trip.dir.join("away");
+        trip.cut_after(4, cut);
+        std::fs::rename(&library, &away).unwrap();
+        trip.launch();
+        let end = trip.finish();
+        std::fs::rename(&away, &library).unwrap();
+
+        let left = Some(&end.report.left);
+        let again = start_folder_delete(&trip.conn, trip.trips, Some(trip.contents), left);
+        assert!(matches!(again.unwrap(), FolderDeleted::Unasked));
+        assert_eq!(on_disk(&trip.dir, 12), 8);
     });
 }
 

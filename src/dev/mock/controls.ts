@@ -139,8 +139,9 @@ export function onDriveWithoutBin(itemIds: readonly number[], drive: string) {
   for (const id of itemIds) binless.set(id, drive);
 }
 
-/** Has these files refuse to be permanently deleted. */
+/** Has these files, and no others, refuse to be permanently deleted. */
 export function refuseDeleting(itemIds: readonly number[]) {
+  undeletable.clear();
   for (const id of itemIds) undeletable.add(id);
 }
 
