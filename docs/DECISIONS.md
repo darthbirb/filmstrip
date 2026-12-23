@@ -1442,6 +1442,26 @@ Shift+F10 did nothing at all.
 - **A folder that stayed is the move's banner.** What went before the refusal stays gone and is
   one batch, undone from the foot's line; the banner holds what kept the folder, grouped by where
   each is, and Retry tries the rest again.
+- **A folder's delete that stops part-way has the foot's line and no banner** (#428), on the queue
+  or inside the command: the folder open in another app once its files have gone, or an index that
+  cannot be read before they all have. The line counts what went, with its Undo, and says why the
+  folder stays: "Moved Trips’ 5 files to the Recycle Bin. Trips stays. It is open in another app."
+  A banner lists what stayed, and here that can be the folder alone, still in the tree, where Delete
+  tries again and asks only while it holds a file. A file refused before the stop is counted among
+  those that did not go, never listed. A Retry that stops so puts its banner away, its counts no
+  longer true. A delete that stops before anything went is an error, "Could not delete Trips.", and
+  inside the command a Retry's banner stays to try again; on the queue it went as the job started.
+  - **Inside the command each file is counted as it goes**, so an index that cannot be read
+    afterwards to name what went still gives the line its count and its Undo.
+  - **The subfolders the delete removed are made again, empty**, when the folder will not go after
+    them: Undo puts files back in them. Only those are, whether or not the index had read them, so
+    one already removed in Explorer stays removed.
+- **Delete on a folder puts away the banner that is up**, whatever it is about and whether or not the
+  delete asks a question: it can be about that folder, a file in it or a folder inside it, and would
+  still say so once they had gone. One shown later, while the question is up or the delete runs, such
+  as that of a move between drives that ends, stays with its list and its Retry. **A Retry puts away
+  only its own banner**, and only once its question is answered or its delete has gone through,
+  stopped part-way or been queued.
 - **Retry asks again about a folder holding a file its delete was not asked about** (#426): one
   added or moved in, one put back from the Trash, one edited or replaced, or one the delete itself
   refused as changed. It is the folder's own question, with its count and the warning of a drive

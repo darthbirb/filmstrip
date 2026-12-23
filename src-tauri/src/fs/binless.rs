@@ -681,7 +681,8 @@ mod tests {
             Some(crate::fs::folders::Contents::Permanently),
             &batch,
         )
-        .unwrap();
+        .unwrap()
+        .report;
 
         assert!(report.deleted, "{:?}", report.refused);
         assert_eq!(report.outright, 2);
@@ -744,7 +745,8 @@ mod tests {
             Some(crate::fs::folders::Contents::Permanently),
             &batch,
         )
-        .unwrap();
+        .unwrap()
+        .report;
 
         assert!(report.deleted, "{:?}", report.refused);
         assert_eq!(report.outright, 0);
@@ -785,7 +787,8 @@ mod tests {
             Some(crate::fs::folders::Contents::Permanently),
             &batch,
         )
-        .unwrap();
+        .unwrap()
+        .report;
 
         assert!(report.deleted, "{:?}", report.refused);
         assert_eq!(report.outright, 2);
@@ -827,7 +830,8 @@ mod tests {
             Some(crate::fs::folders::Contents::Permanently),
             &journal::new_batch(),
         )
-        .unwrap();
+        .unwrap()
+        .report;
         drop(open);
 
         assert!(!report.deleted);
@@ -843,7 +847,8 @@ mod tests {
             Some(crate::fs::folders::Contents::Permanently),
             &journal::new_batch(),
         )
-        .unwrap();
+        .unwrap()
+        .report;
         assert!(report.deleted, "{:?}", report.refused);
         assert!(!root.join("Stick/Lisbon").exists());
     }

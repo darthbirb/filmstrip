@@ -3,7 +3,7 @@ use crate::db::sources::SourceKind;
 use crate::db::{self, sources};
 use crate::fs::{settles_to, walk};
 use crate::testing::scratch;
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -184,7 +184,7 @@ fn an_empty_folder_goes_without_being_asked_and_comes_back_with_one_undo() {
         files: Vec::new(),
     };
     let batch = journal::new_batch();
-    let report = delete(&conn, made, None, &batch).unwrap();
+    let report = delete(&conn, made, None, &batch).unwrap().report;
     assert_eq!(
         report,
         DeleteReport {
@@ -323,7 +323,9 @@ fn deleted_to_the_trash_everything_under_it_goes_and_one_undo_puts_it_all_back()
     let held = items::live_under(&conn, cairo).unwrap();
 
     let batch = journal::new_batch();
-    let report = delete(&conn, cairo, Some(Contents::Trash), &batch).unwrap();
+    let report = delete(&conn, cairo, Some(Contents::Trash), &batch)
+        .unwrap()
+        .report;
     assert!(report.deleted, "{:?}", report.refused);
     let described = crate::fs::acts::describe(&conn, &batch).unwrap();
     assert_eq!(
@@ -495,7 +497,7 @@ fn moved_to_a_sorting_source_its_files_and_subfolders_arrive_as_they_were() {
 
     let batch = journal::new_batch();
     let contents = Some(Contents::MoveTo { source_id: inbox });
-    let report = delete(&conn, cairo, contents, &batch).unwrap();
+    let report = delete(&conn, cairo, contents, &batch).unwrap().report;
     assert!(report.deleted, "{:?}", report.refused);
     let described = crate::fs::acts::describe(&conn, &batch).unwrap();
     assert_eq!(
@@ -573,7 +575,9 @@ fn a_name_the_sorting_source_already_holds_keeps_the_folder_and_says_why() {
     let cairo = folders::child_id(&conn, trips, "Cairo").unwrap().unwrap();
 
     let contents = Some(Contents::MoveTo { source_id: inbox });
-    let report = delete(&conn, cairo, contents, &journal::new_batch()).unwrap();
+    let report = delete(&conn, cairo, contents, &journal::new_batch())
+        .unwrap()
+        .report;
     assert!(!report.deleted);
     assert_eq!(
         report.refused[0].reason,
@@ -593,7 +597,9 @@ fn a_file_filmstrip_does_not_show_keeps_the_folder_in_place() {
     let made = create(&conn, trips, "Lisbon", &journal::new_batch()).unwrap();
     std::fs::write(root.join("Trips/Lisbon/.notes"), "mine").unwrap();
 
-    let report = delete(&conn, made, None, &journal::new_batch()).unwrap();
+    let report = delete(&conn, made, None, &journal::new_batch())
+        .unwrap()
+        .report;
     assert!(!report.deleted);
     assert_eq!(report.refused[0].id, made);
     assert_eq!(
@@ -626,7 +632,9 @@ fn theirs_passes(name: &'static str, stays: bool) -> (Rc<Cell<u32>>, impl FnMut(
 }
 
 fn trashed_whole(conn: &Connection, root: &Path, cairo: i64, tries: &Cell<u32>) {
-    let report = delete(conn, cairo, Some(Contents::Trash), &journal::new_batch()).unwrap();
+    let report = delete(conn, cairo, Some(Contents::Trash), &journal::new_batch())
+        .unwrap()
+        .report;
     assert!(report.deleted, "{:?}", report.refused);
     assert_eq!(tries.get(), 2);
     assert!(!root.join("Trips/Cairo").exists());
@@ -658,7 +666,9 @@ fn a_file_that_arrives_as_its_folder_goes_keeps_it_and_is_named() {
     let (_, hook) = theirs_passes("theirs.jpg", true);
     crate::fs::just_before_taking_away(hook);
 
-    let report = delete(&conn, cairo, Some(Contents::Trash), &journal::new_batch()).unwrap();
+    let report = delete(&conn, cairo, Some(Contents::Trash), &journal::new_batch())
+        .unwrap()
+        .report;
     assert!(!report.deleted);
     assert_eq!(
         report.refused[0].reason,
@@ -676,27 +686,41 @@ fn a_file_that_arrives_as_its_folder_goes_keeps_it_and_is_named() {
 
 #[cfg(windows)]
 #[test]
-fn a_folder_that_will_not_go_and_cannot_then_be_read_fails_for_why_it_would_not_go() {
-    use std::os::windows::fs::OpenOptionsExt;
-    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+fn a_folder_that_will_not_go_and_cannot_then_be_read_stops_for_why_it_would_not_go() {
     let (conn, _, _, trips) = library("delete-unreadable");
     let cairo = folders::child_id(&conn, trips, "Cairo").unwrap().unwrap();
-    let held = Rc::new(RefCell::new(None));
-    let holding = Rc::clone(&held);
-    crate::fs::just_before_taking_away(move |at| {
-        holding.borrow_mut().get_or_insert_with(|| {
-            std::fs::OpenOptions::new()
-                .read(true)
-                .share_mode(0)
-                .custom_flags(BACKUP_SEMANTICS)
-                .open(at)
-                .unwrap()
-        });
+    crate::testing::hold_open_as_it_goes("Cairo");
+
+    let done = delete(&conn, cairo, Some(Contents::Trash), &journal::new_batch()).unwrap();
+    assert_eq!(done.stopped, Some(Reason::InUse));
+    assert!(!done.report.deleted);
+    assert!(folders::is_live(&conn, cairo).unwrap());
+}
+
+#[test]
+fn a_folder_kept_by_a_file_that_arrives_keeps_its_subfolders_for_the_undo() {
+    let (conn, root, _, trips) = library("delete-arrives-late");
+    let cairo = root.join("Trips/Cairo");
+    std::fs::create_dir_all(cairo.join("Night/Late")).unwrap();
+    std::fs::write(cairo.join("Night/Late/stars.jpg"), "stars").unwrap();
+    walk::reconcile(&conn).unwrap();
+    let id = folders::child_id(&conn, trips, "Cairo").unwrap().unwrap();
+    crate::fs::just_before_taking_away(|at| {
+        if at.ends_with("Cairo") {
+            std::fs::write(at.join("theirs.jpg"), "theirs").unwrap();
+        }
     });
 
-    let err = delete(&conn, cairo, Some(Contents::Trash), &journal::new_batch()).unwrap_err();
-    assert!(matches!(err, AppError::Io(_)), "{err:?}");
-    assert!(folders::is_live(&conn, cairo).unwrap());
+    let batch = journal::new_batch();
+    let done = delete(&conn, id, Some(Contents::Trash), &batch).unwrap();
+    crate::fs::just_before_taking_away(|_| {});
+    assert_eq!((done.stopped, done.report.refused.len()), (None, 1));
+    assert!(!cairo.join("Night/Late/stars.jpg").exists());
+
+    let back = crate::fs::undo::undo_batch(&conn, &batch).unwrap();
+    assert_eq!((back.files_back, back.stayed.len()), (2, 0), "{back:?}");
+    let stars = std::fs::read_to_string(cairo.join("Night/Late/stars.jpg")).unwrap();
+    assert_eq!(stars, "stars");
 }
 
 #[test]
@@ -713,7 +737,9 @@ fn each_file_and_subfolder_left_by_a_delete_whose_source_is_away_is_said_to_be_o
         Contents::Permanently,
         Contents::MoveTo { source_id },
     ] {
-        let report = delete(&conn, trips, Some(contents), &journal::new_batch()).unwrap();
+        let report = delete(&conn, trips, Some(contents), &journal::new_batch())
+            .unwrap()
+            .report;
         assert!(!report.deleted);
         assert_eq!(report.refused.len(), 2, "{contents:?}");
         for row in &report.refused {
@@ -732,7 +758,9 @@ fn a_file_gone_from_disk_with_its_source_there_is_still_said_to_be_no_longer_the
     std::fs::remove_file(root.join("Trips/Cairo/pyramid.jpg")).unwrap();
 
     let batch = journal::new_batch();
-    let report = delete(&conn, trips, Some(Contents::Trash), &batch).unwrap();
+    let report = delete(&conn, trips, Some(Contents::Trash), &batch)
+        .unwrap()
+        .report;
     let name = "pyramid.jpg".into();
     assert_eq!(report.refused[0].reason, Reason::NotOnDisk { name });
 }

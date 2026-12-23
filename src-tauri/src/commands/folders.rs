@@ -119,16 +119,17 @@ pub async fn folder_file_count(state: State<'_, AppState>, folder_id: i64) -> Re
     .await
 }
 
-/// What deleting a folder did, and the batch that undoes whatever of it happened; for one holding
-/// more files than a delete sends at once, the job that deletes it; or, for a Retry, that nothing
-/// was deleted, since the folder holds a file it was not asked about.
+/// What deleting a folder did, the batch that undoes it, and why it `stopped` early, if it did; for
+/// one holding more files than a delete sends at once, the job that deletes it; or, for a Retry,
+/// that nothing was deleted, since the folder holds a file it was not asked about.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export)]
 pub enum FolderDeleted {
     Done {
         batch: Option<Batch>,
-        report: DeleteReport,
+        report: Box<DeleteReport>,
+        stopped: Option<Reason>,
     },
     Started {
         #[serde(rename = "jobId")]
@@ -176,17 +177,20 @@ pub fn start_folder_delete(
         }
     }
     let batch_id = journal::new_batch();
-    let report = match left {
+    let done = match left {
         None => fs_folders::delete(conn, folder_id, contents, &batch_id)?,
         Some(left) => match fs_folders::delete_again(conn, folder_id, contents, &batch_id, left)? {
-            Some(report) => report,
+            Some(done) => done,
             None => return Ok(FolderDeleted::Unasked),
         },
     };
-    let journalled = !journal::batch(conn, &batch_id)?.is_empty();
+    let batch = journal::batch(conn, &batch_id)
+        .and_then(|rows| described(conn, !rows.is_empty(), &batch_id))
+        .unwrap_or_else(|_| done.unnamed(&batch_id));
     Ok(FolderDeleted::Done {
-        batch: described(conn, journalled, &batch_id)?,
-        report,
+        batch,
+        report: Box::new(done.report),
+        stopped: done.stopped,
     })
 }
 

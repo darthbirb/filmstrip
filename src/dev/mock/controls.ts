@@ -6,6 +6,7 @@ import {
   binlessFolders,
   emptiedOutside,
   type Forgetting,
+  heldOpen,
   state,
   trashed,
   undeletable,
@@ -145,8 +146,15 @@ export function refuseDeleting(itemIds: readonly number[]) {
   for (const id of itemIds) undeletable.add(id);
 }
 
+/** Has these folders, and no others, open in another app, so a delete stops at the folder itself. */
+export function holdOpen(folderIds: readonly number[]) {
+  heldOpen.clear();
+  for (const id of folderIds) heldOpen.add(id);
+}
+
 /** The Recycle Bin as it starts: it takes everything, and nothing was emptied from it. */
 export function resetBin() {
+  heldOpen.clear();
   state.binRefuses = new Set();
   emptiedOutside.clear();
   binless.clear();

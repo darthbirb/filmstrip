@@ -2,20 +2,27 @@ import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { refuseRecycling, resetBin } from "../../dev/mock";
 import { recording } from "../../dev/recording";
+import type { ItemsTrashed } from "../../ipc/bindings/ItemsTrashed";
+import type { Stayed } from "../../ipc/bindings/Stayed";
+import type { Undoing } from "../../ipc/bindings/Undoing";
 import {
   createFolder,
   folderChildren,
   folderItems,
   listSources,
   renameItem,
+  trashItems,
   undoLast,
 } from "../../ipc/commands";
+import { deleteFiles } from "../pane/delete";
 import { MovePickerHost } from "../pane/move-picker";
 import { getPlace, type Place, setPlace } from "../place";
 import { getPreferences, updatePreferences } from "../preferences";
 import { ReportBanner } from "../undo/ReportBanner";
-import { showReport } from "../undo/report-store";
+import { getReport, showReport } from "../undo/report-store";
+import { redo } from "../undo/undo";
 import { DeleteQuestion, resetDeleteQuestion } from "./delete-folder";
 import { Foot } from "./Foot";
 import { setNews } from "./foot-slot";
@@ -66,6 +73,7 @@ const titles = async (folderId: number) =>
   (await folderChildren(folderId)).map((folder) => folder.title);
 
 beforeEach(async () => {
+  resetBin();
   while (await undoLast()) {}
   setNews(null);
   showReport(null);
@@ -350,4 +358,96 @@ test("a folder whose files could not all go stays, and the banner says where the
 
   await screen.getByRole("button", { name: "Undo" }).click();
   await expect.element(screen.getByText("4 files are back in Trips.")).toBeVisible();
+});
+
+/** Deletes a folder from the tree, which asks nothing, and has the banner about it go as well. */
+async function goesWithBanner(screen: Screen, banner: string, row: string, name: string) {
+  await expect.element(screen.getByText(banner)).toBeVisible();
+  await choose(screen, row, name, "Delete");
+  await expect.element(screen.getByText(new RegExp(`^Deleted ${name}\\.`))).toBeVisible();
+  expect(getReport()).toBeNull();
+}
+
+test("deleting a folder a Redo could not take away puts the Redo's banner away", async () => {
+  const inCairo = (await folderItems(6)).map((row) => row.id);
+  await trashItems(inCairo, 0);
+  openFolders([1, 4]);
+  const stayed: Stayed = {
+    kind: "folder",
+    id: 6,
+    name: "Cairo",
+    at: { kind: "folder", folderId: 4, path: ["Pictures", "Trips"] },
+    reason: { kind: "inUse" },
+  };
+  const act = { kind: "deleteFolder", name: "Cairo", parent: "Trips", into: null } as const;
+  const batch = { batchId: "r1", act, files: 3, folders: 1 };
+  const report = { batch, filesBack: 3, foldersBack: 0, stayed: [stayed], stopped: false };
+  const redone: Undoing = { kind: "done", report };
+  const screen = await render(<Harness />);
+  await recording(
+    () => redo(),
+    (cmd) => (cmd === "redo_last" ? redone : undefined),
+  );
+  const banner = "Cairo could not go · its 3 files are in the Trash";
+  await goesWithBanner(screen, banner, "Cairo 0 of 0", "Cairo");
+});
+
+test("deleting a folder that could not move puts the move's banner away", async () => {
+  const screen = await render(<Harness />);
+  await openPictures(screen);
+  await recording(
+    async () => {
+      await choose(screen, "People 0 of 0", "People", "Move to…");
+      await screen.getByRole("dialog", { name: "Move to" }).getByRole("combobox").fill("tri");
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(getReport).not.toBeNull();
+    },
+    (cmd) =>
+      cmd === "move_folder"
+        ? Promise.reject({ kind: "refused", reason: { kind: "inUse" } })
+        : undefined,
+  );
+  await goesWithBanner(screen, "People could not go to Trips", "People 0 of 0", "People");
+});
+
+test("deleting a folder into the Sorting Box puts away the banner listing a file in it", async () => {
+  const pyramid = (await folderItems(6)).find((row) => row.diskName === "pyramid.jpg");
+  if (!pyramid) throw new Error("the mock has no pyramid.jpg in Cairo");
+  const stayed: Stayed = {
+    kind: "file",
+    id: pyramid.id,
+    name: pyramid.diskName,
+    at: { kind: "folder", folderId: 6, path: ["Pictures", "Trips", "Cairo"] },
+    reason: { kind: "inUse" },
+  };
+  const sent: ItemsTrashed = {
+    kind: "done",
+    batch: null,
+    report: { trashed: 0, refused: [stayed] },
+  };
+  updatePreferences({ deleteInto: 2 });
+  openFolders([1, 4]);
+  const screen = await render(<Harness />);
+  await recording(
+    () => deleteFiles([pyramid.id]),
+    (cmd) => (cmd === "trash_items" ? sent : undefined),
+  );
+  const banner = "pyramid.jpg could not go to the Recycle Bin";
+  await goesWithBanner(screen, banner, "Cairo 3 of 3", "Cairo");
+});
+
+test("deleting a folder into the Sorting Box puts away the banner of one kept inside it", async () => {
+  const pyramid = (await folderItems(6)).find((row) => row.diskName === "pyramid.jpg");
+  if (!pyramid) throw new Error("the mock has no pyramid.jpg in Cairo");
+  refuseRecycling([pyramid.id]);
+  openFolders([1, 4]);
+  const screen = await render(<Harness />);
+  await choose(screen, "Cairo 3 of 3", "Cairo", "Delete");
+  await screen.getByRole("button", { name: "Delete Files Too" }).click();
+  await expect.element(screen.getByText(/· Cairo stayed$/)).toBeVisible();
+  refuseRecycling([]);
+
+  updatePreferences({ deleteInto: 2 });
+  const sentence = getReport()?.sentence ?? "";
+  await goesWithBanner(screen, sentence, "Trips 2 of 3", "Trips");
 });

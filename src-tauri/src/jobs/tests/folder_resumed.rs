@@ -974,27 +974,12 @@ fn a_folder_delete_stopped_by_an_unreadable_index_still_counts_what_went() {
 #[cfg(windows)]
 #[test]
 fn a_folder_delete_whose_folder_is_open_in_another_app_still_counts_what_went() {
-    use std::os::windows::fs::OpenOptionsExt;
-    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
-
     each_run("held-open", |trip, cut| {
         if let Some(cut) = cut {
             trip.cut_after(4, cut);
             trip.launch();
         }
-        let mut held = None;
-        crate::fs::just_before_taking_away(move |at| {
-            if at.ends_with("Trips") {
-                held.get_or_insert_with(|| {
-                    std::fs::OpenOptions::new()
-                        .read(true)
-                        .share_mode(0)
-                        .custom_flags(BACKUP_SEMANTICS)
-                        .open(at)
-                        .unwrap()
-                });
-            }
-        });
+        hold_open_as_it_goes("Trips");
 
         let end = trip.finish();
         crate::fs::just_before_taking_away(|_| {});
@@ -1003,6 +988,11 @@ fn a_folder_delete_whose_folder_is_open_in_another_app_still_counts_what_went() 
         assert!(!end.report.deleted);
         assert!(trip.at("").is_dir());
         assert!(trip.is_live());
+        if trip.contents == Contents::Trash {
+            let back = crate::fs::undo::undo_last(&trip.conn).unwrap().unwrap();
+            assert_eq!((back.files_back, back.stayed.len()), (13, 0), "{back:?}");
+            assert_eq!(trip.read("Day/sun.jpg"), "bytes");
+        }
     });
 }
 

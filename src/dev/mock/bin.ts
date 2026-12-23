@@ -15,6 +15,7 @@ import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import type { ToEmpty } from "../../ipc/bindings/ToEmpty";
 import type { Trashed } from "../../ipc/bindings/Trashed";
+import type { AppError } from "../../ipc/commands";
 import { sendProgress } from "./jobs";
 import { dropFromJournal, record, type Step, undone } from "./journal";
 import {
@@ -43,7 +44,7 @@ import {
   toTrash,
   under,
 } from "./library";
-import { binless, deleting, emptiedOutside, state, trashed, undeletable } from "./state";
+import { binless, deleting, emptiedOutside, heldOpen, state, trashed, undeletable } from "./state";
 
 /** Which of these files are on drives with no Recycle Bin, under each drive. */
 function binlessAmong(rows: readonly ItemRow[]): BinlessDrive[] {
@@ -342,11 +343,14 @@ export const commands: Handlers = {
       }
       trashOne(item, steps, refused);
     };
-    const takeAway = () => {
-      if (refused.length > 0) return;
+    /** Takes the folder once it is empty, or says why it would not go. */
+    const takeAway = (): Reason | null => {
+      if (refused.length > 0) return null;
+      if (heldOpen.has(node.id)) return { kind: "inUse" };
       detach(node);
       if (outright === 0 || steps.length > 0) steps.push({ op: "deleteFolder", node, parent });
       else state.foldersGoneForGood.push({ node, parent });
+      return null;
     };
     if (held.length > AT_ONCE && (how?.kind === "trash" || how?.kind === "permanently")) {
       const ids = held.map((item) => item.id);
@@ -356,7 +360,7 @@ export const commands: Handlers = {
         else gone += 1;
       };
       const jobId = startDeleteJob("folder", node.title, ids, each, (jobId, cancelled) => {
-        if (!cancelled) takeAway();
+        const stopped = cancelled ? null : takeAway();
         return {
           kind: "folder",
           jobId,
@@ -365,7 +369,7 @@ export const commands: Handlers = {
           contents: how,
           batch: record(steps),
           report: {
-            deleted: !cancelled && refused.length === 0,
+            deleted: !cancelled && !stopped && refused.length === 0,
             refused,
             outright,
             left: leftBy(refused),
@@ -373,7 +377,7 @@ export const commands: Handlers = {
           gone,
           whole: held.length,
           cancelled,
-          stopped: null,
+          stopped,
         };
       });
       return { kind: "started", jobId };
@@ -403,11 +407,16 @@ export const commands: Handlers = {
         relocate(item, to);
       }
     }
-    takeAway();
+    const stopped = takeAway();
+    if (stopped && steps.length + outright === 0) {
+      return Promise.reject<AppError>({ kind: "io", reason: stopped });
+    }
+    const deleted = !stopped && refused.length === 0;
     return {
       kind: "done",
       batch: record(steps),
-      report: { deleted: refused.length === 0, refused, outright, left: leftBy(refused) },
+      report: { deleted, refused, outright, left: leftBy(refused) },
+      stopped,
     };
   },
   trash_listing: (): Trashed[] =>

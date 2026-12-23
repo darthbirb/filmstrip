@@ -11,6 +11,8 @@ export type Report = {
   retry?: () => void;
   /** What an export left out: each place is "Skipped in", named from its source. */
   skipped?: boolean;
+  /** The folder a delete kept, for the next delete of it to put this away. */
+  folderId?: number;
   /** What a row still in the Trash offers: going to look at it, or, after Restore, Restore to…. */
   inTrash?: "show" | "restoreTo";
 };

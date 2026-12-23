@@ -14,6 +14,7 @@ use crate::db::items::{Known, Standing};
 use crate::db::sources::{self, SourceKind};
 use crate::db::{folders, in_transaction, items, journal, now, tags};
 use crate::error::{AppError, Reason, Result};
+use crate::fs::acts::{Act, Batch};
 use crate::fs::directories::{self, Directories};
 use crate::fs::folders::left::{LeftFolder, Places};
 use crate::fs::paste::Halt;
@@ -268,6 +269,56 @@ impl DeleteReport {
     }
 }
 
+/// What a folder's delete inside the command did, and why it stopped part-way, if it did. One that
+/// stops before anything went is its error instead. DECISIONS.md "Right-click menus".
+#[derive(Debug, Default)]
+pub struct DeletedAtOnce {
+    pub report: DeleteReport,
+    pub stopped: Option<Reason>,
+    name: String,
+    to_sorting: bool,
+    /// The files and folders its undo brings back, counted as each went.
+    files: u32,
+    folders: u32,
+}
+
+impl DeletedAtOnce {
+    fn nothing_went(&self) -> bool {
+        self.files + self.folders + self.report.outright == 0
+    }
+
+    /// The batch that undoes it by that count alone, for when the index cannot be read to describe
+    /// it; nothing when there is nothing to undo.
+    pub fn unnamed(&self, batch_id: &str) -> Option<Batch> {
+        if self.files + self.folders == 0 {
+            return None;
+        }
+        let into = self.to_sorting.then(|| sources::SORTING_BOX.to_string());
+        let act = match into {
+            into if self.report.deleted => Act::DeleteFolder {
+                name: self.name.clone(),
+                parent: String::new(),
+                into,
+            },
+            Some(to) => Act::Move {
+                from: None,
+                to,
+                one: None,
+            },
+            None => Act::Delete {
+                from: None,
+                one: None,
+            },
+        };
+        Some(Batch {
+            batch_id: batch_id.to_string(),
+            act,
+            files: self.files,
+            folders: self.folders,
+        })
+    }
+}
+
 /// Deletes a folder, trashing or moving what it holds first, under the same batch, as `contents`
 /// says; it goes once only Windows' litter is left in it. DECISIONS.md "Undo".
 pub fn delete(
@@ -275,7 +326,7 @@ pub fn delete(
     folder_id: i64,
     contents: Option<Contents>,
     batch_id: &str,
-) -> Result<DeleteReport> {
+) -> Result<DeletedAtOnce> {
     let _turn = super::turn();
     delete_held(conn, folder_id, contents, batch_id)
 }
@@ -288,7 +339,7 @@ pub fn delete_again(
     contents: Option<Contents>,
     batch_id: &str,
     left: &LeftFolder,
-) -> Result<Option<DeleteReport>> {
+) -> Result<Option<DeletedAtOnce>> {
     let _turn = super::turn();
     if !left.covers(conn, folder_id, &items::live_under(conn, folder_id)?)? {
         return Ok(None);
@@ -583,57 +634,80 @@ fn delete_held(
     folder_id: i64,
     contents: Option<Contents>,
     batch_id: &str,
-) -> Result<DeleteReport> {
+) -> Result<DeletedAtOnce> {
+    let mut done = DeletedAtOnce::default();
+    match take_all(conn, folder_id, contents, batch_id, &mut done) {
+        Err(err) if done.nothing_went() => return Err(err),
+        Err(err) => done.stopped = Some(Reason::of(&err)),
+        Ok(()) => {}
+    }
+    Ok(done)
+}
+
+/// Takes what a folder holds and then the folder, counting in `done` each as it goes.
+fn take_all(
+    conn: &Connection,
+    folder_id: i64,
+    contents: Option<Contents>,
+    batch_id: &str,
+    done: &mut DeletedAtOnce,
+) -> Result<()> {
     refuse_undeletable(conn, folder_id)?;
-    let title = folders::title(conn, folder_id)?.unwrap_or_default();
+    done.name = folders::title(conn, folder_id)?.unwrap_or_default();
     let held = items::live_under(conn, folder_id)?;
-    let mut report = DeleteReport::default();
+    let report = &mut done.report;
     report.left.made = folders::made(conn, folder_id)?;
     let mut places = Places::default();
     match (contents, held.is_empty()) {
         (_, true) => {}
         (None, false) => {
             return Err(AppError::invalid(format!(
-                "{title} holds {} files, so where they go has to be chosen",
+                "{} holds {} files, so where they go has to be chosen",
+                done.name,
                 held.len()
             )));
         }
         (Some(Contents::MoveTo { source_id }), false) => {
+            done.to_sorting = true;
             let inbox = sorting_root(conn, source_id)?;
             for child in folders::live_children(conn, folder_id)? {
-                if let Err(err) = move_unjournalled(conn, child, inbox, Some(batch_id)) {
-                    report.refuse_child(conn, child, &err, &mut places)?;
+                let inside = items::live_under(conn, child)?.len() as u32;
+                match move_unjournalled(conn, child, inbox, Some(batch_id)) {
+                    Ok(_) => {
+                        done.files += inside;
+                        done.folders += 1;
+                    }
+                    Err(err) => report.refuse_child(conn, child, &err, &mut places)?,
                 }
             }
             for item_id in items::in_folder(conn, folder_id)?
                 .into_iter()
                 .map(|item| item.id)
             {
-                if let Err(err) = fs_items::move_unjournalled(conn, item_id, inbox, Some(batch_id))
-                {
-                    report.refuse_file(conn, item_id, &err, &mut places)?;
+                match fs_items::move_unjournalled(conn, item_id, inbox, Some(batch_id)) {
+                    Ok(_) => done.files += 1,
+                    Err(err) => report.refuse_file(conn, item_id, &err, &mut places)?,
                 }
             }
         }
         (Some(contents), false) => {
             for item_id in held {
-                send_one(
-                    conn,
-                    item_id,
-                    contents,
-                    batch_id,
-                    None,
-                    &mut report,
-                    &mut places,
-                )?;
+                let outright = report.outright;
+                let went = send_one(conn, item_id, contents, batch_id, None, report, &mut places)?;
+                if went && report.outright == outright {
+                    done.files += 1;
+                }
             }
         }
     }
     if report.refused.is_empty() {
-        let undoable = report.outright == 0 || !journal::batch(conn, batch_id)?.is_empty();
-        take_away_folder(conn, folder_id, batch_id, undoable, &mut report)?;
+        let undoable = report.outright == 0 || done.files > 0;
+        take_away_folder(conn, folder_id, batch_id, undoable, report)?;
+        if report.deleted && undoable {
+            done.folders += 1;
+        }
     }
-    Ok(report)
+    Ok(())
 }
 
 /// Takes away a folder its delete has emptied, journalled under `batch_id` when it is `undoable`;
@@ -699,10 +773,12 @@ fn take_away_emptied(
 ) -> Result<()> {
     refuse_away(conn, folder_id)?;
     let dir = paths::folder_dir(conn, folder_id)?;
+    let mut removed = Vec::new();
     let mut unseen = unseen_once_passed(&dir)?;
     if unseen.is_empty()
-        && let Err(err) = clear_litter(&dir)
+        && let Err(err) = clear_litter(&dir, &mut removed)
     {
+        make_again(&removed);
         unseen = match unseen_files(&dir) {
             Ok(found) if !found.is_empty() => found,
             _ => return Err(err),
@@ -715,10 +791,6 @@ fn take_away_emptied(
         }));
     }
 
-    let subtree: Vec<PathBuf> = folders::descendants(conn, folder_id)?
-        .into_iter()
-        .map(|id| paths::folder_dir(conn, id))
-        .collect::<Result<_>>()?;
     let recorded = in_transaction(conn, |tx| {
         folders::retire_subtree_at(tx, folder_id, retired_at)?;
         if let Some(batch_id) = batch_id {
@@ -727,9 +799,7 @@ fn take_away_emptied(
         Ok(())
     });
     if let Err(err) = recorded {
-        for path in std::iter::once(&dir).chain(&subtree) {
-            let _ = std::fs::create_dir_all(path);
-        }
+        make_again(&removed);
         return Err(err);
     }
     Ok(())
@@ -850,8 +920,9 @@ fn is_litter(path: &Path) -> bool {
 }
 
 /// Removes the litter and then each directory, deepest first and each only once it is empty, so a
-/// file that arrived since the check, and stays, stops the removal rather than going with it.
-fn clear_litter(dir: &Path) -> Result<()> {
+/// file that arrived since the check, and stays, stops the removal rather than going with it. Each
+/// directory is added to `removed` as it goes.
+fn clear_litter(dir: &Path, removed: &mut Vec<PathBuf>) -> Result<()> {
     if !dir.is_dir() {
         return Ok(());
     }
@@ -859,11 +930,20 @@ fn clear_litter(dir: &Path) -> Result<()> {
         let entry = entry.map_err(|err| AppError::invalid(err.to_string()))?;
         if entry.file_type().is_dir() {
             take_away(entry.path())?;
+            removed.push(entry.into_path());
         } else if is_litter(entry.path()) {
             std::fs::remove_file(entry.path())?;
         }
     }
     Ok(())
+}
+
+/// Makes the directories a delete `removed` again, for a folder that stays: an undo puts files back
+/// in them. DECISIONS.md "Right-click menus".
+fn make_again(removed: &[PathBuf]) {
+    for dir in removed.iter().rev() {
+        let _ = std::fs::create_dir(dir);
+    }
 }
 
 /// Takes back a folder the app made: its directory, while still empty, and then its row.

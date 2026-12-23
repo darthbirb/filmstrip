@@ -23,7 +23,7 @@ import { watchDeletes } from "../deleted";
 import { whenLibraryChanges } from "../library";
 import { updatePreferences } from "../preferences";
 import { ReportBanner } from "../undo/ReportBanner";
-import { getReport, showReport } from "../undo/report-store";
+import { getReport, type Report, showReport } from "../undo/report-store";
 import { DeleteQuestion, deleteFolderAsking, resetDeleteQuestion } from "./delete-folder";
 import { Foot } from "./Foot";
 import { getNews, setNews } from "./foot-slot";
@@ -34,6 +34,8 @@ import { getIndex, loadIndex, resetIndex } from "./index-store";
 // is the one sorting source.
 
 const CAIRO = { id: 6, name: "Cairo" };
+/** Another action's banner. */
+const TRAM: Report = { sentence: "tram.jpg could not go to People", rows: [], retry: () => {} };
 const USB = "USB Drive (E:)";
 
 beforeAll(async () => {
@@ -499,6 +501,84 @@ for (const kind of ["trash", "permanently"] as const) {
     await expect.poll(getNews).toMatchObject({ line: `Deleted Cairo and its 12 files${forGood}.` });
   });
 }
+
+for (const kind of ["trash", "permanently"] as const) {
+  test(`a Retry that deletes the folder leaves a banner shown as it ran (${kind})`, async () => {
+    const { retry } = await kept(kind);
+    refuse(kind, []);
+    await recording(
+      async () => {
+        await retry.click();
+        await expect.poll(cairoStands).toBe(false);
+        await expect.poll(getNews).toMatchObject({ line: expect.stringMatching(/^Deleted Cairo/) });
+        expect(getReport()).toBe(TRAM);
+      },
+      (cmd) => {
+        if (cmd === "delete_folder") showReport(TRAM);
+      },
+    );
+  });
+
+  test(`a folder the queue deletes leaves another action's banner up (${kind})`, async () => {
+    const { retry } = await keptOnQueue(kind);
+    await recording(
+      async (calls) => {
+        await retry.click();
+        await expect.poll(() => calls.map(([cmd]) => cmd)).toContain("delete_folder");
+        await names();
+        expect(getReport()).toBe(TRAM);
+      },
+      (cmd) => {
+        if (cmd === "folder_file_count") showReport(TRAM);
+        return cmd === "delete_folder" ? { kind: "started", jobId: 71 } : undefined;
+      },
+    );
+    await emit("delete-done", ended(kind, 71, true));
+    await expect.poll(getNews).toMatchObject({ line: expect.stringMatching(/^Deleted Cairo/) });
+    expect(getReport()).toBe(TRAM);
+  });
+
+  test(`a folder the queue deletes puts away the banner an earlier delete left (${kind})`, async () => {
+    await keptOnQueue(kind);
+    await emit("delete-done", ended(kind, 71, true));
+    await expect.poll(getNews).toMatchObject({ line: expect.stringMatching(/^Deleted Cairo/) });
+    expect(getReport()).toBeNull();
+  });
+}
+
+test("deleting a folder leaves a banner shown while its question was up", async () => {
+  const screen = await render(<Harness />);
+  await deleteFolderAsking(CAIRO, getIndex().sources ?? []);
+  showReport(TRAM);
+  await screen.getByRole("button", { name: "Delete Files Too" }).click();
+  await expect.poll(cairoStands).toBe(false);
+  await expect.poll(getNews).toMatchObject({ line: "Deleted Cairo and its 3 files." });
+  await expect.element(screen.getByText(TRAM.sentence)).toBeVisible();
+});
+
+test("deleting a folder leaves a banner shown while its delete runs", async () => {
+  await render(<Harness />);
+  updatePreferences({ deleteInto: 2 });
+  await recording(
+    async () => {
+      await deleteFolderAsking(CAIRO, getIndex().sources ?? []);
+    },
+    (cmd) => {
+      if (cmd === "delete_folder") showReport(TRAM);
+    },
+  );
+  expect(await cairoStands()).toBe(false);
+  expect(getReport()).toBe(TRAM);
+});
+
+for (const folder of [CAIRO, { id: 5, name: "People" }])
+  test(`deleting an empty folder puts away the banner Cairo's delete left (${folder.name})`, async () => {
+    const { pyramid } = await kept("trash");
+    await moveItems([pyramid], 4);
+    await deleteFolderAsking(folder, getIndex().sources ?? []);
+    expect(getNews()).toMatchObject({ line: `Deleted ${folder.name}.` });
+    expect(getReport()).toBeNull();
+  });
 
 test("answering the question puts the banner away before its delete is done", async () => {
   const { retry, answer, holds } = await kept("trash");

@@ -710,6 +710,15 @@ test("a folder's delete counts the files no longer in the library beside those i
   expect(folderCancelledLine("Lisbon", 0, 0, 40)).toBeNull();
 });
 
+test("a folder's delete into the Sorting Box that stopped names it, though only a subfolder went", () => {
+  const stopped = (moved: number, stays = true) =>
+    folderCancelledLine("Trips", moved, 0, 5, 0, stays, "Sorting Box");
+  expect(stopped(5)).toBe("Moved Trips’ 5 files to Sorting Box. Trips stays.");
+  expect(stopped(4)).toBe("Moved 4 of Trips’ 5 files to Sorting Box. Trips stays.");
+  expect(stopped(4, false)).toBe("Moved 4 of Trips’ 5 files to Sorting Box.");
+  expect(stopped(0)).toBe("Moved 0 of Trips’ 5 files to Sorting Box. Trips stays.");
+});
+
 test("a failed undo names its act in one sentence, or says only why when the act could not be read", () => {
   const full = { kind: "io", reason: { kind: "diskFull" } };
   expect(undoFailedLine(batch(MOVE, 3), full)).toBe(
