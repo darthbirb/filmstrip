@@ -56,6 +56,16 @@ function ask(next: typeof asking) {
   for (const listener of listeners) listener();
 }
 
+/** Once the question that is up has been answered or put away. */
+const answered = () =>
+  new Promise<void>((resolve) => {
+    const stop = subscribe(() => {
+      if (asking) return;
+      stop();
+      resolve();
+    });
+  });
+
 /** The sorting sources a folder's files can move to, in the order Settings lists them. */
 export function sortingSources(sources: readonly SourceSummary[] | null) {
   return (sources ?? []).filter((source) => source.kind === "sorting" && source.reachable);
@@ -75,14 +85,16 @@ const failing =
 
 /**
  * Deletes a folder: into the default sorting source when there is one, an empty one at once, and
- * otherwise after asking where its files go. The banner that is up goes first; asked `again`, by a
- * banner's Retry or once an answer covers no longer all it holds, one up by then stays.
+ * otherwise after asking where its files go. The banner and the question that are up go first; asked
+ * `again`, by a banner's Retry or once an answer covers no longer all it holds, both stay. A question
+ * never takes the place of another folder's, whose answer a click could be on its way to.
  */
 export async function deleteFolderAsking(
   folder: Doomed,
   sources: readonly SourceSummary[],
   again = false,
 ) {
+  if (!again) ask(null);
   const into = getPreferences().deleteInto;
   if (sortingSources(sources).some((source) => source.id === into) && into !== undefined) {
     const held = await folderFileCount(folder.id).catch(failing(folder));
@@ -99,6 +111,10 @@ export async function deleteFolderAsking(
     if (again) await settle(folder, null, 0);
     else await goOn(folder, null, found.asked);
     return;
+  }
+  if (asking && asking.folder.id !== folder.id) {
+    await answered();
+    return deleteFolderAsking(folder, sources, true);
   }
   const focused = document.activeElement;
   ask({ folder, back: focused instanceof HTMLElement ? focused : null, ...found });

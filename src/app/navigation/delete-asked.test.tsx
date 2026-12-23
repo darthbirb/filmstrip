@@ -27,6 +27,7 @@ import { getIndex, loadIndex, resetIndex } from "./index-store";
 // own, People (5) is empty, and Incoming (2) is the sorting source.
 
 const CAIRO = { id: 6, name: "Cairo" };
+const TRIPS = { id: 4, name: "Trips" };
 const PEOPLE = { id: 5, name: "People" };
 const USB = "USB Drive (E:)";
 const OWN = ["felucca.mp4", "pyramid.jpg", "sphinx.jpg"];
@@ -193,6 +194,52 @@ test("the question asked again warns of a drive with no Recycle Bin the new file
   await expect.element(warning).toBeVisible();
   await expect.element(question.getByRole("button", { name: "Cancel" })).toHaveFocus();
   expect(await names()).toHaveLength(4);
+});
+
+test("a question that comes up late waits for another folder's to be put away", async () => {
+  const { screen, question, answer } = await asked();
+  const sources = getIndex().sources ?? [];
+  const mock = theMock();
+  const read = Promise.withResolvers<void>();
+  await recording(
+    async (calls) => {
+      await arrive("hotel.jpg");
+      await answer.click();
+      await expect.poll(() => calls.map(([cmd]) => cmd)).toContain("folder_to_delete");
+      await deleteFolderAsking(TRIPS, sources);
+      await expect.element(question).toHaveAccessibleName(/^Trips holds/);
+      read.resolve();
+      await arrive("boarding-pass.png");
+      await expect.element(question).toHaveAccessibleName(/^Trips holds/);
+      expect(deletes(calls)).toHaveLength(1);
+    },
+    (cmd, args) =>
+      cmd === "folder_to_delete" && (args as { folderId: number }).folderId === CAIRO.id
+        ? read.promise.then(() => mock(cmd, args))
+        : undefined,
+  );
+  await userEvent.keyboard("{Escape}");
+  await expect.element(question).toHaveAccessibleName("Cairo holds 5 files");
+  await screen.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => question.query()).toBeNull();
+  expect(await names()).toHaveLength(5);
+});
+
+test("asking about another folder puts the question that is up away at once", async () => {
+  const { question } = await asked();
+  const mock = theMock();
+  const read = Promise.withResolvers<void>();
+  await recording(
+    async () => {
+      const asking = deleteFolderAsking(TRIPS, getIndex().sources ?? []);
+      await expect.poll(() => question.query()).toBeNull();
+      read.resolve();
+      await asking;
+    },
+    (cmd, args) =>
+      cmd === "folder_to_delete" ? read.promise.then(() => mock(cmd, args)) : undefined,
+  );
+  await expect.element(question).toHaveAccessibleName(/^Trips holds/);
 });
 
 test("a folder renamed while its question is open goes by its name now", async () => {
