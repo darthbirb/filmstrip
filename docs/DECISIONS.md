@@ -1456,10 +1456,12 @@ Shift+F10 did nothing at all.
   - **The subfolders the delete removed are made again, empty**, when the folder will not go after
     them: Undo puts files back in them. Only those are, whether or not the index had read them, so
     one already removed in Explorer stays removed.
-- **A folder's delete puts away only the banner an earlier delete of that folder left**, whether the
-  folder goes or the delete stops. One another action shows while it runs, such as a move between
-  drives that ends, stays with its list and its Retry. Only the folder's question, as it opens from
-  Delete, takes the place of any banner.
+- **Delete on a folder puts away the banner that is up**, whatever it is about and whether or not the
+  delete asks a question: it can be about that folder, a file in it or a folder inside it, and would
+  still say so once they had gone. One shown later, while the question is up or the delete runs, such
+  as that of a move between drives that ends, stays with its list and its Retry. **A Retry puts away
+  only its own banner**, and only once its question is answered or its delete has gone through,
+  stopped part-way or been queued.
 - **Retry asks again about a folder holding a file its delete was not asked about** (#426): one
   added or moved in, one put back from the Trash, one edited or replaced, or one the delete itself
   refused as changed. It is the folder's own question, with its count and the warning of a drive

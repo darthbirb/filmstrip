@@ -556,16 +556,29 @@ test("deleting a folder leaves a banner shown while its question was up", async 
   await expect.element(screen.getByText(TRAM.sentence)).toBeVisible();
 });
 
-test("deleting an empty folder puts away its own old banner and no other", async () => {
-  const { pyramid } = await kept("trash");
-  await moveItems([pyramid], 4);
-  await deleteFolderAsking({ id: 5, name: "People" }, getIndex().sources ?? []);
-  expect(getReport()?.sentence).toMatch(/Cairo stayed$/);
-
-  await deleteFolderAsking(CAIRO, getIndex().sources ?? []);
+test("deleting a folder leaves a banner shown while its delete runs", async () => {
+  await render(<Harness />);
+  updatePreferences({ deleteInto: 2 });
+  await recording(
+    async () => {
+      await deleteFolderAsking(CAIRO, getIndex().sources ?? []);
+    },
+    (cmd) => {
+      if (cmd === "delete_folder") showReport(TRAM);
+    },
+  );
   expect(await cairoStands()).toBe(false);
-  expect(getReport()).toBeNull();
+  expect(getReport()).toBe(TRAM);
 });
+
+for (const folder of [CAIRO, { id: 5, name: "People" }])
+  test(`deleting an empty folder puts away the banner Cairo's delete left (${folder.name})`, async () => {
+    const { pyramid } = await kept("trash");
+    await moveItems([pyramid], 4);
+    await deleteFolderAsking(folder, getIndex().sources ?? []);
+    expect(getNews()).toMatchObject({ line: `Deleted ${folder.name}.` });
+    expect(getReport()).toBeNull();
+  });
 
 test("answering the question puts the banner away before its delete is done", async () => {
   const { retry, answer, holds } = await kept("trash");

@@ -74,8 +74,8 @@ const failing =
 
 /**
  * Deletes a folder: an empty one at once, one with files into the default sorting source when
- * there is one, and otherwise after asking where its files go. Asked `again` by a banner's Retry,
- * the banner stays under the question.
+ * there is one, and otherwise after asking where its files go. The banner that is up goes first;
+ * asked `again` by a banner's Retry, it stays under the question.
  */
 export async function deleteFolderAsking(
   folder: Doomed,
@@ -84,6 +84,7 @@ export async function deleteFolderAsking(
 ) {
   const held = await folderFileCount(folder.id).catch(failing(folder));
   if (held === null) return;
+  if (!again) showReport(null);
   if (held === 0) return settle(folder, null, 0);
   const into = getPreferences().deleteInto;
   if (sortingSources(sources).some((source) => source.id === into) && into !== undefined) {
@@ -92,7 +93,6 @@ export async function deleteFolderAsking(
   const focused = document.activeElement;
   const binless = await binlessUnder(folder.id).catch(failing(folder));
   if (binless === null) return;
-  if (!again) showReport(null);
   ask({ folder, held, back: focused instanceof HTMLElement ? focused : null, binless });
 }
 
