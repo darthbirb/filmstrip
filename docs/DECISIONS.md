@@ -272,21 +272,41 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **A row of another uuid is never touched**, at any turn, restart or not: the file asked about
     is gone, and is counted so. The check costs nothing, and an id can be given again in one
     session.
+  - **The drive counts at every turn too** (#433), since a computer can wake with another card of the
+    same camera in the slot. The job records the serial of the drive each directory is on, as the
+    question read it or, with none asked, as the job was queued, and a file on a drive that reads as
+    none of them stays. The foot says why under its line, "Another drive is there now.", and a
+    folder's banner in its Reason column. Such a file is never counted as gone, even where the other
+    drive has none of its name. With the first drive put back part-way, the delete goes on with the
+    files not yet reached.
+    - **The serial is read from the handle the file is deleted through**, which stays with its
+      drive, so another put in between the look and the delete is never touched.
+    - **Nothing else is compared in one session**, or an ordinary delete would keep files it was
+      asked about: size and time change as an app edits a file, and a directory's index as the app
+      moves or renames it on FAT32. A file the app moved to another source goes from there, whatever
+      its drive.
+    - **What the serial does not tell apart**: two drives that give none, two with the same one, as a
+      drive cloned bit for bit has, and one that reads differently at each look. There a delete goes
+      as asked. A share goes by the serial its server gives, and one that gives another once
+      reconnected keeps what is left, under the same reason, for Delete to ask about again.
+    - **A drive out of reach as the delete was asked about** has no serial to go by, so whatever is
+      there at the file's turn stays, as changed since.
   - **Size and time count only once a launch has passed**, when hours can lie between two runs and
     a card can come back with new pictures under the old names. One that differs stays, and the
-    foot names it without the reason, as it does any file this delete leaves. That keeps a file
-    merely edited meanwhile too; Delete asks about it again. In one session a file edited while the
-    job waits goes as asked, and so does one put in its place from outside, as when a computer
-    wakes with another card in the slot, since nothing tells the two apart.
+    foot names it without the reason, as it does any file this delete leaves but one on another
+    drive. That keeps a file merely edited meanwhile too; Delete asks about it again. In one session
+    a file edited while the job waits goes as asked, and so does one put in its place on the same
+    drive: an app saving over a file changes its size and time as well.
   - **So does the directory each file was in** (#427). A copy put in a folder's place, a backup moved
     there or a backup stick at the same letter, has files of the same names, sizes and times, which
     the index takes for the old ones. So the job also records the directory of each file, known as
     a folder's delete knows one, below, and once a launch has passed a file goes only from that
     directory. A folder the app renamed or moved on its drive is still the same one; a file moved to
     another folder stays, as changed since it was asked about, even when the selection had files
-    there too. Each directory is looked up once as the job is queued. In a job going on after a
-    launch a file's own is looked up again at its turn, never remembered from the turn before, since
-    a stick can be changed for another part-way through.
+    there too. So do the files directly in a source whose top folder is a junction, which is no
+    directory of its own to record. Each directory is looked up once as the job is queued. In a job
+    going on after a launch a file's own is looked up again at its turn, never remembered from the
+    turn before, since a stick can be changed for another part-way through.
   - **A launch goes over what is left before anything walks**: a file the index no longer holds is
     counted there and never looked for again.
   - **A job an earlier build stored keeps the narrower guard**: what it did not record, the rows or
@@ -303,8 +323,11 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     below it. The list of files never grows. One added after Delete was chosen, by whatever way,
     keeps the folder and is named, as one that arrives while the job runs always was.
   - **Each file goes by the permanent delete's rules above**, to the bin as well: another uuid is
-    never touched, and size and time count once a launch has passed. One restored from the Trash
-    after an earlier run sent it stays too, and keeps the folder.
+    never touched, the drive counts at every turn, and size and time once a launch has passed. One
+    restored from the Trash after an earlier run sent it stays too, and keeps the folder.
+  - **The drive is looked at by path where no handle deletes** (#433): just before a file is sent to
+    the Recycle Bin, whose Undo brings back one another card slipped in under, and at the start of
+    the folder's own turn, which takes only empty directories and Windows' litter.
   - **The folder's row must be the one asked about**, at every turn: live, and made when it was. A
     walk never revives a folder's row, so a new folder of the same name has another id, but
     SQLite can give a forgotten row's id again. The job then stops and says so.
@@ -1468,8 +1491,9 @@ Shift+F10 did nothing at all.
   banner can stand for hours. A folder holding any other file by then has nothing deleted, and its
   question is asked again with its count and the warning of a drive with no Recycle Bin as they
   stand then: one added or moved in, one put back from the Trash, one edited or replaced, or one the
-  delete itself refused as changed. Every answer is checked so, and nothing goes on without one. A
-  folder holding only the files asked about, or fewer, goes without another question.
+  delete itself refused as changed or on another drive. Every answer is checked so, and nothing goes
+  on without one. A folder holding only the files asked about, or fewer, goes without another
+  question.
   - **Each file is known by the marks that tell it from another after a restart**, its uuid, size and
     time in whole seconds and the directory it is in (DECISIONS.md "Background work"), read from the
     disk. By the index's size and time, a file edited and not read again since would be asked about
@@ -1480,9 +1504,11 @@ Shift+F10 did nothing at all.
     back, and one more question once a drive has been away costs less than deleting the copy.
   - **Inside the command they are compared in the delete's own turn of the disk**, so nothing arrives
     between the look and the delete. On the queue they are compared as the job is queued, with the
-    list it goes by: a file added later stays, but one put in a listed file's place before the job's
-    turn goes as asked, as with any queued delete in one session (DECISIONS.md "Background work"). So
-    does a copy put in the place of a drive still away then, since nothing was there to ask about.
+    list it goes by: a file added later stays, but one put in a listed file's place on the same drive
+    before the job's turn goes as asked, as with any queued delete in one session (DECISIONS.md
+    "Background work"). A drive away then is known by the marks the list came with, so that drive's
+    files go once it is back and another's stay. With no marks, the drive having been away as the
+    question was asked too, whatever is there at the job's turn stays, as changed since.
   - **A file the index has not read yet** is neither counted nor deleted, and keeps the folder.
   - **The question's count, warning and list are one reading of the folder**, `folder_to_delete`, so
     they always agree. The list goes to the window and back with the answer, as Retry's does, rather
@@ -2342,6 +2368,10 @@ drive, so the send could only ever refuse it; asking is the one way such a file 
   and never deletes outright one whose drive has a bin. A read-only file is refused before it is
   touched, and one open in another app is refused by the disk, so a file that would not go is
   whole where it was, and the foot names it.
+- **The question carries each drive's serial, and its answer brings it back** (#433). A question can
+  stand for hours, and a card put in for another meanwhile holds files of the same names, so each
+  file goes only from a drive the question named, inside the command or on the queue (DECISIONS.md
+  "Background work").
 - **A folder's delete asks the same in its own question**: Delete Files Too becomes Delete Files
   Permanently, `Contents::Permanently`, whose files on such a drive go outright and any others to
   the bin, and the folder goes once they have. The folder's delete is journalled unless files

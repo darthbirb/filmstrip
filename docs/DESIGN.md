@@ -1154,7 +1154,9 @@ toward the rest surface.
   Recycle Bin. Lisbon stays. It is open in another app." It is the Line with Undo, or the Band, why
   under the sentence, when there is nothing to undo. A permanent delete's also counts the files that
   had gone before it reached them: "Permanently deleted 8 of 12 files. 4 were no longer in the
-  library." A folder's does too, and in the banner's sentence when the folder stays: "30 of Lisbon’s
+  library." One that left files is the Band, and where another drive had been put in at the letter
+  it says so under its sentence, "Another drive is there now.", as a folder's banner does in its
+  Reason column. A folder's counts the gone too, and in the banner's sentence when the folder stays: "30 of Lisbon’s
   40 files are in the Trash · 9 were no longer in the library · Lisbon stayed".
 - **Export line.** An export's line is the copy's: "Exporting Trips.zip…", its figure, Cancel
   Export on its dismiss, and the bar, its tooltip the whole path and what is left. Copies and
