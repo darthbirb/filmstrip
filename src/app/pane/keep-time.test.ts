@@ -191,6 +191,43 @@ test("clips too short to tell a loop from a stall are not measured", () => {
   expect(counts.every((count) => count === 5)).toBe(true);
 });
 
+test("twelve clips at half pace pause to what keeps time, before their length is known", () => {
+  // The pace and drops of twelve recorded clips on CI's runner, in run 47266710587.
+  const slow: Machine = (playing) => ({
+    pace: Math.min(1, (12 * 0.47) / playing.length),
+    dropped: playing.length > 5 ? 0.12 : 0,
+  });
+  const { counts } = run(TWELVE, slow, 60, { duration: Number.POSITIVE_INFINITY });
+  expect(counts.slice(0, 4)).toEqual([12, 12, 12, 5]);
+  // Past the fall it only ever tries one more.
+  expect(Math.min(...counts.slice(3))).toBe(5);
+  expect(Math.max(...counts.slice(3))).toBe(6);
+});
+
+test("a clip is left out while it has no length yet, and once its length proves short", () => {
+  const stalled = (duration: number, last = duration) => {
+    let held = keeper();
+    for (let tick = 0; tick < 6; tick++) {
+      const reading: Reading = {
+        time: 0,
+        duration: tick < 3 ? duration : last,
+        dropped: 0,
+        due: 0,
+        paused: false,
+      };
+      const readings = new Map([
+        [1, reading],
+        [2, reading],
+      ]);
+      held = observe(held, [1, 2], readings, tick * KEEP.span);
+    }
+    return held.limit;
+  };
+  expect(stalled(Number.NaN)).toBe(Number.POSITIVE_INFINITY);
+  expect(stalled(Number.POSITIVE_INFINITY, 3)).toBe(Number.POSITIVE_INFINITY);
+  expect(stalled(Number.POSITIVE_INFINITY)).toBe(1);
+});
+
 test("a clip whose clock went back looped, and is left out of that span", () => {
   let held = keeper();
   const at = (time: number): Reading => ({ time, duration: 60, dropped: 0, due: 0, paused: false });
