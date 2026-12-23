@@ -6,6 +6,7 @@ import type { Contents } from "../../ipc/bindings/Contents";
 import type { Deleted } from "../../ipc/bindings/Deleted";
 import type { DeleteReport } from "../../ipc/bindings/DeleteReport";
 import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
+import type { Reason } from "../../ipc/bindings/Reason";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import {
   type AppError,
@@ -97,9 +98,10 @@ export async function deleteFolderAsking(
 
 /**
  * Sends the folder where its files were told to go, and says what happened: the line at the foot
- * for what went, the banner over the grid for a folder that stayed. One holding more files than
- * a delete sends at once is a job, which says so when it ends. DECISIONS.md "Undo". Retry passes
- * what the delete before `left`, and is told `unasked` when the folder holds another file.
+ * for what went, the banner over the grid for a folder that stayed. One that stopped part-way has
+ * the line alone, and puts away the banner it was retried from. One holding more files than a delete
+ * sends at once is a job, which says so when it ends. DECISIONS.md "Undo". Retry passes what the
+ * delete before `left`, and is told `unasked` when the folder holds another file.
  */
 async function settle(
   folder: Doomed,
@@ -121,7 +123,10 @@ async function settle(
     if (getReport() === before) showReport(null);
     return;
   }
-  settled(folder, contents, held, inPane, done.batch, done.report, 0);
+  if (done.stopped) {
+    cutShort(folder.name, contents, held, done.batch, done.report, 0, done.stopped);
+    showReport(null);
+  } else settled(folder, contents, held, inPane, done.batch, done.report, 0);
   // Not awaited: the banner's Retry is ignored until this returns, and a slow drive holds the read.
   void libraryChanged();
 }
@@ -211,9 +216,30 @@ function settled(
 }
 
 /**
- * How a folder's delete on the queue ended: as one inside the command does, or, cancelled, the
- * Line counting what went and the folder staying. One that stopped on its own says why.
+ * What the foot says of a folder's delete that was cancelled, or stopped on its own, on the queue or
+ * inside the command: what went, with its Undo, that the folder stays, and why it `stopped`. No
+ * banner: the folder is still in the tree to delete again. DECISIONS.md "Right-click menus".
  */
+function cutShort(
+  name: string,
+  contents: Contents | null,
+  held: number,
+  batch: Batch | null,
+  { outright }: DeleteReport,
+  gone: number,
+  stopped: Reason | null,
+) {
+  const into = contents?.kind === "moveTo" ? SORTING_BOX : null;
+  const stays = stopped?.kind !== "notIndexed";
+  const line = folderCancelledLine(name, batch?.files ?? 0, outright, held, gone, stays, into);
+  const why = stopped ? reasonSentence(stopped) : null;
+  if (batch) afterAct(batch, 0, [line, why].filter((part) => part !== null).join(" "));
+  else if (why)
+    setNews({ kind: "keyRefused", line: line ?? `Could not delete ${name}.`, detail: why });
+  else if (line) setNews({ kind: "said", line });
+}
+
+/** How a folder's delete on the queue ended: as one inside the command does, or cut short. */
 export async function afterFolderDeleted(deleted: Extract<Deleted, { kind: "folder" }>) {
   const job = deleting.get(deleted.jobId);
   deleting.delete(deleted.jobId);
@@ -223,21 +249,12 @@ export async function afterFolderDeleted(deleted: Extract<Deleted, { kind: "fold
   }
   const inPane = job ? await job.inPane : null;
   await libraryChanged();
-  const { batch, report, gone, whole, name, stopped } = deleted;
-  const folder = { id: deleted.folderId, name };
-  const binned = batch?.files ?? 0;
+  const { batch, contents, report, gone, whole, name, stopped } = deleted;
   if (stopped || deleted.cancelled) {
-    const stays = stopped?.kind !== "notIndexed";
-    const line = folderCancelledLine(name, binned, report.outright, whole, gone, stays);
-    const why = stopped ? reasonSentence(stopped) : null;
-    const said = [line, why].filter((part) => part !== null).join(" ");
-    if (batch) afterAct(batch, 0, said);
-    else if (why)
-      setNews({ kind: "keyRefused", line: line ?? `Could not delete ${name}.`, detail: why });
-    else if (line) setNews({ kind: "said", line });
+    cutShort(name, contents, whole, batch, report, gone, stopped);
     return;
   }
-  settled(folder, deleted.contents, whole, inPane, batch, report, gone);
+  settled({ id: deleted.folderId, name }, contents, whole, inPane, batch, report, gone);
 }
 
 /** The folder the pane shows, when it is this one or inside it. */

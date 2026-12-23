@@ -8,6 +8,8 @@ use crate::fs::binless::GoneReport;
 use crate::fs::export::{End, Naming, Scope};
 use crate::fs::folders::{Contents, Discard};
 use crate::fs::relocate::Control as _;
+#[cfg(windows)]
+use crate::testing::hold_open_as_it_goes;
 use rusqlite::Connection;
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
@@ -19,6 +21,8 @@ use std::time::{Duration, Instant};
 #[cfg(windows)]
 mod folder_again;
 mod folder_resumed;
+#[cfg(windows)]
+mod folder_stopped;
 mod for_good_resumed;
 
 fn scratch(name: &str) -> PathBuf {
@@ -1107,7 +1111,9 @@ fn trips_moved_to_sorting(name: &str) -> (Connection, PathBuf, String, i64, i64)
     let contents = Some(Contents::MoveTo {
         source_id: inbox.id,
     });
-    let report = crate::fs::folders::delete(&conn, trips, contents, &batch).unwrap();
+    let report = crate::fs::folders::delete(&conn, trips, contents, &batch)
+        .unwrap()
+        .report;
     assert!(report.deleted, "{:?}", report.refused);
     let sorting = crate::db::folders::source_root_folder(&conn, inbox.id).unwrap();
     (conn, dir, batch, trips, sorting)

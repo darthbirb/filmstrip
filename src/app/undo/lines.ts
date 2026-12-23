@@ -565,8 +565,9 @@ export function folderKeptLine(
 }
 
 /**
- * The line at the foot after a folder's delete on the queue was cancelled, or stopped on its own:
- * what went and what was gone before, and that the folder `stays`; none when nothing went.
+ * The line at the foot after a folder's delete was cancelled, or stopped on its own: what went and
+ * what was gone before, and that the folder `stays`; none when nothing went. `into` is the sorting
+ * source its files were moving to, where a subfolder with none in it may be all that went.
  */
 export function folderCancelledLine(
   name: string,
@@ -575,16 +576,17 @@ export function folderCancelledLine(
   whole: number,
   gone = 0,
   stays = true,
+  into: string | null = null,
 ) {
   const end = stays ? ` ${name} stays.` : "";
   const went = binned + outright;
-  if (went === 0 && gone === 0) return null;
-  if (went === 0)
+  if (went === 0 && gone === 0 && into === null) return null;
+  if (went === 0 && gone > 0)
     return `${someOf(name, gone, whole)} ${were(gone)} no longer in the library.${end}`;
   const what = someOf(name, went, whole);
   const act =
     outright === 0
-      ? `Moved ${what} to the Recycle Bin.`
+      ? `Moved ${what} to ${into ?? "the Recycle Bin"}.`
       : `Deleted ${what}${ofThem(binned, outright)}.`;
   return `${act}${alsoGone(gone)}${end}`;
 }

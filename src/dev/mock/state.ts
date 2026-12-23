@@ -46,6 +46,8 @@ export const binless = new Map<number, string>();
 export const binlessFolders = new Map<number, string>();
 /** Files that would not go when permanently deleted, as one open in another app. */
 export const undeletable = new Set<number>();
+/** Folders open in another app, whose directory will not go though what is in it does. */
+export const heldOpen = new Set<number>();
 
 /** The lines of the jobs under way, as `index_progress` reports them. */
 export const moving = new Map<number, Moving>();

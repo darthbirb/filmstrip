@@ -34,3 +34,25 @@ pub(crate) fn open_alone(file: &Path) -> std::fs::File {
         .open(file)
         .unwrap()
 }
+
+/// Has another app open each directory called `name` just before this thread first tries to remove
+/// it, and keep it open until `just_before_taking_away` is given something else to do.
+#[cfg(windows)]
+pub(crate) fn hold_open_as_it_goes(name: &'static str) {
+    use std::os::windows::fs::OpenOptionsExt;
+    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+
+    let mut held = None;
+    crate::fs::just_before_taking_away(move |at| {
+        if at.ends_with(name) {
+            held.get_or_insert_with(|| {
+                std::fs::OpenOptions::new()
+                    .read(true)
+                    .share_mode(0)
+                    .custom_flags(BACKUP_SEMANTICS)
+                    .open(at)
+                    .unwrap()
+            });
+        }
+    });
+}

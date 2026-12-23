@@ -1442,6 +1442,19 @@ Shift+F10 did nothing at all.
 - **A folder that stayed is the move's banner.** What went before the refusal stays gone and is
   one batch, undone from the foot's line; the banner holds what kept the folder, grouped by where
   each is, and Retry tries the rest again.
+- **A folder's delete that stops part-way has the foot's line and no banner** (#428), on the queue
+  or inside the command: the folder open in another app once its files have gone, or an index that
+  cannot be read before they all have. The line counts what went, with its Undo, and says why the
+  folder stays: "Moved Trips’ 5 files to the Recycle Bin. Trips stays. It is open in another app."
+  A banner lists what stayed, and here that can be the folder alone, still in the tree, where Delete
+  tries again and asks only while it holds a file. A file refused before the stop is counted among
+  those that did not go, never listed. A Retry that stops so puts its banner away, its counts no
+  longer true. A delete that stops before anything went is an error, "Could not delete Trips.", and
+  a Retry's banner stays to try again.
+  - **Inside the command each file is counted as it goes**, so an index that cannot be read
+    afterwards to name what went still gives the line its count and its Undo.
+  - **The folder's subfolders are made again, empty**, when it will not go after them: the index
+    still has them, and Undo puts files back in them.
 - **Retry asks again about a folder holding a file its delete was not asked about** (#426): one
   added or moved in, one put back from the Trash, one edited or replaced, or one the delete itself
   refused as changed. It is the folder's own question, with its count and the warning of a drive

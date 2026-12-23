@@ -78,7 +78,7 @@ impl Kept {
             FolderDeleted::Unasked => None,
             FolderDeleted::Done { report, .. } => {
                 assert!(held <= kinds::AT_ONCE);
-                Some(report)
+                Some(*report)
             }
             FolderDeleted::Started { .. } => {
                 assert!(held > kinds::AT_ONCE);

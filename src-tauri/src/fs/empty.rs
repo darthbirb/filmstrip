@@ -585,7 +585,8 @@ mod tests {
             Some(crate::fs::folders::Contents::Trash),
             &cairo,
         )
-        .unwrap();
+        .unwrap()
+        .report;
         assert!(report.deleted);
 
         assert_eq!(lib.empty(&lib.asked()).deleted, 2);
@@ -624,7 +625,8 @@ mod tests {
             Some(crate::fs::folders::Contents::Trash),
             &cairo,
         )
-        .unwrap();
+        .unwrap()
+        .report;
         assert!(report.deleted);
         std::fs::remove_file(lib.in_bin(a)).unwrap();
         assert_eq!(trash::look_in_bin(&lib.conn).unwrap().retired, 1);

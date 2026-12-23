@@ -622,7 +622,9 @@ fn a_folders_files_the_bin_refuses_keep_it_until_they_go() {
     let contents = Some(crate::fs::folders::Contents::Trash);
     refusing(&root, &["sphinx"]);
 
-    let report = crate::fs::folders::delete(&conn, cairo, contents, &journal::new_batch()).unwrap();
+    let report = crate::fs::folders::delete(&conn, cairo, contents, &journal::new_batch())
+        .unwrap()
+        .report;
     assert!(!report.deleted);
     assert_eq!(report.refused.len(), 1);
     assert_eq!(
@@ -633,7 +635,9 @@ fn a_folders_files_the_bin_refuses_keep_it_until_they_go() {
     cairo_holds(&root, &["sphinx.jpg"]);
 
     refusing(&root, &[]);
-    let report = crate::fs::folders::delete(&conn, cairo, contents, &journal::new_batch()).unwrap();
+    let report = crate::fs::folders::delete(&conn, cairo, contents, &journal::new_batch())
+        .unwrap()
+        .report;
     assert!(report.deleted, "{:?}", report.refused);
     assert!(!root.join("Trips/Cairo").exists());
 }
@@ -1012,7 +1016,8 @@ fn delete_cairo(conn: &Connection, root: &Path, cairo: i64) -> (String, String) 
         Some(crate::fs::folders::Contents::Trash),
         &deleted,
     )
-    .unwrap();
+    .unwrap()
+    .report;
     assert!(report.deleted);
     (named, deleted)
 }
