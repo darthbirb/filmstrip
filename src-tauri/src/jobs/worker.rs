@@ -10,6 +10,7 @@ use crate::db::jobs::{self as table, QueuedJob};
 use crate::db::{self, items, journal, sources};
 use crate::error::{AppError, Reason, Result};
 use crate::fs::binless::{self, GoneReport};
+use crate::fs::directories::Homes;
 use crate::fs::empty::Emptied;
 use crate::fs::export as fs_export;
 use crate::fs::folders::{DeleteOutcome, DeleteReport};
@@ -533,11 +534,13 @@ fn for_good(
 ) -> Result<Done> {
     let line = deleting(job_id, DeleteKind::ForGood, "", payload.whole);
     let control = inner.deletes.begin(inner, job_id, line);
+    let unknown = Homes::default();
+    let homes = payload.homes.as_ref().unwrap_or(&unknown);
     let ran = binless::delete_watched(
         conn,
         &payload.item_ids,
         &payload.known,
-        payload.relaunched,
+        payload.relaunched.then_some(homes),
         payload.tried,
         &control,
     );

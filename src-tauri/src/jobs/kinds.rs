@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::db::items::Known;
+use crate::fs::directories::Homes;
 
 pub const INDEX: &str = "index";
 pub const INDEX_FOLDER: &str = "index_folder";
@@ -163,7 +164,10 @@ pub struct ForGoodPayload {
     /// stored, when a launch first found it.
     #[serde(default)]
     pub known: HashMap<i64, Known>,
-    /// Left on the queue by a launch before, so one whose size or time has changed since stays.
+    /// The directory each was in then; nothing until a launch, in a job an earlier build stored.
+    #[serde(default)]
+    pub homes: Option<Homes>,
+    /// Left on the queue by a launch before, so one not as it was, or not where it was, stays.
     #[serde(default)]
     pub relaunched: bool,
     pub whole: u32,

@@ -11,7 +11,7 @@ use ts_rs::TS;
 
 use crate::db::items::{self, ItemFile};
 use crate::error::Result;
-use crate::fs::{paths, recycle, walk};
+use crate::fs::{directories, paths, walk};
 
 /// A folder its delete kept, and each file left in it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -110,7 +110,7 @@ impl Places {
         let identities = &mut self.identities;
         let identity = identities
             .entry(dir.clone())
-            .or_insert_with_key(|dir| recycle::dir_at(dir));
+            .or_insert_with_key(|dir| directories::identity(dir));
         Ok(Some(SeenFile {
             size: meta.len() as i64,
             mtime: walk::mtime_secs(&meta),

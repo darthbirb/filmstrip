@@ -1,7 +1,7 @@
 //! Retry on a folder its delete kept: files the delete left go without a question, and any other
 //! has it asked again.
 
-use super::folder_resumed::copied_whole;
+use super::folder_resumed::{copied_whole, known_now, say_no_time_made, with_the_index_now_at};
 use super::*;
 use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::db::{folders, items};
@@ -263,6 +263,37 @@ fn a_whole_copy_put_in_the_folder_s_place_asks() {
         std::fs::rename(kept.dir.join("copy"), kept.at("")).unwrap();
         kept.asks();
         kept.walk();
+        kept.asks();
+    });
+}
+
+#[test]
+fn a_whole_copy_given_the_index_of_the_folder_it_replaced_asks() {
+    each_kept("copy-index", |kept| {
+        let was = known_now(&[kept.at("")]);
+        copied_whole(&kept.at(""), &kept.dir.join("copy"));
+        std::fs::rename(kept.at(""), kept.dir.join("taken out")).unwrap();
+        std::fs::rename(kept.dir.join("copy"), kept.at("")).unwrap();
+        let again = with_the_index_now_at(&kept.at(""), &was[0].1);
+        for file in &mut kept.left.files {
+            let seen = file.seen.as_mut().unwrap();
+            assert_eq!(seen.dir.as_ref(), Some(&was[0].1));
+            seen.dir = Some(again.clone());
+        }
+        kept.asks();
+        kept.walk();
+        kept.asks();
+    });
+}
+
+#[test]
+fn a_drive_that_does_not_say_when_a_directory_was_made_still_has_a_copy_asked_about() {
+    say_no_time_made(false);
+    each_kept("no-time", |kept| kept.goes());
+    each_kept("no-time-copy", |kept| {
+        copied_whole(&kept.at(""), &kept.dir.join("copy"));
+        std::fs::rename(kept.at(""), kept.dir.join("taken out")).unwrap();
+        std::fs::rename(kept.dir.join("copy"), kept.at("")).unwrap();
         kept.asks();
     });
 }

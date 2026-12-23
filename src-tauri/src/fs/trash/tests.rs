@@ -1516,6 +1516,31 @@ fn a_file_no_longer_on_disk_is_not_sent_to_the_bin() {
     assert!(stand_in().asked.borrow().is_empty());
 }
 
+#[test]
+fn a_file_given_the_id_of_one_a_folder_s_delete_sent_is_not_counted_as_put_back() {
+    let (conn, _, cairo) = library("back-from-bin");
+    let ids = [
+        id_of(&conn, cairo, "pyramid.jpg"),
+        id_of(&conn, cairo, "sphinx.jpg"),
+    ];
+    let known: HashMap<i64, Known> = ids
+        .iter()
+        .map(|&id| match items::standing(&conn, id, None).unwrap() {
+            Standing::Live(known) => (id, known),
+            other => panic!("item {id} is {other:?}"),
+        })
+        .collect();
+    let batch = journal::new_batch();
+    trash_items(&conn, &ids, &batch).unwrap();
+    assert_eq!(back_from_bin(&conn, &batch, &known).unwrap(), 0);
+    restore_items(&conn, &ids, None, &journal::new_batch()).unwrap();
+    assert_eq!(back_from_bin(&conn, &batch, &known).unwrap(), 2);
+
+    let given_again = "UPDATE item SET uuid = 'another' WHERE id = ?1";
+    conn.execute(given_again, [ids[0]]).unwrap();
+    assert_eq!(back_from_bin(&conn, &batch, &known).unwrap(), 1);
+}
+
 mod timing {
     use super::*;
 

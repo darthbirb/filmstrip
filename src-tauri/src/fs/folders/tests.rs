@@ -700,6 +700,44 @@ fn a_folder_that_will_not_go_and_cannot_then_be_read_fails_for_why_it_would_not_
 }
 
 #[test]
+fn each_file_and_subfolder_left_by_a_delete_whose_source_is_away_is_said_to_be_offline() {
+    let (conn, root, _, trips) = library("delete-files-away");
+    std::fs::write(root.join("Trips/lisbon.jpg"), "l").unwrap();
+    walk::reconcile(&conn).unwrap();
+    let (source_id, _, _) = with_inbox(&conn, &root);
+    let away = root.with_file_name("away");
+    std::fs::rename(&root, &away).unwrap();
+
+    for contents in [
+        Contents::Trash,
+        Contents::Permanently,
+        Contents::MoveTo { source_id },
+    ] {
+        let report = delete(&conn, trips, Some(contents), &journal::new_batch()).unwrap();
+        assert!(!report.deleted);
+        assert_eq!(report.refused.len(), 2, "{contents:?}");
+        for row in &report.refused {
+            let source = "Library".into();
+            assert_eq!(row.reason, Reason::Offline { source }, "{}", row.name);
+        }
+        assert_eq!(report.left.files.len(), 2);
+    }
+    assert!(away.join("Trips/lisbon.jpg").is_file());
+    assert!(away.join("Trips/Cairo/pyramid.jpg").is_file());
+}
+
+#[test]
+fn a_file_gone_from_disk_with_its_source_there_is_still_said_to_be_no_longer_there() {
+    let (conn, root, _, trips) = library("delete-file-gone");
+    std::fs::remove_file(root.join("Trips/Cairo/pyramid.jpg")).unwrap();
+
+    let batch = journal::new_batch();
+    let report = delete(&conn, trips, Some(Contents::Trash), &batch).unwrap();
+    let name = "pyramid.jpg".into();
+    assert_eq!(report.refused[0].reason, Reason::NotOnDisk { name });
+}
+
+#[test]
 fn an_empty_folder_whose_source_is_away_is_refused_rather_than_said_to_be_deleted() {
     let (conn, root, _, trips) = library("delete-away");
     let night = create(&conn, trips, "Night", &journal::new_batch()).unwrap();

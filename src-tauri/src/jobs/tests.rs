@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 #[cfg(windows)]
 mod folder_again;
 mod folder_resumed;
+mod for_good_resumed;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = crate::testing::scratch("queue", name);
