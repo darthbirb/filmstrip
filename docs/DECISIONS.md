@@ -278,17 +278,23 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     none of them stays. The foot says why under its line, "Another drive is there now.", and a
     folder's banner in its Reason column. Such a file is never counted as gone, even where the other
     drive has none of its name. With the first drive put back part-way, the delete goes on with the
-    files not yet reached.
+    files not yet reached, and those already left stay until Delete is chosen again.
     - **The serial is read from the handle the file is deleted through**, which stays with its
       drive, so another put in between the look and the delete is never touched.
+    - **A folder whose directory is a junction or a symbolic link** goes by the drive it leads to,
+      which can be another than its parent's. A walk drops such a folder, but one moved away with a
+      link left in its place is there until the next. Its files go; the link and the directory it
+      leads to stay, and a link inside the folder being deleted keeps that folder.
     - **Nothing else is compared in one session**, or an ordinary delete would keep files it was
       asked about: size and time change as an app edits a file, and a directory's index as the app
       moves or renames it on FAT32. A file the app moved to another source goes from there, whatever
       its drive.
     - **What the serial does not tell apart**: two drives that give none, two with the same one, as a
-      drive cloned bit for bit has, and one that reads differently at each look. There a delete goes
-      as asked. A share goes by the serial its server gives, and one that gives another once
-      reconnected keeps what is left, under the same reason, for Delete to ask about again.
+      drive cloned bit for bit has, and one that reads differently at each look. There a selection
+      goes as asked, and so does a folder, except on the last kind: its files' marks hold the serial,
+      so every answer to its question has it asked again. A share goes by the serial its server
+      gives, and one that gives another once reconnected keeps what is left, under the same reason,
+      for Delete to ask about again.
     - **A drive out of reach as the delete was asked about** has no serial to go by, so whatever is
       there at the file's turn stays, as changed since.
   - **Size and time count only once a launch has passed**, when hours can lie between two runs and
@@ -303,10 +309,10 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     a folder's delete knows one, below, and once a launch has passed a file goes only from that
     directory. A folder the app renamed or moved on its drive is still the same one; a file moved to
     another folder stays, as changed since it was asked about, even when the selection had files
-    there too. So do the files directly in a source whose top folder is a junction, which is no
-    directory of its own to record. Each directory is looked up once as the job is queued. In a job
-    going on after a launch a file's own is looked up again at its turn, never remembered from the
-    turn before, since a stick can be changed for another part-way through.
+    there too. So do the files directly in a folder whose directory is a junction, as a source's top
+    folder can be, which is no directory of its own to record. Each directory is looked up once as
+    the job is queued. In a job going on after a launch a file's own is looked up again at its turn,
+    never remembered from the turn before, since a stick can be changed for another part-way through.
   - **A launch goes over what is left before anything walks**: a file the index no longer holds is
     counted there and never looked for again.
   - **A job an earlier build stored keeps the narrower guard**: what it did not record, the rows or
@@ -334,10 +340,10 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **Its directories count only once a launch has passed.** The row stands for whatever directory
     has that name, so the index cannot tell another put in its place while the app was closed: a
     backup copied back whole, its files' names, sizes and times all kept, or another stick at the
-    same letter. So a file goes only from a directory the job recorded, and otherwise stays as
-    changed since it was asked about; and the folder goes only while each directory in it is one
-    recorded, which keeps a new subfolder with nothing in it. In one session an empty subfolder made
-    meanwhile goes with the folder, as ever.
+    same letter. So a file goes only from a directory the job recorded, and otherwise stays, as
+    changed since it was asked about or, on another stick, because another drive is there now; and
+    the folder goes only while each directory in it is one recorded, which keeps a new subfolder with
+    nothing in it. In one session an empty subfolder made meanwhile goes with the folder, as ever.
   - **A directory is known by its drive's serial, its index there and when it was made** (#427). On
     NTFS the index is a directory's own until it is deleted, through any rename or move on the
     drive, so a folder the app moved or renamed between the runs is still deleted. On FAT32, and
@@ -1499,6 +1505,10 @@ Shift+F10 did nothing at all.
     disk. By the index's size and time, a file edited and not read again since would be asked about
     without end. Where the drive does not say when a directory was made, it goes by its index alone
     here, which still tells a copy with an index of its own.
+  - **The list carries the drives too** (#433), the folder's own and that of each folder below it. The
+    marks cannot stand for them: a directory that is a link has none, which says nothing of its
+    drive, and a folder can hold every file in a subfolder on another. Retry goes by the drives the
+    delete before went by.
   - **A file out of reach when it was asked about has no marks**, so whatever is there later is asked
     about: a copy of the folder put at the drive's letter meanwhile looks the same as the drive come
     back, and one more question once a drive has been away costs less than deleting the copy.
@@ -1506,9 +1516,9 @@ Shift+F10 did nothing at all.
     between the look and the delete. On the queue they are compared as the job is queued, with the
     list it goes by: a file added later stays, but one put in a listed file's place on the same drive
     before the job's turn goes as asked, as with any queued delete in one session (DECISIONS.md
-    "Background work"). A drive away then is known by the marks the list came with, so that drive's
-    files go once it is back and another's stay. With no marks, the drive having been away as the
-    question was asked too, whatever is there at the job's turn stays, as changed since.
+    "Background work"). A drive away then is known by the serial the list came with, so that drive's
+    files go once it is back and another's stay. With no file marked, the drive having been away as
+    the question was asked too, whatever is there at the job's turn stays, as changed since.
   - **A file the index has not read yet** is neither counted nor deleted, and keeps the folder.
   - **The question's count, warning and list are one reading of the folder**, `folder_to_delete`, so
     they always agree. The list goes to the window and back with the answer, as Retry's does, rather
