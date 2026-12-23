@@ -1450,11 +1450,16 @@ Shift+F10 did nothing at all.
   tries again and asks only while it holds a file. A file refused before the stop is counted among
   those that did not go, never listed. A Retry that stops so puts its banner away, its counts no
   longer true. A delete that stops before anything went is an error, "Could not delete Trips.", and
-  a Retry's banner stays to try again.
+  inside the command a Retry's banner stays to try again; on the queue it went as the job started.
   - **Inside the command each file is counted as it goes**, so an index that cannot be read
     afterwards to name what went still gives the line its count and its Undo.
-  - **The folder's subfolders are made again, empty**, when it will not go after them: the index
-    still has them, and Undo puts files back in them.
+  - **The subfolders the delete removed are made again, empty**, when the folder will not go after
+    them: Undo puts files back in them. Only those are, whether or not the index had read them, so
+    one already removed in Explorer stays removed.
+- **A folder's delete puts away only the banner an earlier delete of that folder left**, whether the
+  folder goes or the delete stops. One another action shows while it runs, such as a move between
+  drives that ends, stays with its list and its Retry. Only the folder's question, as it opens from
+  Delete, takes the place of any banner.
 - **Retry asks again about a folder holding a file its delete was not asked about** (#426): one
   added or moved in, one put back from the Trash, one edited or replaced, or one the delete itself
   refused as changed. It is the folder's own question, with its count and the warning of a drive

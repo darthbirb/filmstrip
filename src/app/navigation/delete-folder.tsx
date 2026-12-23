@@ -96,12 +96,17 @@ export async function deleteFolderAsking(
   ask({ folder, held, back: focused instanceof HTMLElement ? focused : null, binless });
 }
 
+/** Puts away the banner an earlier delete of this folder left, and never another action's. */
+function putAwayBanner(folder: Doomed) {
+  if (getReport()?.folderId === folder.id) showReport(null);
+}
+
 /**
  * Sends the folder where its files were told to go, and says what happened: the line at the foot
- * for what went, the banner over the grid for a folder that stayed. One that stopped part-way has
- * the line alone, and puts away the banner it was retried from. One holding more files than a delete
- * sends at once is a job, which says so when it ends. DECISIONS.md "Undo". Retry passes what the
- * delete before `left`, and is told `unasked` when the folder holds another file.
+ * for what went, the banner over the grid for a folder that stayed. One that went, or stopped
+ * part-way, has the line alone, and puts away the folder's own banner. One holding more files than a
+ * delete sends at once is a job, which says so when it ends. DECISIONS.md "Undo". Retry passes what
+ * the delete before `left`, and is told `unasked` when the folder holds another file.
  */
 async function settle(
   folder: Doomed,
@@ -120,12 +125,12 @@ async function settle(
     deleting.set(done.jobId, { folderId: folder.id, inPane: Promise.resolve(inPane) });
     watchPane();
     // Its end can be heard before this answer, its own banner already up.
-    if (getReport() === before) showReport(null);
+    if (getReport() === before) putAwayBanner(folder);
     return;
   }
   if (done.stopped) {
     cutShort(folder.name, contents, held, done.batch, done.report, 0, done.stopped);
-    showReport(null);
+    putAwayBanner(folder);
   } else settled(folder, contents, held, inPane, done.batch, done.report, 0);
   // Not awaited: the banner's Retry is ignored until this returns, and a slow drive holds the read.
   void libraryChanged();
@@ -194,7 +199,7 @@ function settled(
         : undefined;
     if (batch) afterAct(batch, 0, line);
     else if (line) setNews({ kind: "said", line });
-    showReport(null);
+    putAwayBanner(folder);
   } else if (forGood) {
     const line = folderKeptLine(folder.name, binned, outright, held, gone);
     if (line && batch) afterAct(batch, 0, line);
@@ -203,6 +208,7 @@ function settled(
       sentence: folderKeptBanner(folder.name, binned, outright, held, gone),
       rows: report.refused,
       retry,
+      folderId: folder.id,
     });
   } else {
     const carried = batch?.files ?? 0;
@@ -211,6 +217,7 @@ function settled(
       sentence: folderStayedBanner(folder.name, carried, held, into, gone),
       rows: report.refused,
       retry,
+      folderId: folder.id,
     });
   }
 }
@@ -300,7 +307,7 @@ function Asked({ folder, held, back, binless }: NonNullable<typeof asking>) {
   const answer = (contents: Contents) => {
     if (always && contents.kind === "moveTo") updatePreferences({ deleteInto: contents.sourceId });
     ask(null);
-    showReport(null);
+    putAwayBanner(folder);
     void settle(folder, contents, held);
   };
 

@@ -773,18 +773,12 @@ fn take_away_emptied(
 ) -> Result<()> {
     refuse_away(conn, folder_id)?;
     let dir = paths::folder_dir(conn, folder_id)?;
-    let subtree: Vec<PathBuf> = folders::descendants(conn, folder_id)?
-        .into_iter()
-        .map(|id| paths::folder_dir(conn, id))
-        .collect::<Result<_>>()?;
+    let mut removed = Vec::new();
     let mut unseen = unseen_once_passed(&dir)?;
     if unseen.is_empty()
-        && let Err(err) = clear_litter(&dir)
+        && let Err(err) = clear_litter(&dir, &mut removed)
     {
-        // The index still has each subfolder, and an undo puts files back in it.
-        for path in &subtree {
-            let _ = std::fs::create_dir(path);
-        }
+        make_again(&removed);
         unseen = match unseen_files(&dir) {
             Ok(found) if !found.is_empty() => found,
             _ => return Err(err),
@@ -805,9 +799,7 @@ fn take_away_emptied(
         Ok(())
     });
     if let Err(err) = recorded {
-        for path in std::iter::once(&dir).chain(&subtree) {
-            let _ = std::fs::create_dir_all(path);
-        }
+        make_again(&removed);
         return Err(err);
     }
     Ok(())
@@ -928,8 +920,9 @@ fn is_litter(path: &Path) -> bool {
 }
 
 /// Removes the litter and then each directory, deepest first and each only once it is empty, so a
-/// file that arrived since the check, and stays, stops the removal rather than going with it.
-fn clear_litter(dir: &Path) -> Result<()> {
+/// file that arrived since the check, and stays, stops the removal rather than going with it. Each
+/// directory is added to `removed` as it goes.
+fn clear_litter(dir: &Path, removed: &mut Vec<PathBuf>) -> Result<()> {
     if !dir.is_dir() {
         return Ok(());
     }
@@ -937,11 +930,20 @@ fn clear_litter(dir: &Path) -> Result<()> {
         let entry = entry.map_err(|err| AppError::invalid(err.to_string()))?;
         if entry.file_type().is_dir() {
             take_away(entry.path())?;
+            removed.push(entry.into_path());
         } else if is_litter(entry.path()) {
             std::fs::remove_file(entry.path())?;
         }
     }
     Ok(())
+}
+
+/// Makes the directories a delete `removed` again, for a folder that stays: an undo puts files back
+/// in them. DECISIONS.md "Right-click menus".
+fn make_again(removed: &[PathBuf]) {
+    for dir in removed.iter().rev() {
+        let _ = std::fs::create_dir(dir);
+    }
 }
 
 /// Takes back a folder the app made: its directory, while still empty, and then its row.

@@ -15,7 +15,7 @@ import { folderChildren, folderItems, moveItems, undoLast } from "../../ipc/comm
 import { setPlace } from "../place";
 import { updatePreferences } from "../preferences";
 import { ReportBanner } from "../undo/ReportBanner";
-import { getReport, showReport } from "../undo/report-store";
+import { getReport, type Report, showReport } from "../undo/report-store";
 import { DeleteQuestion, deleteFolderAsking, resetDeleteQuestion } from "./delete-folder";
 import { Foot } from "./Foot";
 import { getNews, setNews } from "./foot-slot";
@@ -36,6 +36,9 @@ const ANSWER: Record<Kind, string> = {
   permanently: "Delete Files Permanently",
   moveTo: "Move Files to Sorting Box",
 };
+
+/** Another action's banner. */
+const TRAM: Report = { sentence: "tram.jpg could not go to People", rows: [], retry: () => {} };
 
 /** What the foot says once `what` of Cairo's files have gone and Cairo would not. */
 const wentLine = (kind: Kind, what: string) =>
@@ -144,6 +147,21 @@ for (const kind of ["trash", "permanently"] as const) {
     expect(getReport()).toBeNull();
     expect(await names()).toEqual([]);
   });
+
+  for (const during of ["folder_file_count", "delete_folder"])
+    test(`a Retry that stops leaves a banner shown as it ran (${kind}, ${during})`, async () => {
+      const { retry } = await kept();
+      await recording(
+        async () => {
+          await retry.click();
+          await expect.poll(getNews).toMatchObject(wentNews(kind, "Cairo’s 1 file"));
+          expect(getReport()).toBe(TRAM);
+        },
+        (cmd) => {
+          if (cmd === during) showReport(TRAM);
+        },
+      );
+    });
 
   test(`a Retry that nothing went in says why, and keeps its banner (${kind})`, async () => {
     const { retry, pyramid } = await kept();

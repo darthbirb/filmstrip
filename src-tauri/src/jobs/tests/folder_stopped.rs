@@ -1,4 +1,5 @@
-//! A small folder's delete, inside the command, that stops once some of what it held has gone.
+//! A folder's delete that stops once some of what it held has gone: a small one, inside the command,
+//! and, where the two share how the folder itself goes, one on the queue.
 
 use super::*;
 use crate::commands::folders::{FolderDeleted, start_folder_delete};
@@ -9,16 +10,17 @@ use crate::fs::folders::left::LeftFolder;
 use crate::fs::{undo, walk};
 use crate::testing::open_alone;
 
-/// Trips holding IMG_0.jpg to IMG_2.jpg, Day/sun.jpg and Night/stars.jpg, beside a Sorting Box.
+/// Trips holding IMG_0.jpg on, Day/sun.jpg and Night/stars.jpg, beside a Sorting Box.
 struct Trip {
     conn: Connection,
     dir: PathBuf,
     trips: i64,
-    /// The three files in Trips itself, in the order a delete to the Trash takes them, first of all.
+    /// The files in Trips itself, in the order a delete to the Trash takes them, first of all.
     ids: Vec<i64>,
     contents: Contents,
 }
 
+/// What Trips holds when small.
 const FILES: [&str; 5] = [
     "Day/sun.jpg",
     "IMG_0.jpg",
@@ -27,7 +29,7 @@ const FILES: [&str; 5] = [
     "Night/stars.jpg",
 ];
 
-/// What the command answered.
+/// What the command answered, or the queue once it was done.
 #[derive(Debug)]
 struct End {
     batch: Option<Batch>,
@@ -37,7 +39,12 @@ struct End {
 
 impl Trip {
     fn asked(name: &str, how: &str) -> Trip {
-        let (conn, dir, trips, mut ids) = library_to_delete(name, 3);
+        Trip::holding(name, how, 3)
+    }
+
+    /// Trips with `count` files of its own.
+    fn holding(name: &str, how: &str, count: usize) -> Trip {
+        let (conn, dir, trips, mut ids) = library_to_delete(name, count);
         ids.sort_unstable();
         for (folder, file) in [("Day", "sun.jpg"), ("Night", "stars.jpg")] {
             let inside = dir.join("library/Trips").join(folder);
@@ -81,20 +88,41 @@ impl Trip {
     }
 
     fn try_to_delete(&self, left: Option<&LeftFolder>) -> Result<End> {
-        let done = start_folder_delete(&self.conn, self.trips, Some(self.contents), left)?;
-        let FolderDeleted::Done {
+        let small = self.ids.len() < kinds::AT_ONCE;
+        match start_folder_delete(&self.conn, self.trips, Some(self.contents), left)? {
+            FolderDeleted::Done {
+                batch,
+                report,
+                stopped,
+            } if small => Ok(End {
+                batch,
+                report: *report,
+                stopped,
+            }),
+            FolderDeleted::Started { .. } if !small => Ok(self.end_on_the_queue()),
+            other => panic!("neither inside the command nor on the queue as it should: {other:?}"),
+        }
+    }
+
+    fn end_on_the_queue(&self) -> End {
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_deletes(&self.dir, said));
+        let done = run_here(&inner, &self.dir);
+        assert!(matches!(done, worker::Done::Finished));
+        let Deleted::Folder {
             batch,
             report,
             stopped,
-        } = done
+            ..
+        } = heard.try_recv().unwrap()
         else {
-            panic!("so few files go inside the command: {done:?}");
+            panic!("a folder was deleted");
         };
-        Ok(End {
+        End {
             batch,
-            report: *report,
+            report,
             stopped,
-        })
+        }
     }
 
     fn delete(&self) -> End {
@@ -159,6 +187,33 @@ impl Trip {
         assert_eq!(self.on_disk(), FILES);
         let live = items::live_under(&self.conn, self.trips).unwrap();
         assert_eq!(live.len(), 5);
+    }
+
+    /// Checks that every file went, and that Trips has the subfolders it had as the delete began.
+    fn kept_its_subfolders(&self, end: &End) {
+        let binned = end.batch.as_ref().map_or(0, |batch| batch.files);
+        assert_eq!((binned + end.report.outright) as usize, self.ids.len() + 2);
+        assert!(!end.report.deleted && self.is_live());
+        let mut there: Vec<_> = walkdir::WalkDir::new(self.at(""))
+            .min_depth(1)
+            .into_iter()
+            .map(|entry| entry.unwrap().path().to_owned())
+            .collect();
+        there.sort();
+        let had = ["Day", "New", "New/Empty", "Night"].map(|path| self.at(path));
+        assert_eq!(there, had);
+    }
+
+    /// Undoes the delete, and has each file back but no subfolder that was gone before it.
+    fn undone_without_drafts(&self, end: &End) {
+        let Some(batch) = &end.batch else {
+            assert_eq!(self.contents, Contents::Permanently);
+            return;
+        };
+        let back = undo::undo_batch(&self.conn, &batch.batch_id).unwrap();
+        assert_eq!((back.files_back, back.stayed.len()), (batch.files, 0));
+        assert!(self.at("Day/sun.jpg").is_file() && self.at("Night/stars.jpg").is_file());
+        assert!(!self.at("Drafts").exists());
     }
 }
 
@@ -293,6 +348,50 @@ fn a_small_folder_s_delete_keeps_its_undo_when_the_index_cannot_name_it() {
         };
         assert_eq!(act, unnamed);
         trip.undone(&end);
+    });
+}
+
+/// Runs `test` on a delete to the Recycle Bin and a permanent one, inside the command and on the
+/// queue. Trips holds Drafts/Old, which the index has and the disk no longer does, and New/Empty,
+/// which only the disk has.
+fn each_changed_on_disk(name: &str, test: impl Fn(&Trip)) {
+    for how in ["trash", "permanently"] {
+        for count in [3, kinds::AT_ONCE + 2] {
+            eprintln!("{how}, {count} files");
+            let trip = Trip::holding(&format!("stopped-{name}-{how}-{count}"), how, count);
+            std::fs::create_dir_all(trip.at("Drafts/Old")).unwrap();
+            walk::reconcile(&trip.conn).unwrap();
+            std::fs::remove_dir_all(trip.at("Drafts")).unwrap();
+            std::fs::create_dir_all(trip.at("New/Empty")).unwrap();
+            test(&trip);
+            let_go();
+        }
+    }
+}
+
+#[test]
+fn a_folder_that_stays_is_given_back_only_the_subfolders_its_delete_removed() {
+    each_changed_on_disk("subfolders", |trip| {
+        hold_open_as_it_goes("Trips");
+        let end = trip.delete();
+        let_go();
+
+        assert_eq!(end.stopped, Some(Reason::InUse));
+        trip.kept_its_subfolders(&end);
+        trip.undone_without_drafts(&end);
+    });
+}
+
+#[test]
+fn a_folder_the_index_cannot_let_go_of_is_given_back_only_what_its_delete_removed() {
+    each_changed_on_disk("unwritten", |trip| {
+        trip.unreadable_as_it_goes("folder");
+        let end = trip.delete();
+        trip.readable_again("folder");
+
+        assert_eq!(end.stopped, Some(Reason::Other));
+        trip.kept_its_subfolders(&end);
+        trip.undone_without_drafts(&end);
     });
 }
 
