@@ -344,8 +344,7 @@ pub fn delete_asked(
     if !asked.covers(conn, folder_id, &items::live_under(conn, folder_id)?)? {
         return Ok(None);
     }
-    let drives = asked.drives(conn, folder_id)?;
-    delete_held(conn, folder_id, contents, batch_id, drives).map(Some)
+    delete_held(conn, folder_id, contents, batch_id, asked.drives()).map(Some)
 }
 
 /// A folder as its delete on the queue was asked about it: all that delete may take.
@@ -441,6 +440,7 @@ pub fn delete_watched(
     };
     let mut outcome = DeleteOutcome::default();
     outcome.report.left.made = known.made;
+    outcome.report.left.on = known.drives.clone();
     if let Err(err) = asked.go_over(conn, whole, control, &mut outcome) {
         outcome.stopped = Some(Reason::of(&err));
     }
@@ -683,6 +683,7 @@ fn take_all(
     let held = items::live_under(conn, folder_id)?;
     let report = &mut done.report;
     report.left.made = folders::made(conn, folder_id)?;
+    report.left.on = on.clone();
     let mut places = Places::default();
     match (contents, held.is_empty()) {
         (_, true) => {}

@@ -240,7 +240,7 @@ pub fn enqueue_delete_folder_asked(
     if !asked.covers(conn, folder_id, &known.item_ids)? {
         return Ok(None);
     }
-    known.drives = asked.drives(conn, folder_id)?.or(known.drives);
+    known.drives = asked.drives().or(known.drives);
     enqueue_known(conn, folder_id, discard, known).map(Some)
 }
 

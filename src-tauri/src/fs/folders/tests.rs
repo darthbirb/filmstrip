@@ -181,6 +181,7 @@ fn an_empty_folder_goes_without_being_asked_and_comes_back_with_one_undo() {
 
     let left = AskedFolder {
         made: folders::made(&conn, made).unwrap(),
+        on: Drives::under(&conn, made).unwrap(),
         files: Vec::new(),
     };
     let batch = journal::new_batch();

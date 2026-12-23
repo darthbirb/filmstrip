@@ -357,6 +357,10 @@ fn dispose_at_once(file: &std::fs::File, flags: u32) -> io::Result<()> {
         FILE_DISPOSITION_INFO_EX, FileDispositionInfoEx,
     };
 
+    #[cfg(test)]
+    if OLDER.get() {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
     let info = FILE_DISPOSITION_INFO_EX {
         Flags: FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS | flags,
     };
@@ -645,8 +649,17 @@ thread_local! {
     static UNSEEN: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
     static VOLUME: std::cell::Cell<Option<Option<&'static str>>> =
         const { std::cell::Cell::new(None) };
+    #[cfg(windows)]
+    static OLDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static MADE: std::cell::RefCell<Option<Says>> = const { std::cell::RefCell::new(None) };
     static DRIVES: std::cell::RefCell<Option<SaysOf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Has this thread's drive refuse to delete a file's name at once, as one other than NTFS can, so
+/// that a permanent delete goes through the older call.
+#[cfg(all(test, windows))]
+pub(crate) fn deletes_the_older_way() {
+    OLDER.set(true);
 }
 
 #[cfg(test)]

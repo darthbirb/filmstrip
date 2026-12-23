@@ -5,6 +5,6 @@
  */
 export type SeenFile = { size: number, mtime: number, 
 /**
- * The identity of the directory it is in; nothing on a drive that gives none.
+ * The identity of its directory; nothing through a link, or on a drive that gives none.
  */
 dir: string | null, };

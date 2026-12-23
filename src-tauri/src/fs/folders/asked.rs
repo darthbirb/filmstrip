@@ -16,7 +16,7 @@ use crate::db::items::{self, ItemFile};
 use crate::error::{AppError, Reason, Result};
 use crate::fs::binless::{self, BinlessDrive};
 use crate::fs::directories::{self, Drives};
-use crate::fs::{paths, recycle, walk};
+use crate::fs::{paths, walk};
 
 /// A folder, and each file in it that its delete is asked about.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -25,6 +25,8 @@ use crate::fs::{paths, recycle, walk};
 pub struct AskedFolder {
     /// When its row was made, which tells it from another folder given its id since.
     pub made: Option<i64>,
+    /// The drives it and each folder below it were on; for Retry, those the delete before went by.
+    pub on: Drives,
     /// Each it held as its question counted them; or, for Retry, each that stayed, but one that was
     /// no longer the file asked about.
     pub files: Vec<AskedFile>,
@@ -47,7 +49,7 @@ pub struct AskedFile {
 pub struct SeenFile {
     pub size: i64,
     pub mtime: i64,
-    /// The identity of the directory it is in; nothing on a drive that gives none.
+    /// The identity of its directory; nothing through a link, or on a drive that gives none.
     pub dir: Option<String>,
 }
 
@@ -82,6 +84,8 @@ impl ToDelete {
         if made.is_none() {
             return Err(AppError::refused(Reason::NotIndexed));
         }
+        // Before the files: a card changed between the two is then one the delete leaves.
+        let on = Drives::under(conn, folder_id)?;
         let held = items::files_under(conn, folder_id)?;
         let mut places = Places::default();
         let files = held
@@ -99,7 +103,7 @@ impl ToDelete {
             })
             .collect::<Result<_>>()?;
         Ok(ToDelete {
-            asked: AskedFolder { made, files },
+            asked: AskedFolder { made, on, files },
             binless: binless::among_read(conn, held)?,
         })
     }
@@ -128,15 +132,14 @@ impl AskedFolder {
         Ok(true)
     }
 
-    /// The drives the files were on, by the directory each was in; none when all were out of reach.
-    pub fn drives(&self, conn: &Connection, folder_id: i64) -> Result<Drives> {
-        let source_id = folders::location(conn, folder_id)?.source_id;
-        let mut drives = Drives::default();
-        for seen in self.files.iter().filter_map(|file| file.seen.as_ref()) {
-            let serial = seen.dir.as_deref().map_or("0", recycle::serial_of);
-            drives.record(source_id, Some(serial.to_owned()));
+    /// The drives its delete may take files from, but none known when every file was out of reach:
+    /// whatever is there later is another.
+    pub fn drives(&self) -> Drives {
+        if self.files.iter().any(|file| file.seen.is_some()) {
+            self.on.clone()
+        } else {
+            Drives::default()
         }
-        Ok(drives)
     }
 }
 

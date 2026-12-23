@@ -263,7 +263,7 @@ const cairo: Batch = {
   folders: 1,
 };
 
-const NONE_LEFT: AskedFolder = { made: 3, files: [] };
+const NONE_LEFT: AskedFolder = { made: 3, on: { 1: ["1a2b3c4d"] }, files: [] };
 
 const folder: Extract<Deleted, { kind: "folder" }> = {
   kind: "folder",

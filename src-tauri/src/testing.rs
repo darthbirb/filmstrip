@@ -57,10 +57,12 @@ pub(crate) fn hold_open_as_it_goes(name: &'static str) {
     });
 }
 
-/// A junction at `link` to `target`, as anyone can make one.
+/// A junction at `link` to `target`, as anyone can make one, once no other program's file passes
+/// through the directory made for it.
 #[cfg(windows)]
 pub(crate) fn junction(link: &Path, target: &Path) {
     use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    use windows_sys::Win32::Foundation::ERROR_DIR_NOT_EMPTY;
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     };
@@ -87,20 +89,29 @@ pub(crate) fn junction(link: &Path, target: &Path) {
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
         .open(link)
         .unwrap();
-    let mut returned = 0;
-    // SAFETY: the handle is open for the whole call, and `buffer` is a whole mount point's
-    // reparse data of the length given.
-    let set = unsafe {
-        DeviceIoControl(
-            dir.as_raw_handle(),
-            FSCTL_SET_REPARSE_POINT,
-            buffer.as_ptr().cast(),
-            u32::try_from(buffer.len()).unwrap(),
-            std::ptr::null_mut(),
-            0,
-            &mut returned,
-            std::ptr::null_mut(),
-        )
-    };
-    assert_ne!(set, 0, "{}", std::io::Error::last_os_error());
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let mut returned = 0;
+        // SAFETY: the handle is open for the whole call, and `buffer` is a whole mount point's
+        // reparse data of the length given.
+        let set = unsafe {
+            DeviceIoControl(
+                dir.as_raw_handle(),
+                FSCTL_SET_REPARSE_POINT,
+                buffer.as_ptr().cast(),
+                u32::try_from(buffer.len()).unwrap(),
+                std::ptr::null_mut(),
+                0,
+                &mut returned,
+                std::ptr::null_mut(),
+            )
+        };
+        if set != 0 {
+            return;
+        }
+        let err = std::io::Error::last_os_error();
+        let passing = err.raw_os_error() == Some(ERROR_DIR_NOT_EMPTY as i32);
+        assert!(passing && std::time::Instant::now() < until, "{err}");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
 }

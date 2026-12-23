@@ -7,6 +7,7 @@ use super::*;
 use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::commands::trash::{ItemsGone, start_for_good};
 use crate::db::{folders, items};
+use crate::fs::folders::DeleteReport;
 use crate::fs::folders::asked::{AskedFolder, ToDelete};
 use crate::fs::recycle::{drives_read_as, tests as bins};
 use crate::fs::stayed::Stayed;
@@ -81,13 +82,16 @@ fn swap_at_turn(turn: u32, cards: &Cards) {
     at_turns(vec![(turn, Box::new(move || cards.swap()))]);
 }
 
-/// How many files there are at and below a directory.
+/// How many pictures there are at and below a directory, one held while it is sent among them, but
+/// no other program's passing file.
 fn held(dir: &Path) -> usize {
-    let is_file = |entry: &walkdir::DirEntry| entry.file_type().is_file();
+    let is_picture = |entry: &walkdir::DirEntry| {
+        entry.file_type().is_file() && entry.file_name().to_string_lossy().contains(".jpg")
+    };
     walkdir::WalkDir::new(dir)
         .into_iter()
         .flatten()
-        .filter(is_file)
+        .filter(is_picture)
         .count()
 }
 
@@ -455,6 +459,26 @@ fn a_folder_delete_asked_with_the_card_out_leaves_whatever_is_there_at_its_turn(
     }
 }
 
+#[test]
+fn retry_pressed_with_every_file_out_of_reach_leaves_whatever_is_there_at_its_turn() {
+    for contents in BOTH {
+        let trip = folder_named("retried-out", contents);
+        let cards = Cards::of(&trip.dir);
+        cards.pull();
+        let left = trip.finish().report.left;
+        assert_eq!(left.files.len(), 13);
+        assert!(left.files.iter().all(|file| file.seen.is_none()));
+        answered(&trip, &left);
+        cards.put_back();
+
+        let end = trip.finish();
+        assert_eq!(held(&trip.at("")), 13);
+        let changed = |row: &Stayed| row.reason == Reason::Changed;
+        assert!(end.report.refused.iter().all(changed));
+        assert_eq!(end.report.left.files, [], "Retry asks about each");
+    }
+}
+
 fn answered(trip: &Trip, asked: &AskedFolder) {
     let started = start_folder_delete(&trip.conn, trip.trips, Some(trip.contents), Some(asked));
     let started = started.unwrap();
@@ -491,6 +515,245 @@ fn a_delete_inside_the_command_leaves_the_rest_once_another_card_is_in() {
     assert_eq!((report.deleted, report.outright), (false, 2));
     all_on_another(&report.refused, 2);
     assert_eq!(on_disk(&dir, 6), 2);
+}
+
+#[test]
+fn a_folder_emptied_inside_the_command_stays_once_another_card_is_in() {
+    for contents in BOTH {
+        drives_read_as(|_, serial| serial);
+        let name = format!("drive-command-emptied-{contents:?}").to_lowercase();
+        let (conn, dir, trips, _) = library_to_delete(&name, 6);
+        if contents == Contents::Permanently {
+            trips_on_a_stick(&dir);
+        }
+        let at = dir.join("library/Trips");
+        let emptied = at.clone();
+        drives_read_as(move |_, serial| serial + u64::from(held(&emptied) == 0));
+
+        let done = start_folder_delete(&conn, trips, Some(contents), None).unwrap();
+        let FolderDeleted::Done { report, .. } = done else {
+            panic!("six go inside the command: {done:?}");
+        };
+        assert!(at.is_dir(), "{contents:?}");
+        assert_eq!(held(&at), 0);
+        assert!(!report.deleted && folders::is_live(&conn, trips).unwrap());
+        all_on_another(&report.refused, 1);
+        assert_eq!(report.refused[0].name, "Trips");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_permanent_delete_through_the_older_call_takes_every_file() {
+    crate::fs::recycle::deletes_the_older_way();
+    let picked = picked_named("older");
+    let ended = picked.finish();
+    assert_eq!((ended.deleted, ended.refused.len()), (14, 0));
+    assert_eq!(held(&picked.at("")), 1);
+
+    let trip = folder_named("older", Contents::Permanently);
+    let end = trip.finish();
+    assert!(end.report.deleted, "{:?}", end.report.refused);
+    assert_eq!(end.report.outright, 13);
+    assert!(!trip.dir.join("library/Trips").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_permanent_delete_through_the_older_call_leaves_the_rest_once_another_card_is_in() {
+    crate::fs::recycle::deletes_the_older_way();
+    let picked = picked_named("older-swapped");
+    let cards = Cards::of(&picked.dir);
+    swap_at_turn(5, &cards);
+    let ended = picked.finish();
+    assert_eq!(ended.deleted, 4);
+    all_on_another(&ended.refused, 10);
+    assert_eq!(held(&cards.library.join("Trips")), 15);
+    assert_eq!(held(&cards.first.join("Trips")), 11);
+}
+
+/// Trips, or Trips/Day in it, kept elsewhere since the last walk with a junction left in its place,
+/// through which no directory's mark is read.
+#[cfg(windows)]
+struct Linked {
+    conn: Connection,
+    dir: PathBuf,
+    trips: i64,
+    contents: Contents,
+    /// How many files Trips holds, those in Day among them.
+    whole: usize,
+    link: PathBuf,
+    kept: PathBuf,
+}
+
+#[cfg(windows)]
+impl Linked {
+    /// Runs `test` on a delete to the Recycle Bin and a permanent one, each with a few files, which go
+    /// inside the command, and enough of them for the queue. They are directly in `files_in`, and `at`
+    /// is the junction; there is a Day, holding sun.jpg too, only when it is that.
+    fn each(name: &str, files_in: &str, at: &str, test: impl Fn(&Linked)) {
+        for contents in BOTH {
+            for count in [4, kinds::AT_ONCE + 2] {
+                eprintln!("{name}: {contents:?}, {count} files");
+                drives_read_as(|_, serial| serial);
+                let own = format!("drive-linked-{name}-{contents:?}-{count}").to_lowercase();
+                let (conn, dir, trips, _) = library_to_delete(&own, count);
+                if contents == Contents::Permanently {
+                    trips_on_a_stick(&dir);
+                }
+                let library = dir.join("library");
+                let has_day = at == "Trips/Day";
+                if has_day {
+                    std::fs::create_dir(library.join(at)).unwrap();
+                    std::fs::write(library.join("Trips/Day/sun.jpg"), "bytes").unwrap();
+                }
+                for n in 0..count {
+                    let file = format!("IMG_{n}.jpg");
+                    let into = library.join(files_in).join(&file);
+                    std::fs::rename(library.join("Trips").join(file), into).unwrap();
+                }
+                walk::reconcile(&conn).unwrap();
+                let (link, kept) = (library.join(at), dir.join("elsewhere"));
+                std::fs::rename(&link, &kept).unwrap();
+                crate::testing::junction(&link, &kept);
+                test(&Linked {
+                    conn,
+                    dir,
+                    trips,
+                    contents,
+                    whole: count + usize::from(has_day),
+                    link,
+                    kept,
+                });
+            }
+        }
+    }
+
+    fn question(&self) -> AskedFolder {
+        ToDelete::now(&self.conn, self.trips, false).unwrap().asked
+    }
+
+    /// Answers the question and runs the delete to its end.
+    fn answer(&self, asked: &AskedFolder) -> DeleteReport {
+        let contents = Some(self.contents);
+        match start_folder_delete(&self.conn, self.trips, contents, Some(asked)).unwrap() {
+            FolderDeleted::Done { report, .. } => *report,
+            FolderDeleted::Started { .. } => {
+                let (said, heard) = mpsc::channel();
+                let inner = Arc::new(hearing_deletes(&self.dir, said));
+                let done = run_here(&inner, &self.dir);
+                assert!(matches!(done, worker::Done::Finished));
+                let Deleted::Folder { report, .. } = heard.try_recv().unwrap() else {
+                    panic!("a folder was deleted");
+                };
+                report
+            }
+            FolderDeleted::Unasked => panic!("it holds only what it was asked about"),
+        }
+    }
+
+    /// Holds the junction and the directory it leads to to be where they were, with no file left.
+    fn stands_emptied(&self) {
+        let link = std::fs::symlink_metadata(&self.link).unwrap();
+        assert!(link.file_type().is_symlink());
+        crate::fs::settles_to(&self.kept, &[]);
+        let still = std::fs::canonicalize(&self.kept).unwrap();
+        assert_eq!(std::fs::canonicalize(&self.link).unwrap(), still);
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_folder_whose_directory_is_a_junction_goes_as_asked() {
+    Linked::each("whole", "Trips", "Trips", |linked| {
+        let report = linked.answer(&linked.question());
+        assert!(report.deleted, "{:?}", report.refused);
+        assert_eq!(report.refused, []);
+        assert!(!folders::is_live(&linked.conn, linked.trips).unwrap());
+        linked.stands_emptied();
+    });
+}
+
+#[cfg(windows)]
+#[test]
+fn a_linked_subfolder_on_a_drive_of_its_own_goes_with_the_rest() {
+    for files_in in ["Trips", "Trips/Day"] {
+        let name = format!("day-{}", files_in.len());
+        Linked::each(&name, files_in, "Trips/Day", |linked| {
+            let link = linked.link.clone();
+            drives_read_as(move |path, serial| serial + u64::from(path.starts_with(&link)));
+            let report = linked.answer(&linked.question());
+            // The index shows no link, so it keeps the folder as any file not shown does.
+            let [stayed] = report.refused.as_slice() else {
+                panic!("the folder alone stayed: {:?}", report.refused);
+            };
+            let day = Reason::Holds {
+                name: "Day".into(),
+                more: 0,
+            };
+            assert_eq!((stayed.name.as_str(), &stayed.reason), ("Trips", &day));
+            assert_eq!(held(&linked.dir.join("library")), 0);
+            linked.stands_emptied();
+        });
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn another_card_where_a_junction_leads_keeps_its_files() {
+    for at in ["Trips", "Trips/Day"] {
+        // Before the answer, before the delete's first turn, and once four files have gone.
+        for turn in [0, 1, 6] {
+            let name = format!("another-{}-{turn}", at.len());
+            Linked::each(&name, "Trips", at, |linked| {
+                if turn == 6 && linked.whole <= kinds::AT_ONCE {
+                    return;
+                }
+                let another = Rc::new(Cell::new(false));
+                let (link, now) = (linked.link.clone(), Rc::clone(&another));
+                drives_read_as(move |path, serial| {
+                    serial + u64::from(now.get() && path.starts_with(&link))
+                });
+                let asked = linked.question();
+                if turn == 0 {
+                    another.set(true);
+                }
+                at_turns(vec![(turn, Box::new(move || another.set(true)))]);
+
+                let report = linked.answer(&asked);
+                let stay = match (at, turn) {
+                    ("Trips/Day", _) => 1,
+                    (_, 6) => linked.whole - 4,
+                    _ => linked.whole,
+                };
+                assert_eq!(held(&linked.kept), stay);
+                all_on_another(&report.refused, stay);
+                assert!(!report.deleted);
+            });
+        }
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn retry_on_a_folder_that_is_a_junction_takes_no_file_of_another_card() {
+    Linked::each("retry", "Trips", "Trips", |linked| {
+        let open: Vec<_> = (0..linked.whole)
+            .map(|n| crate::testing::open_alone(&linked.kept.join(format!("IMG_{n}.jpg"))))
+            .collect();
+        let left = linked.answer(&linked.question()).left;
+        drop(open);
+        assert_eq!(left.files.len(), linked.whole);
+
+        drives_read_as(|_, serial| serial + 1);
+        let report = linked.answer(&left);
+        all_on_another(&report.refused, linked.whole);
+        assert_eq!(held(&linked.kept), linked.whole);
+
+        drives_read_as(|_, serial| serial);
+        assert!(linked.answer(&left).deleted);
+        linked.stands_emptied();
+    });
 }
 
 #[test]

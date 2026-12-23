@@ -48,6 +48,9 @@ import {
 } from "./library";
 import { binless, deleting, emptiedOutside, heldOpen, state, trashed, undeletable } from "./state";
 
+/** The one drive everything here is on, by its serial, under a source. */
+const ON = { 1: ["1a2b3c4d"] };
+
 /** Which of these files are on drives with no Recycle Bin, under each drive. */
 function binlessAmong(rows: readonly ItemRow[]): BinlessDrive[] {
   const drives: BinlessDrive[] = [];
@@ -57,7 +60,7 @@ function binlessAmong(rows: readonly ItemRow[]): BinlessDrive[] {
     const file = { id: item.id, name: item.diskName, bytes: item.sizeBytes };
     const held = drives.find((one) => one.drive === drive);
     if (held) held.files.push(file);
-    else drives.push({ drive, on: { 1: ["1a2b3c4d"] }, files: [file] });
+    else drives.push({ drive, on: ON, files: [file] });
   }
   return drives;
 }
@@ -173,6 +176,7 @@ function trashOne(item: ItemRow, steps: Step[], refused: Stayed[]) {
 /** A folder holding these files, as its delete is asked about it. */
 const askedAbout = (held: readonly ItemRow[]): AskedFolder => ({
   made: 0,
+  on: ON,
   files: held.map((item) => ({
     uuid: item.uuid,
     seen: { size: item.sizeBytes, mtime: item.mtime, dir: null },
