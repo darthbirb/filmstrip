@@ -1,4 +1,5 @@
 import { emit } from "@tauri-apps/api/event";
+import type { AskedDrive } from "../../ipc/bindings/AskedDrive";
 import type { AskedFolder } from "../../ipc/bindings/AskedFolder";
 import type { BinlessDrive } from "../../ipc/bindings/BinlessDrive";
 import type { Contents } from "../../ipc/bindings/Contents";
@@ -56,7 +57,7 @@ function binlessAmong(rows: readonly ItemRow[]): BinlessDrive[] {
     const file = { id: item.id, name: item.diskName, bytes: item.sizeBytes };
     const held = drives.find((one) => one.drive === drive);
     if (held) held.files.push(file);
-    else drives.push({ drive, files: [file] });
+    else drives.push({ drive, on: { 1: ["1a2b3c4d"] }, files: [file] });
   }
   return drives;
 }
@@ -280,7 +281,7 @@ export const commands: Handlers = {
           report,
           gone,
           whole: ids.length,
-          drives: drives as string[],
+          drives: (drives as AskedDrive[]).map((asked) => asked.drive),
           cancelled,
           stopped: null,
         }),

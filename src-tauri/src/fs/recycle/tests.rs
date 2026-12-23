@@ -1048,3 +1048,59 @@ fn letting_go_of_a_file_outside_the_bin_never_removes_its_neighbour() {
     RecycleBin.let_go(&dir.join("trash/$RABC123.jpg")).unwrap();
     assert_eq!(std::fs::read_to_string(&record).unwrap(), "a record");
 }
+
+#[test]
+fn a_file_goes_only_once_the_serial_of_its_drive_is_taken() {
+    let dir = scratch("delete-on").join("here");
+    std::fs::create_dir(&dir).unwrap();
+    let file = dir.join("a.jpg");
+    std::fs::write(&file, "a").unwrap();
+    let ours = drive_serial(&dir).unwrap();
+
+    assert!(!delete_on(&file, |_| false).unwrap());
+    assert!(file.is_file());
+    assert!(delete_on(&file, |serial| serial == ours).unwrap());
+    settles_to(&dir, &[]);
+    let gone = delete_on(&file, |_| true).unwrap_err();
+    assert_eq!(gone.kind(), io::ErrorKind::NotFound);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_put_at_the_name_between_the_look_and_the_delete_stays() {
+    let dir = scratch("delete-on-replaced").join("here");
+    std::fs::create_dir(&dir).unwrap();
+    let (file, asked) = (dir.join("a.jpg"), dir.join("asked about.jpg"));
+    std::fs::write(&file, "asked about").unwrap();
+
+    let went = delete_on(&file, |_| {
+        std::fs::rename(&file, &asked).unwrap();
+        std::fs::write(&file, "another").unwrap();
+        true
+    });
+    assert!(went.unwrap());
+    settles_to(&dir, &["a.jpg"]);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "another");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_that_is_read_only_or_open_in_another_app_is_never_deleted_outright() {
+    let dir = scratch("delete-on-refused");
+    let file = dir.join("a.jpg");
+    std::fs::write(&file, "a").unwrap();
+    let mut permissions = std::fs::metadata(&file).unwrap().permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&file, permissions.clone()).unwrap();
+    let refused = delete_on(&file, |_| true).unwrap_err();
+    assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+    assert!(file.is_file());
+
+    #[expect(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    std::fs::set_permissions(&file, permissions).unwrap();
+    let open = crate::testing::open_alone(&file);
+    assert!(delete_on(&file, |_| true).is_err());
+    drop(open);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "a");
+}

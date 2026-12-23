@@ -200,7 +200,7 @@ test("Delete again while an outright delete is still going asks nothing and send
         .poll(() => sent(calls, "delete_for_good"))
         .toEqual({
           itemIds: [pyramid],
-          drives: ["USB Drive (E:)"],
+          drives: [{ drive: "USB Drive (E:)", on: { 1: ["1a2b3c4d"] } }],
         });
       await expect.element(question).not.toBeInTheDocument();
       await userEvent.keyboard("{Delete}");

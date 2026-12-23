@@ -15,41 +15,41 @@ pub(super) enum Cut {
 }
 
 /// Trips holding twelve files and Day/sun.jpg, and its delete on the queue.
-struct Trip {
-    conn: Connection,
-    dir: PathBuf,
-    trips: i64,
-    day: i64,
+pub(super) struct Trip {
+    pub(super) conn: Connection,
+    pub(super) dir: PathBuf,
+    pub(super) trips: i64,
+    pub(super) day: i64,
     /// IMG_0.jpg to IMG_11.jpg, then sun.jpg. IMG_1.jpg is among the first four deleted.
-    ids: Vec<i64>,
-    contents: Contents,
-    job_id: i64,
-    stored: String,
-    inner: Arc<QueueInner>,
-    heard: mpsc::Receiver<Deleted>,
+    pub(super) ids: Vec<i64>,
+    pub(super) contents: Contents,
+    pub(super) job_id: i64,
+    pub(super) stored: String,
+    pub(super) inner: Arc<QueueInner>,
+    pub(super) heard: mpsc::Receiver<Deleted>,
 }
 
 /// How the delete ended.
 #[derive(Debug)]
-struct End {
+pub(super) struct End {
     /// Whether the end carries a batch, for Undo.
-    undo: bool,
-    binned: u32,
-    report: crate::fs::folders::DeleteReport,
-    gone: u32,
-    whole: u32,
-    cancelled: bool,
-    stopped: Option<Reason>,
+    pub(super) undo: bool,
+    pub(super) binned: u32,
+    pub(super) report: crate::fs::folders::DeleteReport,
+    pub(super) gone: u32,
+    pub(super) whole: u32,
+    pub(super) cancelled: bool,
+    pub(super) stopped: Option<Reason>,
 }
 
 impl End {
-    fn counts(&self) -> (u32, u32, u32, u32) {
+    pub(super) fn counts(&self) -> (u32, u32, u32, u32) {
         (self.binned, self.report.outright, self.gone, self.whole)
     }
 }
 
 impl Trip {
-    fn asked(name: &str, contents: Contents) -> Trip {
+    pub(super) fn asked(name: &str, contents: Contents) -> Trip {
         let (conn, dir, trips, mut ids) = library_to_delete(name, kinds::AT_ONCE + 2);
         if contents == Contents::Permanently {
             trips_on_a_stick(&dir);
@@ -86,12 +86,12 @@ impl Trip {
         }
     }
 
-    fn at(&self, path: &str) -> PathBuf {
+    pub(super) fn at(&self, path: &str) -> PathBuf {
         self.dir.join("library/Trips").join(path)
     }
 
     /// Runs the delete until `count` more files have gone, and has it cut short there.
-    fn cut_after(&self, count: u32, cut: Cut) {
+    pub(super) fn cut_after(&self, count: u32, cut: Cut) {
         let held = items::live_under(&self.conn, self.trips).unwrap().len();
         stop_at_turn(&self.inner, count + 1);
         assert!(matches!(
@@ -112,28 +112,28 @@ impl Trip {
     }
 
     /// Opens the app again: what is left on the queue settled, then the walk of every launch.
-    fn launch(&self) {
+    pub(super) fn launch(&self) {
         relaunch(&self.conn);
         self.walk();
     }
 
-    fn walk(&self) {
+    pub(super) fn walk(&self) {
         walk::reconcile(&self.conn).unwrap();
     }
 
-    fn write(&self, path: &str, bytes: &str) {
+    pub(super) fn write(&self, path: &str, bytes: &str) {
         std::fs::write(self.at(path), bytes).unwrap();
     }
 
-    fn read(&self, path: &str) -> String {
+    pub(super) fn read(&self, path: &str) -> String {
         std::fs::read_to_string(self.at(path)).unwrap()
     }
 
-    fn is_live(&self) -> bool {
+    pub(super) fn is_live(&self) -> bool {
         folders::is_live(&self.conn, self.trips).unwrap()
     }
 
-    fn finish(&self) -> End {
+    pub(super) fn finish(&self) -> End {
         assert!(matches!(
             run_here(&self.inner, &self.dir),
             worker::Done::Finished
@@ -341,7 +341,7 @@ fn going_on_after_a_folder_s_paste(name: &str, crashed: bool) {
     let changed = std::fs::metadata(&sun).unwrap().modified().unwrap();
     let mut claiming = db::open(&trip.dir.join("library.db")).unwrap();
     assert!(table::claim(&mut claiming, |_, _| ()).unwrap().is_some());
-    crate::fs::binless::delete_items(&trip.conn, &trip.ids[12..]).unwrap();
+    crate::fs::binless::delete_items(&trip.conn, &trip.ids[12..], &[]).unwrap();
     assert!(!sun.exists());
     let outside = trip.dir.join("Downloads/sun.jpg");
     std::fs::create_dir_all(outside.parent().unwrap()).unwrap();

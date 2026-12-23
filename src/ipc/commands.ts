@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AddOutcome } from "./bindings/AddOutcome";
+import type { AskedDrive } from "./bindings/AskedDrive";
 import type { AskedFolder } from "./bindings/AskedFolder";
 import type { Backup } from "./bindings/Backup";
 import type { Batch } from "./bindings/Batch";
@@ -110,7 +111,7 @@ export const trashItems = (itemIds: number[], asked: number) =>
 export const binlessItems = (itemIds: number[]) =>
   invoke<BinlessDrive[]>("binless_items", { itemIds });
 
-export const deleteForGood = (itemIds: number[], drives: readonly string[]) =>
+export const deleteForGood = (itemIds: number[], drives: readonly AskedDrive[]) =>
   invoke<ItemsGone>("delete_for_good", { itemIds, drives });
 
 export const restoreItems = (itemIds: number[], folderId: number | null) =>

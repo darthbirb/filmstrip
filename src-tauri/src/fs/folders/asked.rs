@@ -15,7 +15,8 @@ use crate::db::folders;
 use crate::db::items::{self, ItemFile};
 use crate::error::{AppError, Reason, Result};
 use crate::fs::binless::{self, BinlessDrive};
-use crate::fs::{directories, paths, walk};
+use crate::fs::directories::{self, Drives};
+use crate::fs::{paths, recycle, walk};
 
 /// A folder, and each file in it that its delete is asked about.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -125,6 +126,17 @@ impl AskedFolder {
             }
         }
         Ok(true)
+    }
+
+    /// The drives the files were on, by the directory each was in; none when all were out of reach.
+    pub fn drives(&self, conn: &Connection, folder_id: i64) -> Result<Drives> {
+        let source_id = folders::location(conn, folder_id)?.source_id;
+        let mut drives = Drives::default();
+        for seen in self.files.iter().filter_map(|file| file.seen.as_ref()) {
+            let serial = seen.dir.as_deref().map_or("0", recycle::serial_of);
+            drives.record(source_id, Some(serial.to_owned()));
+        }
+        Ok(drives)
     }
 }
 

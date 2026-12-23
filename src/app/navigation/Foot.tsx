@@ -242,10 +242,10 @@ function News({ news, rail }: { news: FootNews; rail: boolean }) {
   if (news.kind === "keyRefused") {
     return <Band sentence={news.line} detail={news.detail} path={news.path} onDismiss={dismiss} />;
   }
-  if (news.kind === "binRefused") {
+  if (news.kind === "binRefused" || news.kind === "kept") {
     return <Band sentence={news.line} detail={news.detail} onDismiss={dismiss} />;
   }
-  if (news.kind === "kept" || news.kind === "failed") {
+  if (news.kind === "failed") {
     return <Band sentence={news.line} onDismiss={dismiss} />;
   }
   if (news.kind === "skipped") {

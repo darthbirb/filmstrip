@@ -38,20 +38,37 @@ pub fn ensure_app_dirs() -> Result<()> {
     Ok(())
 }
 
+/// Where a folder is: its source, that source's root, and its own directory.
+pub struct Place {
+    pub source_id: i64,
+    pub root: PathBuf,
+    pub dir: PathBuf,
+}
+
 /// A folder's real directory: its source's root, then every title between that
 /// root and the folder itself.
 pub fn folder_dir(conn: &Connection, folder_id: i64) -> Result<PathBuf> {
+    Ok(place(conn, folder_id)?.dir)
+}
+
+/// `folder_dir`, with the source it is in.
+pub fn place(conn: &Connection, folder_id: i64) -> Result<Place> {
     let location = folders::location(conn, folder_id)?;
     let source = sources::get(conn, location.source_id)?.ok_or_else(|| {
         AppError::invalid(format!(
             "folder {folder_id} names a source that is not registered"
         ))
     })?;
-    let mut dir = PathBuf::from(source.root);
+    let root = PathBuf::from(source.root);
+    let mut dir = root.clone();
     for title in &location.titles {
         dir.push(title);
     }
-    Ok(dir)
+    Ok(Place {
+        source_id: location.source_id,
+        root,
+        dir,
+    })
 }
 
 /// The file behind an item. Every item has a folder, so every item has a

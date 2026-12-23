@@ -540,6 +540,7 @@ fn for_good(
         conn,
         &payload.item_ids,
         &payload.known,
+        &payload.on,
         payload.relaunched.then_some(homes),
         payload.tried,
         &control,

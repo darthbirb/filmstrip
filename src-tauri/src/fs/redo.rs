@@ -801,7 +801,7 @@ mod tests {
         bin.binless = vec![(lib.at("Trips"), "USB Drive (E:)".into())];
         stand_in_as(bin);
 
-        let gone = crate::fs::binless::delete_items(&lib.conn, &lib.files[..1]).unwrap();
+        let gone = crate::fs::binless::delete_items(&lib.conn, &lib.files[..1], &[]).unwrap();
         assert_eq!(gone.deleted, 1);
         assert_eq!(act_to_redo(&lib.conn, None).unwrap(), None);
         assert!(lib.at("Trips/Cairo/sphinx.jpg").is_file());

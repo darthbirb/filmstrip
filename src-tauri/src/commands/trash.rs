@@ -7,7 +7,7 @@ use super::{AppState, described, run, with_cached};
 use crate::db::journal;
 use crate::error::Result;
 use crate::fs::acts::Batch;
-use crate::fs::binless::{self, BinlessDrive, GoneReport};
+use crate::fs::binless::{self, AskedDrive, BinlessDrive, GoneReport};
 use crate::fs::empty::{self, Counted, ToEmpty};
 use crate::fs::trash::{self, Looked, RestoreReport, TrashReport, Trashed};
 use crate::jobs;
@@ -84,18 +84,22 @@ pub enum ItemsGone {
 pub async fn delete_for_good(
     state: State<'_, AppState>,
     item_ids: Vec<i64>,
-    drives: Vec<String>,
+    drives: Vec<AskedDrive>,
 ) -> Result<ItemsGone> {
     run(&state, move |conn| start_for_good(conn, &item_ids, &drives)).await
 }
 
-pub fn start_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) -> Result<ItemsGone> {
+pub fn start_for_good(
+    conn: &Connection,
+    item_ids: &[i64],
+    drives: &[AskedDrive],
+) -> Result<ItemsGone> {
     if item_ids.len() > crate::jobs::kinds::AT_ONCE {
         let job_id = jobs::enqueue_for_good(conn, item_ids, drives)?;
         return Ok(ItemsGone::Started { job_id });
     }
     Ok(ItemsGone::Done {
-        report: binless::delete_items(conn, item_ids)?,
+        report: binless::delete_items(conn, item_ids, drives)?,
     })
 }
 

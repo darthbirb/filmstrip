@@ -4,7 +4,8 @@ use super::*;
 use crate::db::sources::{self, SourceKind};
 use crate::db::{self, jobs as table};
 use crate::error::{Reason, Result};
-use crate::fs::binless::GoneReport;
+use crate::fs::binless::{AskedDrive, GoneReport};
+use crate::fs::directories::Drives;
 use crate::fs::export::{End, Naming, Scope};
 use crate::fs::folders::{Contents, Discard};
 use crate::fs::relocate::Control as _;
@@ -18,6 +19,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod another_drive;
 #[cfg(windows)]
 mod folder_again;
 mod folder_resumed;
@@ -1727,7 +1729,7 @@ fn a_hold_takes_each_waiting_delete_off_the_queue_and_ends_its_line() {
     let trash = enqueue_trash(&conn, &ids, 2).unwrap();
     enqueue_delete_folder(&conn, trips, Discard::Trash).unwrap();
     enqueue_empty(&conn, Vec::new()).unwrap();
-    enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
     let (said, heard) = mpsc::channel();
     let queue = JobQueue {
         inner: Arc::new(hearing_deletes(&dir, said)),
@@ -2071,6 +2073,15 @@ fn stick() -> Vec<String> {
     vec!["USB Drive (E:)".to_owned()]
 }
 
+/// The stick as a question names it, but for what tells it from another drive.
+fn asked_stick() -> Vec<AskedDrive> {
+    let of = |drive| AskedDrive {
+        drive,
+        on: Drives::default(),
+    };
+    stick().into_iter().map(of).collect()
+}
+
 fn set_readonly(file: &Path, readonly: bool) {
     let mut permissions = std::fs::metadata(file).unwrap().permissions();
     permissions.set_readonly(readonly);
@@ -2088,7 +2099,7 @@ fn delete_permanently_of_more_files_than_go_at_once_runs_as_a_job_and_drops_the_
     let count = kinds::AT_ONCE + 2;
     let (conn, dir, _, ids) = library_to_delete("for-good-job", count);
     let bin = trips_on_a_stick(&dir);
-    let few = crate::commands::trash::start_for_good(&conn, &ids[..1], &stick()).unwrap();
+    let few = crate::commands::trash::start_for_good(&conn, &ids[..1], &asked_stick()).unwrap();
     let crate::commands::trash::ItemsGone::Done { report } = few else {
         panic!("a few go at once");
     };
@@ -2100,7 +2111,7 @@ fn delete_permanently_of_more_files_than_go_at_once_runs_as_a_job_and_drops_the_
 
     let rest = &ids[1..];
     let crate::commands::trash::ItemsGone::Started { job_id } =
-        crate::commands::trash::start_for_good(&conn, rest, &stick()).unwrap()
+        crate::commands::trash::start_for_good(&conn, rest, &asked_stick()).unwrap()
     else {
         panic!("more are a job");
     };
@@ -2149,7 +2160,7 @@ fn delete_permanently_cancelled_stops_after_the_file_in_hand_and_counts_what_wen
     let count = kinds::AT_ONCE + 2;
     let (conn, dir, _, ids) = library_to_delete("for-good-cancelled", count);
     trips_on_a_stick(&dir);
-    let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
     let (said, heard) = mpsc::channel();
     let inner = Arc::new(hearing_deletes(&dir, said));
     let cancelling = Arc::clone(&inner);
@@ -2200,7 +2211,7 @@ fn delete_permanently_going_on_after_a_restart_counts_both_runs_and_what_stayed(
     trips_on_a_stick(&dir);
     let kept = dir.join("library/Trips/IMG_1.jpg");
     set_readonly(&kept, true);
-    let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
     let (said, heard) = mpsc::channel();
     let inner = Arc::new(hearing_deletes(&dir, said));
     stop_at_turn(&inner, 3);
@@ -2258,7 +2269,7 @@ fn delete_permanently_whose_carry_cannot_be_written_still_pauses_and_goes_on_fro
     trips_on_a_stick(&dir);
     let kept = dir.join("library/Trips/IMG_1.jpg");
     set_readonly(&kept, true);
-    let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
     let (said, heard) = mpsc::channel();
     let inner = Arc::new(hearing_deletes(&dir, said));
     stop_at_turn(&inner, 3);
@@ -2317,7 +2328,7 @@ fn delete_permanently_cancelled_as_it_waits_after_a_restart_says_what_its_first_
     trips_on_a_stick(&dir);
     let kept = dir.join("library/Trips/IMG_1.jpg");
     set_readonly(&kept, true);
-    let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
     let (said, heard) = mpsc::channel();
     let inner = Arc::new(hearing_deletes(&dir, said));
     stop_at_turn(&inner, 3);
@@ -2368,7 +2379,7 @@ fn delete_permanently_stopped_by_an_unreadable_index_still_counts_what_went() {
     let count = kinds::AT_ONCE + 2;
     let (conn, dir, _, ids) = library_to_delete("for-good-unreadable", count);
     trips_on_a_stick(&dir);
-    let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
     let (said, heard) = mpsc::channel();
     let inner = hearing_deletes(&dir, said);
     let db_path = dir.join("library.db");
@@ -2414,10 +2425,10 @@ fn relaunch(conn: &Connection) {
 /// Leaves a permanent delete of `ids` as a crash does: claimed, the first three of its files deleted,
 /// the fourth deleted with its row still live, and nothing carried.
 fn killed_after_four(conn: &Connection, dir: &Path, ids: &[i64]) -> i64 {
-    let job_id = enqueue_for_good(conn, ids, &stick()).unwrap();
+    let job_id = enqueue_for_good(conn, ids, &asked_stick()).unwrap();
     let mut claiming = db::open(&dir.join("library.db")).unwrap();
     assert!(table::claim(&mut claiming, |_, _| ()).unwrap().is_some());
-    let went = crate::fs::binless::delete_items(conn, &ids[..3]).unwrap();
+    let went = crate::fs::binless::delete_items(conn, &ids[..3], &[]).unwrap();
     assert_eq!(went.deleted, 3);
     std::fs::remove_file(dir.join("library/Trips/IMG_3.jpg")).unwrap();
     assert!(crate::db::items::is_live(conn, ids[3]).unwrap());
@@ -2506,7 +2517,7 @@ fn delete_permanently_going_on_leaves_a_file_that_took_the_place_of_one_it_had_n
     let count = kinds::AT_ONCE + 2;
     let (conn, dir, _, ids) = library_to_delete("for-good-another-card", count);
     trips_on_a_stick(&dir);
-    enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
     let (said, heard) = mpsc::channel();
     let inner = Arc::new(hearing_deletes(&dir, said));
     stop_at_turn(&inner, 2);
@@ -2574,10 +2585,10 @@ fn going_on_after_a_paste(name: &str, bytes: &str, same_time: bool, crashed: boo
     let file = crate::db::items::file_of(&conn, newest).unwrap().unwrap();
     let there = dir.join("library/Trips").join(&file.disk_name);
     let changed = std::fs::metadata(&there).unwrap().modified().unwrap();
-    let job_id = enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
     let mut claiming = db::open(&dir.join("library.db")).unwrap();
     assert!(table::claim(&mut claiming, |_, _| ()).unwrap().is_some());
-    crate::fs::binless::delete_items(&conn, &[newest]).unwrap();
+    crate::fs::binless::delete_items(&conn, &[newest], &[]).unwrap();
     assert!(!there.exists());
 
     let (said, heard) = mpsc::channel();
@@ -2635,7 +2646,7 @@ fn delete_permanently_still_deletes_a_file_edited_while_it_waited() {
     let count = kinds::AT_ONCE + 2;
     let (conn, dir, trips, ids) = library_to_delete("for-good-edited", count);
     trips_on_a_stick(&dir);
-    enqueue_for_good(&conn, &ids, &stick()).unwrap();
+    enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
     for name in ["IMG_1.jpg", "IMG_2.jpg"] {
         std::fs::write(dir.join("library/Trips").join(name), "cropped since").unwrap();
     }
@@ -2701,7 +2712,7 @@ fn delete_permanently_queued_by_an_earlier_build_goes_on_and_counts_what_had_gon
     let count = kinds::AT_ONCE + 2;
     let (conn, dir, _, ids) = library_to_delete("for-good-earlier-build", count);
     trips_on_a_stick(&dir);
-    let went = crate::fs::binless::delete_items(&conn, &ids[..4]).unwrap();
+    let went = crate::fs::binless::delete_items(&conn, &ids[..4], &[]).unwrap();
     assert_eq!(went.deleted, 4);
     earlier_build_left(&conn, &ids);
     relaunch(&conn);
@@ -2722,7 +2733,7 @@ fn delete_permanently_queued_by_an_earlier_build_goes_by_the_index_as_the_launch
     let count = kinds::AT_ONCE + 2;
     let (conn, dir, _, ids) = library_to_delete("for-good-earlier-changed", count);
     trips_on_a_stick(&dir);
-    crate::fs::binless::delete_items(&conn, &ids[..3]).unwrap();
+    crate::fs::binless::delete_items(&conn, &ids[..3], &[]).unwrap();
     earlier_build_left(&conn, &ids);
     relaunch(&conn);
     let another = dir.join("library/Trips/IMG_9.jpg");

@@ -1,3 +1,4 @@
+import type { AskedDrive } from "../../ipc/bindings/AskedDrive";
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Deleted } from "../../ipc/bindings/Deleted";
 import type { GoneReport } from "../../ipc/bindings/GoneReport";
@@ -51,7 +52,7 @@ async function askOrSend(itemIds: number[]) {
     onDelete: () =>
       void deleteFilesForGood(
         drives.flatMap((drive) => drive.files),
-        drives.map((drive) => drive.drive),
+        drives.map(({ drive, on }) => ({ drive, on })),
       ),
   });
 }
@@ -132,7 +133,7 @@ export async function afterTrashed(deleted: Extract<Deleted, { kind: "files" }>)
  */
 async function deleteFilesForGood(
   files: readonly { id: number; name: string }[],
-  drives: readonly string[],
+  drives: readonly AskedDrive[],
 ) {
   const itemIds = files.map((file) => file.id);
   await once(itemIds, async () => {
@@ -148,7 +149,8 @@ async function deleteFilesForGood(
       return;
     }
     const { report } = done;
-    sayForGood(report, 0, files.length, drives, files.length === 1 ? files[0]?.name : undefined);
+    const named = drives.map((asked) => asked.drive);
+    sayForGood(report, 0, files.length, named, files.length === 1 ? files[0]?.name : undefined);
     moveOn(pane, report.refused);
     await libraryChanged();
   });
@@ -162,8 +164,13 @@ function sayForGood(
   one?: string,
 ) {
   const { deleted, refused } = report;
+  const elsewhere = refused.find((one) => one.reason.kind === "otherDrive");
   if (refused.length > 0)
-    setNews({ kind: "kept", line: forGoodKeptLine(refused, deleted, whole, gone) });
+    setNews({
+      kind: "kept",
+      line: forGoodKeptLine(refused, deleted, whole, gone),
+      detail: elsewhere && reasonSentence(elsewhere.reason),
+    });
   else if (deleted < whole) setNews({ kind: "said", line: forGoodPartLine(deleted, whole, gone) });
   else setNews({ kind: "said", line: forGoodLine(deleted, drives, one) });
 }

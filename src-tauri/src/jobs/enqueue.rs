@@ -7,6 +7,7 @@ use crate::db::items::{self, Known, Standing};
 use crate::db::jobs as table;
 use crate::error::Result;
 use crate::fs::acts::Batch;
+use crate::fs::binless::AskedDrive;
 use crate::fs::directories::Homes;
 use crate::fs::empty::Counted;
 use crate::fs::export::{self, Naming, Scope};
@@ -111,10 +112,11 @@ pub fn forget_asked(conn: &Connection) -> Result<usize> {
 
 /// Queues files on `drives`, which have no Recycle Bin, deleted outright, and returns the job that
 /// deletes them.
-pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) -> Result<i64> {
+pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[AskedDrive]) -> Result<i64> {
     let mut payload = kinds::ForGoodPayload {
         item_ids: item_ids.to_vec(),
         known: HashMap::new(),
+        on: AskedDrive::all(drives),
         homes: None,
         relaunched: false,
         whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
@@ -122,7 +124,7 @@ pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[String]) 
         deleted: 0,
         gone: 0,
         refused: Vec::new(),
-        drives: drives.to_vec(),
+        drives: drives.iter().map(|asked| asked.drive.clone()).collect(),
     };
     go_over(conn, &mut payload)?;
     table::enqueue(
@@ -164,13 +166,16 @@ pub fn settle_deletes(conn: &Connection) -> Result<()> {
 }
 
 /// Moves each file a permanent delete has not reached and has nothing to do for behind the ones it
-/// went over, counting those gone, and keeps where each one left is, unless that was kept before.
+/// went over, counting those gone, and keeps where each one left is and on which drive, unless that
+/// was kept before.
 fn go_over(conn: &Connection, payload: &mut kinds::ForGoodPayload) -> Result<()> {
     let over = payload.item_ids.len().min(payload.tried as usize);
     let unreached = payload.item_ids.split_off(over);
     let over = still_to_go(conn, &unreached, &mut payload.known)?;
     if payload.homes.is_none() {
-        payload.homes = Some(Homes::of(conn, &over.left)?);
+        let (homes, now) = Homes::of(conn, &over.left)?;
+        payload.homes = Some(homes);
+        payload.on = std::mem::take(&mut payload.on).or(now);
     }
     payload.gone += over.gone;
     payload.item_ids.extend(over.done);
@@ -231,10 +236,11 @@ pub fn enqueue_delete_folder_asked(
     discard: Discard,
     asked: &AskedFolder,
 ) -> Result<Option<i64>> {
-    let known = KnownFolder::now(conn, folder_id)?;
+    let mut known = KnownFolder::now(conn, folder_id)?;
     if !asked.covers(conn, folder_id, &known.item_ids)? {
         return Ok(None);
     }
+    known.drives = asked.drives(conn, folder_id)?.or(known.drives);
     enqueue_known(conn, folder_id, discard, known).map(Some)
 }
 

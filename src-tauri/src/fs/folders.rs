@@ -15,7 +15,7 @@ use crate::db::sources::{self, SourceKind};
 use crate::db::{folders, in_transaction, items, journal, now, tags};
 use crate::error::{AppError, Reason, Result};
 use crate::fs::acts::{Act, Batch};
-use crate::fs::directories::{self, Directories};
+use crate::fs::directories::{self, Directories, Drives};
 use crate::fs::folders::asked::{AskedFolder, Places};
 use crate::fs::paste::Halt;
 use crate::fs::recycle::{Bin, Shell};
@@ -244,7 +244,7 @@ impl DeleteReport {
             None => None,
         };
         let row = stayed::file(conn, item_id, away.as_ref().unwrap_or(err))?;
-        if row.reason != Reason::Changed {
+        if !matches!(row.reason, Reason::Changed | Reason::OtherDrive) {
             self.left.files.extend(places.left(conn, item_id)?);
         }
         self.refused.push(row);
@@ -328,7 +328,7 @@ pub fn delete(
     batch_id: &str,
 ) -> Result<DeletedAtOnce> {
     let _turn = super::turn();
-    delete_held(conn, folder_id, contents, batch_id)
+    delete_held(conn, folder_id, contents, batch_id, Drives::default())
 }
 
 /// `delete` for no more than what was `asked` about: nothing is deleted, and nothing returned, when
@@ -344,7 +344,8 @@ pub fn delete_asked(
     if !asked.covers(conn, folder_id, &items::live_under(conn, folder_id)?)? {
         return Ok(None);
     }
-    delete_held(conn, folder_id, contents, batch_id).map(Some)
+    let drives = asked.drives(conn, folder_id)?;
+    delete_held(conn, folder_id, contents, batch_id, drives).map(Some)
 }
 
 /// A folder as its delete on the queue was asked about it: all that delete may take.
@@ -356,6 +357,9 @@ pub struct KnownFolder {
     pub made: Option<i64>,
     /// Its own directory and each below it.
     pub directories: Directories,
+    /// The drives they are on; nothing in a job an earlier build stored.
+    #[serde(default)]
+    pub drives: Drives,
     /// The files in it, but those a run before a restart is done with.
     pub item_ids: Vec<i64>,
     /// How the index had each of them.
@@ -374,6 +378,7 @@ impl KnownFolder {
         let mut known = KnownFolder {
             made: Some(made),
             directories: Directories::under(&dir),
+            drives: Drives::under(conn, folder_id)?,
             ..KnownFolder::default()
         };
         for item_id in items::live_under(conn, folder_id)? {
@@ -386,8 +391,11 @@ impl KnownFolder {
     }
 
     /// Refuses a folder whose directory, or one below it, is not one asked about: made or moved
-    /// there since, it would go with the folder though nothing in it says so.
+    /// there since, it would go with the folder though nothing in it says so. Only after a restart.
     fn refuse_new_directories(&self, conn: &Connection, folder_id: i64) -> Result<()> {
+        if !self.relaunched {
+            return Ok(());
+        }
         let dir = paths::folder_dir(conn, folder_id)?;
         let new = self.directories.others_under(&dir);
         match new.first() {
@@ -505,23 +513,20 @@ impl Asked<'_> {
             Standing::Live(_) if is_under(conn, item_id, self.folder_id)? => {
                 let since = self.known.relaunched.then_some(self.known);
                 let gone = if since.is_some() {
-                    binless::gone_from(conn, item_id)?
+                    binless::gone_from(conn, item_id, &self.known.drives)?
                 } else {
                     None
                 };
-                let report = &mut outcome.report;
+                let way = Way {
+                    contents: self.contents,
+                    batch_id: self.batch_id,
+                    since,
+                    on: &self.known.drives,
+                };
                 if let Some(from) = gone {
                     binless::retire_deleted(conn, item_id, &from);
                     outcome.gone += 1;
-                } else if !send_one(
-                    conn,
-                    item_id,
-                    self.contents,
-                    self.batch_id,
-                    since,
-                    report,
-                    places,
-                )? {
+                } else if !way.send_one(conn, item_id, &mut outcome.report, places)? {
                     outcome.left.push(item_id);
                 }
             }
@@ -533,16 +538,16 @@ impl Asked<'_> {
     /// Takes the folder away once nothing has arrived in it.
     fn take_folder(&self, conn: &Connection, report: &mut DeleteReport) -> Result<()> {
         let arrived = items::live_under(conn, self.folder_id)?;
+        let on = &self.known.drives;
         let kept = if let Some(&first) = arrived.first() {
             let name = items::file_of(conn, first)?
                 .map(|file| file.disk_name)
                 .unwrap_or_default();
             let more = arrived.len() as u32 - 1;
             Err(AppError::refused(Reason::Holds { name, more }))
-        } else if self.known.relaunched {
-            self.known.refuse_new_directories(conn, self.folder_id)
         } else {
-            Ok(())
+            on.refuse_other(&paths::place(conn, self.folder_id)?)
+                .and_then(|()| self.known.refuse_new_directories(conn, self.folder_id))
         };
         if let Err(kept) = kept {
             let row = stayed::folder(conn, self.folder_id, &kept)?;
@@ -552,7 +557,8 @@ impl Asked<'_> {
         let undoable = self.contents != Contents::Permanently
             || !binless::is_binless_folder(conn, self.folder_id)?
             || !journal::batch(conn, self.batch_id)?.is_empty();
-        take_away_folder(conn, self.folder_id, self.batch_id, undoable, report)
+        let undone_by = undoable.then_some(self.batch_id);
+        take_away_folder(conn, self.folder_id, undone_by, on, report)
     }
 }
 
@@ -597,46 +603,64 @@ fn refuse_undeletable(conn: &Connection, folder_id: i64) -> Result<()> {
     Ok(())
 }
 
-/// Sends one file of a folder being deleted to the trash, or deletes it outright from a drive with
-/// no Recycle Bin when `contents` says so. Whether it went: one that stays, as one no longer as it
-/// was `asked` about does, is reported.
-fn send_one(
-    conn: &Connection,
-    item_id: i64,
+/// How each file of a folder being deleted goes.
+struct Way<'a> {
     contents: Contents,
-    batch_id: &str,
-    asked: Option<&KnownFolder>,
-    report: &mut DeleteReport,
-    places: &mut Places,
-) -> Result<bool> {
-    let outright = contents == Contents::Permanently && binless::is_binless(conn, item_id)?;
-    let file = asked.and_then(|known| known.files.get(&item_id));
-    let went = asked
-        .map_or(Ok(()), |known| {
-            directories::refuse_elsewhere(conn, item_id, |dir| known.directories.have(dir))
-        })
-        .and_then(|()| {
-            if outright {
-                binless::delete_unjournalled(conn, item_id, file).map(|()| report.outright += 1)
-            } else {
-                trash::trash_unjournalled(conn, item_id, Some(batch_id), file)
-            }
-        });
-    if let Err(err) = &went {
-        report.refuse_file(conn, item_id, err, places)?;
-    }
-    Ok(went.is_ok())
+    batch_id: &'a str,
+    /// What the folder was as its delete was asked about, in a job left by a launch before.
+    since: Option<&'a KnownFolder>,
+    /// The drives it was on then.
+    on: &'a Drives,
 }
 
-/// The whole of a folder's delete, under the caller's one turn of the disk.
+impl Way<'_> {
+    /// Sends one file to the trash, or deletes it outright from a drive with no Recycle Bin when
+    /// `contents` says so. Whether it went: one that stays is reported.
+    fn send_one(
+        &self,
+        conn: &Connection,
+        item_id: i64,
+        report: &mut DeleteReport,
+        places: &mut Places,
+    ) -> Result<bool> {
+        let went = self.send(conn, item_id, &mut report.outright);
+        if let Err(err) = &went {
+            report.refuse_file(conn, item_id, err, places)?;
+        }
+        Ok(went.is_ok())
+    }
+
+    fn send(&self, conn: &Connection, item_id: i64, outright: &mut u32) -> Result<()> {
+        let mut file = None;
+        if let Some(known) = self.since {
+            directories::refuse_elsewhere(conn, item_id, self.on, |dir| {
+                known.directories.have(dir)
+            })?;
+            file = known.files.get(&item_id);
+        }
+        if self.contents == Contents::Permanently && binless::is_binless(conn, item_id)? {
+            binless::delete_unjournalled(conn, item_id, file, self.on)?;
+            *outright += 1;
+            return Ok(());
+        }
+        if let Some(folder_id) = items::folder_of(conn, item_id)? {
+            self.on.refuse_other(&paths::place(conn, folder_id)?)?;
+        }
+        trash::trash_unjournalled(conn, item_id, Some(self.batch_id), file)
+    }
+}
+
+/// The whole of a folder's delete, under the caller's one turn of the disk, while it is on the
+/// drives it was `asked` about on, or, with none, on those it is on now.
 fn delete_held(
     conn: &Connection,
     folder_id: i64,
     contents: Option<Contents>,
     batch_id: &str,
+    asked: Drives,
 ) -> Result<DeletedAtOnce> {
     let mut done = DeletedAtOnce::default();
-    match take_all(conn, folder_id, contents, batch_id, &mut done) {
+    match take_all(conn, folder_id, contents, batch_id, asked, &mut done) {
         Err(err) if done.nothing_went() => return Err(err),
         Err(err) => done.stopped = Some(Reason::of(&err)),
         Ok(()) => {}
@@ -650,9 +674,11 @@ fn take_all(
     folder_id: i64,
     contents: Option<Contents>,
     batch_id: &str,
+    asked: Drives,
     done: &mut DeletedAtOnce,
 ) -> Result<()> {
     refuse_undeletable(conn, folder_id)?;
+    let on = &asked.or(Drives::under(conn, folder_id)?);
     done.name = folders::title(conn, folder_id)?.unwrap_or_default();
     let held = items::live_under(conn, folder_id)?;
     let report = &mut done.report;
@@ -691,9 +717,15 @@ fn take_all(
             }
         }
         (Some(contents), false) => {
+            let way = Way {
+                contents,
+                batch_id,
+                since: None,
+                on,
+            };
             for item_id in held {
                 let outright = report.outright;
-                let went = send_one(conn, item_id, contents, batch_id, None, report, &mut places)?;
+                let went = way.send_one(conn, item_id, report, &mut places)?;
                 if went && report.outright == outright {
                     done.files += 1;
                 }
@@ -702,7 +734,7 @@ fn take_all(
     }
     if report.refused.is_empty() {
         let undoable = report.outright == 0 || done.files > 0;
-        take_away_folder(conn, folder_id, batch_id, undoable, report)?;
+        take_away_folder(conn, folder_id, undoable.then_some(batch_id), on, report)?;
         if report.deleted && undoable {
             done.folders += 1;
         }
@@ -710,21 +742,24 @@ fn take_all(
     Ok(())
 }
 
-/// Takes away a folder its delete has emptied, journalled under `batch_id` when it is `undoable`;
-/// one that still holds a file is reported.
+/// Takes away a folder its delete has emptied, journalled under the batch it is `undone_by`, if any;
+/// one that still holds a file, or is no longer `on` a drive asked about, is reported.
 fn take_away_folder(
     conn: &Connection,
     folder_id: i64,
-    batch_id: &str,
-    undoable: bool,
+    undone_by: Option<&str>,
+    on: &Drives,
     report: &mut DeleteReport,
 ) -> Result<()> {
-    match take_away_emptied(conn, folder_id, now(), undoable.then_some(batch_id)) {
+    let went = on
+        .refuse_other(&paths::place(conn, folder_id)?)
+        .and_then(|()| take_away_emptied(conn, folder_id, now(), undone_by));
+    match went {
         Ok(()) => report.deleted = true,
-        Err(holds @ AppError::Refused(Reason::Holds { .. })) => {
-            report
-                .refused
-                .push(stayed::folder(conn, folder_id, &holds)?);
+        Err(
+            kept @ AppError::Refused(Reason::Holds { .. } | Reason::OtherDrive | Reason::Changed),
+        ) => {
+            report.refused.push(stayed::folder(conn, folder_id, &kept)?);
         }
         Err(err) => return Err(err),
     }

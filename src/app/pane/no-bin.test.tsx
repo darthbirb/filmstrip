@@ -5,8 +5,10 @@ import { render } from "vitest-browser-react";
 
 import { onDriveWithoutBin, refuseDeleting, resetBin } from "../../dev/mock";
 import { recording } from "../../dev/recording";
+import type { AskedDrive } from "../../ipc/bindings/AskedDrive";
 import type { Deleted } from "../../ipc/bindings/Deleted";
 import type { Progress } from "../../ipc/bindings/Progress";
+import type { Stayed } from "../../ipc/bindings/Stayed";
 import {
   cancelDelete,
   deleteForGood,
@@ -45,6 +47,9 @@ const CAIRO: Place = {
     { id: 6, title: "Cairo" },
   ],
 };
+
+/** A drive as the question names it, and what tells it from another put in at its letter. */
+const STICK: AskedDrive = { drive: "USB Drive (E:)", on: { 1: ["4a3b21"] } };
 
 beforeAll(async () => {
   await watchDeletes();
@@ -135,7 +140,7 @@ test("more files than go at once go permanently as a job, which holds them until
   const ids = Array.from({ length: 12 }, (_, n) => 900 + n);
   const drives = [
     {
-      drive: "USB Drive (E:)",
+      ...STICK,
       files: ids.map((id) => ({ id, name: `DSC_${id}.jpg`, bytes: 1000 })),
     },
   ];
@@ -160,7 +165,7 @@ test("more files than go at once go permanently as a job, which holds them until
       await screen.getByRole("button", { name: "Delete Permanently" }).click();
       await expect
         .poll(() => calls.filter(([cmd]) => cmd === "delete_for_good"))
-        .toEqual([["delete_for_good", { itemIds: ids, drives: ["USB Drive (E:)"] }]]);
+        .toEqual([["delete_for_good", { itemIds: ids, drives: [STICK] }]]);
       await expect.poll(() => calls.some(([cmd]) => cmd === "index_progress")).toBe(true);
       calls.length = 0;
       await deleteFiles(ids);
@@ -211,7 +216,7 @@ test("files a delete job held go again once it leaves the queue with no end hear
   const held = (jobId: number, first: number, noBin: boolean) => {
     const ids = Array.from({ length: 12 }, (_, n) => first + n);
     const file = (id: number) => ({ id, name: `DSC_${id}.jpg`, bytes: 1000 });
-    const drives = noBin ? [{ drive: "USB Drive (E:)", files: ids.map(file) }] : [];
+    const drives = noBin ? [{ ...STICK, files: ids.map(file) }] : [];
     const line = { jobId, kind: noBin ? "forGood" : "files", name: "", done: 0, whole: 12 };
     const answer = (cmd: string) => {
       if (cmd === "binless_items") return drives;
@@ -253,7 +258,7 @@ test("the mock's permanent delete counts every file asked for, those no longer t
       }
     }),
   ]);
-  await deleteForGood(ids, ["USB Drive (E:)"]);
+  await deleteForGood(ids, [STICK]);
   await expect.poll(() => ends, { timeout: 5000 }).toHaveLength(1);
   for (const stop of stops) stop();
 
@@ -272,7 +277,7 @@ test("a delete on the queue that ends before its start is answered still counts 
   const asked = [940, 941];
   const drives = [
     {
-      drive: "USB Drive (E:)",
+      ...STICK,
       files: asked.map((id) => ({ id, name: `DSC_${id}.jpg`, bytes: 1000 })),
     },
   ];
@@ -324,7 +329,7 @@ test("a permanent delete on the queue that ends before its start is answered sti
   const ids = Array.from({ length: 12 }, (_, n) => 960 + n);
   const drives = [
     {
-      drive: "USB Drive (E:)",
+      ...STICK,
       files: ids.map((id) => ({ id, name: `DSC_${id}.jpg`, bytes: 1000 })),
     },
   ];
@@ -336,7 +341,7 @@ test("a permanent delete on the queue that ends before its start is answered sti
       report: { deleted: 12, refused: [] },
       gone: 0,
       whole: 12,
-      drives: (args as { drives: string[] }).drives,
+      drives: (args as { drives: AskedDrive[] }).drives.map((asked) => asked.drive),
       cancelled: false,
       stopped: null,
     };
@@ -419,6 +424,45 @@ test("a selection wholly on two such drives names both, and one that would not g
     .toBeVisible();
   expect(getReport()).toBeNull();
   expect(await names()).toEqual(["felucca.mp4", "sphinx.jpg"]);
+});
+
+test("files left on another drive put in since say so under the line, which counts what went", async () => {
+  const ids = [970, 971, 972];
+  const files = ids.map((id) => ({ id, name: `DSC_${id}.jpg`, bytes: 1000 }));
+  const left = files.slice(1).map(
+    ({ id, name }): Stayed => ({
+      kind: "file",
+      id,
+      name,
+      at: { kind: "folder", folderId: 6, path: ["Trips", "Cairo"] },
+      reason: { kind: "otherDrive" },
+    }),
+  );
+  const screen = await render(<Harness />);
+  await recording(
+    async (calls) => {
+      await deleteFiles(ids);
+      await screen.getByRole("button", { name: "Delete Permanently" }).click();
+      await expect
+        .element(
+          screen.getByText(
+            "Permanently deleted 1 of 3 files. 2 files could not be deleted and stay in Cairo.",
+          ),
+        )
+        .toBeVisible();
+      await expect.element(screen.getByText("Another drive is there now.")).toBeVisible();
+      expect(calls.find(([cmd]) => cmd === "delete_for_good")?.[1]).toEqual({
+        itemIds: ids,
+        drives: [STICK],
+      });
+    },
+    (cmd) =>
+      cmd === "binless_items"
+        ? [{ ...STICK, files }]
+        : cmd === "delete_for_good"
+          ? { kind: "done", report: { deleted: 1, refused: left } }
+          : undefined,
+  );
 });
 
 test("a folder on such a drive says it once: its files go permanently, and × has the focus", async () => {

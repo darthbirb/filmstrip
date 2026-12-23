@@ -638,6 +638,8 @@ export function reasonText(reason: Reason): string {
       return "No longer on disk";
     case "changed":
       return "Changed since you asked";
+    case "otherDrive":
+      return "Another drive is there now";
     case "holds":
       return reason.more > 0
         ? `Holds ${reason.name} and ${formatCount(reason.more)} more`
