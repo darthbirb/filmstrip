@@ -7,7 +7,13 @@ import type { Deleted } from "../../ipc/bindings/Deleted";
 import type { DeleteReport } from "../../ipc/bindings/DeleteReport";
 import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
-import { binlessUnder, deleteFolder, folderDetail, folderFileCount } from "../../ipc/commands";
+import {
+  type AppError,
+  binlessUnder,
+  deleteFolder,
+  folderDetail,
+  folderFileCount,
+} from "../../ipc/commands";
 import { Question } from "../../ui/Question";
 import { sayFailed, unasked } from "../failure";
 import { libraryChanged } from "../library";
@@ -53,10 +59,17 @@ export function sortingSources(sources: readonly SourceSummary[] | null) {
   return (sources ?? []).filter((source) => source.kind === "sorting" && source.reachable);
 }
 
-const failing = (folder: Doomed) => (error: unknown) => {
-  sayFailed(`Could not delete ${folder.name}.`, error);
-  return null;
-};
+/**
+ * Says why a folder could not be deleted: one no longer in the index as its banner `named` it, for
+ * its id can be another folder's by then.
+ */
+const failing =
+  (folder: Doomed, named = folder) =>
+  (error: unknown) => {
+    const gone = (error as Partial<AppError> | null)?.reason?.kind === "notIndexed";
+    sayFailed(`Could not delete ${(gone ? named : folder).name}.`, error);
+    return null;
+  };
 
 /**
  * Deletes a folder: an empty one at once, one with files into the default sorting source when
@@ -86,8 +99,7 @@ export async function deleteFolderAsking(
  * Sends the folder where its files were told to go, and says what happened: the line at the foot
  * for what went, the banner over the grid for a folder that stayed. One holding more files than
  * a delete sends at once is a job, which says so when it ends. DECISIONS.md "Undo". Retry passes
- * what the delete before `left`, and is told `unasked` when the folder holds another file; refused,
- * it says the folder as its banner `named` it, since the id can be another's by then.
+ * what the delete before `left`, and is told `unasked` when the folder holds another file.
  */
 async function settle(
   folder: Doomed,
@@ -98,7 +110,7 @@ async function settle(
   const inPane = await showsInPane(folder.id);
   const before = getReport();
   const done = await deleteFolder(folder.id, contents, kept?.left ?? null).catch(
-    failing(kept?.named ?? folder),
+    failing(folder, kept?.named),
   );
   if (!done) return;
   if (done.kind === "unasked") return "unasked";
@@ -110,7 +122,8 @@ async function settle(
     return;
   }
   settled(folder, contents, held, inPane, done.batch, done.report, 0);
-  await libraryChanged();
+  // Not awaited: the banner's Retry is ignored until this returns, and a slow drive holds the read.
+  void libraryChanged();
 }
 
 // The folders a Retry is in hand for, by id.
@@ -124,16 +137,17 @@ const retrying = new Set<number>();
 async function tryAgain(named: Doomed, contents: Contents | null, left: LeftFolder) {
   if (retrying.has(named.id)) return;
   retrying.add(named.id);
+  let folder = named;
   try {
     if (asking?.folder.id === named.id) ask(null);
     const detail = await folderDetail(named.id);
-    const folder = { ...named, name: detail?.path.at(-1)?.title ?? named.name };
+    folder = { ...named, name: detail?.path.at(-1)?.title ?? named.name };
     const held = await folderFileCount(named.id);
     if ((await settle(folder, contents, held, { named, left })) === "unasked") {
       await deleteFolderAsking(folder, getIndex().sources ?? [], true);
     }
   } catch (error) {
-    failing(named)(error);
+    failing(folder, named)(error);
   } finally {
     retrying.delete(named.id);
   }

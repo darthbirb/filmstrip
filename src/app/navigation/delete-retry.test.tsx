@@ -4,7 +4,7 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { onDriveWithoutBin, refuseDeleting, refuseRecycling, resetBin } from "../../dev/mock";
-import { recording } from "../../dev/recording";
+import { recording, theMock } from "../../dev/recording";
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Deleted } from "../../ipc/bindings/Deleted";
 import type { LeftFolder } from "../../ipc/bindings/LeftFolder";
@@ -20,6 +20,7 @@ import {
   undoLast,
 } from "../../ipc/commands";
 import { watchDeletes } from "../deleted";
+import { whenLibraryChanges } from "../library";
 import { updatePreferences } from "../preferences";
 import { ReportBanner } from "../undo/ReportBanner";
 import { getReport, showReport } from "../undo/report-store";
@@ -253,6 +254,120 @@ test("Retry clicked twice deletes the folder once", async () => {
       expect(sent()).toHaveLength(1);
     },
     (cmd) => (cmd === "delete_folder" ? done.promise : undefined),
+  );
+});
+
+test("Retry in the next banner works while the library is still being read", async () => {
+  const { retry } = await kept("trash");
+  const first = getReport();
+  const mock = theMock();
+  const reading = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  let held: Promise<void> | null = null;
+  let reads = 0;
+  const stop = whenLibraryChanges(() => {
+    reads += 1;
+  });
+  await recording(
+    async (calls) => {
+      const sent = () => calls.filter(([cmd]) => cmd === "delete_folder");
+      await retry.click();
+      await expect.poll(getReport).not.toBe(first);
+      const banner = getReport();
+      expect(calls.map(([cmd]) => cmd)).toContain("list_sources");
+
+      held = second.promise;
+      await retry.click();
+      await expect.poll(sent).toHaveLength(2);
+      const before = reads;
+      reading.resolve();
+      await expect.poll(() => reads).toBeGreaterThan(before);
+      await retry.click();
+      await names();
+      expect(sent()).toHaveLength(2);
+      expect(getReport()).toBe(banner);
+
+      second.resolve();
+      await expect.poll(getReport).not.toBe(banner);
+      refuse("trash", []);
+      await retry.click();
+      await expect.poll(cairoStands).toBe(false);
+      await expect.poll(getReport).toBeNull();
+    },
+    (cmd, args) => {
+      if (cmd === "list_sources") return reading.promise.then(() => mock(cmd, args));
+      if (cmd === "delete_folder") return held?.then(() => mock(cmd, args));
+      return undefined;
+    },
+  );
+  stop();
+});
+
+test("a library read ending late leaves the next Retry's banner up", async () => {
+  const { retry } = await kept("trash");
+  const mock = theMock();
+  const readings: (() => void)[] = [];
+  let reads = 0;
+  const stop = whenLibraryChanges(() => {
+    reads += 1;
+  });
+  await recording(
+    async () => {
+      for (const count of [1, 2]) {
+        const banner = getReport();
+        await retry.click();
+        await expect.poll(getReport).not.toBe(banner);
+        await expect.poll(() => readings).toHaveLength(count);
+      }
+      const latest = getReport();
+      expect(latest).not.toBeNull();
+      for (const read of readings) {
+        const before = reads;
+        read();
+        await expect.poll(() => reads).toBeGreaterThan(before);
+        expect(getReport()).toBe(latest);
+      }
+    },
+    (cmd, args) => {
+      if (cmd !== "list_sources") return undefined;
+      const { promise, resolve } = Promise.withResolvers<void>();
+      readings.push(resolve);
+      return promise.then(() => mock(cmd, args));
+    },
+  );
+  stop();
+});
+
+test("a renamed folder's Retry that fails says its name now, and can be clicked again", async () => {
+  const { screen, retry } = await kept("trash");
+  await renameFolder(6, "Egypt 2019");
+  await createFolder(4, "Cairo");
+  await arrive("trash", "hotel.jpg");
+  let failing: string | null = null;
+  let reason = "inUse";
+  const says = async (cmd: string | null, line: string) => {
+    failing = cmd;
+    setNews(null);
+    await retry.click();
+    await expect.poll(getNews).toMatchObject({ kind: "failed", line });
+  };
+  await recording(
+    async () => {
+      const inUse = "Could not delete Egypt 2019. It is open in another app.";
+      await says("folder_file_count", inUse);
+      await says("delete_folder", inUse);
+      await says("binless_under", inUse);
+      await says("folder_detail", "Could not delete Cairo. It is open in another app.");
+      reason = "notIndexed";
+      await says("delete_folder", NOT_THERE.line);
+      failing = null;
+      await retry.click();
+      await expect
+        .element(screen.getByRole("region", { name: "Egypt 2019 holds 2 files" }))
+        .toBeVisible();
+    },
+    (cmd) =>
+      cmd === failing ? Promise.reject({ kind: "refused", reason: { kind: reason } }) : undefined,
   );
 });
 
