@@ -364,9 +364,9 @@ frame-rate cases no gate runs at 02:47, between the two, and the Nightly never w
 
 ## Keeping the docs true
 
-Comments and docs cite headings in AGENTS.md, CONTRIBUTING.md, PRD.md, PRODUCT.md, FEATURES.md,
-DECISIONS.md, DEVELOPMENT.md, SCHEMA.md and DESIGN.md **by exact title**, each pointer on one
-line: `DECISIONS.md "Undo"`, the name in backticks or a link where the sentence needs one, the
+Comments and docs cite headings in AGENTS.md, CONTRIBUTING.md, ARCHITECTURE.md, PRD.md, PRODUCT.md,
+FEATURES.md, DECISIONS.md, DEVELOPMENT.md, SCHEMA.md and DESIGN.md **by exact title**, each pointer
+on one line: `DECISIONS.md "Undo"`, the name in backticks or a link where the sentence needs one, the
 quotes escaped inside a string. Renaming a heading orphans its callers, so rename and fix them in
 the same commit. The script finds each doc through one name-to-path map, so a doc moves by
 changing its line there. A pointer that also gives the doc's path must give the path in the

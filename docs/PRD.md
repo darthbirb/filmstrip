@@ -1,5 +1,7 @@
 # Product requirements
 
+For contributors and agents planning or building a capability. [All docs](README.md).
+
 What Filmstrip must do to be finished, in the order it is built. How it behaves is in
 PRODUCT.md, why it is built that way in DECISIONS.md, and every capability with its state in
 FEATURES.md. **Each capability here is a GitHub issue** with its acceptance criteria; the issue

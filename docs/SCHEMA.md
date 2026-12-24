@@ -1,5 +1,7 @@
 # Schema
 
+For contributors and agents working with stored data or search. [All docs](README.md).
+
 The tables, and the rules the data keeps. Facts only: why a rule exists is in the
 migration's own comments and in [DECISIONS.md](DECISIONS.md).
 

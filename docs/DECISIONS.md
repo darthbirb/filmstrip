@@ -1,5 +1,7 @@
 # Decisions
 
+For contributors and agents about to change how something works. [All docs](README.md).
+
 Why the code is the shape it is. Comments in the source cite these headings by exact title —
 see DEVELOPMENT.md "Keeping the docs true".
 

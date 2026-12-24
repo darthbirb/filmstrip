@@ -8,6 +8,7 @@ const ROOT = join(import.meta.dirname, "..");
 export const DOCS = {
   AGENTS: "AGENTS.md",
   CONTRIBUTING: "CONTRIBUTING.md",
+  ARCHITECTURE: "docs/ARCHITECTURE.md",
   PRD: "docs/PRD.md",
   PRODUCT: "docs/PRODUCT.md",
   FEATURES: "docs/FEATURES.md",
