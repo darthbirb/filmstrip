@@ -74,16 +74,18 @@ for the whole selection: the drive, how many files and how much space, and that 
 with no Undo. Cancel has the focus. In a mixed selection the rest go to the bin at once, with
 Undo, and only these are asked about; a folder's Delete Files Too becomes Delete Files
 Permanently there, and the folder goes once its files have. A file that would not go, open in
-another app or read-only, stays where it was, and the foot names it. So does each file whose turn
-comes while another drive is in at the same letter, as a second card of the same camera, whose files
-can have the same names, and the foot says that another drive is there now. Those stay until Delete
-is chosen again: with the first drive back, the delete goes on only with the files it had not yet
-reached. A delete of many files that closing the app or a crash cut short goes on at the next
-launch: the foot counts the files no longer in the library by then, and one changed, replaced or
-moved to another folder meanwhile stays, as does one in a copy of its folder. A folder's delete that
-goes on so, to the Recycle Bin or permanently, takes only the files the folder held when it was
-asked: anything added to it since stays, and keeps the folder, and another folder put in its place
-stays whole.
+another app or read-only, stays where it was, and the foot names it.
+
+A delete of many files, to the Recycle Bin or permanent, takes only the files it was chosen for. The
+foot counts those no longer in the library when their turn comes, and a new file pasted under the
+name of one of them stays. So does each file whose turn comes while another drive is in at the same
+letter, as a second card of the same camera, whose files can have the same names, and the foot, or
+the banner for files on their way to the bin, says that another drive is there now. Those stay until
+Delete is chosen again: with the first drive back, the delete goes on only with the files it had not
+yet reached. One that closing the app or a crash cut short goes on at the next launch, and a file
+changed, replaced or moved to another folder meanwhile stays, as does one in a copy of its folder. A
+folder's delete that goes on so takes only the files the folder held when it was asked: anything
+added to it since stays, and keeps the folder, and another folder put in its place stays whole.
 
 The Trash looks in the bin at launch and whenever it opens. A file emptied from the bin outside
 the app leaves the Trash, its row retired, and Ctrl+Z skips it as it skips a file Empty Trash…

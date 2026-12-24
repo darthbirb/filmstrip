@@ -246,23 +246,28 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   and one moved in keeps the folder and is named, as any file that keeps a folder is.
 - **Its batch is no act until it ends**, as a move's is: Ctrl+Z passes over it while it runs. One
   the app's closing stops goes on at the next launch under the same batch, passing over what already
-  went, and its job carries what no journal row counts, the files gone for good, so its Line counts
-  both runs. A permanent delete carries how far it got, what went and what stayed, and goes on from
-  the next file; one a crash killed carried nothing, so it goes on as the next bullet says, and a
-  folder's as the one after it does. A folder whose files go for good on a drive with no bin is no
-  act however many runs it takes. A restore of the index cancels it as Cancel would.
+  went, and its job carries what no journal row counts, the files gone for good among it, so its Line
+  counts both runs. A selection's delete carries how far it got, what had gone, what stayed and, when
+  permanent, what went, and goes on from the next file; one a crash killed carried nothing, so it
+  goes on as the next bullet says, and a folder's as the one after it does. A folder whose files go
+  for good on a drive with no bin is no act however many runs it takes. A restore of the index
+  cancels it as Cancel would.
   A run whose carry cannot be written still pauses and goes on from what it carried before,
   rather than failing and, after a second time, leaving the rest undone: a delete's carry only
   feeds its Line, which then counts less than went, and an undo's or a redo's costs what its
   bullet says.
-- **A permanent delete taken up again counts what had gone, and deletes only what it was asked
-  about** (#357). A file no longer in the library when its turn comes, deleted by the run a crash
-  killed or gone some other way, is counted, and the line says so: "Permanently deleted 8 of 12
-  files. 4 were no longer in the library." So is one whose row is live but whose file is not there
-  while its source's folder is, as a crash between deleting a file and retiring its row leaves it;
-  its row retires, as the next walk would have it. With the source away nothing says a file has
-  gone, so it is refused as ever, and one in the Trash is passed over, counted neither way, since
-  it can still come back.
+- **A selection's delete counts what had gone, and takes only the files it was asked about**
+  (#357), whether they go to the Recycle Bin (#434) or for good. A file no longer in the library when
+  its turn comes, deleted by the run a crash killed or gone some other way, is counted, and the line
+  says so: "Permanently deleted 8 of 12 files. 4 were no longer in the library." So is one whose row
+  is live but whose file is not there while its source's folder is, as a crash between deleting a
+  file and retiring its row leaves it; its row retires, as the next walk would have it. With the
+  source away nothing says a file has gone, so it is refused as ever, and one in the Trash is passed
+  over, counted neither way, since it can still come back.
+  - **What went to the bin is counted from the journal**, whichever run sent it, but for a file put
+    back from the Trash since, which no later run sends again. So the line and Undo agree. A file is
+    looked for before its send, never after a refusal, since one the shell took without saying where
+    is no longer there either: that one stays in the banner.
   - **What it was asked about is each file's uuid, size and time as the job was queued**, as the
     index had them, kept in the job. A row read later may describe another file: a walk, a
     launch's or a folder's Refresh, gives a new file at a retired row's name that row, id and uuid
@@ -275,12 +280,14 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **The drive counts at every turn too** (#433), since a computer can wake with another card of the
     same camera in the slot. The job records the serial of the drive each directory is on, as the
     question read it or, with none asked, as the job was queued, and a file on a drive that reads as
-    none of them stays. The foot says why under its line, "Another drive is there now.", and a
-    folder's banner in its Reason column. Such a file is never counted as gone, even where the other
-    drive has none of its name. With the first drive put back part-way, the delete goes on with the
-    files not yet reached, and those already left stay until Delete is chosen again.
+    none of them stays. The foot says why under its line, "Another drive is there now.", and the
+    banner, for a folder or for files sent to the bin, in its Reason column. Such a file is never
+    counted as gone, even where the other drive has none of its name. With the first drive put back
+    part-way, the delete goes on with the files not yet reached, and those already left stay until
+    Delete is chosen again.
     - **The serial is read from the handle the file is deleted through**, which stays with its
-      drive, so another put in between the look and the delete is never touched.
+      drive, so another put in between the look and the delete is never touched. The Recycle Bin is
+      handed a path, so there the drive is looked at just before, as for a folder's files below.
     - **A folder whose directory is a junction or a symbolic link** goes by the drive it leads to,
       which can be another than its parent's. A walk drops such a folder, but one moved away with a
       link left in its place is there until the next. Its files go; the link and the directory it
@@ -294,15 +301,20 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
       goes as asked, and so does a folder, except on the last kind: its files' marks hold the serial,
       so every answer to its question has it asked again. A share goes by the serial its server
       gives, and one that gives another once reconnected keeps what is left, under the same reason,
-      for Delete to ask about again.
+      for Delete to ask about again. Nor are two drives in one source, one of them mounted in a
+      folder or behind a link, told apart when they are swapped with each other: the job keeps the
+      serials of a source together, so in one session a file goes from either. Once a launch has
+      passed its directory tells them apart.
     - **A drive out of reach as the delete was asked about** has no serial to go by, so whatever is
-      there at the file's turn stays, as changed since.
+      there at the file's turn stays, as changed since. Files that go to the bin are asked about
+      nothing, so theirs is the drive as Delete was chosen.
   - **Size and time count only once a launch has passed**, when hours can lie between two runs and
-    a card can come back with new pictures under the old names. One that differs stays, and the
-    foot names it without the reason, as it does any file this delete leaves but one on another
-    drive. That keeps a file merely edited meanwhile too; Delete asks about it again. In one session
-    a file edited while the job waits goes as asked, and so does one put in its place on the same
-    drive: an app saving over a file changes its size and time as well.
+    a card can come back with new pictures under the old names. One that differs stays. The banner
+    says it changed; after a permanent delete the foot names it without the reason, as it does any
+    file such a delete leaves but one on another drive. That keeps a file merely edited meanwhile
+    too, until Delete is chosen again. In one session a file edited while the job waits goes as
+    asked, and so does one put in its place on the same drive: an app saving over a file changes its
+    size and time as well.
   - **So does the directory each file was in** (#427). A copy put in a folder's place, a backup moved
     there or a backup stick at the same letter, has files of the same names, sizes and times, which
     the index takes for the old ones. So the job also records the directory of each file, known as
@@ -316,24 +328,33 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **A launch goes over what is left before anything walks**: a file the index no longer holds is
     counted there and never looked for again.
   - **A job an earlier build stored keeps the narrower guard**: what it did not record, the rows or
-    the directories, it goes by as the first launch finds them. A file that took a row or an id
-    before that launch, or a copy already in a directory's place, is taken for the one asked about.
-  - **One case nothing tells apart**: the same picture copied back from outside the app with its
-    own size and time, and read by Refresh before the crash, has the row, uuid, size and time of
-    the one deleted, and goes again.
+    the directories, it goes by as the first launch finds them. One that sends files to the bin
+    recorded their ids alone. A file that took a row or an id before that launch, or a copy already
+    in a directory's place, is taken for the one asked about.
+  - **One case nothing tells apart**, in a permanent delete: the same picture copied back from outside
+    the app with its own size and time, and read by Refresh before the crash, has the row, uuid,
+    size and time of the one deleted, and goes again. One the bin took keeps its row in the Trash,
+    so a copy of it has a row of its own.
+  - **Retry leaves out a file that changed or is on another drive**: it would send one that Delete
+    was never chosen for. Such a file is listed, and goes when Delete is chosen for it.
+  - **Ten or fewer record nothing**: they go as Delete is chosen, with only the wait for the disk's
+    turn between the two. So do an undo and a redo that send files to the bin. They go by the
+    journal, which marks a file the index forgot, so an id given again is never sent for it.
 - **A folder's delete takes only the folder it was asked about** (#424), whether its files go to the
   Recycle Bin or for good. It used to list the folder's files as each run started, so one going on
   at a launch took whatever had been added while the app was closed.
   - **The job keeps the folder as it was queued**: when its row was made, each file's uuid, size
-    and time, as a permanent delete keeps them, and the identity on disk of its directory and each
+    and time, as a selection's delete keeps them, and the identity on disk of its directory and each
     below it. The list of files never grows. One added after Delete was chosen, by whatever way,
     keeps the folder and is named, as one that arrives while the job runs always was.
-  - **Each file goes by the permanent delete's rules above**, to the bin as well: another uuid is
-    never touched, the drive counts at every turn, and size and time once a launch has passed. One
-    restored from the Trash after an earlier run sent it stays too, and keeps the folder.
+  - **Each file goes by the rules above**, as a selection's does: another uuid is never touched, the
+    drive counts at every turn, and size and time once a launch has passed. One restored from the
+    Trash after an earlier run sent it stays too, and keeps the folder.
   - **The drive is looked at by path where no handle deletes** (#433): just before a file is sent to
     the Recycle Bin, whose Undo brings back one another card slipped in under, and at the start of
     the folder's own turn, which takes only empty directories and Windows' litter.
+  - **Its drives are read before its answer is checked**, inside the command as on the queue (#434),
+    so a card put in between the two is one the delete leaves.
   - **The folder's row must be the one asked about**, at every turn: live, and made when it was. A
     walk never revives a folder's row, so a new folder of the same name has another id, but
     SQLite can give a forgotten row's id again. The job then stops and says so.
@@ -369,7 +390,7 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     directory is only out of reach, so the folder is refused as offline, never called deleted; so is
     an empty one deleted inside the command, and so is each file or subfolder that stays while its
     source is away, on the queue or not.
-  - **The line counts what was gone** as a permanent delete's does: "Deleted Lisbon and 30 of its
+  - **The line counts what was gone** as a selection's does: "Deleted Lisbon and 30 of its
     40 files. 10 were no longer in the library." What went to the bin is counted from the journal,
     a crash or not, but for a file put back from the Trash since; what went for good before a crash
     is among the gone.
