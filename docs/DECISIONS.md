@@ -278,9 +278,9 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
       what each does would all have to tell such rows from the rest, and an act of nothing else
       would still be offered. Without the rows they all read the same ones.
     - **Put back once the delete has ended**, it is a newer act, and Undo takes that back first.
-    - **What is left**: undoing a restore made before the delete ended, after it has, sends the
-      file to the bin again, and the delete's own Undo no longer brings it out; the Trash does. A
-      file put back in Explorer is known to be back only once the app has looked in the bin.
+    - **What is left**: once the delete has ended, undoing a restore made before it did sends the
+      file to the bin again, and the delete's own Undo does not bring it out; Redo or the Trash
+      does. A file put back in Explorer is known to be back only once the app has looked in the bin.
   - **What it was asked about is each file's uuid, size and time as the job was queued**, as the
     index had them, kept in the job. A row read later may describe another file: a walk, a
     launch's or a folder's Refresh, gives a new file at a retired row's name that row, id and uuid
