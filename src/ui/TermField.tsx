@@ -37,7 +37,8 @@ type Props = {
   trail?: ReactNode;
   /** The folded value, and the text as it was typed. */
   onCommit: (value: string, typed: string) => void;
-  onCancel: () => void;
+  /** `left` when the focus went elsewhere, and so is not the caller's to put back. */
+  onCancel: (left: boolean) => void;
 };
 
 type Shape = Props["shape"];
@@ -117,7 +118,7 @@ export function TermField({
     settled.current = true;
     then();
   };
-  const cancel = () => settle(onCancel);
+  const cancel = (left = false) => settle(() => onCancel(left));
   const pick = (picked: string) => {
     if (!ready) setWaiting(picked);
     else if (refuse?.(picked)) {
@@ -174,7 +175,8 @@ export function TermField({
         onType?.(fold(event.target.value));
       }}
       onKeyDown={onKeyDown}
-      onBlur={cancel}
+      // Leaving the window blurs the field too, and it is still where the focus is.
+      onBlur={(event) => cancel(document.activeElement !== event.currentTarget)}
       style={{ anchorName: anchor } as CSSProperties}
       className={`${TEXT} bg-ground inset-ring ${ring} ${corner(shape)}`}
     />

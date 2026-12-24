@@ -13,7 +13,8 @@ export type Editing = { row: string; mode: Mode; into?: string; typed?: string }
 export type Edit = {
   editing: Editing | null;
   set: (editing: Editing) => void;
-  stop: () => void;
+  /** Puts the row back, and the focus with it unless it has `left` for somewhere else. */
+  stop: (left?: boolean) => void;
   act: (run: () => Promise<Batch | null>, what: string, leaving?: string) => Promise<void>;
   search: (query: string) => (adding: boolean) => void;
   moreFor: (row: string, label: string, groups: MenuGroups) => ReactNode;
@@ -112,7 +113,7 @@ export function EditRow(props: Props) {
       : set({ row, mode: "askDelete" });
 
   const cancel = (
-    <Button tone="quiet" onClick={stop}>
+    <Button tone="quiet" onClick={() => stop()}>
       Cancel
     </Button>
   );

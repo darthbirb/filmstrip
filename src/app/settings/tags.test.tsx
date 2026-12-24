@@ -644,6 +644,27 @@ test("undo puts an unused tag back after a rename or a merge", async () => {
 });
 
 const answer = () => page.getByRole("button", { name: "Delete Tag" });
+/** Runs `work`, whose act is `cmd`, until every read of the list after it has been drawn. */
+const rereadAfter = async (act: string, work: () => Promise<void>) => {
+  const mock = theMock();
+  const reads: Promise<unknown>[] = [];
+  let acted = false;
+  await recording(
+    async () => {
+      await work();
+      await expect.poll(() => reads.length).toBe(2);
+      await Promise.all(reads);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    },
+    (cmd, args) => {
+      if (cmd === act) acted = true;
+      if (cmd !== "list_tags" || !acted) return undefined;
+      const read = mock(cmd, args);
+      reads.push(read);
+      return read;
+    },
+  );
+};
 /** A held key's next keydown, where the focus is; false when its press was refused. */
 const repeated = (key: string) =>
   document.activeElement?.dispatchEvent(
@@ -747,6 +768,8 @@ test("with its own table emptied, a row hands the focus to the other table", asy
     await expect.element(more("winterkey")).toHaveFocus();
   } finally {
     while (await undoLast()) {}
+    const own = (await listTags()).keys.find((key) => key.key === "winterkey")?.values[0];
+    if (own) await removeFolderTag(5, own.tagId);
   }
 });
 
@@ -778,4 +801,118 @@ test("Ctrl+Y carrying a merge out again hands the focus on", async () => {
   await userEvent.keyboard("{Control>}y{/Control}");
   await expect.element(more("egypt")).not.toBeInTheDocument();
   await expect.element(more("travel")).toHaveFocus();
+});
+
+test("a row that stays, its uses taken again by Ctrl+Y, keeps the focus on its chip", async () => {
+  await addItemTag(1, "cairo");
+  try {
+    await opened();
+    await userEvent.click(more("cairo"));
+    await userEvent.click(menuRow("Delete Tag"));
+    await userEvent.click(answer());
+    await expect.element(more("cairo")).not.toBeInTheDocument();
+    await userEvent.keyboard("{Control>}z{/Control}");
+    await expect.element(more("cairo")).toBeVisible();
+    const chip = row("cairo")?.querySelector("[data-chip]") as HTMLElement;
+    chip.focus();
+    await rereadAfter("redo_batch", () => userEvent.keyboard("{Control>}y{/Control}"));
+    await expect.element(more("cairo")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(chip);
+  } finally {
+    while (await undoLast()) {}
+    const cairo = (await listTags()).tags.find((tag) => tag.value === "cairo");
+    if (cairo) await removeItemTag(1, cairo.tagId);
+  }
+});
+
+for (const [choice, name] of [
+  ["Rename…", "Rename egypt"],
+  ["Merge Into…", "Merge egypt into"],
+] as const) {
+  test(`a click on the filter with ${choice} open keeps what is typed next`, async () => {
+    await opened();
+    await userEvent.click(more("egypt"));
+    await userEvent.click(menuRow(choice));
+    const field = page.getByRole("textbox", { name }).or(page.getByRole("combobox", { name }));
+    await expect.element(field).toHaveFocus();
+    await userEvent.click(filtering());
+    await userEvent.keyboard("tra");
+    await expect.element(field).not.toBeInTheDocument();
+    await expect.element(filtering()).toHaveFocus();
+    await expect.element(filtering()).toHaveValue("tra");
+  });
+}
+
+test("a rename closed by leaving the window hands the focus back to its row", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Rename…"));
+  const field = page.getByRole("textbox", { name: "Rename egypt" });
+  await expect.element(field).toHaveFocus();
+  // The window's own blur: the field hears it and stays the document's focus.
+  field.element().dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  await expect.element(field).not.toBeInTheDocument();
+  await expect.element(more("egypt")).toHaveFocus();
+});
+
+test("Cancel on a question hands the focus back to its row", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Delete Tag"));
+  await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+  await expect.element(more("egypt")).toHaveFocus();
+});
+
+const busy = { kind: "io", reason: { kind: "busy" } };
+
+test("a delete whose list cannot be read again hands the focus to its row, still listed", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Delete Tag"));
+  let deleted = false;
+  await recording(
+    async () => {
+      await userEvent.click(answer());
+      await expect.poll(() => getNews()?.kind).toBe("failed");
+      await expect.element(more("egypt")).toHaveFocus();
+    },
+    (cmd) => {
+      if (cmd === "delete_tag") deleted = true;
+      return cmd === "list_tags" && deleted ? Promise.reject(busy) : undefined;
+    },
+  );
+});
+
+test("a delete that fails on a row already gone hands the focus to the next", async () => {
+  await opened();
+  await expect.element(more("winter")).toBeVisible();
+  const { tags, keys } = await listTags();
+  const without = { tags: tags.filter((tag) => tag.value !== "winter"), keys };
+  let failing = false;
+  await recording(
+    async () => {
+      await userEvent.click(more("winter"));
+      await userEvent.click(menuRow("Delete Tag"));
+      await expect.element(more("winter")).not.toBeInTheDocument();
+      await expect.element(more("travel")).toHaveFocus();
+    },
+    (cmd) => {
+      if (cmd === "delete_tag") failing = true;
+      if (cmd === "delete_tag") return Promise.reject(busy);
+      return cmd === "list_tags" && failing ? without : undefined;
+    },
+  );
+});
+
+test("Ctrl+Y that takes the focused heading away leaves the focus on the section", async () => {
+  await opened();
+  await userEvent.fill(filtering(), "winter");
+  await deleteUnused("winter");
+  await expect.poll(() => document.activeElement).toBe(section());
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await expect.element(more("winter")).toBeVisible();
+  (page.getByRole("button", { name: "Sort by Tag" }).element() as HTMLElement).focus();
+  await userEvent.keyboard("{Control>}y{/Control}");
+  await expect.element(more("winter")).not.toBeInTheDocument();
+  await expect.poll(() => document.activeElement).toBe(section());
 });

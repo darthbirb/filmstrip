@@ -31,8 +31,8 @@ import { TagRow } from "./TagRow";
 // The library's vocabulary, renamed, merged and deleted where each row stands. Artboards › Tags;
 // DECISIONS.md "The tags screen".
 
-/** Where the focus is owed: the row, its element, and the rows to try once it has gone. */
-type Back = { row: string; stood: Element | null; orders: string[][] };
+/** Where a lost focus goes: the row, or once it has gone its neighbour in the first order with one. */
+type Back = { row: string; orders: string[][] };
 
 type Menu = { row: string; label: string; anchor: MenuAnchor; groups: MenuGroups };
 
@@ -45,10 +45,10 @@ export function Tags() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [clashes, setClashes] = useState<Clashes | null>(null);
+  const [back, setBack] = useState<Back | null>(null);
   const asked = useRef<string | null>(null);
   const mine = useRef(new Set<string>());
   const mores = useRef(new Map<string, HTMLButtonElement>());
-  const back = useRef<Back | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const news = useNews();
 
@@ -62,19 +62,16 @@ export function Tags() {
 
   // Back to the row's ⋯ once a field or a question has gone. DECISIONS.md "The tags screen".
   useEffect(() => {
-    if (editing || !back.current) return;
-    const { row, stood, orders } = back.current;
-    back.current = null;
-    const listed = new Set(mores.current.keys());
-    // Only a focus that fell to the page, or is leaving with its row, is taken back.
     const now = document.activeElement;
     const fell = now === null || now === document.body;
-    if (!fell && (!stood?.contains(now) || (stood.isConnected && listed.has(row)))) return;
+    if (!back || !fell) return;
+    const { row, orders } = back;
+    const listed = new Set(mores.current.keys());
     const to = listed.has(row)
       ? row
       : orders.map((order) => neighbour(order, [row], listed)).find((found) => found !== null);
     ((to && mores.current.get(to)) || root.current)?.focus({ preventScroll: true });
-  });
+  }, [back]);
 
   const ordersAround = (row: string) => {
     const all = [...mores.current].sort(([, a], [, b]) =>
@@ -85,31 +82,33 @@ export function Tags() {
     return [own, all].map((list) => list.map(([key]) => key));
   };
 
-  const comeBack = (row: string, leaving: boolean): Back => ({
-    row,
-    stood: mores.current.get(row)?.closest("section > div") ?? null,
-    orders: leaving ? ordersAround(row) : [],
-  });
+  /** Reads the list again and hands the focus back in the one render, whether or not it is read. */
+  const readThen = async (after: Back, unread: (error: unknown) => void) => {
+    const read = await listTags().catch(unread);
+    if (read) setVocabulary(read);
+    setBack(after);
+  };
 
   const line = isUndoNews(news) && news.batchId && mine.current.has(news.batchId) ? news : null;
   const undoing = line?.kind === "done" || line?.kind === "undoFailed";
 
-  const stop = () => {
-    if (editing) back.current = comeBack(editing.row, false);
+  const stop = (left = false) => {
+    if (editing && !left) setBack({ row: editing.row, orders: [] });
     setEditing(null);
   };
   /** Runs a rename, a merge or a delete; `what` is what the foot says when it could not be. */
   const act = async (run: () => Promise<Batch | null>, what: string, leaving?: string) => {
-    const row = leaving ?? editing?.row;
-    const after = row ? comeBack(row, leaving !== undefined) : null;
+    const after = {
+      row: leaving ?? editing?.row ?? "",
+      orders: leaving ? ordersAround(leaving) : [],
+    };
     setEditing(null);
     let batch: Batch | null;
     try {
       batch = await run();
     } catch (error) {
       sayFailed(what, error);
-      void listTags().then(setVocabulary).catch(unasked);
-      back.current = after;
+      await readThen(after, unasked);
       return;
     }
     if (batch) {
@@ -117,9 +116,7 @@ export function Tags() {
       afterAct(batch);
       await libraryChanged();
     }
-    const read = await listTags().catch(failed("Could not read the tags."));
-    if (read) setVocabulary(read);
-    back.current = after;
+    await readThen(after, failed("Could not read the tags."));
   };
   if (!vocabulary) return <Head count="" />;
   const { tags, keys } = vocabulary;
@@ -207,14 +204,13 @@ export function Tags() {
 
   /** Redo, or Undo, which can take the focused row away as the act itself did. */
   const again = async (run: () => Promise<void>, from: EventTarget) => {
-    const row = [...mores.current.keys()].find((key) =>
-      comeBack(key, false).stood?.contains(from as Node),
+    const held = [...mores.current].find(([, more]) =>
+      more.closest("section > div")?.contains(from as Node),
     );
-    const after = row ? comeBack(row, true) : null;
+    const row = held?.[0] ?? "";
+    const after = { row, orders: ordersAround(row) };
     await run();
-    const read = await listTags().catch(failed("Could not read the tags."));
-    if (read) setVocabulary(read);
-    back.current = after;
+    await readThen(after, failed("Could not read the tags."));
   };
 
   // While the line stands, Ctrl+Z here takes its act back, and Ctrl+Y or Ctrl+Shift+Z after its
