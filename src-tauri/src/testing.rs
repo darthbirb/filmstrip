@@ -1,6 +1,8 @@
 //! What the test modules share.
 
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
+use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
 
@@ -24,15 +26,32 @@ pub(crate) fn conn() -> Connection {
     conn
 }
 
-/// The file held open as another app holds it, so it cannot be deleted while this lives.
+/// The file held open as another app holds it, so it cannot be deleted while this lives, once no
+/// other program has it open, as one can for a moment while it is new.
 #[cfg(windows)]
 pub(crate) fn open_alone(file: &Path) -> std::fs::File {
+    open_alone_within(file, Duration::from_secs(5)).unwrap()
+}
+
+#[cfg(windows)]
+fn open_alone_within(file: &Path, passing: Duration) -> std::io::Result<std::fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
-    std::fs::OpenOptions::new()
-        .read(true)
-        .share_mode(0)
-        .open(file)
-        .unwrap()
+    use windows_sys::Win32::Foundation::ERROR_SHARING_VIOLATION;
+
+    let until = Instant::now() + passing;
+    let mut alone = std::fs::OpenOptions::new();
+    alone.read(true).share_mode(0);
+    loop {
+        match alone.open(file) {
+            Err(err)
+                if err.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32)
+                    && Instant::now() < until =>
+            {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            opened => return opened,
+        }
+    }
 }
 
 /// Has another app open each directory called `name` just before this thread first tries to remove
@@ -89,7 +108,7 @@ pub(crate) fn junction(link: &Path, target: &Path) {
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
         .open(link)
         .unwrap();
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let until = Instant::now() + Duration::from_secs(5);
     loop {
         let mut returned = 0;
         // SAFETY: the handle is open for the whole call, and `buffer` is a whole mount point's
@@ -111,7 +130,40 @@ pub(crate) fn junction(link: &Path, target: &Path) {
         }
         let err = std::io::Error::last_os_error();
         let passing = err.raw_os_error() == Some(ERROR_DIR_NOT_EMPTY as i32);
-        assert!(passing && std::time::Instant::now() < until, "{err}");
-        std::thread::sleep(std::time::Duration::from_millis(1));
+        assert!(passing && Instant::now() < until, "{err}");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+#[cfg(windows)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_file_another_program_has_open_for_a_moment_is_opened_alone_once_it_lets_go() {
+        let file = scratch("testing", "let-go").join("new.jpg");
+        std::fs::write(&file, "new").unwrap();
+        let held = std::fs::File::open(&file).unwrap();
+        let (opening, begun) = std::sync::mpsc::channel();
+        let another = std::thread::spawn(move || {
+            begun.recv().unwrap();
+            std::thread::sleep(Duration::from_millis(20));
+            drop(held);
+        });
+
+        opening.send(()).unwrap();
+        let alone = open_alone(&file);
+        assert!(std::fs::File::open(&file).is_err(), "no other can open it");
+        drop(alone);
+        another.join().unwrap();
+    }
+
+    #[test]
+    fn a_file_another_program_keeps_open_is_not_opened_alone_and_says_why() {
+        let file = scratch("testing", "kept-open").join("new.jpg");
+        std::fs::write(&file, "new").unwrap();
+        let _held = std::fs::File::open(&file).unwrap();
+        let refused = open_alone_within(&file, Duration::from_millis(10));
+        assert_eq!(refused.unwrap_err().raw_os_error(), Some(32));
     }
 }

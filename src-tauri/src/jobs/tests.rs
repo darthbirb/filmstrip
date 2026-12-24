@@ -2489,10 +2489,7 @@ fn killed_after_four(conn: &Connection, dir: &Path, ids: &[i64]) -> i64 {
 }
 
 /// What a selection's delete on the queue carries, whichever way it deletes.
-fn carried_by(
-    conn: &Connection,
-    contents: Contents,
-) -> kinds::SelectionPayload<serde_json::Value> {
+fn carried_by(conn: &Connection, contents: Contents) -> kinds::SelectionPayload<serde_json::Value> {
     let kind = match contents {
         Contents::Trash => kinds::TRASH,
         _ => kinds::FOR_GOOD,
