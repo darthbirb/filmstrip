@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::db::{items, journal};
-use crate::fs::acts::Batch;
+use crate::fs::acts::{Act, Batch};
 use crate::fs::stayed::Stayed;
 use crate::fs::{recycle, redo, trash, undo, walk};
 use std::rc::Rc;
@@ -70,6 +70,39 @@ impl Sending {
         let done = run_here(&self.inner, &self.dir);
         assert!(matches!(done, worker::Done::Finished));
         self.end()
+    }
+
+    /// Runs it to its end with `acts` done by someone else once IMG_0.jpg has gone: after a cut and
+    /// before the next launch, or while it runs.
+    fn finish_with(
+        &self,
+        cut: Option<Cut>,
+        acts: impl FnOnce(&Connection) + Send + 'static,
+    ) -> End {
+        let Some(cut) = cut else {
+            let acted = meanwhile(&self.dir, 5, acts);
+            let end = self.finish();
+            acted();
+            return end;
+        };
+        self.cut_after_four(cut);
+        acts(&self.conn);
+        relaunch(&self.conn);
+        self.finish()
+    }
+
+    /// Whether the picture of that number is in its folder.
+    fn has(&self, n: usize) -> bool {
+        self.dir
+            .join(format!("library/Trips/IMG_{n}.jpg"))
+            .is_file()
+    }
+
+    /// Undoes the newest act, and says how many files came back; every one of its files does.
+    fn undo(&self) -> u32 {
+        let back = undo::undo_last(&self.conn).unwrap().unwrap();
+        assert!(back.stayed.is_empty(), "{:?}", back.stayed);
+        back.files_back
     }
 
     fn end(&self) -> End {
@@ -225,24 +258,108 @@ fn a_delete_stopped_by_an_unreadable_index_still_counts_what_it_did() {
 
 #[test]
 fn a_delete_going_on_leaves_a_file_put_back_from_the_trash_since() {
-    for cut in [Cut::Closed, Cut::Crashed] {
-        let sending = Sending::queued(&format!("counted-back-{cut:?}").to_lowercase());
-        sending.cut_after_four(cut);
-        let back = trash::restore_items(
-            &sending.conn,
-            &sending.ids[..1],
-            None,
-            &journal::new_batch(),
-        );
-        assert_eq!(back.unwrap().restored, 1);
-        relaunch(&sending.conn);
-
-        let end = sending.finish();
+    for cut in UNFINISHED {
+        let sending = Sending::queued(&format!("counted-back-{}", cut_name(cut)));
+        let first = sending.ids[0];
+        let end = sending.finish_with(cut, move |conn| put_back(conn, &[first], None));
         end.counts(&sending, 9);
         assert_eq!(sending.asked_for("IMG_0.jpg"), 1, "{cut:?}");
-        assert!(sending.dir.join("library/Trips/IMG_0.jpg").is_file());
+        assert!(sending.has(0));
+        assert_eq!(on_disk(&sending.dir, 12), 2);
+
+        assert_eq!(sending.undo(), 9, "{cut:?}: as many as the line said");
+        assert_eq!(on_disk(&sending.dir, 12), 11);
+        let bin = stand_in_as(Fake::new(Stand::Recycles(sending.dir.join("bin"))));
+        let again = redo::redo_last(&sending.conn).unwrap().unwrap();
+        assert_eq!((again.files_back, again.stayed.len()), (9, 0), "{cut:?}");
+        assert_eq!(bin.asked.borrow().len(), 9);
+        assert!(sending.has(0), "{cut:?}: the redo leaves it too");
         assert_eq!(on_disk(&sending.dir, 12), 2);
     }
+}
+
+#[test]
+fn a_file_put_back_and_deleted_again_before_a_delete_ends_is_the_later_act_s_alone() {
+    for cut in UNFINISHED {
+        let sending = Sending::queued(&format!("counted-again-{}", cut_name(cut)));
+        let first = sending.ids[0];
+        let end = sending.finish_with(cut, move |conn| {
+            put_back(conn, &[first], None);
+            let again = trash::trash_items(conn, &[first], &journal::new_batch()).unwrap();
+            assert_eq!(again.trashed, 1);
+        });
+        end.counts(&sending, 9);
+        assert_eq!(on_disk(&sending.dir, 12), 1, "{cut:?}");
+
+        assert_eq!(sending.undo(), 9, "{cut:?}");
+        assert!(!sending.has(0), "{cut:?}: it is the later delete's");
+        assert_eq!(sending.undo(), 1);
+        assert!(sending.has(0));
+    }
+}
+
+#[test]
+fn a_restore_undone_before_a_delete_ends_leaves_the_file_to_the_delete() {
+    for cut in UNFINISHED {
+        let sending = Sending::queued(&format!("counted-unrestored-{}", cut_name(cut)));
+        let first = sending.ids[0];
+        let end = sending.finish_with(cut, move |conn| {
+            put_back(conn, &[first], None);
+            assert_eq!(undo::undo_last(conn).unwrap().unwrap().files_back, 1);
+        });
+        end.counts(&sending, 10);
+        assert_eq!(sending.undo(), 10, "{cut:?}");
+        assert!(sending.has(0));
+    }
+}
+
+#[test]
+fn a_delete_cancelled_once_all_it_sent_is_put_back_leaves_nothing_to_undo() {
+    for cut in [Cut::Closed, Cut::Crashed] {
+        let sending = Sending::queued(&format!("counted-all-back-{cut:?}").to_lowercase());
+        let library = crate::db::folders::source_root_folder(&sending.conn, 1).unwrap();
+        crate::fs::folders::create(&sending.conn, library, "Lisbon", &journal::new_batch())
+            .unwrap();
+        sending.cut_after_four(cut);
+        put_back(&sending.conn, &[sending.ids[0], sending.ids[3]], None);
+        relaunch(&sending.conn);
+        let cancelled = sending.inner.cancel_delete(&sending.conn, sending.job_id);
+        assert!(cancelled.unwrap());
+        let end = sending.end();
+        assert_eq!((end.batch, end.trashed, end.cancelled), (None, 0, true));
+
+        assert_eq!(sending.undo(), 2, "the restore");
+        let next = undo::act_to_undo(&sending.conn, None).unwrap().unwrap();
+        assert!(
+            matches!(next.act, Act::CreateFolder { .. }),
+            "{cut:?}: {next:?}"
+        );
+    }
+}
+
+#[test]
+fn a_delete_the_app_dies_in_as_it_ends_leaves_a_file_put_back_since_at_the_next_launch() {
+    let sending = Sending::queued("counted-dies-ending");
+    sending.cut_after_four(Cut::Crashed);
+    put_back(&sending.conn, &sending.ids[..1], None);
+    relaunch(&sending.conn);
+    let mut conn = db::open(&sending.dir.join("library.db")).unwrap();
+    let (job, claim) = sending.inner.claim(&mut conn).unwrap().unwrap();
+    let ended = Ok(worker::execute(&sending.inner, &mut conn, &job));
+    drop(claim);
+    sending.end().counts(&sending, 9);
+    conn.execute_batch(
+        "CREATE TEMP TRIGGER keep_job BEFORE DELETE ON main.job
+         BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+    )
+    .unwrap();
+    assert!(settle(&sending.inner, &conn, &job, &ended).is_err());
+
+    relaunch(&sending.conn);
+    sending.finish().counts(&sending, 9);
+    assert_eq!(sending.asked_for("IMG_0.jpg"), 1);
+    assert!(sending.has(0));
+    assert_eq!(sending.undo(), 9);
 }
 
 #[cfg(windows)]

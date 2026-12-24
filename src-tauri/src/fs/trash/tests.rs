@@ -1532,28 +1532,52 @@ fn a_file_no_longer_on_disk_is_not_sent_to_the_bin() {
 }
 
 #[test]
-fn a_file_given_the_id_of_one_a_folder_s_delete_sent_is_not_counted_as_put_back() {
-    let (conn, _, cairo) = library("back-from-bin");
-    let ids = [
-        id_of(&conn, cairo, "pyramid.jpg"),
-        id_of(&conn, cairo, "sphinx.jpg"),
-    ];
-    let known: HashMap<i64, Known> = ids
-        .iter()
-        .map(|&id| match items::standing(&conn, id, None).unwrap() {
-            Standing::Live(known) => (id, known),
-            other => panic!("item {id} is {other:?}"),
-        })
-        .collect();
-    let batch = journal::new_batch();
+fn a_delete_lets_go_of_the_files_put_back_since_and_of_no_other() {
+    let (conn, root, cairo) = library("let-go");
+    let names = ["stays", "back", "again", "moved", "lost", "wiped"];
+    for name in names {
+        std::fs::write(root.join(format!("Trips/Cairo/{name}.jpg")), name).unwrap();
+    }
+    walk::reconcile(&conn).unwrap();
+    let ids = names.map(|name| id_of(&conn, cairo, &format!("{name}.jpg")));
+    let [stays, back, again, moved, lost, wiped] = ids;
+    let (batch, another, later) = (
+        journal::new_batch(),
+        journal::new_batch(),
+        journal::new_batch(),
+    );
     trash_items(&conn, &ids, &batch).unwrap();
-    assert_eq!(back_from_bin(&conn, &batch, &known).unwrap(), 0);
-    restore_items(&conn, &ids, None, &journal::new_batch()).unwrap();
-    assert_eq!(back_from_bin(&conn, &batch, &known).unwrap(), 2);
+    let sphinx = id_of(&conn, cairo, "sphinx.jpg");
+    trash_items(&conn, &[sphinx], &another).unwrap();
 
-    let given_again = "UPDATE item SET uuid = 'another' WHERE id = ?1";
-    conn.execute(given_again, [ids[0]]).unwrap();
-    assert_eq!(back_from_bin(&conn, &batch, &known).unwrap(), 1);
+    let put_back = [sphinx, back, again, moved, lost];
+    restore_items(&conn, &put_back, None, &journal::new_batch()).unwrap();
+    trash_items(&conn, &[again], &later).unwrap();
+    let trips = folders::parent(&conn, cairo).unwrap().unwrap();
+    crate::fs::items::move_items(&conn, &[moved], trips, &journal::new_batch()).unwrap();
+    std::fs::remove_file(root.join("Trips/Cairo/lost.jpg")).unwrap();
+    walk::reconcile(&conn).unwrap();
+    items::forget(&conn, wiped, Forgot::EmptiedFromBin).unwrap();
+    std::fs::write(root.join("Trips/Cairo/new.jpg"), "new").unwrap();
+    walk::reconcile(&conn).unwrap();
+    let new = id_of(&conn, cairo, "new.jpg");
+    assert_eq!(new, wiped, "it is given the id again");
+
+    let sent = |entries: Vec<journal::Entry>| -> HashSet<i64> {
+        entries
+            .iter()
+            .map(|entry| entry.forward["itemId"].as_i64().unwrap())
+            .collect()
+    };
+    let left = HashSet::from([stays, wiped]);
+    let ends_with = journal::batch_in_bin(&conn, &batch).unwrap();
+    assert_eq!(sent(ends_with), left);
+    assert_eq!(journal::batch(&conn, &batch).unwrap().len(), names.len());
+    journal::let_go_of_put_back(&conn, &batch).unwrap();
+    assert_eq!(sent(journal::batch(&conn, &batch).unwrap()), left);
+    for untouched in [&another, &later] {
+        assert_eq!(journal::batch(&conn, untouched).unwrap().len(), 1);
+    }
 }
 
 mod timing {

@@ -8,7 +8,7 @@ use crate::fs::binless::{AskedDrive, GoneReport};
 use crate::fs::directories::Drives;
 use crate::fs::export::{End, Naming, Scope};
 use crate::fs::folders::{Contents, Discard};
-use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
+use crate::fs::recycle::tests::{Fake, Stand, stand_in, stand_in_as};
 use crate::fs::relocate::Control as _;
 #[cfg(windows)]
 use crate::testing::hold_open_as_it_goes;
@@ -29,7 +29,7 @@ mod folder_stopped;
 mod selection_counted;
 mod selection_resumed;
 
-use folder_resumed::Cut;
+use folder_resumed::{Cut, UNFINISHED, cut_name};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = crate::testing::scratch("queue", name);
@@ -1459,6 +1459,53 @@ fn stop_at_turn(inner: &Arc<QueueInner>, nth: u32) {
             inner.stop.store(true, Ordering::Relaxed);
         }
     });
+}
+
+/// Has `acts` done on another thread while this one runs a delete: the first of them after this
+/// thread's `nth` turn of the disk from now on, each later one after its next. What it returns
+/// waits for them to end.
+fn meanwhile(
+    dir: &Path,
+    nth: u32,
+    acts: impl FnOnce(&Connection) + Send + 'static,
+) -> impl FnOnce() {
+    let db_path = dir.join("library.db");
+    let bin = stand_in().dir().unwrap().to_path_buf();
+    let mut acts = Some(acts);
+    let mut in_line: Option<mpsc::Receiver<()>> = None;
+    let mut asked = 0;
+    let acting = Arc::new(Mutex::new(None));
+    let started = Arc::clone(&acting);
+    crate::fs::just_after_queueing(move || {
+        asked += 1;
+        if asked == nth {
+            let (queued, heard) = mpsc::channel();
+            let (acts, db_path, bin) = (acts.take().unwrap(), db_path.clone(), bin.clone());
+            in_line = Some(heard);
+            *lock(&started) = Some(std::thread::spawn(move || {
+                stand_in_as(Fake::new(Stand::Recycles(bin)));
+                let conn = db::open(&db_path).unwrap();
+                crate::fs::just_after_queueing(move || {
+                    let _ = queued.send(());
+                });
+                acts(&conn);
+            }));
+        }
+        if let Some(in_line) = &in_line {
+            let _ = in_line.recv();
+        }
+    });
+    move || {
+        let acting = lock(&acting).take();
+        acting.expect("the turn came").join().unwrap();
+    }
+}
+
+/// Puts files the Recycle Bin holds back in their folder, or in `into`, as the Trash does.
+fn put_back(conn: &Connection, ids: &[i64], into: Option<i64>) {
+    let batch = crate::db::journal::new_batch();
+    let back = crate::fs::trash::restore_items(conn, ids, into, &batch).unwrap();
+    assert_eq!(back.restored as usize, ids.len(), "{back:?}");
 }
 
 #[test]

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
 
-use crate::db::{self, jobs as table};
+use crate::db::{self, jobs as table, journal};
 use crate::error::{Reason, Result};
 use crate::fs::export::{self, End};
 use crate::jobs::line_table::{Claim, LineTable};
@@ -185,7 +185,14 @@ impl QueueInner {
     /// an Empty Trash running is never stopped, since what has gone has gone.
     pub(super) fn cancel_delete(&self, conn: &Connection, job_id: i64) -> Result<bool> {
         for kind in kinds::DELETES {
-            if let Some(payload) = table::cancel_pending(conn, job_id, kind)? {
+            let taken = db::in_transaction(conn, |tx| {
+                let payload = table::cancel_pending(tx, job_id, kind)?;
+                if let Some(payload) = &payload {
+                    let_go_of_put_back(tx, payload);
+                }
+                Ok(payload)
+            })?;
+            if let Some(payload) = taken {
                 worker::deleted_waiting(self, conn, job_id, kind, &payload)?;
                 return Ok(true);
             }
@@ -428,7 +435,7 @@ pub(super) fn settle(
     let settled = match outcome {
         Ok(Ok(worker::Done::Finished)) => {
             inner.completed.fetch_add(1, Ordering::Relaxed);
-            table::complete(conn, job.id)
+            complete(conn, job)
         }
         Ok(Ok(worker::Done::Paused)) => table::release(conn, job.id),
         Ok(Err(err)) => {
@@ -443,6 +450,29 @@ pub(super) fn settle(
     settled?;
     lock(&inner.ended).remove(&job.id);
     Ok(())
+}
+
+/// Takes a job that ended off the queue. A delete lets go of the files put back since in the same
+/// step: until its row goes it can run again, and it leaves those files by the rows about them.
+fn complete(conn: &Connection, job: &table::QueuedJob) -> Result<()> {
+    if !kinds::DELETES.contains(&job.kind.as_str()) {
+        return table::complete(conn, job.id);
+    }
+    db::in_transaction(conn, |tx| {
+        let_go_of_put_back(tx, &job.payload);
+        table::complete(tx, job.id)
+    })
+}
+
+/// Has the batch of a delete that ended let go of the files put back since. One that cannot, as
+/// where the index does not read, keeps them, and its undo counts them as its line did.
+fn let_go_of_put_back(conn: &Connection, payload: &str) {
+    let Some(batch_id) = kinds::delete_batch(payload) else {
+        return;
+    };
+    if let Err(err) = journal::let_go_of_put_back(conn, &batch_id) {
+        eprintln!("a delete keeps the files put back since: {err}");
+    }
 }
 
 /// Sends progress once per tick, and only when it changed — which is also what makes a queue that

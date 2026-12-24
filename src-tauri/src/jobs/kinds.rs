@@ -233,6 +233,17 @@ pub struct WaitingDelete {
     pub whole: u32,
 }
 
+/// The batch a delete writes under, read as [`WaitingDelete`] is; none for one no undo takes back.
+pub fn delete_batch(payload: &str) -> Option<String> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Under {
+        batch_id: String,
+    }
+    let under: Under = serde_json::from_str(payload).ok()?;
+    Some(under.batch_id)
+}
+
 /// The files Empty Trash… counted, and what runs before a restart did with them, which no journal
 /// row counts: how many of them they went over, what went, and what stayed.
 #[derive(Debug, Clone, Serialize, Deserialize)]

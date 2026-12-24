@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::db::items::{ItemFile, ItemRow, Known, Standing};
+use crate::db::items::{ItemFile, ItemRow, Known};
 use crate::db::journal::{Forgot, ItemRestored, ItemTrashed};
 use crate::db::recycling::{self, Sending};
 use crate::db::{folders, in_transaction, items, journal, now, sources, tags};
@@ -157,23 +157,6 @@ pub(super) fn sent_under(conn: &Connection, batch_id: &str) -> Result<HashSet<i6
         .filter_map(|entry| serde_json::from_value::<ItemTrashed>(entry.forward).ok())
         .map(|trashed| trashed.item_id)
         .collect())
-}
-
-/// How many files a batch sent to the Recycle Bin are in the library again, put back since. Only
-/// the file `known` has under an id counts: an id can be given again.
-pub fn back_from_bin(
-    conn: &Connection,
-    batch_id: &str,
-    known: &HashMap<i64, Known>,
-) -> Result<u32> {
-    let mut back = 0;
-    for id in sent_under(conn, batch_id)? {
-        let uuid = known.get(&id).map(|file| &*file.uuid);
-        if let Standing::Live(_) = items::standing(conn, id, uuid)? {
-            back += 1;
-        }
-    }
-    Ok(back)
 }
 
 /// Sends one item's file to the Recycle Bin and records where the bin keeps it. Refused before the

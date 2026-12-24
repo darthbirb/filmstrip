@@ -102,6 +102,16 @@ pub fn describe(conn: &Connection, batch_id: &str) -> Result<Batch> {
     describe_rows(conn, batch_id, &journal::batch(conn, batch_id)?)
 }
 
+/// Describes what a delete's batch holds as it ends, without the files put back since; nothing when
+/// it holds nothing.
+pub fn describe_in_bin(conn: &Connection, batch_id: &str) -> Result<Option<Batch>> {
+    let entries = journal::batch_in_bin(conn, batch_id)?;
+    if entries.is_empty() {
+        return Ok(None);
+    }
+    describe_rows(conn, batch_id, &entries).map(Some)
+}
+
 /// A delete's batch by its count alone, for when the index cannot be read for the names.
 pub fn describe_unnamed_delete(conn: &Connection, batch_id: &str) -> Result<Batch> {
     let (files, folders) = count(conn, &journal::batch(conn, batch_id)?)?;

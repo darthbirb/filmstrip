@@ -1,12 +1,11 @@
 //! What each kind of job does. Runs on a worker thread, never on the window's.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use rusqlite::Connection;
 
-use crate::db::items::Known;
 use crate::db::jobs::{self as table, QueuedJob};
 use crate::db::{self, items, journal, sources};
 use crate::error::{AppError, Reason, Result};
@@ -17,7 +16,7 @@ use crate::fs::export as fs_export;
 use crate::fs::folders::{DeleteOutcome, DeleteReport};
 use crate::fs::paste::{self, Halt};
 use crate::fs::stayed::Stayed;
-use crate::fs::trash::{TrashReport, back_from_bin};
+use crate::fs::trash::TrashReport;
 use crate::fs::{items as fs_items, paths, redo as fs_redo, undo as fs_undo, walk};
 use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
@@ -417,7 +416,7 @@ fn binned(
     cancelled: bool,
     stopped: Option<Reason>,
 ) -> Result<Deleted> {
-    let batch = in_bin(conn, &payload.way.batch_id, &payload.known)?;
+    let batch = in_bin(conn, &payload.way.batch_id)?;
     Ok(Deleted::Files {
         job_id,
         report: TrashReport {
@@ -433,18 +432,12 @@ fn binned(
     })
 }
 
-/// A delete's batch, counting the files it sent to the Recycle Bin that no one has put back since;
-/// nothing when it holds nothing.
-fn in_bin(conn: &Connection, batch_id: &str, known: &HashMap<i64, Known>) -> Result<Option<Batch>> {
-    let batch = batch_of(conn, batch_id)
+/// A delete's batch as its undo will find it, without the files put back since; nothing when it holds
+/// nothing.
+fn in_bin(conn: &Connection, batch_id: &str) -> Result<Option<Batch>> {
+    let batch = crate::fs::acts::describe_in_bin(conn, batch_id)
         .or_else(|_| crate::fs::acts::describe_unnamed_delete(conn, batch_id).map(Some))?;
-    Ok(batch
-        .map(|mut batch| {
-            let back = back_from_bin(conn, batch_id, known);
-            batch.files = batch.files.saturating_sub(back.unwrap_or_default());
-            batch
-        })
-        .filter(|batch| batch.files + batch.folders > 0))
+    Ok(batch.filter(|batch| batch.files + batch.folders > 0))
 }
 
 /// A folder deleted one file to a turn, the line kept while it runs, and how it ended said once it
@@ -487,7 +480,7 @@ fn announce_folder(
     payload: &DeleteFolderPayload,
     outcome: DeleteOutcome,
 ) -> Result<Done> {
-    let batch = in_bin(conn, &payload.batch_id, &payload.known.files)?;
+    let batch = in_bin(conn, &payload.batch_id)?;
     (inner.listeners.deleted)(&Deleted::Folder {
         job_id,
         folder_id: payload.folder_id,

@@ -453,6 +453,39 @@ pub fn undone_batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
     )
 }
 
+/// A batch's rows about files it sent to the Recycle Bin that have been put back since: no longer in
+/// the Trash, or sent there again by a later act, which alone brings them back then.
+const PUT_BACK: &str = "SELECT j.id FROM journal j JOIN journal_subject s ON s.entry_id = j.id
+      WHERE j.batch_id = ?1 AND j.undone IS NULL AND j.op = 'item_trash'
+        AND json_type(j.inverse, '$.gone') IS NULL
+        AND (NOT EXISTS (SELECT 1 FROM item WHERE id = s.item_id AND trashed_at IS NOT NULL)
+             OR EXISTS (SELECT 1 FROM journal_subject again
+                          JOIN journal later ON later.id = again.entry_id
+                         WHERE again.item_id = s.item_id AND later.id > j.id
+                           AND later.op = 'item_trash' AND later.undone IS NULL))";
+
+/// The rows of a delete's batch as [`let_go_of_put_back`] leaves it, newest first.
+pub fn batch_in_bin(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
+    entries(
+        conn,
+        &format!(
+            "SELECT id, op, forward, inverse FROM journal
+              WHERE batch_id = ?1 AND undone IS NULL AND id NOT IN ({PUT_BACK}) ORDER BY id DESC"
+        ),
+        batch_id,
+    )
+}
+
+/// Takes the files put back from the Trash while a delete was unfinished out of its batch, so its
+/// undo and its redo leave them. SCHEMA.md "The undo journal".
+pub fn let_go_of_put_back(conn: &Connection, batch_id: &str) -> Result<()> {
+    conn.execute(
+        &format!("DELETE FROM journal WHERE id IN ({PUT_BACK})"),
+        params![batch_id],
+    )?;
+    Ok(())
+}
+
 /// One row, as it reads now, while it is still in its batch and not the redo's.
 pub fn pending_entry(conn: &Connection, entry_id: i64) -> Result<Option<Entry>> {
     entry_where(conn, entry_id, "undone IS NULL")
