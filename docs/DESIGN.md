@@ -471,6 +471,8 @@ components:
 
 # Design
 
+For contributors and agents changing anything visible. [All docs](README.md).
+
 How Filmstrip looks. The values live in `src/styles/app.css`; this file says what each is for,
 and `check:docs` fails when the two disagree. It follows Google's open DESIGN.md format: the
 tokens above, then its sections in its order. DECISIONS.md "The design file" says why.

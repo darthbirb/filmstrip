@@ -1,5 +1,7 @@
 # Features
 
+For anyone asking what the app can do today. [All docs](README.md).
+
 Every capability Filmstrip has or is to have, and whether it is built yet.
 
 **The four states.** **Built** — it works in the app. **Drawn** — Claude Design has drawn it and

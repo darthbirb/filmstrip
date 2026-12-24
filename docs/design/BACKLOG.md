@@ -1,5 +1,7 @@
 # Design backlog
 
+For contributors and agents drawing the next design pass. [All docs](../README.md).
+
 What the next Claude Design pass should draw. Each entry is one issue and the fix recommended
 for it; once the fix is drawn and built, the entry is deleted. An entry marked **DRAWN** has
 been through a pass already and is waiting to be built, so it does not need drawing again.
