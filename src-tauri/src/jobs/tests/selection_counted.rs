@@ -314,6 +314,29 @@ fn a_restore_undone_before_a_delete_ends_leaves_the_file_to_the_delete() {
 }
 
 #[test]
+fn a_file_put_back_and_deleted_again_is_the_first_delete_s_once_both_are_undone() {
+    let sending = Sending::queued("counted-both-undone");
+    sending.cut_after_four(Cut::Closed);
+    let first = &sending.ids[..1];
+    put_back(&sending.conn, first, None);
+    let again = trash::trash_items(&sending.conn, first, &journal::new_batch()).unwrap();
+    assert_eq!((again.trashed, sending.undo()), (1, 1));
+    assert!(sending.has(0), "the later delete is undone");
+    assert_eq!(sending.undo(), 1);
+    assert!(!sending.has(0), "and then the restore");
+
+    relaunch(&sending.conn);
+    let cancelled = sending.inner.cancel_delete(&sending.conn, sending.job_id);
+    assert!(cancelled.unwrap());
+    let end = sending.end();
+    end.counts(&sending, 2);
+    assert!(end.cancelled);
+    assert_eq!(sending.undo(), 2);
+    assert!(sending.has(0));
+    assert_eq!(on_disk(&sending.dir, 12), 11);
+}
+
+#[test]
 fn a_delete_cancelled_once_all_it_sent_is_put_back_leaves_nothing_to_undo() {
     for cut in [Cut::Closed, Cut::Crashed] {
         let sending = Sending::queued(&format!("counted-all-back-{cut:?}").to_lowercase());

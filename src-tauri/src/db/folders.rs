@@ -385,20 +385,6 @@ pub fn parent(conn: &Connection, folder_id: i64) -> Result<Option<i64>> {
         .flatten())
 }
 
-/// How many folders a folder is inside, live or not; none for no such folder.
-pub fn depth(conn: &Connection, folder_id: i64) -> Result<i64> {
-    Ok(conn.query_row(
-        "WITH RECURSIVE above(id) AS (
-             SELECT parent_id FROM folder WHERE id = ?1
-           UNION ALL
-             SELECT f.parent_id FROM folder f JOIN above a ON f.id = a.id
-         )
-         SELECT COUNT(id) FROM above",
-        params![folder_id],
-        |r| r.get(0),
-    )?)
-}
-
 /// A new title, with the title tag it carries kept in step.
 pub fn set_title(conn: &Connection, folder_id: i64, title: &str) -> Result<()> {
     conn.execute(
