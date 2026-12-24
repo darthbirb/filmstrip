@@ -19,6 +19,7 @@ import { MoreButton, TermGroup, type TermSort } from "../../../ui/TermTable";
 import { failed, sayFailed, unasked } from "../../failure";
 import { libraryChanged, whenLibraryChanges } from "../../library";
 import { setNews, useNews } from "../../navigation/foot-slot";
+import { neighbour } from "../../pane/move-on";
 import { addToSearch, searchFor } from "../../search/search";
 import { afterAct, redo, undo, undoKeyOf } from "../../undo/undo";
 import { isUndoNews, undoNews } from "../../undo/undo-news";
@@ -44,7 +45,8 @@ export function Tags() {
   const asked = useRef<string | null>(null);
   const mine = useRef(new Set<string>());
   const mores = useRef(new Map<string, HTMLButtonElement>());
-  const back = useRef<string | null>(null);
+  const back = useRef<{ row: string; orders: string[][] } | null>(null);
+  const handed = useRef<EventTarget | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const news = useNews();
 
@@ -56,24 +58,41 @@ export function Tags() {
     return whenLibraryChanges(load);
   }, [load]);
 
-  // Back to the row's ⋯ once a field or a question has gone, or to the section when the act took
-  // the row away, so the keyboard, and Ctrl+Z, stay here.
+  // Back to the row's ⋯ once a field or a question has gone. DECISIONS.md "The tags screen".
   useEffect(() => {
     if (editing || !back.current) return;
-    (mores.current.get(back.current) ?? root.current)?.focus({ preventScroll: true });
+    const { row, orders } = back.current;
+    const listed = new Set(mores.current.keys());
+    const to = listed.has(row)
+      ? row
+      : orders.map((order) => neighbour(order, [row], listed)).find((found) => found !== null);
+    const element = (to && mores.current.get(to)) || root.current;
+    element?.focus({ preventScroll: true });
+    if (orders.length > 0) handed.current = element;
     back.current = null;
   });
+
+  const ordersAround = (row: string) => {
+    const all = [...mores.current].sort(([, a], [, b]) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    );
+    const group = mores.current.get(row)?.closest("section");
+    const own = all.filter(([, element]) => element.closest("section") === group);
+    return [own, all].map((list) => list.map(([key]) => key));
+  };
 
   const line = isUndoNews(news) && news.batchId && mine.current.has(news.batchId) ? news : null;
   const undoing = line?.kind === "done" || line?.kind === "undoFailed";
 
   const stop = () => {
-    if (editing) back.current = editing.row;
+    if (editing) back.current = { row: editing.row, orders: [] };
     setEditing(null);
   };
   /** Runs a rename, a merge or a delete; `what` is what the foot says when it could not be. */
-  const act = async (run: () => Promise<Batch | null>, what: string) => {
-    const row = editing?.row ?? null;
+  const act = async (run: () => Promise<Batch | null>, what: string, leaving?: string) => {
+    const row = leaving ?? editing?.row;
+    const orders = leaving ? ordersAround(leaving) : [];
+    const after = row ? { row, orders } : null;
     setEditing(null);
     let batch: Batch | null;
     try {
@@ -81,7 +100,7 @@ export function Tags() {
     } catch (error) {
       sayFailed(what, error);
       void listTags().then(setVocabulary).catch(unasked);
-      back.current = row;
+      back.current = after;
       return;
     }
     if (batch) {
@@ -91,7 +110,7 @@ export function Tags() {
     }
     const read = await listTags().catch(failed("Could not read the tags."));
     if (read) setVocabulary(read);
-    back.current = row;
+    back.current = after;
   };
   if (!vocabulary) return <Head count="" />;
   const { tags, keys } = vocabulary;
@@ -100,14 +119,6 @@ export function Tags() {
     formatCounted(tags.length, "tag"),
     ...(keys.length > 0 ? [formatCounted(keys.length, "label key")] : []),
   ].join(" · ");
-  if (tags.length === 0 && keys.length === 0) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
-        <Head count={headCount} />
-        <EmptyState glyph="tag" title="No Tags Yet" />
-      </div>
-    );
-  }
 
   const term = fold(filter);
   const hits = (text: string) => term === "" || text.includes(term);
@@ -188,6 +199,11 @@ export function Tags() {
   // While the line stands, Ctrl+Z here takes its act back, and Ctrl+Y or Ctrl+Shift+Z after its
   // undo carries it out again: the list it changed is in view.
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && event.target === handed.current) {
+      event.preventDefault();
+      handed.current = null;
+      return;
+    }
     const key = undoKeyOf(event);
     if (!line || !key || (key === "undo") !== undoing) return;
     const target = event.target;
@@ -203,50 +219,64 @@ export function Tags() {
         ref={root}
         tabIndex={-1}
         onKeyDown={onKeyDown}
+        onBlur={() => {
+          handed.current = null;
+        }}
         className="flex min-h-0 flex-1 flex-col outline-none"
       >
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
           <Head count={headCount} />
-          <FilterField
-            label="Filter tags and label keys"
-            value={filter}
-            onChange={setFilter}
-            count={term ? `${formatCount(found)} of ${formatCount(total)}` : undefined}
-          />
-          {shownTags.length === 0 && shownKeys.length === 0 ? (
-            <NothingMatches term={filter.trim()} />
+          {tags.length === 0 && keys.length === 0 ? (
+            <EmptyState glyph="tag" title="No Tags Yet" />
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto">
-              {shownTags.length > 0 && (
-                <TermGroup label="Tags in the library" heading="Tag" sort={sort} onSort={setSort}>
-                  {shownTags.map((tag) => (
-                    <TagRow key={`tag:${tag.tagId}`} tag={tag} tags={tags} />
-                  ))}
-                </TermGroup>
-              )}
-              {shownKeys.length > 0 && (
-                <TermGroup
-                  label="Labels in the library"
-                  heading="Label"
-                  sort={sort}
-                  onSort={setSort}
-                >
-                  {shownKeys.map((key) => (
-                    <KeyRow
-                      key={`key:${key.key}`}
-                      keyRow={key}
-                      keys={keys}
-                      term={term}
+            <>
+              <FilterField
+                label="Filter tags and label keys"
+                value={filter}
+                onChange={setFilter}
+                count={term ? `${formatCount(found)} of ${formatCount(total)}` : undefined}
+              />
+              {shownTags.length === 0 && shownKeys.length === 0 ? (
+                <NothingMatches term={filter.trim()} />
+              ) : (
+                <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto">
+                  {shownTags.length > 0 && (
+                    <TermGroup
+                      label="Tags in the library"
+                      heading="Tag"
                       sort={sort}
-                      opened={opened.has(key.key)}
-                      onToggle={() => toggle(key.key)}
-                      clashes={clashes}
-                      loadClashes={loadClashes}
-                    />
-                  ))}
-                </TermGroup>
+                      onSort={setSort}
+                    >
+                      {shownTags.map((tag) => (
+                        <TagRow key={`tag:${tag.tagId}`} tag={tag} tags={tags} />
+                      ))}
+                    </TermGroup>
+                  )}
+                  {shownKeys.length > 0 && (
+                    <TermGroup
+                      label="Labels in the library"
+                      heading="Label"
+                      sort={sort}
+                      onSort={setSort}
+                    >
+                      {shownKeys.map((key) => (
+                        <KeyRow
+                          key={`key:${key.key}`}
+                          keyRow={key}
+                          keys={keys}
+                          term={term}
+                          sort={sort}
+                          opened={opened.has(key.key)}
+                          onToggle={() => toggle(key.key)}
+                          clashes={clashes}
+                          loadClashes={loadClashes}
+                        />
+                      ))}
+                    </TermGroup>
+                  )}
+                </div>
               )}
-            </div>
+            </>
           )}
         </div>
         {line && undoNews(line, () => setNews(null))}

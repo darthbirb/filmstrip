@@ -492,13 +492,14 @@ export const commands: Handlers = {
   delete_tag: ({ tagId: id }) => {
     const term = termOf(id);
     if (!term) return invalid();
-    UNUSED.delete(term.value);
     const was = same(null, term.value);
-    return retag(
+    const batch = retag(
       { kind: "deleteTag", tag: term.value },
       (tag) => (was(tag) ? null : tag),
       (value) => (value === term.value ? null : value),
     );
+    UNUSED.delete(term.value);
+    return batch;
   },
   label_key_clashes: ({ key }): KeyClashFor[] => {
     const from = fold(String(key));

@@ -2550,6 +2550,11 @@ disk, and a list of words is not.
 - **What files carry is settled in one statement for the whole set**, nearest folder first, as
   `tags::rebuild_item` resolves one item, so a merge across five thousand files costs what a
   merge across five does.
+- **A row a delete or a merge takes away hands the focus on**, to the next row's ⋯, or the one
+  before when it was last, in its own table first. A name-only row has no ⋯ and is passed over.
+  With no row left to take it the section does, so Ctrl+Z still reaches. A delete that fails
+  keeps the focus on its row. **The next Escape from there does nothing**, so a reflex after the
+  act does not put Settings away; the one after closes it as ever.
 - **Ctrl+Z works in the section while its line stands**, because the list it changes is in view;
   elsewhere in Settings it still does nothing, as DECISIONS.md "Undo" has it. In the filter or a
   field it is the field's own. An undo or a redo of its act that failed stands there too, as the

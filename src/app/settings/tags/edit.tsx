@@ -14,7 +14,7 @@ export type Edit = {
   editing: Editing | null;
   set: (editing: Editing) => void;
   stop: () => void;
-  act: (run: () => Promise<Batch | null>, what: string) => Promise<void>;
+  act: (run: () => Promise<Batch | null>, what: string, leaving?: string) => Promise<void>;
   search: (query: string) => (adding: boolean) => void;
   moreFor: (row: string, label: string, groups: MenuGroups) => ReactNode;
   moreOf: (row: string) => HTMLButtonElement | undefined;
@@ -108,7 +108,7 @@ export function EditRow(props: Props) {
   const rename = props.onRename ?? (() => set({ row, mode: "rename" }));
   const remove = () =>
     props.unused
-      ? void act(props.remove.run, props.remove.failed)
+      ? void act(props.remove.run, props.remove.failed, row)
       : set({ row, mode: "askDelete" });
 
   const cancel = (
@@ -123,7 +123,7 @@ export function EditRow(props: Props) {
       <RowQuestion
         answers={
           <>
-            <Button glyph="merge" onClick={() => void act(run, failed)}>
+            <Button glyph="merge" onClick={() => void act(run, failed, row)}>
               Merge {props.nouns}
             </Button>
             {cancel}
@@ -141,7 +141,7 @@ export function EditRow(props: Props) {
             <Button
               tone="danger"
               glyph="trash"
-              onClick={() => void act(props.remove.run, props.remove.failed)}
+              onClick={() => void act(props.remove.run, props.remove.failed, row)}
             >
               Delete {noun}
             </Button>
