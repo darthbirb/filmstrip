@@ -96,9 +96,14 @@ once, and a slow drive can hold the earlier one until the later has been shown.
 - **An overtaken read that fails says nothing**, since what it would have shown is already there.
 - **An overtaken read still settles the place** before it ends, so a delete that awaits it moves on
   from a tree and a place at least as new as its own.
-- **A folder's own children, and the listing a place is followed by, keep the same rule**, each
-  numbered as it is asked for. A folder opened while the library is being read keeps what was found
-  inside it, and one still being asked for is read with the rest.
+- **The listing a place is followed by keeps the same rule**, numbered as it is asked for, so an
+  older one never takes the place back to where a folder was.
+- **Every read takes in each folder whose contents have been asked for**, one still being asked for
+  included, so a read that drops another holds all that one would have shown. A read that took in
+  the sources' own folders alone would empty every folder open inside them each time background work
+  ended. It costs one query for each folder opened since the window did.
+- **A folder keeps what it holds** when a read could not read it, or began before it was opened. One
+  that is gone reads as empty, and its parent no longer lists it.
 
 ## Renames made while the app was closed
 

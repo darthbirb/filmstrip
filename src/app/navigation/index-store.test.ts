@@ -50,18 +50,20 @@ let folders: FolderEntry[] | null = null;
 
 const holds = new Map<string, Promise<void>>();
 
-/** Keeps the next answer to a command, read as it was asked, until it is let go or fails. */
-function hold(cmd: string) {
+/** Keeps a command's next answer, for one folder if named, as it was asked, until let go or failed. */
+function hold(cmd: string, folderId?: number) {
   const { promise, resolve, reject } = Promise.withResolvers<void>();
-  holds.set(cmd, promise);
+  holds.set(folderId === undefined ? cmd : `${cmd} ${folderId}`, promise);
   return { letGo: () => resolve(), fail: () => reject(new Error("unread")) };
 }
 
 // This file answers the IPC itself, so the index can be made to lose a source between two reads.
 mockIPC((cmd, args) => {
-  const answer = answerTo(cmd, args as { folderId?: number });
-  const held = holds.get(cmd);
-  holds.delete(cmd);
+  const asked = args as { folderId?: number };
+  const answer = answerTo(cmd, asked);
+  const key = holds.has(cmd) ? cmd : `${cmd} ${asked.folderId}`;
+  const held = holds.get(key);
+  holds.delete(key);
   return held ? held.then(() => answer) : answer;
 });
 
@@ -292,6 +294,25 @@ test("an older listing of the folders does not take you back to where a folder w
   expect(at()).toBe("Pictures/People/Cairo");
 });
 
+test("a later listing of the folders that fails leaves the older one's to follow", async () => {
+  await openTree();
+  setPlace(CAIRO);
+  folders = movedCairo();
+  const first = hold("list_folders");
+  const older = refreshIndex();
+  await expect.poll(() => holds.size).toBe(0);
+  const second = hold("list_folders");
+  const newer = refreshIndex();
+  await expect.poll(() => holds.size).toBe(0);
+  second.fail();
+  await newer;
+  expect(at()).toBe("Pictures/Trips/Cairo");
+
+  first.letGo();
+  await older;
+  expect(at()).toBe("Pictures/People/Cairo");
+});
+
 test("a source made sorting still takes you to the Sorting Box when a later read settles first", async () => {
   await openTree();
   setPlace(CAIRO);
@@ -321,18 +342,56 @@ test("a folder opened just before a delete does not bring back what was deleted"
   expect(inside(10)).toEqual([]);
 });
 
-test("a source's folders asked for before a load are asked for again after it", async () => {
-  await openTree();
-  resetIndex();
-  const held = hold("folder_children");
-  ensureChildren([1]);
-  folders = without(12);
+test("a folder still being opened is read with a load that begins meanwhile", async () => {
+  folders = TREE;
   await loadIndex();
-  await expect.poll(() => inside(1)).toEqual(["Trips"]);
+  const held = hold("folder_children", 10);
+  ensureChildren([10]);
+  folders = without(11);
+  await loadIndex();
+  expect(inside(10)).toEqual([]);
 
   held.letGo();
   await new Promise((resolve) => setTimeout(resolve));
-  expect(inside(1)).toEqual(["Trips"]);
+  expect(inside(10)).toEqual([]);
+});
+
+test("a folder being opened gets its contents when a later read of them fails", async () => {
+  folders = TREE;
+  await loadIndex();
+  const opening = hold("folder_children", 10);
+  ensureChildren([10]);
+  hold("folder_children", 10).fail();
+  await refreshIndex();
+  expect(inside(10)).toBeUndefined();
+
+  opening.letGo();
+  await expect.poll(() => inside(10)).toEqual(["Cairo"]);
+});
+
+test("a refresh overtaken by a load leaves an open folder its contents", async () => {
+  await openTree();
+  const held = hold("list_sources");
+  const older = refreshIndex();
+  await loadIndex();
+  held.letGo();
+  await older;
+  expect(inside(10)).toEqual(["Cairo"]);
+});
+
+test("a load goes on past an open folder that cannot be read, which keeps what it held", async () => {
+  await openTree();
+  folders = without(12);
+  hold("folder_children", 10).fail();
+  await loadIndex();
+  expect([inside(1), inside(10)]).toEqual([["Trips"], ["Cairo"]]);
+});
+
+test("a load reads an open folder that is gone as empty, not as a failure", async () => {
+  await openTree();
+  folders = TREE.filter((one) => one.id !== 10 && one.id !== 11);
+  await loadIndex();
+  expect([inside(1), inside(10)]).toEqual([["People"], []]);
 });
 
 test("a folder opened while the tree is read again keeps what is inside it", async () => {
