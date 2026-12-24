@@ -4,7 +4,7 @@ export type Read = {
   shows: () => boolean;
   /** Whether one that began later has been shown, so its failure has nothing to say. */
   overtaken: () => boolean;
-  /** Whether its failure may show in an answer's place: none has shown since, or still may from before. */
+  /** Whether its failure may show as an answer: none shown since it began, none from before to come. */
   standsAlone: () => boolean;
 };
 
