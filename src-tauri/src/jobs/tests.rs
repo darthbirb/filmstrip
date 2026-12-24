@@ -1501,6 +1501,7 @@ fn a_delete_of_a_few_files_goes_at_once_and_of_more_runs_as_a_job_with_its_line(
         job_id: ended,
         batch,
         report,
+        gone,
         whole,
         asked,
         cancelled,
@@ -1510,8 +1511,8 @@ fn a_delete_of_a_few_files_goes_at_once_and_of_more_runs_as_a_job_with_its_line(
         panic!("files were deleted");
     };
     assert_eq!(
-        (ended, whole, asked, cancelled, stopped),
-        (job_id, 13, 2, false, None)
+        (ended, gone, whole, asked, cancelled, stopped),
+        (job_id, 0, 13, 2, false, None)
     );
     assert_eq!(report.trashed, 1);
     assert!(
@@ -1709,7 +1710,7 @@ fn empty_trash_runs_as_a_job_with_its_line_and_no_cancel_once_it_runs() {
 #[test]
 fn a_waiting_delete_says_its_line_without_the_record_of_its_files_being_read() {
     let (conn, dir, _, _) = library_to_delete("delete-head", 0);
-    for kind in [kinds::FOR_GOOD, kinds::DELETE_FOLDER] {
+    for kind in [kinds::TRASH, kinds::FOR_GOOD, kinds::DELETE_FOLDER] {
         let unread = r#"{"name": "Trips", "whole": 13, "known": "read when the job runs"}"#;
         table::enqueue(&conn, kind, unread, kinds::PRIORITY_COPY).unwrap();
     }
@@ -1720,6 +1721,7 @@ fn a_waiting_delete_says_its_line_without_the_record_of_its_files_being_read() {
     assert_eq!(
         deletes.iter().map(says).collect::<Vec<_>>(),
         [
+            (DeleteKind::Files, String::new(), 13),
             (DeleteKind::ForGood, String::new(), 13),
             (DeleteKind::Folder, "Trips".to_owned(), 13)
         ]
@@ -2220,7 +2222,10 @@ fn delete_permanently_going_on_after_a_restart_counts_both_runs_and_what_stayed(
     assert!(heard.try_recv().is_err());
     assert_eq!(on_disk(&dir, count), 10);
     let carried = carried_for_good(&conn);
-    assert_eq!((carried.tried, carried.deleted, carried.gone), (3, 2, 0));
+    assert_eq!(
+        (carried.tried, carried.way.deleted, carried.gone),
+        (3, 2, 0)
+    );
     assert_eq!(carried.refused.len(), 1);
 
     inner.stop.store(false, Ordering::Relaxed);
@@ -2637,7 +2642,7 @@ fn going_on_after_a_paste(name: &str, bytes: &str, same_time: bool, cut: Option<
             "{contents:?}"
         );
         let (went, gone, refused) = match heard.try_recv().unwrap() {
-            Deleted::Files { report, .. } => (report.trashed, 1, report.refused),
+            Deleted::Files { report, gone, .. } => (report.trashed, gone, report.refused),
             Deleted::ForGood { report, gone, .. } => (report.deleted, gone, report.refused),
             other => panic!("files were deleted: {other:?}"),
         };
@@ -2697,14 +2702,20 @@ fn delete_permanently_carries_what_had_gone_through_a_restart_and_a_cancel_as_it
     let job_id = killed_after_four(&conn, &dir, &ids);
     relaunch(&conn);
     let carried = carried_for_good(&conn);
-    assert_eq!((carried.tried, carried.deleted, carried.gone), (3, 0, 3));
+    assert_eq!(
+        (carried.tried, carried.way.deleted, carried.gone),
+        (3, 0, 3)
+    );
     let (said, heard) = mpsc::channel();
     let inner = Arc::new(hearing_deletes(&dir, said));
     stop_at_turn(&inner, 3);
 
     assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
     let carried = carried_for_good(&conn);
-    assert_eq!((carried.tried, carried.deleted, carried.gone), (6, 2, 4));
+    assert_eq!(
+        (carried.tried, carried.way.deleted, carried.gone),
+        (6, 2, 4)
+    );
     inner.stop.store(false, Ordering::Relaxed);
     relaunch(&conn);
 

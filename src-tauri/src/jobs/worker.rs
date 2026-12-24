@@ -1,16 +1,17 @@
 //! What each kind of job does. Runs on a worker thread, never on the window's.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use rusqlite::Connection;
 
+use crate::db::items::Known;
 use crate::db::jobs::{self as table, QueuedJob};
 use crate::db::{self, items, journal, sources};
 use crate::error::{AppError, Reason, Result};
+use crate::fs::acts::Batch;
 use crate::fs::binless::{self, GoneReport};
-use crate::fs::directories::Homes;
 use crate::fs::empty::Emptied;
 use crate::fs::export as fs_export;
 use crate::fs::folders::{DeleteOutcome, DeleteReport};
@@ -55,12 +56,12 @@ pub fn execute(inner: &QueueInner, conn: &mut Connection, job: &QueuedJob) -> Re
         kinds::MOVE => move_across(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::UNDO => undo_back(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
         kinds::REDO => redo_again(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
-        kinds::TRASH => trash(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
+        kinds::TRASH => trash(inner, conn, job.id, serde_json::from_str(&job.payload)?),
         kinds::DELETE_FOLDER => {
             delete_folder(inner, conn, job.id, &serde_json::from_str(&job.payload)?)
         }
         kinds::EMPTY => empty(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
-        kinds::FOR_GOOD => for_good(inner, conn, job.id, &serde_json::from_str(&job.payload)?),
+        kinds::FOR_GOOD => for_good(inner, conn, job.id, serde_json::from_str(&job.payload)?),
         kinds::EXPORT => {
             export(inner, conn, job.id, &serde_json::from_str(&job.payload)?);
             Ok(Done::Finished)
@@ -322,7 +323,7 @@ fn redo_holds(conn: &Connection, batch_id: &str) -> Result<bool> {
 }
 
 /// What a job's batch did, described; nothing when it wrote nothing.
-fn batch_of(conn: &Connection, batch_id: &str) -> Result<Option<crate::fs::acts::Batch>> {
+fn batch_of(conn: &Connection, batch_id: &str) -> Result<Option<Batch>> {
     if journal::batch(conn, batch_id)?.is_empty() {
         return Ok(None);
     }
@@ -385,35 +386,65 @@ impl Line for Moving {
 }
 
 /// Files sent to the Recycle Bin one to a turn, the line kept while it runs, and how it ended said
-/// once it has. One the app's closing stopped goes on at the next launch under the same batch.
+/// once it has. One the app's closing stopped carries what no journal row counts, and goes on at the
+/// next launch, under the same batch, from the first file it had not reached.
 fn trash(
     inner: &QueueInner,
     conn: &Connection,
     job_id: i64,
-    payload: &TrashPayload,
+    mut payload: TrashPayload,
 ) -> Result<Done> {
     let line = deleting(job_id, DeleteKind::Files, "", payload.whole);
     let control = inner.deletes.begin(inner, job_id, line);
-    let (report, halted, stopped) =
-        match crate::fs::trash::trash_watched(conn, &payload.item_ids, &payload.batch_id, &control)
-        {
-            Ok(outcome) => (outcome.report, outcome.halted, None),
-            Err(err) => (TrashReport::default(), None, Some(Reason::of(&err))),
-        };
+    let (asked, batch_id) = (payload.selection(), &payload.way.batch_id);
+    let mut ran = crate::fs::trash::trash_watched(conn, &asked, batch_id, &control);
     drop(control);
-    if halted == Some(Halt::Stop) {
-        return Ok(Done::Paused);
+    payload.add(&mut ran);
+    if ran.halted == Some(Halt::Stop) {
+        return Ok(pause(conn, job_id, &payload));
     }
-    (inner.listeners.deleted)(&Deleted::Files {
-        job_id,
-        batch: batch_of(conn, &payload.batch_id)?,
-        report,
-        whole: payload.whole,
-        asked: payload.asked,
-        cancelled: halted == Some(Halt::Cancel),
-        stopped,
-    });
+    let cancelled = ran.halted == Some(Halt::Cancel);
+    (inner.listeners.deleted)(&binned(conn, job_id, payload, cancelled, ran.stopped)?);
     Ok(Done::Finished)
+}
+
+/// How sending files to the Recycle Bin ended: what went is what the journal holds, whichever run
+/// sent it.
+fn binned(
+    conn: &Connection,
+    job_id: i64,
+    payload: TrashPayload,
+    cancelled: bool,
+    stopped: Option<Reason>,
+) -> Result<Deleted> {
+    let batch = in_bin(conn, &payload.way.batch_id, &payload.known)?;
+    Ok(Deleted::Files {
+        job_id,
+        report: TrashReport {
+            trashed: batch.as_ref().map_or(0, |went| went.files),
+            refused: payload.refused,
+        },
+        batch,
+        gone: payload.gone,
+        whole: payload.whole,
+        asked: payload.way.asked,
+        cancelled,
+        stopped,
+    })
+}
+
+/// A delete's batch, counting the files it sent to the Recycle Bin that no one has put back since;
+/// nothing when it holds nothing.
+fn in_bin(conn: &Connection, batch_id: &str, known: &HashMap<i64, Known>) -> Result<Option<Batch>> {
+    let batch = batch_of(conn, batch_id)
+        .or_else(|_| crate::fs::acts::describe_unnamed_delete(conn, batch_id).map(Some))?;
+    Ok(batch
+        .map(|mut batch| {
+            let back = back_from_bin(conn, batch_id, known);
+            batch.files = batch.files.saturating_sub(back.unwrap_or_default());
+            batch
+        })
+        .filter(|batch| batch.files + batch.folders > 0))
 }
 
 /// A folder deleted one file to a turn, the line kept while it runs, and how it ended said once it
@@ -448,8 +479,7 @@ fn delete_folder(
     announce_folder(inner, conn, job_id, payload, outcome)
 }
 
-/// Says how a folder's delete ended; `outcome` counts what every run of it did, and the batch the
-/// files it sent to the Recycle Bin that no one has put back since.
+/// Says how a folder's delete ended; `outcome` counts what every run of it did.
 fn announce_folder(
     inner: &QueueInner,
     conn: &Connection,
@@ -457,14 +487,7 @@ fn announce_folder(
     payload: &DeleteFolderPayload,
     outcome: DeleteOutcome,
 ) -> Result<Done> {
-    let batch = batch_of(conn, &payload.batch_id)
-        .or_else(|_| crate::fs::acts::describe_unnamed_delete(conn, &payload.batch_id).map(Some))?
-        .map(|mut batch| {
-            let back = back_from_bin(conn, &payload.batch_id, &payload.known.files);
-            batch.files = batch.files.saturating_sub(back.unwrap_or_default());
-            batch
-        })
-        .filter(|batch| batch.files + batch.folders > 0);
+    let batch = in_bin(conn, &payload.batch_id, &payload.known.files)?;
     (inner.listeners.deleted)(&Deleted::Folder {
         job_id,
         folder_id: payload.folder_id,
@@ -530,49 +553,40 @@ fn for_good(
     inner: &QueueInner,
     conn: &Connection,
     job_id: i64,
-    payload: &ForGoodPayload,
+    mut payload: ForGoodPayload,
 ) -> Result<Done> {
     let line = deleting(job_id, DeleteKind::ForGood, "", payload.whole);
     let control = inner.deletes.begin(inner, job_id, line);
-    let unknown = Homes::default();
-    let homes = payload.homes.as_ref().unwrap_or(&unknown);
-    let ran = binless::delete_watched(
-        conn,
-        &payload.item_ids,
-        &payload.known,
-        &payload.on,
-        payload.relaunched.then_some(homes),
-        payload.tried,
-        &control,
-    );
+    let mut ran = binless::delete_watched(conn, &payload.selection(), &control);
     drop(control);
-    let mut refused = payload.refused.clone();
-    refused.extend(ran.report.refused);
-    let report = GoneReport {
-        deleted: payload.deleted + ran.report.deleted,
-        refused,
-    };
-    let gone = payload.gone + ran.gone;
+    payload.add(&mut ran);
+    payload.way.deleted += ran.went;
     if ran.halted == Some(Halt::Stop) {
-        let carried = ForGoodPayload {
-            tried: ran.tried,
-            deleted: report.deleted,
-            gone,
-            refused: report.refused,
-            ..payload.clone()
-        };
-        return Ok(pause(conn, job_id, &carried));
+        return Ok(pause(conn, job_id, &payload));
     }
-    (inner.listeners.deleted)(&Deleted::ForGood {
-        job_id,
-        report,
-        gone,
-        whole: payload.whole,
-        drives: payload.drives.clone(),
-        cancelled: ran.halted == Some(Halt::Cancel),
-        stopped: ran.stopped,
-    });
+    let cancelled = ran.halted == Some(Halt::Cancel);
+    (inner.listeners.deleted)(&deleted_outright(job_id, payload, cancelled, ran.stopped));
     Ok(Done::Finished)
+}
+
+fn deleted_outright(
+    job_id: i64,
+    payload: ForGoodPayload,
+    cancelled: bool,
+    stopped: Option<Reason>,
+) -> Deleted {
+    Deleted::ForGood {
+        job_id,
+        report: GoneReport {
+            deleted: payload.way.deleted,
+            refused: payload.refused,
+        },
+        gone: payload.gone,
+        whole: payload.whole,
+        drives: payload.way.drives,
+        cancelled,
+        stopped,
+    }
 }
 
 /// A delete taken off the queue as it waited, ending as one cancelled while running does, with
@@ -585,37 +599,8 @@ pub fn deleted_waiting(
     payload: &str,
 ) -> Result<()> {
     let ended = match kind {
-        kinds::TRASH => {
-            let payload: TrashPayload = serde_json::from_str(payload)?;
-            let batch = batch_of(conn, &payload.batch_id)?;
-            Deleted::Files {
-                job_id,
-                report: TrashReport {
-                    trashed: batch.as_ref().map_or(0, |went| went.files),
-                    refused: Vec::new(),
-                },
-                batch,
-                whole: payload.whole,
-                asked: payload.asked,
-                cancelled: true,
-                stopped: None,
-            }
-        }
-        kinds::FOR_GOOD => {
-            let payload: ForGoodPayload = serde_json::from_str(payload)?;
-            Deleted::ForGood {
-                job_id,
-                report: GoneReport {
-                    deleted: payload.deleted,
-                    refused: payload.refused,
-                },
-                gone: payload.gone,
-                whole: payload.whole,
-                drives: payload.drives,
-                cancelled: true,
-                stopped: None,
-            }
-        }
+        kinds::TRASH => binned(conn, job_id, serde_json::from_str(payload)?, true, None)?,
+        kinds::FOR_GOOD => deleted_outright(job_id, serde_json::from_str(payload)?, true, None),
         kinds::DELETE_FOLDER => {
             let payload: DeleteFolderPayload = serde_json::from_str(payload)?;
             let outcome = DeleteOutcome {
@@ -668,7 +653,7 @@ impl Line for Deleting {
     fn waiting(_conn: &Connection, kind: &str, job_id: i64, payload: &str) -> Option<Deleting> {
         Some(match kind {
             kinds::TRASH => {
-                let payload: TrashPayload = serde_json::from_str(payload).ok()?;
+                let payload: WaitingDelete = serde_json::from_str(payload).ok()?;
                 deleting(job_id, DeleteKind::Files, "", payload.whole)
             }
             kinds::DELETE_FOLDER => {

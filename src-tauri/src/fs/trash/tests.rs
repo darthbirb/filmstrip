@@ -1,6 +1,7 @@
 use super::*;
 use crate::db::sources::{self, SourceKind};
 use crate::db::{self, journal};
+use crate::fs::paste::Halt;
 use crate::fs::recycle::tests::{Fake, Stand, stand_in, stand_in_as};
 use crate::fs::{acts, undo, walk};
 use std::cell::RefCell;
@@ -546,6 +547,19 @@ fn with_more(conn: &Connection, root: &Path, cairo: i64, names: &[&str]) -> Vec<
         .collect()
 }
 
+/// Sends `ids` under `batch` as their job does, with nothing recorded of what each was.
+fn send_all(conn: &Connection, ids: &[i64], batch: &str, control: &impl relocate::Control) -> Ran {
+    let selection = Selection {
+        item_ids: ids,
+        known: &HashMap::new(),
+        on: &Drives::default(),
+        homes: None,
+        relaunched: false,
+        tried: 0,
+    };
+    trash_watched(conn, &selection, batch, control)
+}
+
 #[test]
 fn a_delete_on_the_queue_sends_one_file_to_a_turn_and_counts_each() {
     let (conn, root, cairo) = library("watched");
@@ -557,9 +571,9 @@ fn a_delete_on_the_queue_sends_one_file_to_a_turn_and_counts_each() {
     let counted = Rc::clone(&turns);
     crate::fs::just_after_queueing(move || *counted.borrow_mut() += 1);
 
-    let outcome = trash_watched(&conn, &ids, &batch, &control).unwrap();
+    let ran = send_all(&conn, &ids, &batch, &control);
 
-    assert_eq!((outcome.report.trashed, outcome.halted), (3, None));
+    assert_eq!((ran.went, ran.halted), (3, None));
     assert_eq!(*control.heard.borrow(), [(0, 3), (1, 3), (2, 3), (3, 3)]);
     assert_eq!(*turns.borrow(), 3, "one turn of the disk per file");
     cairo_holds(&root, &[]);
@@ -575,13 +589,10 @@ fn a_cancelled_delete_leaves_each_file_in_the_bin_or_where_it_was() {
     let batch = journal::new_batch();
     let control = relocate::HaltAfter::new(1, Halt::Cancel);
 
-    let outcome = trash_watched(&conn, &ids, &batch, &control).unwrap();
+    let ran = send_all(&conn, &ids, &batch, &control);
 
-    assert_eq!(
-        (outcome.report.trashed, outcome.halted),
-        (1, Some(Halt::Cancel))
-    );
-    assert!(outcome.report.refused.is_empty());
+    assert_eq!((ran.went, ran.halted), (1, Some(Halt::Cancel)));
+    assert!(ran.refused.is_empty());
     cairo_holds(&root, &["obelisk.jpg", "pyramid.jpg"]);
     assert!(bin_file(&conn, ids[0]).is_file(), "sphinx is in the bin");
     assert!(items::is_trashed(&conn, ids[0]).unwrap());
@@ -596,19 +607,18 @@ fn a_delete_going_on_after_a_restart_passes_over_what_already_went() {
     stand_in();
     let ids = with_more(&conn, &root, cairo, &["obelisk.jpg"]);
     let batch = journal::new_batch();
-    let stopped = trash_watched(
+    let stopped = send_all(
         &conn,
         &ids,
         &batch,
         &relocate::HaltAfter::new(2, Halt::Stop),
-    )
-    .unwrap();
-    assert_eq!(stopped.halted, Some(Halt::Stop));
+    );
+    assert_eq!((stopped.went, stopped.halted), (2, Some(Halt::Stop)));
 
-    let outcome = trash_watched(&conn, &ids, &batch, &relocate::Unwatched).unwrap();
+    let ran = send_all(&conn, &ids, &batch, &relocate::Unwatched);
 
-    assert_eq!(outcome.report.trashed, 3);
-    assert!(outcome.report.refused.is_empty(), "{:?}", outcome.report);
+    assert_eq!((ran.went, ran.gone, ran.tried), (1, 0, 3));
+    assert!(ran.refused.is_empty(), "{:?}", ran.refused);
     cairo_holds(&root, &[]);
     undo::undo_batch(&conn, &batch).unwrap();
     cairo_holds(&root, &["obelisk.jpg", "pyramid.jpg", "sphinx.jpg"]);

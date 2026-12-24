@@ -14,10 +14,11 @@ use crate::db::journal::{Forgot, ItemRestored, ItemTrashed};
 use crate::db::recycling::{self, Sending};
 use crate::db::{folders, in_transaction, items, journal, now, sources, tags};
 use crate::error::{AppError, Reason, Result};
-use crate::fs::paste::Halt;
+use crate::fs::directories::Drives;
 use crate::fs::recycle::{self, Bin, Binned, Sent, Shell};
+use crate::fs::selection::{Ran, Selection, Took};
 use crate::fs::stayed::{self, Stayed};
-use crate::fs::{paths, relocate, walk};
+use crate::fs::{binless, paths, relocate, walk};
 
 /// What sending several items to the trash did: how many went, and each one that did not, with why.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
@@ -88,59 +89,64 @@ pub fn origin(conn: &Connection, folder_id: i64) -> Result<Origin> {
 /// already in the trash, sent by an earlier act, is passed over: neither sent nor refused.
 pub fn trash_items(conn: &Connection, item_ids: &[i64], batch_id: &str) -> Result<TrashReport> {
     let _turn = super::turn();
-    Ok(trash_each(conn, item_ids, batch_id, &relocate::Unwatched, false)?.report)
+    let mut report = TrashReport::default();
+    for &item_id in item_ids {
+        if items::is_trashed(conn, item_id)? {
+            continue;
+        }
+        match trash_unjournalled(conn, item_id, Some(batch_id), None) {
+            Ok(()) => report.trashed += 1,
+            Err(err) => report.refused.push(stayed::file(conn, item_id, &err)?),
+        }
+    }
+    Ok(report)
 }
 
-/// What a delete on the queue did, and why it stopped before the end, if it did.
-#[derive(Debug, Default)]
-pub struct TrashOutcome {
-    pub report: TrashReport,
-    pub halted: Option<Halt>,
-}
-
-/// `trash_items` one file to a turn of the disk, answering to `control` between them, so each file
-/// is in the Recycle Bin or where it was. One already sent under `batch_id`, before a restart, is
-/// counted as sent.
+/// Sends a selection's files to the Recycle Bin on the queue under one batch, so each is in the bin or
+/// where it was. One that batch sent before a restart is passed over: its journal row counts it.
 pub fn trash_watched(
     conn: &Connection,
-    item_ids: &[i64],
+    asked: &Selection,
     batch_id: &str,
     control: &impl relocate::Control,
-) -> Result<TrashOutcome> {
-    trash_each(conn, item_ids, batch_id, control, true)
+) -> Ran {
+    let sent = match sent_under(conn, batch_id) {
+        Ok(sent) => sent,
+        Err(err) => {
+            return Ran {
+                tried: asked.tried,
+                stopped: Some(Reason::of(&err)),
+                ..Ran::default()
+            };
+        }
+    };
+    asked.go_over(conn, control, |item_id| {
+        if sent.contains(&item_id) {
+            return Ok(Took::PutBack);
+        }
+        // Before the send: one the bin took and cannot say where is no file that had gone.
+        if binless::retire_gone(conn, item_id, asked.on)? {
+            return Ok(Took::Gone);
+        }
+        let since = asked.since(conn, item_id)?;
+        trash_on(conn, item_id, batch_id, since, asked.on)?;
+        Ok(Took::Went)
+    })
 }
 
-fn trash_each(
+/// `trash_unjournalled` for a file `on` one of the drives asked about, looked at last of all before
+/// the send, which takes a path and no handle. DECISIONS.md "Background work".
+pub(super) fn trash_on(
     conn: &Connection,
-    item_ids: &[i64],
+    item_id: i64,
     batch_id: &str,
-    control: &impl relocate::Control,
-    turn_each: bool,
-) -> Result<TrashOutcome> {
-    let whole = u32::try_from(item_ids.len()).unwrap_or(u32::MAX);
-    let sent = sent_under(conn, batch_id)?;
-    let mut outcome = TrashOutcome::default();
-    control.progress(0, whole);
-    for (done, &item_id) in (1..).zip(item_ids) {
-        if let Some(halt) = control.halt() {
-            outcome.halted = Some(halt);
-            break;
-        }
-        let _turn = turn_each.then(super::turn);
-        if sent.contains(&item_id) {
-            outcome.report.trashed += 1;
-        } else if !items::is_trashed(conn, item_id)? {
-            match trash_unjournalled(conn, item_id, Some(batch_id), None) {
-                Ok(()) => outcome.report.trashed += 1,
-                Err(err) => outcome
-                    .report
-                    .refused
-                    .push(stayed::file(conn, item_id, &err)?),
-            }
-        }
-        control.progress(done, whole);
+    asked: Option<&Known>,
+    on: &Drives,
+) -> Result<()> {
+    if let Some(folder_id) = items::folder_of(conn, item_id)? {
+        on.refuse_other(&paths::place(conn, folder_id)?)?;
     }
-    Ok(outcome)
+    trash_unjournalled(conn, item_id, Some(batch_id), asked)
 }
 
 /// The files a batch has already sent to the Recycle Bin.

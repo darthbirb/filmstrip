@@ -14,6 +14,7 @@ pub mod recycle;
 pub mod redo;
 pub mod relocate;
 pub mod sanitize;
+pub mod selection;
 pub mod stayed;
 pub mod trash;
 pub mod undo;

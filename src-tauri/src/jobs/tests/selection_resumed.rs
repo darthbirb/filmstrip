@@ -134,9 +134,9 @@ impl Picked {
             worker::Done::Finished
         ));
         match self.heard.try_recv().unwrap() {
-            Deleted::Files { report, .. } if self.contents == Contents::Trash => Ended {
+            Deleted::Files { report, gone, .. } if self.contents == Contents::Trash => Ended {
                 deleted: report.trashed,
-                gone: 0,
+                gone,
                 refused: report.refused,
             },
             Deleted::ForGood { report, gone, .. } if self.contents == Contents::Permanently => {
@@ -357,7 +357,8 @@ fn a_selection_s_delete_going_on_with_its_source_away_leaves_each_file_and_count
 }
 
 #[test]
-fn a_selection_s_delete_going_on_leaves_all_on_a_drive_that_does_not_say_when_a_directory_was_made() {
+fn a_selection_s_delete_going_on_leaves_all_on_a_drive_that_does_not_say_when_a_directory_was_made()
+{
     for another in [false, true] {
         say_no_time_made(another);
         each_cut(&format!("no-time-{another}"), |picked, cut| {
@@ -421,7 +422,8 @@ fn a_selection_s_delete_looks_each_directory_up_once_as_it_is_queued_and_not_aga
 }
 
 #[test]
-fn a_selection_s_delete_queued_by_an_earlier_build_goes_by_the_directories_its_first_launch_finds() {
+fn a_selection_s_delete_queued_by_an_earlier_build_goes_by_the_directories_its_first_launch_finds()
+{
     each_cut("earlier", |picked, cut| {
         let backup = picked.dir.join("backup");
         copied_whole(&picked.at(""), &backup);

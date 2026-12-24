@@ -2,18 +2,20 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::db::items::{self, Known, Standing};
 use crate::db::jobs as table;
 use crate::error::Result;
 use crate::fs::acts::Batch;
 use crate::fs::binless::AskedDrive;
-use crate::fs::directories::Homes;
+use crate::fs::directories::{Drives, Homes};
 use crate::fs::empty::Counted;
 use crate::fs::export::{self, Naming, Scope};
 use crate::fs::folders::asked::AskedFolder;
 use crate::fs::folders::{Discard, KnownFolder};
-use crate::jobs::kinds;
+use crate::jobs::kinds::{self, SelectionPayload};
 
 /// Queues a walk of every source, unless one is already waiting or running.
 pub fn enqueue_index(conn: &Connection) -> Result<()> {
@@ -85,18 +87,11 @@ pub fn enqueue_move_items(conn: &Connection, item_ids: &[i64], into: i64) -> Res
 /// Queues files sent to the Recycle Bin under a batch of its own, `asked` more of the same
 /// selection left to the question, and returns the job that sends them.
 pub fn enqueue_trash(conn: &Connection, item_ids: &[i64], asked: u32) -> Result<i64> {
-    let payload = kinds::TrashPayload {
+    let way = kinds::Binned {
         batch_id: crate::db::journal::new_batch(),
-        item_ids: item_ids.to_vec(),
-        whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
         asked,
     };
-    table::enqueue(
-        conn,
-        kinds::TRASH,
-        &serde_json::to_string(&payload)?,
-        kinds::PRIORITY_COPY,
-    )
+    enqueue_selection(conn, kinds::TRASH, item_ids, Drives::default(), way)
 }
 
 /// Takes from each delete a launch before queued the files it left to a question, which went with
@@ -113,40 +108,55 @@ pub fn forget_asked(conn: &Connection) -> Result<usize> {
 /// Queues files on `drives`, which have no Recycle Bin, deleted outright, and returns the job that
 /// deletes them.
 pub fn enqueue_for_good(conn: &Connection, item_ids: &[i64], drives: &[AskedDrive]) -> Result<i64> {
-    let mut payload = kinds::ForGoodPayload {
+    let way = kinds::Outright {
+        deleted: 0,
+        drives: drives.iter().map(|asked| asked.drive.clone()).collect(),
+    };
+    enqueue_selection(
+        conn,
+        kinds::FOR_GOOD,
+        item_ids,
+        AskedDrive::all(drives),
+        way,
+    )
+}
+
+/// Queues a selection's delete with each file as it is now, `on` the drives its question read, and
+/// for a source it read none in, those there now.
+fn enqueue_selection<W: Serialize>(
+    conn: &Connection,
+    kind: &str,
+    item_ids: &[i64],
+    on: Drives,
+    way: W,
+) -> Result<i64> {
+    let mut payload = SelectionPayload {
         item_ids: item_ids.to_vec(),
         known: HashMap::new(),
-        on: AskedDrive::all(drives),
         homes: None,
+        on,
         relaunched: false,
         whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
         tried: 0,
-        deleted: 0,
         gone: 0,
         refused: Vec::new(),
-        drives: drives.iter().map(|asked| asked.drive.clone()).collect(),
+        way,
     };
     go_over(conn, &mut payload)?;
     table::enqueue(
         conn,
-        kinds::FOR_GOOD,
+        kind,
         &serde_json::to_string(&payload)?,
         kinds::PRIORITY_COPY,
     )
 }
 
-/// Goes over each permanent delete and each folder's delete a launch before left, and has it keep
-/// what has changed since it was asked about. Runs before anything walks: a job of an earlier build
-/// goes by the rows and the directories as they are now. DECISIONS.md "Background work".
+/// Goes over each delete of a selection and each folder's delete a launch before left, and has it
+/// keep what has changed since it was asked about. Runs before anything walks: a job of an earlier
+/// build goes by the rows and the directories as they are now. DECISIONS.md "Background work".
 pub fn settle_deletes(conn: &Connection) -> Result<()> {
-    for job in table::queued(conn, kinds::FOR_GOOD)? {
-        let Ok(mut payload) = serde_json::from_str::<kinds::ForGoodPayload>(&job.payload) else {
-            continue;
-        };
-        payload.relaunched = true;
-        go_over(conn, &mut payload)?;
-        table::carry(conn, job.id, &serde_json::to_string(&payload)?)?;
-    }
+    settle_selections::<kinds::Binned>(conn, kinds::TRASH)?;
+    settle_selections::<kinds::Outright>(conn, kinds::FOR_GOOD)?;
     for job in table::queued(conn, kinds::DELETE_FOLDER)? {
         let Ok(mut payload) = serde_json::from_str::<kinds::DeleteFolderPayload>(&job.payload)
         else {
@@ -165,10 +175,22 @@ pub fn settle_deletes(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Moves each file a permanent delete has not reached and has nothing to do for behind the ones it
+fn settle_selections<W: Serialize + DeserializeOwned>(conn: &Connection, kind: &str) -> Result<()> {
+    for job in table::queued(conn, kind)? {
+        let Ok(mut payload) = serde_json::from_str::<SelectionPayload<W>>(&job.payload) else {
+            continue;
+        };
+        payload.relaunched = true;
+        go_over(conn, &mut payload)?;
+        table::carry(conn, job.id, &serde_json::to_string(&payload)?)?;
+    }
+    Ok(())
+}
+
+/// Moves each file a selection's delete has not reached and has nothing to do for behind the ones it
 /// went over, counting those gone, and keeps where each one left is and on which drive, unless that
 /// was kept before.
-fn go_over(conn: &Connection, payload: &mut kinds::ForGoodPayload) -> Result<()> {
+fn go_over<W>(conn: &Connection, payload: &mut SelectionPayload<W>) -> Result<()> {
     let over = payload.item_ids.len().min(payload.tried as usize);
     let unreached = payload.item_ids.split_off(over);
     let over = still_to_go(conn, &unreached, &mut payload.known)?;
