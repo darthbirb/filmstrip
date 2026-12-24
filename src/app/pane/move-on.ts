@@ -60,13 +60,12 @@ export async function moveOnLanded(pane: MoveOn) {
 }
 
 /**
- * The file after the last of these in their place, or the nearest before it when none follows, or
- * none; of those the place lists, when that is given. For one file, the one after it or before
- * it. Artboards › Selecting.
+ * The file, or other row, after the last of these in their order, or the nearest before it when
+ * none follows, or none; of those still listed, when that is given. Artboards › Selecting.
  */
-function neighbour(order: readonly number[], going: readonly number[], listed?: Set<number>) {
+export function neighbour<T>(order: readonly T[], going: readonly T[], listed?: Set<T>) {
   const last = order.findLastIndex((id) => going.includes(id));
   if (last < 0) return null;
-  const stays = (id: number) => !going.includes(id) && (listed?.has(id) ?? true);
+  const stays = (id: T) => !going.includes(id) && (listed?.has(id) ?? true);
   return order.slice(last + 1).find(stays) ?? order.slice(0, last).findLast(stays) ?? null;
 }

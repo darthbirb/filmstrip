@@ -470,35 +470,38 @@ export const commands: Handlers = {
     if (!to) return invalid();
     if (to === term.value) return null;
     if (vocabulary().tags.some((row) => row.value === to)) return invalid();
-    if (UNUSED.delete(term.value)) UNUSED.add(to);
     const was = same(null, term.value);
-    return retag(
+    const batch = retag(
       { kind: "renameTag", from: term.value, to },
       (tag) => (was(tag) ? { key: null, value: to } : tag),
       (value) => (value === term.value ? to : value),
     );
+    if (UNUSED.delete(term.value)) UNUSED.add(to);
+    return batch;
   },
   merge_tags: ({ fromId, intoId }) => {
     const [from, into] = [termOf(fromId), termOf(intoId)];
     if (!from || !into) return invalid();
-    UNUSED.delete(from.value);
     const was = same(null, from.value);
-    return retag(
+    const batch = retag(
       { kind: "mergeTags", from: from.value, into: into.value },
       (tag) => (was(tag) ? { key: null, value: into.value } : tag),
       (value) => (value === from.value ? into.value : value),
     );
+    UNUSED.delete(from.value);
+    return batch;
   },
   delete_tag: ({ tagId: id }) => {
     const term = termOf(id);
     if (!term) return invalid();
-    UNUSED.delete(term.value);
     const was = same(null, term.value);
-    return retag(
+    const batch = retag(
       { kind: "deleteTag", tag: term.value },
       (tag) => (was(tag) ? null : tag),
       (value) => (value === term.value ? null : value),
     );
+    UNUSED.delete(term.value);
+    return batch;
   },
   label_key_clashes: ({ key }): KeyClashFor[] => {
     const from = fold(String(key));
