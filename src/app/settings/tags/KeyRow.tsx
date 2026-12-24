@@ -50,10 +50,9 @@ export function KeyRow({
   clashes,
   loadClashes,
 }: Props) {
-  const { editing, stop, set, search } = useEdit();
   const row = `key:${key.key}`;
+  const { now, stop, set, search, askMerge } = useEdit(row);
   const commit = useCommit(row);
-  const now = editing?.row === row ? editing : null;
   const filtered = term !== "" && key.matching.length > 0;
   const open = filtered || opened;
   const listed = filtered ? key.matching : key.values;
@@ -109,13 +108,16 @@ export function KeyRow({
           }
           trail={merging ? undefined : <Said>{counted}</Said>}
           onCancel={stop}
-          onCommit={commit({
-            current: key.key,
-            exists: existing,
-            merging,
-            run: (to) => renameLabelKey(key.key, to),
-            failed: (to) => `Could not rename ${key.key} to ${to}.`,
-          })}
+          onCommit={
+            merging
+              ? (to) => askMerge(to)
+              : commit({
+                  current: key.key,
+                  exists: (to) => existing(to) !== undefined,
+                  run: (to) => renameLabelKey(key.key, to),
+                  failed: (to) => `Could not rename ${key.key} to ${to}.`,
+                })
+          }
         />
       </>
     );

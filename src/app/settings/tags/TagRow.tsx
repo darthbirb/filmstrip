@@ -12,10 +12,9 @@ import { filesAndFolders } from "../../undo/lines";
 import { byName, comesOff, EditRow, Said, Term, useCommit, useEdit } from "./edit";
 
 export function TagRow({ tag, tags }: { tag: Tag; tags: readonly Tag[] }) {
-  const { editing, stop, set, search } = useEdit();
   const row = `tag:${tag.tagId}`;
+  const { now, stop, search, askMerge } = useEdit(row);
   const commit = useCommit(row);
-  const now = editing?.row === row ? editing : null;
   const named = tag.named.length > 0;
   const nameOnly = named && tag.ownFiles === 0 && tag.handFolders === 0;
   const unused = tag.files === 0 && tag.folders === 0;
@@ -60,7 +59,7 @@ export function TagRow({ tag, tags }: { tag: Tag; tags: readonly Tag[] }) {
         onCancel={stop}
         onCommit={commit({
           current: tag.value,
-          exists: into,
+          exists: (to) => into(to) !== undefined,
           run: (to) => renameTag(tag.tagId, to),
           failed: (to) => `Could not rename ${tag.value} to ${to}.`,
         })}
@@ -77,7 +76,7 @@ export function TagRow({ tag, tags }: { tag: Tag; tags: readonly Tag[] }) {
           offers={offers}
           nothing={(typed) => `No tag begins with ${typed}.`}
           onCancel={stop}
-          onCommit={(to) => set({ row, mode: "askMerge", into: to })}
+          onCommit={(to) => askMerge(to)}
         />
       </>
     );
@@ -106,7 +105,6 @@ export function TagRow({ tag, tags }: { tag: Tag; tags: readonly Tag[] }) {
       moreLabel={`More for ${tag.value}`}
       fixed={nameOnly}
       unused={unused}
-      onMerge={() => set({ row, mode: "merge" })}
       merge={
         target
           ? {

@@ -36,8 +36,8 @@ type Back = { row: string; orders: string[][] };
 
 type Menu = { row: string; label: string; anchor: MenuAnchor; groups: MenuGroups };
 
+/** Every tag, then every label key with its values, each with what carries it. */
 export function Tags() {
-  /** Every tag, then every label key with its values, each with what carries it. */
   const [vocabulary, setVocabulary] = useState<Vocabulary | null>(null);
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<TermSort>({ by: "name", dir: "asc" });

@@ -23,10 +23,15 @@ export type Edit = {
 
 export const EditContext = createContext<Edit | null>(null);
 
-export function useEdit(): Edit {
+/** The screen's acts, with the row's own edit as `now`. */
+export function useEdit(row: string) {
   const edit = useContext(EditContext);
   if (!edit) throw new Error("A tags row needs its screen.");
-  return edit;
+  const now = edit.editing?.row === row ? edit.editing : null;
+  /** Asks on the row before a merge; a rename onto a term hands on what was typed. */
+  const askMerge = (into: string, typed?: string) =>
+    edit.set({ row, mode: "askMerge", into, typed });
+  return { ...edit, now, askMerge };
 }
 
 export const byName = (a: string, b: string) => a.localeCompare(b);
@@ -51,24 +56,16 @@ export function comesOff(folders: number, fileCount: number, carry: string) {
 
 /** What the name field does on Enter, the same for a tag, a key and a value. */
 export function useCommit(row: string) {
-  const { stop, set, act } = useEdit();
+  const { stop, act, askMerge } = useEdit(row);
   return (options: {
     current: string;
-    exists: (to: string) => unknown;
-    merging?: boolean;
+    exists: (to: string) => boolean;
     run: (to: string) => Promise<Batch | null>;
     failed: (to: string) => string;
   }) =>
     (to: string, typed?: string) => {
       if (to === options.current) return stop();
-      if (options.exists(to)) {
-        return set({
-          row,
-          mode: "askMerge",
-          into: to,
-          typed: options.merging ? undefined : typed,
-        });
-      }
+      if (options.exists(to)) return askMerge(to, typed);
       void act(() => options.run(to), options.failed(to));
     };
 }
@@ -91,7 +88,7 @@ type Props = {
   nouns: string;
   moreLabel: string;
   renameLabel: string;
-  onMerge: () => void;
+  onMerge?: () => void;
   onRename?: () => void;
   /** Nothing to ask: the row goes at once. */
   unused: boolean;
@@ -103,10 +100,10 @@ type Props = {
 
 /** The rename → merge → ask-merge → ask-delete flow, and its menu and keys, for every row. */
 export function EditRow(props: Props) {
-  const { editing, stop, set, act, moreFor, moreOf } = useEdit();
   const { row, noun } = props;
-  const mine = editing?.row === row ? editing : null;
+  const { now, stop, set, act, moreFor, moreOf } = useEdit(row);
   const rename = props.onRename ?? (() => set({ row, mode: "rename" }));
+  const merge = props.onMerge ?? (() => set({ row, mode: "merge" }));
   const remove = () =>
     props.unused
       ? void act(props.remove.run, props.remove.failed, row)
@@ -118,7 +115,7 @@ export function EditRow(props: Props) {
     </Button>
   );
   let asking: ReactNode = null;
-  if (mine?.mode === "askMerge" && props.merge) {
+  if (now?.mode === "askMerge" && props.merge) {
     const { run, failed, question } = props.merge;
     asking = (
       <RowQuestion
@@ -134,7 +131,7 @@ export function EditRow(props: Props) {
         {question}
       </RowQuestion>
     );
-  } else if (mine?.mode === "askDelete") {
+  } else if (now?.mode === "askDelete") {
     asking = (
       <RowQuestion
         answers={
@@ -158,11 +155,11 @@ export function EditRow(props: Props) {
   /** F2 renames, Delete asks, and the menu key opens ⋯, from anywhere on the row but a field. */
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target instanceof HTMLInputElement) return;
-    if (event.key === "Escape" && mine) {
+    if (event.key === "Escape" && now) {
       event.preventDefault();
       event.stopPropagation();
       stop();
-    } else if (mine) return;
+    } else if (now) return;
     else if (event.key === "F2") {
       event.preventDefault();
       rename();
@@ -195,7 +192,7 @@ export function EditRow(props: Props) {
                   id: "merge",
                   label: "Merge Into…",
                   glyph: "merge",
-                  onSelect: props.onMerge,
+                  onSelect: merge,
                 },
               ],
               [
