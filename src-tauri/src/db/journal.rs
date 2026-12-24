@@ -1,14 +1,15 @@
 //! The undo journal: what the app changed on disk, and what reverses it.
 //! DECISIONS.md "Undo".
 
-use std::collections::{BTreeMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
-use crate::db::now;
+use crate::db::{folders, now};
 use crate::error::Result;
 use crate::jobs::kinds::ACTS;
 
@@ -432,25 +433,87 @@ pub fn record_folder_copy(conn: &Connection, batch_id: &str, made: &FolderCopied
     Ok(conn.last_insert_rowid())
 }
 
-/// Every row in a batch, newest first: the order an undo applies them in, since a later row can
-/// depend on an earlier one. Rows an undo took back are the redo's, not the batch's.
+/// Every row in a batch, the last [`in_order`] first: the order an undo applies them in, since a
+/// later row can depend on an earlier one. Rows an undo took back are the redo's, not the batch's.
 pub fn batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
-    entries(
+    let rows = entries(
         conn,
         "SELECT id, op, forward, inverse FROM journal
-          WHERE batch_id = ?1 AND undone IS NULL ORDER BY id DESC",
+          WHERE batch_id = ?1 AND undone IS NULL ORDER BY id",
         batch_id,
-    )
+    )?;
+    let mut rows = in_order(conn, rows)?;
+    rows.reverse();
+    Ok(rows)
 }
 
-/// The rows of a batch an undo took back, oldest first: the order a redo applies them in.
+/// The rows of a batch an undo took back, [`in_order`]: the order a redo applies them in.
 pub fn undone_batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
-    entries(
+    let rows = entries(
         conn,
         "SELECT id, op, forward, inverse FROM journal
           WHERE batch_id = ?1 AND undone IS NOT NULL ORDER BY id",
         batch_id,
-    )
+    )?;
+    in_order(conn, rows)
+}
+
+/// Rows read oldest first, in the order their act needs: a folder's delete after all else, the
+/// deepest folder first, and what a copy brought in after the folders it made to hold it. Their ids
+/// alone stop saying so once a redo has carried out only some. DECISIONS.md "Undo".
+fn in_order(conn: &Connection, rows: Vec<Entry>) -> Result<Vec<Entry>> {
+    let (deletes, mut rows): (Vec<Entry>, Vec<Entry>) =
+        rows.into_iter().partition(|row| row.op == FOLDER_DELETE);
+    after_folders_made(&mut rows);
+    rows.extend(deepest_first(conn, deletes)?);
+    Ok(rows)
+}
+
+fn deepest_first(conn: &Connection, deletes: Vec<Entry>) -> Result<Vec<Entry>> {
+    if deletes.len() < 2 {
+        return Ok(deletes);
+    }
+    let mut placed = Vec::with_capacity(deletes.len());
+    for row in deletes {
+        let folder_id = named(&row, "folderId").unwrap_or_default();
+        placed.push((folders::ancestry(conn, folder_id)?.len(), row));
+    }
+    placed.sort_by_key(|(depth, _)| Reverse(*depth));
+    Ok(placed.into_iter().map(|(_, row)| row).collect())
+}
+
+/// Sorts rows by age, a copy's as no older than those of the folders it made above them.
+fn after_folders_made(rows: &mut [Entry]) {
+    let made: HashMap<i64, (i64, i64)> = rows
+        .iter()
+        .filter(|row| row.op == FOLDER_COPY)
+        .filter_map(|row| Some((named(row, "folderId")?, (row.id, named(row, "parentId")?))))
+        .collect();
+    let newest_down_to = |folder_id: i64| {
+        let up = |(_, parent_id): &&(i64, i64)| made.get(parent_id);
+        std::iter::successors(made.get(&folder_id), up)
+            .take(made.len())
+            .fold((0, 0), |(newest, depth), (id, _)| {
+                (newest.max(*id), depth + 1)
+            })
+    };
+    let placed: HashMap<i64, (i64, usize)> =
+        made.keys().map(|&id| (id, newest_down_to(id))).collect();
+    rows.sort_by_cached_key(|row| {
+        let within = match row.op.as_str() {
+            FOLDER_COPY => named(row, "parentId"),
+            ITEM_COPY => named(row, "folderId"),
+            _ => None,
+        };
+        match within.and_then(|folder_id| placed.get(&folder_id)) {
+            Some(&(newest, depth)) => (newest.max(row.id), depth),
+            None => (row.id, 0),
+        }
+    });
+}
+
+fn named(row: &Entry, key: &str) -> Option<i64> {
+    row.inverse.get(key).and_then(Value::as_i64)
 }
 
 /// A batch's rows about files it sent to the Recycle Bin that have been put back since: no longer in
@@ -1103,6 +1166,7 @@ mod tests {
     use super::*;
     use crate::db;
     use crate::testing::conn;
+    use serde_json::json;
 
     #[test]
     fn the_latest_batch_is_the_one_written_last_and_falls_back_as_batches_go() {
@@ -1669,6 +1733,150 @@ mod tests {
             (back.from.as_str(), back.to.as_str()),
             ("Cairo", "Untitled")
         );
+    }
+
+    fn ids(rows: Vec<Entry>) -> Vec<i64> {
+        rows.into_iter().map(|row| row.id).collect()
+    }
+
+    /// The ids of a batch's rows as a redo reads them once all are undone, which an undo reads the
+    /// other way round.
+    fn as_redone(conn: &Connection, batch_id: &str) -> Vec<i64> {
+        let mut undone = ids(batch(conn, batch_id).unwrap());
+        for id in &undone {
+            set_undone(conn, *id, 1, &Kept::default()).unwrap();
+        }
+        let redone = ids(undone_batch(conn, batch_id).unwrap());
+        undone.reverse();
+        assert_eq!(undone, redone);
+        redone
+    }
+
+    /// Every order `count` rows can be written in.
+    fn orders(count: usize) -> Vec<Vec<usize>> {
+        let Some(last) = count.checked_sub(1) else {
+            return vec![Vec::new()];
+        };
+        let shorter = orders(last).into_iter();
+        shorter
+            .flat_map(|order| {
+                (0..count).map(move |at| {
+                    let mut order = order.clone();
+                    order.insert(at, last);
+                    order
+                })
+            })
+            .collect()
+    }
+
+    /// Writes one act's rows in each order there is, and has each `before` pair of them read back
+    /// the first before the second.
+    fn read_in_order(conn: &Connection, rows: &[(&str, Value)], before: &[(usize, usize)]) {
+        for order in orders(rows.len()) {
+            let batch_id = new_batch();
+            let mut written = HashMap::new();
+            for &row in &order {
+                let (op, about) = &rows[row];
+                record(conn, &batch_id, op, about, about).unwrap();
+                written.insert(conn.last_insert_rowid(), row);
+            }
+            let read = as_redone(conn, &batch_id);
+            let read: Vec<usize> = read.iter().map(|id| written[id]).collect();
+            let at = |row: usize| read.iter().position(|one| *one == row).unwrap();
+            for &(first, second) in before {
+                assert!(at(first) < at(second), "{order:?} reads as {read:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_folder_s_delete_goes_after_the_rest_of_its_act_whatever_order_its_rows_are_in() {
+        let conn = conn();
+        let rows = [
+            (ITEM_TRASH, json!({ "itemId": 1 })),
+            (ITEM_MOVE, json!({ "itemId": 2 })),
+            (FOLDER_MOVE, json!({ "folderId": 8 })),
+            (FOLDER_DELETE, json!({ "folderId": 7 })),
+        ];
+        read_in_order(&conn, &rows, &[(0, 3), (1, 3), (2, 3)]);
+    }
+
+    #[test]
+    fn folders_deleted_in_one_act_go_the_deepest_first_and_after_every_file() {
+        let conn = conn();
+        let library = db::sources::add(
+            &conn,
+            std::path::Path::new("library"),
+            "Library",
+            db::sources::SourceKind::Library,
+        )
+        .unwrap();
+        let top = folders::source_root_folder(&conn, library.id).unwrap();
+        let trips = folders::create(&conn, top, "Trips").unwrap();
+        let day = folders::create(&conn, trips, "Day").unwrap();
+        let dawn = folders::create(&conn, day, "Dawn").unwrap();
+        let people = folders::create(&conn, top, "People").unwrap();
+        folders::retire_subtree_at(&conn, trips, 9).unwrap();
+        let delete = |folder_id: i64| (FOLDER_DELETE, json!({ "folderId": folder_id }));
+        let rows = [
+            (ITEM_TRASH, json!({ "itemId": 1 })),
+            delete(dawn),
+            delete(day),
+            delete(trips),
+            delete(people),
+        ];
+        read_in_order(&conn, &rows, &[(0, 1), (0, 4), (1, 2), (2, 3)]);
+    }
+
+    #[test]
+    fn what_a_copy_brought_in_goes_after_the_folders_it_made_whatever_order_its_rows_are_in() {
+        let conn = conn();
+        let made = |folder_id: i64, parent_id: i64| {
+            let about = json!({ "folderId": folder_id, "parentId": parent_id, "into": 1 });
+            (FOLDER_COPY, about)
+        };
+        let came = |item_id: i64, folder_id: i64| {
+            let about = json!({ "itemId": item_id, "folderId": folder_id, "into": 1 });
+            (ITEM_COPY, about)
+        };
+        let rows = [made(10, 1), came(1, 10), made(11, 10), came(2, 11)];
+        read_in_order(&conn, &rows, &[(0, 1), (0, 2), (2, 3)]);
+    }
+
+    #[test]
+    fn an_act_s_rows_are_read_as_written_when_no_redo_has_left_any_behind() {
+        let conn = conn();
+        let batch_id = new_batch();
+        let mut written = Vec::new();
+        let mut write = |op: &str, about: Value| {
+            record(&conn, &batch_id, op, &about, &about).unwrap();
+            written.push(conn.last_insert_rowid());
+        };
+        let copied = |folder: i64, inside: i64| json!({ "folderId": folder, "parentId": inside });
+        write(FOLDER_COPY, copied(10, 1));
+        write(ITEM_COPY, json!({ "itemId": 1, "folderId": 10 }));
+        write(FOLDER_COPY, copied(11, 10));
+        write(ITEM_COPY, json!({ "itemId": 2, "folderId": 11 }));
+        write(FOLDER_COPY, copied(12, 1));
+        write(ITEM_COPY, json!({ "itemId": 3, "folderId": 1 }));
+        for op in [
+            FOLDER_CREATE,
+            FOLDER_RENAME,
+            FOLDER_MOVE,
+            ITEM_MOVE,
+            ITEM_RENAME,
+            ITEM_TRASH,
+            ITEM_RESTORE,
+            ITEMS_TAG,
+            ITEMS_UNTAG,
+            RETAG,
+            FOLDER_MOVE,
+            FOLDER_CREATE,
+        ] {
+            write(op, json!({ "itemId": 1, "folderId": 10, "parentId": 11 }));
+        }
+        write(FOLDER_DELETE, json!({ "folderId": 7 }));
+        assert_eq!(as_redone(&conn, &batch_id), written);
     }
 
     fn subjects_of(conn: &Connection, item_id: i64) -> i64 {

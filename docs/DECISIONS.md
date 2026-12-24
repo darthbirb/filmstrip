@@ -426,7 +426,7 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   an act with any file going back to another drive goes on the queue whole, and anything else is
   undone inside the command as before. Its line is the move's, "Moving back to Trips…" with Cancel
   Undo on its dismiss, or "Moving 1,204 files back…" when they came from more than one place.
-  - **Rows go one to a turn of the disk**, newest first, each file back or where the move put
+  - **Rows go one to a turn of the disk**, in any undo's order, each file back or where the move put
     it, so Cancel finishes the file in hand and the rest stays in the journal for the next Ctrl+Z.
     Cancelled, the Line counts what came back against the act, with Redo for it; nothing back,
     nothing is said.
@@ -448,12 +448,12 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
 - **A redo that moves files between drives again is a job too** (#354), the same way and for the
   same reason, decided by the same drives: a redo copied the act's files again inside the command,
   and the line after an undo on the queue offers Redo for exactly such an act. Its line is the
-  move's, "Moving to Lisbon…" with Cancel Redo on its dismiss. Rows go oldest first, one to a turn;
-  cancelled, the Line counts what went against what the redo held, with Undo for it, and the rest
-  is still Ctrl+Y's. Its act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over what it
-  has carried out. A newer act stops it as it stops a redo inside the command, and its end says
-  so. Its files are going until it ends, and cancelled, waiting or running, it clears the parts a
-  crash left of them, and of a folder in the act, in the folders they were going to.
+  move's, "Moving to Lisbon…" with Cancel Redo on its dismiss. Rows go in any redo's order, one to a
+  turn; cancelled, the Line counts what went against what the redo held, with Undo for it, and the
+  rest is still Ctrl+Y's. Its act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over
+  what it has carried out. A newer act stops it as it stops a redo inside the command, and its end
+  says so. Its files are going until it ends, and cancelled, waiting or running, it clears the parts
+  a crash left of them, and of a folder in the act, in the folders they were going to.
   - **It counts what went from the journal**, against what the act held as it was asked, so a run
     a crash killed is counted with the next. Its job carries only the files it let go, gone from
     the bin or bound for a drive with none, whose rows the journal no longer holds: a carry that
@@ -1785,6 +1785,19 @@ delete for good, and both ask first: Empty Trash…, and Delete on a drive with 
   nothing claiming it succeeded, and a transaction that fails puts the disk back.
 - **One act, one batch, one undo.** A batch comes back newest row first. Each row leaves the
   batch as it comes back and what failed stays, so trying again takes back only what stayed.
+- **The order is settled as a batch is read, never by the rows' ids alone** (#436). A redo writes
+  each row it carries out anew, so one that stopped, at a file or folder open in another app or at
+  Cancel, leaves the rest under older ids. Undone and redone again by those ids, a folder's delete
+  came before its files, was refused since it still held them, and took a Retry to finish; so did a
+  file a copy brought in, tried before the folder made for it. So a redo carries out a folder's
+  delete after every other row of its act, the deepest folder first, and what a copy brought in
+  after the folders it made above it (`journal::in_order`), and an undo goes the other way round. No
+  other row waits for another of its act, so the rest go by age, as they were written.
+  - **Not kept in the rows**: the newest act is found by its newest id, so a row redone needs a new
+    one, and a place written beside it would leave an act already in a journal as it was.
+  - **The order never deletes more.** The folder still goes only once no file is left in it, in the
+    index or on the disk, but Windows' litter, so one the act did not take keeps the folder, and each
+    folder around it.
 - **An undo never destroys.** A folder the app made is taken back only while it is still empty,
   on disk as well as in the index: files the index has not read yet would go with it otherwise.
 - **A folder that will not go is tried again for a quarter of a second.** Some programs put a

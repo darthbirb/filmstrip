@@ -1,6 +1,6 @@
-//! Carrying out again what an undo took back: the batch the last undo took back, oldest row first.
-//! Each row goes back into its batch as the newest as it goes again, and what stayed is still the
-//! redo, so a retry carries out only what stayed. DECISIONS.md "Undo".
+//! Carrying out again what an undo took back: the batch the last undo took back, oldest row first
+//! but for `journal::in_order`. Each row goes back into its batch as the newest as it goes again, and
+//! what stayed is still the redo, so a retry carries out only what stayed. DECISIONS.md "Undo".
 
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;
@@ -882,6 +882,56 @@ mod tests {
         assert!(act_to_redo(&lib.conn, None).unwrap().is_some());
         journal::set_floor(&lib.conn).unwrap();
         assert_eq!(redo_last(&lib.conn).unwrap(), None);
+    }
+
+    impl crate::fs::paste::Control for Unwatched {
+        fn landed(&self, _conn: &Connection, _item_id: i64, _kind: &str) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Algarve copied into People from outside the library: beach.jpg, and Faro holding boat.jpg.
+    fn algarve_copied(lib: &Lib) {
+        let from = lib.dir.join("Downloads/Algarve");
+        std::fs::create_dir_all(from.join("Faro")).unwrap();
+        std::fs::write(from.join("beach.jpg"), "b").unwrap();
+        std::fs::write(from.join("Faro/boat.jpg"), "f").unwrap();
+        let batch = journal::new_batch();
+        let brought = crate::fs::paste::run(&lib.conn, &batch, lib.people, &[from], &Unwatched);
+        assert_eq!(brought.unwrap().refused, []);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_s_file_a_redo_left_goes_again_after_the_folders_it_goes_in() {
+        let lib = library("copy-stopped");
+        algarve_copied(&lib);
+        undo_last(&lib.conn).unwrap().unwrap();
+        assert!(!lib.at("People/Algarve").exists());
+
+        let boat: i64 = lib
+            .conn
+            .query_row(
+                "SELECT id FROM item WHERE disk_name = 'boat.jpg'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let (binned, _) = db::items::binned(&lib.conn, boat).unwrap().unwrap();
+        let open = crate::testing::open_alone(Path::new(&binned));
+        let stopped = redo_last(&lib.conn).unwrap().unwrap();
+        drop(open);
+        assert_eq!((stopped.files_back, stopped.folders_back), (1, 2));
+        assert_eq!(stopped.stayed[0].reason, Reason::InUse);
+        assert_eq!(undo_last(&lib.conn).unwrap().unwrap().stayed, []);
+        assert!(!lib.at("People/Algarve").exists());
+
+        let whole = redo_last(&lib.conn).unwrap().unwrap();
+        assert_eq!(whole.stayed, []);
+        assert!(lib.at("People/Algarve/beach.jpg").is_file());
+        assert!(lib.at("People/Algarve/Faro/boat.jpg").is_file());
+        assert_eq!(undo_last(&lib.conn).unwrap().unwrap().stayed, []);
+        assert!(!lib.at("People/Algarve").exists());
     }
 
     /// Cairo's files moved to People and the move undone: the act, as the redo holds it.

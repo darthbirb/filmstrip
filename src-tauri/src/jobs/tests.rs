@@ -23,6 +23,8 @@ use std::time::{Duration, Instant};
 mod another_drive;
 #[cfg(windows)]
 mod folder_again;
+#[cfg(windows)]
+mod folder_redone;
 mod folder_resumed;
 #[cfg(windows)]
 mod folder_stopped;
