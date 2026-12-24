@@ -44,7 +44,10 @@ migration's own comments and in [DECISIONS.md](DECISIONS.md).
 
 ## Where things live on disk
 
-- **`source.root` is the only absolute path stored.**
+- **`source.root` is the only absolute path that places a folder or a file.** The index also
+  stores a trashed file's `item.bin_path`; a file's names in `setting.recycling` while its send to
+  the Recycle Bin is unsettled; and in a job's payload what a copy brings in (`paths`), where an
+  export writes (`dest`, `part`) and the `bin_path` of each file Empty Trash… counted.
 - A folder's path is its source's root, then the title of every folder between that root and
   the folder itself. The source's own root folder contributes no title. Derived on every read,
   in `fs::paths::folder_dir`.

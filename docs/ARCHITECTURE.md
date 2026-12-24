@@ -17,63 +17,40 @@ the file on disk. There is no account and no network service.
 
 ```mermaid
 flowchart TB
-  subgraph window["Window: src/"]
-    ui["app and ui: what you see"]
-    ipc["ipc: command wrappers"]
-  end
+  ui["Window: src/app and src/ui"]
+  ipc["src/ipc: command wrappers"]
 
-  subgraph core["Rust core: src-tauri/src/"]
-    launch["launch: opens the index"]
+  subgraph core["Rust core: src-tauri/src"]
     commands["commands"]
     jobs["jobs: background queue"]
-    fs["fs: files and folders"]
-    media["media: thumbnails, video"]
     query["query: search language"]
-    db["db: the index"]
-    config["config: settings file"]
-    errors["error: errors and reasons"]
+    startup["launch, config, error"]
+    subgraph work["Where the work happens"]
+      fs["fs: files"]
+      media["media: thumbnails, video"]
+      db["db: the index"]
+    end
   end
 
-  subgraph appdata["Beside the executable"]
-    index[("data/library.db")]
-    thumbs["data/cache/thumbs"]
-    backups["data/backups"]
-    settings["filmstrip.config.json"]
+  subgraph data["Where data lives"]
+    disk["Your folders and the Recycle Bin"]
+    appdata[("App data: index, thumbnails, backups")]
   end
-
-  folders["Your folders"]
-  bin["Windows Recycle Bin"]
-  ffmpeg["ffmpeg"]
 
   ui --> ipc
-  ipc -->|command| commands
-  commands -.->|events| ui
-  jobs -.->|events| ui
-  thumbs -.->|asset protocol| ui
-  folders -.->|asset protocol| ui
-
-  launch --> db
-  launch --> fs
-  launch --> jobs
-  commands --> db
-  commands --> fs
+  ipc -->|command boundary| commands
   commands --> jobs
   commands --> query
-  commands --> config
-  jobs --> db
-  jobs --> fs
-  jobs --> media
-  fs --> db
-  db --> query
-
-  db --> index
-  fs --> folders
-  fs --> bin
-  fs --> backups
-  media --> thumbs
-  media --> ffmpeg
-  config --> settings
+  commands --> work
+  jobs --> work
+  fs --> disk
+  db --> appdata
+  media --> appdata
+  jobs -.->|events| ui
+  data -.->|pictures and video| ui
 ```
+
+The diagram shows the main direction only. A solid line is one part using the next; a dotted line is what comes back to the window.
 
 ## Code map
 
