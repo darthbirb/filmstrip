@@ -120,7 +120,7 @@ export const restoreItems = (itemIds: number[], folderId: number | null) =>
 export const folderFileCount = (folderId: number) =>
   invoke<number>("folder_file_count", { folderId });
 
-/** Asked `again`, by Retry or an answer another file came before, each file is opened to be read. */
+/** Asked `again`, by Retry or by an answer that found another file, it opens each file to read it. */
 export const folderToDelete = (folderId: number, again = false) =>
   invoke<ToDelete>("folder_to_delete", { folderId, again });
 

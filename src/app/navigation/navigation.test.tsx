@@ -1,12 +1,14 @@
+import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { beforeEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { kindsAdded } from "../../dev/kinds-added";
+import type { Progress } from "../../ipc/bindings/Progress";
 import { getPlace, setPlace } from "../place";
 import { Breadcrumb } from "./Breadcrumb";
-import { loadIndex, resetIndex } from "./index-store";
+import { getIndex, loadIndex, resetIndex, startIndex } from "./index-store";
 import { Navigation } from "./Navigation";
 import { getRefused, setRefused } from "./refusal-store";
 
@@ -15,6 +17,21 @@ import { getRefused, setRefused } from "./refusal-store";
 const titles = () => {
   const place = getPlace();
   return place?.kind === "folder" ? place.path.map((crumb) => crumb.title) : place?.kind;
+};
+
+const IDLE: Progress = {
+  phase: "idle",
+  pending: 0,
+  running: 0,
+  failed: 0,
+  completed: 0,
+  copies: [],
+  exports: [],
+  moves: [],
+  deletes: [],
+  walks: 0,
+  walkedSource: null,
+  thumbed: [],
 };
 
 beforeEach(async () => {
@@ -66,6 +83,25 @@ test("a source opens in place, and choosing a folder goes there", async () => {
 
   await row("Sorting Box 3 of 3").click();
   expect(titles()).toBe("sorting");
+});
+
+test("a folder open inside another keeps its rows when background work goes quiet", async () => {
+  await startIndex();
+  const screen = await render(<Navigation />);
+  const row = (name: string) => screen.getByRole("treeitem", { name });
+  await row("Pictures 1 of 6").click();
+  await userEvent.keyboard("{ArrowRight}");
+  await row("Trips 2 of 5").click();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(row("Cairo 3 of 3")).toBeVisible();
+
+  const before = getIndex();
+  await emit("job-progress", { ...IDLE, phase: "walking", walks: 1 });
+  await emit("job-progress", IDLE);
+  await expect.poll(() => getIndex() !== before).toBe(true);
+  await screen.rerender(<Navigation />);
+  await expect.element(row("Trips 2 of 5")).toHaveAttribute("aria-expanded", "true");
+  expect(row("Cairo 3 of 3").query()).not.toBeNull();
 });
 
 test("every place ends in a count pill of two figures, and only an offline source has none", async () => {

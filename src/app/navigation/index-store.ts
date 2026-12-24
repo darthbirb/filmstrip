@@ -43,21 +43,50 @@ const EMPTY: Snapshot = {
   keys: [],
 };
 let snapshot: Snapshot = EMPTY;
-const pending = new Set<number>();
 const listeners = new Set<() => void>();
 
-/** Reads the sources and their top-level folders, then settles where the window is looking. */
+// Every read of the library takes the next number as it begins, so one that ends late can tell that
+// a later one has been shown. DECISIONS.md "Reads that overlap".
+let begun = 0;
+let shown = 0;
+let settled = 0;
+/** The sources the place was last settled against. */
+let settledOn: SourceSummary[] | null = null;
+/** The folders whose children are being asked for. */
+const pending = new Set<number>();
+
+/**
+ * Reads the sources and every folder already known, so what is open stays open and every count is
+ * current, then settles where the window is looking. One that a later read has overtaken shows
+ * nothing, a failure included, and still settles, so what awaits it finds a tree and a place at
+ * least as new as its own.
+ */
 export async function loadIndex() {
-  const [sources, totals, favourites, keys] = await Promise.all([
+  const mine = ++begun;
+  const known = [...new Set([...snapshot.children.keys(), ...pending])];
+  const read = await Promise.all([
     listSources(),
+    Promise.all(known.map((id) => folderChildren(id).catch(unasked))),
     libraryTotals().catch(unasked),
     favouritePlaces().catch(() => []),
     destinationKeys().catch(() => []),
-  ]);
-  const was = snapshot.sources;
-  publish({ sources, unopened: null, children: new Map(), totals, favourites, keys });
-  ensureChildren(sources.map((source) => source.rootFolderId));
-  await settle(sources, was);
+  ]).catch((error: unknown) => {
+    if (mine < shown) return null;
+    throw error;
+  });
+  if (read && mine > shown) {
+    shown = mine;
+    const [sources, lists, totals, favourites, keys] = read;
+    // A folder opened since this read began, or that could not be read, keeps what it holds.
+    const children = new Map(snapshot.children);
+    known.forEach((id, at) => {
+      const list = lists[at];
+      if (list) children.set(id, list);
+    });
+    publish({ sources, unopened: null, children, totals, favourites, keys });
+    ensureChildren(sources.map((source) => source.rootFolderId));
+  }
+  await settle();
 }
 
 /**
@@ -66,8 +95,14 @@ export async function loadIndex() {
  * that no longer exists. A source of another kind takes it to where that kind is shown. Then an
  * empty window settles on the first library. DECISIONS.md "Places, not queries".
  */
-async function settle(sources: SourceSummary[], was: SourceSummary[] | null) {
+async function settle() {
+  const mine = ++begun;
   const folders = await listFolders().catch(unasked);
+  const { sources } = snapshot;
+  if (!sources || mine < settled) return;
+  if (folders) settled = mine;
+  const was = settledOn;
+  settledOn = sources;
   const held = (place: Place | null) =>
     place?.kind !== "folder" || sources.some((source) => source.id === place.sourceId);
   const now = (place: Place | null) =>
@@ -101,12 +136,12 @@ async function settle(sources: SourceSummary[], was: SourceSummary[] | null) {
 export async function startIndex() {
   await openIndex();
   // A copy's or an export's line moves while the walk stays idle, and a job that ends between two
-  // ticks only counts one more done; reading again then must keep what is open.
+  // ticks only counts one more done.
   let was: Progress | null = null;
   await listen<Progress>("job-progress", (event) => {
     const { phase, completed } = event.payload;
-    if (phase === "idle" && was?.phase !== "idle") void loadIndex().catch(unasked);
-    else if (phase === "idle" && completed !== was?.completed) void refreshIndex().catch(unasked);
+    const quiet = was?.phase !== "idle" || completed !== was.completed;
+    if (phase === "idle" && quiet) void loadIndex().catch(unasked);
     was = event.payload;
   }).catch(unasked);
 }
@@ -128,28 +163,8 @@ export function useIndex() {
   return useSyncExternalStore(subscribe, () => snapshot);
 }
 
-/**
- * Reads the sources and every folder already known again, after the app itself changed the disk,
- * so what is open stays open and every count is current.
- */
-export async function refreshIndex() {
-  const known = [...snapshot.children.keys()];
-  const [sources, lists, totals, favourites, keys] = await Promise.all([
-    listSources(),
-    Promise.all(known.map((id) => folderChildren(id).catch(unasked))),
-    libraryTotals().catch(unasked),
-    favouritePlaces().catch(() => []),
-    destinationKeys().catch(() => []),
-  ]);
-  const children = new Map<number, FolderNode[]>();
-  known.forEach((id, at) => {
-    const list = lists[at];
-    if (list) children.set(id, list);
-  });
-  const was = snapshot.sources;
-  publish({ sources, unopened: null, children, totals, favourites, keys });
-  await settle(sources, was);
-}
+/** `loadIndex`, after the app itself changed the library. */
+export const refreshIndex = loadIndex;
 
 /** A folder place in a source whose kind changed: the Sorting Box, or the source's own folder. */
 function regrouped(
@@ -208,6 +223,8 @@ export function ensureChildren(folderIds: number[]) {
     pending.add(id);
     folderChildren(id)
       .then((list) => {
+        // A read of the library that began meanwhile has read it since.
+        if (snapshot.children.has(id)) return;
         const children = new Map(snapshot.children);
         children.set(id, list);
         publish({ ...snapshot, children });
@@ -220,6 +237,7 @@ export function ensureChildren(folderIds: number[]) {
 /** Forgets everything, for tests. */
 export function resetIndex() {
   pending.clear();
+  settledOn = null;
   setOpenFolders(new Set());
   publish(EMPTY);
 }
