@@ -1,14 +1,14 @@
 //! The undo journal: what the app changed on disk, and what reverses it.
 //! DECISIONS.md "Undo".
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
-use crate::db::now;
+use crate::db::{folders, now};
 use crate::error::Result;
 use crate::jobs::kinds::ACTS;
 
@@ -432,25 +432,67 @@ pub fn record_folder_copy(conn: &Connection, batch_id: &str, made: &FolderCopied
     Ok(conn.last_insert_rowid())
 }
 
-/// Every row in a batch, newest first: the order an undo applies them in, since a later row can
-/// depend on an earlier one. Rows an undo took back are the redo's, not the batch's.
+/// Every row in a batch, the last [`in_order`] first: the order an undo applies them in, since a
+/// later row can depend on an earlier one. Rows an undo took back are the redo's, not the batch's.
 pub fn batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
-    entries(
+    let rows = entries(
         conn,
         "SELECT id, op, forward, inverse FROM journal
-          WHERE batch_id = ?1 AND undone IS NULL ORDER BY id DESC",
+          WHERE batch_id = ?1 AND undone IS NULL ORDER BY id",
         batch_id,
-    )
+    )?;
+    let mut rows = in_order(conn, rows)?;
+    rows.reverse();
+    Ok(rows)
 }
 
-/// The rows of a batch an undo took back, oldest first: the order a redo applies them in.
+/// The rows of a batch an undo took back, [`in_order`]: the order a redo applies them in.
 pub fn undone_batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
-    entries(
+    let rows = entries(
         conn,
         "SELECT id, op, forward, inverse FROM journal
           WHERE batch_id = ?1 AND undone IS NOT NULL ORDER BY id",
         batch_id,
-    )
+    )?;
+    in_order(conn, rows)
+}
+
+/// Rows read oldest first, in the order their act needs: a folder's delete after all else, the
+/// deepest folder first, and what a copy brought in after the folders it made to hold it. Their ids
+/// alone stop saying so once a redo has carried out only some. DECISIONS.md "Undo".
+fn in_order(conn: &Connection, rows: Vec<Entry>) -> Result<Vec<Entry>> {
+    let named = |row: &Entry, key: &str| row.inverse.get(key).and_then(Value::as_i64);
+    let of = |op: &'static str| rows.iter().filter(move |row| row.op == op);
+    let made: HashMap<i64, (i64, i64)> = of(FOLDER_COPY)
+        .filter_map(|row| Some((named(row, "folderId")?, (row.id, named(row, "parentId")?))))
+        .collect();
+    let several_deleted = of(FOLDER_DELETE).nth(1).is_some();
+    let mut placed = Vec::with_capacity(rows.len());
+    for row in rows {
+        let within = match row.op.as_str() {
+            FOLDER_DELETE => {
+                let depth = match named(&row, "folderId") {
+                    Some(folder_id) if several_deleted => folders::depth(conn, folder_id)?,
+                    _ => 0,
+                };
+                placed.push(((true, -depth, 0), row));
+                continue;
+            }
+            FOLDER_COPY => named(&row, "parentId"),
+            ITEM_COPY => named(&row, "folderId"),
+            _ => None,
+        };
+        let first = within.and_then(|folder_id| made.get(&folder_id));
+        let above = std::iter::successors(first, |(_, parent_id)| made.get(parent_id));
+        let (newest, depth) = above
+            .take(made.len())
+            .fold((row.id, 0), |(newest, depth), (id, _)| {
+                (newest.max(*id), depth + 1)
+            });
+        placed.push(((false, newest, depth), row));
+    }
+    placed.sort_by_key(|(place, _)| *place);
+    Ok(placed.into_iter().map(|(_, row)| row).collect())
 }
 
 /// A batch's rows about files it sent to the Recycle Bin that have been put back since: no longer in

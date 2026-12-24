@@ -11,12 +11,12 @@ use crate::fs::{undo, walk};
 use crate::testing::open_alone;
 
 /// Trips holding IMG_0.jpg on, Day/sun.jpg and Night/stars.jpg, beside a Sorting Box.
-struct Trip {
-    conn: Connection,
-    dir: PathBuf,
-    trips: i64,
+pub(super) struct Trip {
+    pub(super) conn: Connection,
+    pub(super) dir: PathBuf,
+    pub(super) trips: i64,
     /// The files in Trips itself, in the order a delete to the Trash takes them, first of all.
-    ids: Vec<i64>,
+    pub(super) ids: Vec<i64>,
     contents: Contents,
 }
 
@@ -31,9 +31,9 @@ const FILES: [&str; 5] = [
 
 /// What the command answered, or the queue once it was done.
 #[derive(Debug)]
-struct End {
+pub(super) struct End {
     batch: Option<Batch>,
-    report: DeleteReport,
+    pub(super) report: DeleteReport,
     stopped: Option<Reason>,
 }
 
@@ -43,7 +43,7 @@ impl Trip {
     }
 
     /// Trips with `count` files of its own.
-    fn holding(name: &str, how: &str, count: usize) -> Trip {
+    pub(super) fn holding(name: &str, how: &str, count: usize) -> Trip {
         let (conn, dir, trips, mut ids) = library_to_delete(name, count);
         ids.sort_unstable();
         for (folder, file) in [("Day", "sun.jpg"), ("Night", "stars.jpg")] {
@@ -74,7 +74,7 @@ impl Trip {
         }
     }
 
-    fn at(&self, path: &str) -> PathBuf {
+    pub(super) fn at(&self, path: &str) -> PathBuf {
         self.dir.join("library/Trips").join(path)
     }
 
@@ -83,7 +83,7 @@ impl Trip {
         FILES.into_iter().filter(there).collect()
     }
 
-    fn is_live(&self) -> bool {
+    pub(super) fn is_live(&self) -> bool {
         folders::is_live(&self.conn, self.trips).unwrap()
     }
 
@@ -125,7 +125,7 @@ impl Trip {
         }
     }
 
-    fn delete(&self) -> End {
+    pub(super) fn delete(&self) -> End {
         self.try_to_delete(None).expect("it says what went")
     }
 
@@ -227,7 +227,7 @@ fn each_way(name: &str, test: impl Fn(&Trip)) {
 }
 
 /// Has the other app let go of the folder.
-fn let_go() {
+pub(super) fn let_go() {
     crate::fs::just_before_taking_away(|_| {});
 }
 
