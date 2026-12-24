@@ -28,10 +28,7 @@ export function overlapping(): () => Read {
         shown = mine;
         return true;
       },
-      overtaken: () => {
-        end();
-        return mine < shown;
-      },
+      overtaken: () => mine < shown,
       standsAlone: () => {
         end();
         return shown === before && [...underWay].every((other) => other > mine);

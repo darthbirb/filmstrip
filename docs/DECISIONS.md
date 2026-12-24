@@ -115,9 +115,11 @@ branch and the folder band keep guards of their own.
   up, so it shows only when no other read has been shown since it began and none that began earlier
   is still under way. Otherwise the older one's answer is the better account of what is there.
 - **The pane counts afresh for each file, folder and set**, so a read of the one before never shows
-  under the next, however late it ends.
-- **In Tags and Backups a failure is a line**, which hides nothing, so it is said unless the read
-  was overtaken. The tag sheet's says nothing.
+  under the next, however late it ends. The tag sheet does the same for the files checked.
+- **In Tags and Backups a failure is a line**, which hides nothing that is listed, so it is said
+  unless the read was overtaken. The tag sheet says nothing, and keeps what it has read of the same
+  files. When the files have changed and the new ones cannot be read, it goes back to its stand-ins,
+  so the old ones' tags never stand under the new ones' heading.
 
 ## Renames made while the app was closed
 

@@ -174,6 +174,24 @@ test("a read of the file before never shows under the one chosen, which it leave
     await expect.poll(() => shown("item")).toBe("sphinx.jpg");
   }));
 
+for (const [ends, end] of [
+  ["found none", (late: Held) => late.answer(null)],
+  ["failed", (late: Held) => late.fail()],
+] as const) {
+  test(`a late read of the file before that ${ends} does not say the one chosen has gone`, () =>
+    holding("item_detail", async (held) => {
+      showInPane(pyramid.id);
+      await pane();
+      const late = await firstRead(held);
+      showInPane(sphinx.id);
+      await expect.poll(() => held.length).toBe(2);
+      await held[1]?.answer(sphinx);
+      await expect.poll(() => shown("item")).toBe("sphinx.jpg");
+      await end(late);
+      expect(shown("item")).toBe("sphinx.jpg");
+    }));
+}
+
 const titled = (note: string): FolderDetail => ({ ...people, note });
 
 async function onPeople(work: (older: Held, newer: Held, held: Held[]) => Promise<void>) {
@@ -238,6 +256,34 @@ test("a read of the folder before never shows under the one chosen", () =>
     expect(shown("folder")).toBe("Trips");
   }));
 
+test("a late read of the folder before that failed takes nothing from the one chosen", () =>
+  holding("folder_detail", async (held) => {
+    showFolderInPane(5, 1);
+    await pane();
+    const late = await firstRead(held);
+    showFolderInPane(4, 1);
+    await expect.poll(() => held.length).toBe(2);
+    await held[1]?.answer({ ...titled("Trips"), id: 4 });
+    await expect.poll(() => shown("folder")).toBe("Trips");
+    await late.fail();
+    expect(shown("folder")).toBe("Trips");
+  }));
+
+test("a pane emptied of its folder asks for it no more", () =>
+  holding("folder_detail", async (held) => {
+    showFolderInPane(5, 1);
+    await pane();
+    await (await firstRead(held)).answer(people);
+    showInPane(null);
+    await expect.poll(() => shown("folder")).toBe("empty");
+    await loadIndex();
+    detailChanged();
+    await loadIndex();
+    showFolderInPane(4, 1);
+    await expect.poll(() => held.at(-1)?.args).toEqual({ folderId: 4 });
+    expect(held).toHaveLength(2);
+  }));
+
 async function onThree(work: (older: Held, newer: Held, held: Held[]) => Promise<void>) {
   await holding("items_detail", async (held) => {
     showInPane(pyramid.id);
@@ -287,4 +333,20 @@ test("a read of the set before never shows under the one chosen", () =>
     expect(getPaneSet()).toHaveLength(2);
     await held[2]?.answer([sphinx, felucca]);
     await expect.poll(() => shown("set")).toBe("sphinx.jpg felucca.mp4");
+  }));
+
+test("a late read of the set before that failed takes no file out of the one chosen", () =>
+  holding("items_detail", async (held) => {
+    showInPane(pyramid.id);
+    addToPane([sphinx.id, felucca.id], null);
+    await pane();
+    const late = await firstRead(held);
+    showInPane(sphinx.id);
+    addToPane([felucca.id], null);
+    await expect.poll(() => held.length).toBe(2);
+    await held[1]?.answer([sphinx, felucca]);
+    await expect.poll(() => shown("set")).toBe("sphinx.jpg felucca.mp4");
+    await late.fail();
+    expect(shown("set")).toBe("sphinx.jpg felucca.mp4");
+    expect(getPaneSet()).toEqual([sphinx.id, felucca.id]);
   }));
