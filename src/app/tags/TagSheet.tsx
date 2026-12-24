@@ -38,10 +38,10 @@ type Props = {
 };
 
 const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim uppercase";
+const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-line";
+
 /** What a sheet that has closed reads: nothing. */
 const ENDED = async () => true;
-
-const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-line";
 
 /**
  * Tag…: what a set of checked files carries and whose each tag is, with the shared tag field to
@@ -52,8 +52,8 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
   const name = `--tag-sheet-${id.replace(/[^\w-]/g, "")}`;
   const sheet = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
-  const [read, setRead] = useState<{ ids: string; coverage: Coverage } | null>(null);
-  const coverage = read?.coverage ?? null;
+  const [held, setHeld] = useState<{ ids: string; coverage: Coverage } | null>(null);
+  const coverage = held?.coverage ?? null;
   const [echo, setEcho] = useState<number | null>(null);
   const [ringed] = useState(() => document.activeElement?.matches(":focus-visible") ?? false);
   const [root] = useState(() => {
@@ -73,8 +73,8 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
       const { shows } = begin();
       const coverage = await selectionTagCoverage(wanted).catch(unasked);
       if (!live) return false;
-      if (!coverage) setRead((was) => (was?.ids === ids ? was : null));
-      else if (shows()) setRead({ ids, coverage });
+      if (!coverage) setHeld((was) => (was?.ids === ids ? was : null));
+      else if (shows()) setHeld({ ids, coverage });
       return true;
     };
     load.current = read;

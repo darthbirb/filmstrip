@@ -505,3 +505,17 @@ test("a tag taken off as the checked files change hands its stop on once they ar
     await sheet.done();
   });
 });
+
+test("an add that ends once the sheet has closed reads nothing more", async () => {
+  const sheet = await sheetOver(await cairo());
+  await expect.element(field(3)).toHaveFocus();
+  await holding("add_items_tag", async (adding) => {
+    await userEvent.type(field(3), "dusk{Enter}");
+    await expect.poll(() => adding.length).toBe(1);
+    await sheet.done();
+    await holding("selection_tag_coverage", async (held) => {
+      await adding[0]?.answer(null);
+      expect(held).toHaveLength(0);
+    });
+  });
+});
