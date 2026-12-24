@@ -46,7 +46,6 @@ export function Tags() {
   const mine = useRef(new Set<string>());
   const mores = useRef(new Map<string, HTMLButtonElement>());
   const back = useRef<{ row: string; orders: string[][] } | null>(null);
-  const handed = useRef<EventTarget | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const news = useNews();
 
@@ -66,9 +65,7 @@ export function Tags() {
     const to = listed.has(row)
       ? row
       : orders.map((order) => neighbour(order, [row], listed)).find((found) => found !== null);
-    const element = (to && mores.current.get(to)) || root.current;
-    element?.focus({ preventScroll: true });
-    if (orders.length > 0) handed.current = element;
+    ((to && mores.current.get(to)) || root.current)?.focus({ preventScroll: true });
     back.current = null;
   });
 
@@ -199,11 +196,6 @@ export function Tags() {
   // While the line stands, Ctrl+Z here takes its act back, and Ctrl+Y or Ctrl+Shift+Z after its
   // undo carries it out again: the list it changed is in view.
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && event.target === handed.current) {
-      event.preventDefault();
-      handed.current = null;
-      return;
-    }
     const key = undoKeyOf(event);
     if (!line || !key || (key === "undo") !== undoing) return;
     const target = event.target;
@@ -219,9 +211,6 @@ export function Tags() {
         ref={root}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        onBlur={() => {
-          handed.current = null;
-        }}
         className="flex min-h-0 flex-1 flex-col outline-none"
       >
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
