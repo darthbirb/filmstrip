@@ -21,8 +21,65 @@ export async function photograph(width: number, height: number, hue = 30) {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** A WebM clip of this size and length, recorded from a canvas as it changes colour. */
+const STALL = 300;
+const TRIES = 3;
+
+/**
+ * A WebM clip of this size, at least this long, recorded from a canvas as it changes colour.
+ * DECISIONS.md "Several files in the pane".
+ */
 export async function clip(width: number, height: number, ms: number) {
+  for (let attempt = 1; ; attempt += 1) {
+    const { blob, pushed } = await record(width, height, Math.ceil(ms / 37));
+    const stall = longestWait(await frameTimes(blob), pushed);
+    if (stall < STALL) return URL.createObjectURL(blob);
+    if (attempt === TRIES) {
+      throw new Error(`the recording stalled for ${Math.round(stall)}ms, ${TRIES} tries running`);
+    }
+  }
+}
+
+// `pushed` spans the pushes, so frames the encoder left out at either end count as a wait too.
+function longestWait(times: number[], pushed: number) {
+  const first = times[0] ?? 0;
+  const gaps = times.slice(1).map((at, index) => at - (times[index] ?? at));
+  return Math.max(pushed - ((times.at(-1) ?? first) - first), ...gaps);
+}
+
+/** The times of a recorded WebM's frames, in ms, as the file stamps them. */
+export async function frameTimes(webm: Blob) {
+  const bytes = new Uint8Array(await webm.arrayBuffer());
+  const view = new DataView(bytes.buffer);
+  let at = 0;
+  // An EBML number is as long as its first byte's leading zeros say; an id keeps that marker.
+  const number = (marked: boolean) => {
+    const first = bytes[at] ?? 0;
+    const length = Math.clz32(first) - 23;
+    let value = marked ? first : first & (0xff >> length);
+    for (let i = 1; i < length; i += 1) value = value * 256 + (bytes[at + i] ?? 0);
+    at += length;
+    return value;
+  };
+  const times: number[] = [];
+  let cluster = 0;
+  while (at < bytes.length) {
+    const id = number(true);
+    const size = number(false);
+    // Segment, Cluster and BlockGroup hold what follows; the first two give no size as recorded.
+    if (id === 0x18538067 || id === 0x1f43b675 || id === 0xa0) continue;
+    if (id === 0xe7) {
+      cluster = 0;
+      for (let i = 0; i < size; i += 1) cluster = cluster * 256 + (bytes[at + i] ?? 0);
+    }
+    // A Block or SimpleBlock: a one-byte track, then its time from the cluster's.
+    if (id === 0xa1 || id === 0xa3) times.push(cluster + view.getInt16(at + 1));
+    at += size;
+  }
+  return times;
+}
+
+// Counted in frames, not by the clock: a late timer makes the clip longer, never shorter of frames.
+async function record(width: number, height: number, frames: number) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -42,21 +99,25 @@ export async function clip(width: number, height: number, ms: number) {
   const written = () => chunks.reduce((sum, chunk) => sum + chunk.size, 0);
   recorder.start(100);
   const start = performance.now();
-  for (let now = start; now - start < ms || written() < 1000; now = performance.now()) {
-    if (now - start > 30_000) throw new Error("the encoder wrote no frame in 30 seconds");
-    context.fillStyle = `hsl(${((now - start) / 4) % 360} 50% 45%)`;
+  let last = start;
+  for (let count = 0; count < frames || written() < 1000; count += 1) {
+    last = performance.now();
+    if (written() < 1000 && last - start > 30_000) {
+      throw new Error("the encoder wrote no frame in 30 seconds");
+    }
+    context.fillStyle = `hsl(${((last - start) / 4) % 360} 50% 45%)`;
     context.fillRect(0, 0, width, height);
     track.requestFrame();
     // Frames drop if a gap falls under the 33.3ms a window at 30 a second takes, and a recording's
     // stamps sit off their pushes. The steady wait is two timers, as one past 36ms can land on
     // Windows' 15.6ms tick; the first gap can spare that. DECISIONS.md "Several files in the pane".
-    if (now === start) await wait(37);
+    if (count === 0) await wait(37);
     await wait(30);
     await wait(7);
   }
   recorder.stop();
   await stopped;
-  return URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
+  return { blob: new Blob(chunks, { type: "video/webm" }), pushed: last - start };
 }
 
 type Internals = { __TAURI_INTERNALS__: { convertFileSrc: (path: string) => string } };
