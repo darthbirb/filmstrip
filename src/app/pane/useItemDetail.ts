@@ -6,6 +6,7 @@ import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
 import { itemDetail, itemPath, itemTags } from "../../ipc/commands";
 import { unasked } from "../failure";
 import { whenLibraryChanges } from "../library";
+import { overlapping } from "../overlapping";
 
 export type Shown =
   | { status: "empty" }
@@ -26,19 +27,19 @@ export function useItemDetail(itemId: number | null) {
     // The previous item stays up until the next arrives, so a click never flashes an empty pane.
     setShown((previous) => (previous.status === "ready" ? previous : { status: "loading" }));
     let live = true;
+    const begin = overlapping();
     const load = () => {
-      const gone = () =>
-        itemPath(itemId).then(
-          (path) => live && setShown({ status: "gone", path }),
-          () => live && setShown({ status: "gone", path: null }),
-        );
+      const read = begin();
+      const gone = async (counts: () => boolean) => {
+        const path = await itemPath(itemId).catch(unasked);
+        if (live && counts()) setShown({ status: "gone", path });
+      };
       Promise.all([itemDetail(itemId), itemTags(itemId)]).then(
         ([item, tags]) => {
-          if (!live) return;
-          if (item) setShown({ status: "ready", item, tags });
-          else void gone();
+          if (!item) void gone(read.shows);
+          else if (live && read.shows()) setShown({ status: "ready", item, tags });
         },
-        () => void gone(),
+        () => void gone(read.standsAlone),
       );
     };
     load();

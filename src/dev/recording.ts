@@ -31,3 +31,35 @@ export async function recording(
     internals().invoke = real;
   }
 }
+
+/** A command waiting on the test, which ends it when and how it likes, and sees it drawn. */
+export type Held = {
+  args: unknown;
+  answer: (value: unknown) => Promise<void>;
+  fail: () => Promise<void>;
+};
+
+/** Holds back every answer to one command while `work` runs, in the order they were asked for. */
+export async function holding(cmd: string, work: (held: Held[]) => Promise<void>) {
+  const held: Held[] = [];
+  const drawn = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
+  await recording(
+    () => work(held),
+    (asked, args) => {
+      if (asked !== cmd) return undefined;
+      const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+      held.push({
+        args,
+        answer: (value) => {
+          resolve(value);
+          return drawn();
+        },
+        fail: () => {
+          reject({ kind: "io", reason: { kind: "busy" } });
+          return drawn();
+        },
+      });
+      return promise;
+    },
+  );
+}
