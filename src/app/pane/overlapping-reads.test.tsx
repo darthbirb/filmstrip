@@ -154,6 +154,14 @@ test("a file's read that fails on its own, or after the older one failed, says i
     await expect.poll(() => shown("item")).toMatch(/^gone from /);
   }));
 
+test("a file's older read that fails first says it has gone until the newer one ends", () =>
+  onPyramid(async (older, newer) => {
+    await older.fail();
+    await expect.poll(() => shown("item")).toMatch(/^gone from /);
+    await newer.answer(called("newer.jpg"));
+    await expect.poll(() => shown("item")).toBe("newer.jpg");
+  }));
+
 test("a read of the file before never shows under the one chosen, which it leaves up till then", () =>
   onPyramid(async (older, newer, held) => {
     await older.answer(called("first.jpg"));
