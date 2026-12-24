@@ -244,6 +244,12 @@ test("a folder's read shows though a change to it began another", () =>
     expect(shown("folder")).toBe("Changed");
   }));
 
+test("a folder is read again when the index is", () =>
+  onPeople(async (_older, _newer, held) => {
+    await loadIndex();
+    await expect.poll(() => held.length).toBe(3);
+  }));
+
 test("a read of the folder before never shows under the one chosen", () =>
   onPeople(async (older, newer, held) => {
     await older.answer(titled("People"));
