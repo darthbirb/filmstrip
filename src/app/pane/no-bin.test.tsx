@@ -293,6 +293,7 @@ test("a delete on the queue that ends before its start is answered still counts 
         folders: 0,
       },
       report: { trashed: 12, refused: [] },
+      gone: 0,
       whole: 12,
       asked: (args as { asked: number }).asked,
       cancelled: false,

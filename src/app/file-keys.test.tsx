@@ -153,6 +153,7 @@ test("Delete again while a delete on the queue sends the same files starts no se
     jobId: 91,
     batch: null,
     report: { trashed: 0, refused: [] },
+    gone: 0,
     whole: 2,
     asked: 0,
     cancelled: true,

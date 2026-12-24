@@ -13,6 +13,7 @@ import {
   copiedFailed,
   copyCancelledLine,
   deletedBannerLine,
+  deletePartLine,
   favouriteFailed,
   folderCancelledLine,
   folderDeletedLine,
@@ -150,6 +151,22 @@ test("a verb's own banner counts what went, or says none did", () => {
   expect(deletedBannerLine(0, 1, "IMG_0031.jpg")).toBe(
     "IMG_0031.jpg could not go to the Recycle Bin",
   );
+  expect(deletedBannerLine(3, 5, undefined, 1)).toBe(
+    "3 of 5 files went to the Recycle Bin · 1 was no longer in the library",
+  );
+  expect(deletedBannerLine(0, 5, undefined, 2)).toBe(
+    "0 of 5 files went to the Recycle Bin · 2 were no longer in the library",
+  );
+});
+
+test("a delete that did not send every file counts what went, was gone and is in the banner", () => {
+  expect(deletePartLine(40, 120)).toBe("Moved 40 of 120 files to the Recycle Bin.");
+  expect(deletePartLine(40, 120, 1)).toBe(
+    "Moved 40 of 120 files to the Recycle Bin. 1 was no longer in the library.",
+  );
+  expect(deletePartLine(8, 12, 3, 1)).toBe(
+    "Moved 8 of 12 files to the Recycle Bin. 3 were no longer in the library. The other 1 is in the banner.",
+  );
 });
 
 test("each reason is said in the banner's own words", () => {
@@ -261,6 +278,12 @@ test("what the foot says when the Recycle Bin would not take what Delete sent it
   );
   expect(binRefusedLine(one, 4, 2)).toBe(
     "Moved 4 of 7 files to the Recycle Bin. It would not take MVI_0412.mov, so it stays in Cairo.",
+  );
+  expect(binRefusedLine(one, 4, 2, 3)).toBe(
+    "Moved 4 of 10 files to the Recycle Bin. 3 were no longer in the library. The Recycle Bin would not take MVI_0412.mov, so it stays in Cairo.",
+  );
+  expect(binRefusedLine(one, 0, 0, 1)).toBe(
+    "Moved 0 of 2 files to the Recycle Bin. 1 was no longer in the library. The Recycle Bin would not take MVI_0412.mov, so it stays in Cairo.",
   );
   expect(binRefusedLine(two)).toBe(
     "The Recycle Bin would not take 2 files, so they stay in Cairo.",

@@ -193,13 +193,13 @@ const leftBy = (refused: readonly Stayed[]) =>
 
 /**
  * A delete on the queue, a file asked for a step, cancelled after the file in hand. `each` is
- * handed nothing for one no longer there when its turn comes.
+ * handed nothing but its id for one no longer there when its turn comes.
  */
 function startDeleteJob(
   kind: Deleting["kind"],
   name: string,
   asked: readonly number[],
-  each: (item: ItemRow | undefined) => void,
+  each: (item: ItemRow | undefined, id: number) => void,
   ended: (jobId: number, cancelled: boolean) => Deleted,
 ) {
   const jobId = nextDeleteJob++;
@@ -215,7 +215,10 @@ function startDeleteJob(
     if (!line) return;
     const id = asked[line.done];
     if (id === undefined) return end(false);
-    each(everyItem().find((one) => one.id === id));
+    each(
+      everyItem().find((one) => one.id === id),
+      id,
+    );
     deleting.set(jobId, { ...line, done: line.done + 1 });
     sendProgress();
     setTimeout(step, DELETE_STEP_MS);
@@ -234,16 +237,21 @@ export const commands: Handlers = {
     const refused: Stayed[] = [];
     const ids = itemIds as number[];
     if (ids.length > AT_ONCE) {
+      let gone = 0;
       const jobId = startDeleteJob(
         "files",
         "",
         ids,
-        (item) => item && trashOne(item, steps, refused),
+        (item, id) => {
+          if (item) trashOne(item, steps, refused);
+          else if (!trashed.has(id)) gone += 1;
+        },
         (jobId, cancelled): Deleted => ({
           kind: "files",
           jobId,
           batch: record(steps),
           report: { trashed: steps.length, refused },
+          gone,
           whole: ids.length,
           asked: asked as number,
           cancelled,
