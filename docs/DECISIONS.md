@@ -264,10 +264,23 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   file and retiring its row leaves it; its row retires, as the next walk would have it. With the
   source away nothing says a file has gone, so it is refused as ever, and one in the Trash is passed
   over, counted neither way, since it can still come back.
-  - **What went to the bin is counted from the journal**, whichever run sent it, but for a file put
-    back from the Trash since, which no later run sends again. So the line and Undo agree. A file is
-    looked for before its send, never after a refusal, since one the shell took without saying where
-    is no longer there either: that one stays in the banner.
+  - **What went to the bin is counted from the journal**, whichever run sent it, by the rows Undo
+    then takes back, so the two agree. A file is looked for before its send, never after a refusal,
+    since one the shell took without saying where is no longer there either: that one stays in the
+    banner.
+  - **A file put back from the Trash before the delete ends leaves its act**, a selection's or a
+    folder's. No later run sends it again, the line does not count it, and its row leaves the batch
+    as the job ends, so Undo and Redo leave it too. One put back and deleted again is the later
+    act's alone, and a batch left with no row is no act.
+    - **The rows go with the job, in one step**, never before: a run after a crash knows by them
+      which files it sent, and would send one put back since again.
+    - **Not an undo that passes over a file already back**: the line, what Undo and Redo offer and
+      what each does would all have to tell such rows from the rest, and an act of nothing else
+      would still be offered. Without the rows they all read the same ones.
+    - **Put back once the delete has ended**, it is a newer act, and Undo takes that back first.
+    - **What is left**: undoing a restore made before the delete ended, after it has, sends the
+      file to the bin again, and the delete's own Undo no longer brings it out; the Trash does. A
+      file put back in Explorer is known to be back only once the app has looked in the bin.
   - **What it was asked about is each file's uuid, size and time as the job was queued**, as the
     index had them, kept in the job. A row read later may describe another file: a walk, a
     launch's or a folder's Refresh, gives a new file at a retired row's name that row, id and uuid
@@ -392,8 +405,8 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     source is away, on the queue or not.
   - **The line counts what was gone** as a selection's does: "Deleted Lisbon and 30 of its
     40 files. 10 were no longer in the library." What went to the bin is counted from the journal,
-    a crash or not, but for a file put back from the Trash since; what went for good before a crash
-    is among the gone.
+    a crash or not, and one put back since leaves the act as a selection's does; what went for good
+    before a crash is among the gone.
   - **A job an earlier build stored keeps the narrower guard**: it names the folder alone, so its
     first launch records the folder as it finds it, before anything walks. A file added while the
     app was closed stays, but one the index had already read by then goes with the folder, and
