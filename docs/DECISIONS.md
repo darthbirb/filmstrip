@@ -2550,10 +2550,13 @@ disk, and a list of words is not.
 - **What files carry is settled in one statement for the whole set**, nearest folder first, as
   `tags::rebuild_item` resolves one item, so a merge across five thousand files costs what a
   merge across five does.
-- **A row a delete or a merge takes away hands the focus on**, to the next row's ⋯, or the one
-  before when it was last, in its own table first. A name-only row has no ⋯ and is passed over.
-  With no row left to take it the section does, so Ctrl+Z still reaches. A delete that fails
-  keeps the focus on its row.
+- **A row that goes hands the focus on**, whether a delete or a merge took it or Ctrl+Y carrying
+  one out again: to the next row's ⋯, or the one before when it was last, in its own table first.
+  A name-only row has no ⋯ and is passed over. With no row left to take it the section does, so
+  Ctrl+Z still reaches. A delete that fails keeps the focus on its row. Only a focus that fell to
+  the page or is leaving with the row is taken: a field moved to while the act ran keeps it. A
+  held Delete or Enter presses once, as "One press, one act" has it, so it never runs on into the
+  row the focus was handed to.
 - **Ctrl+Z works in the section while its line stands**, because the list it changes is in view;
   elsewhere in Settings it still does nothing, as DECISIONS.md "Undo" has it. In the filter or a
   field it is the field's own. An undo or a redo of its act that failed stands there too, as the

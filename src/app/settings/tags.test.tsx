@@ -3,7 +3,8 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { failRedo, failUndo } from "../../dev/mock";
-import { recording } from "../../dev/recording";
+import { UNUSED } from "../../dev/mock/library";
+import { recording, theMock } from "../../dev/recording";
 import { withoutGlyphs } from "../../dev/words";
 import {
   addItemTag,
@@ -640,4 +641,141 @@ test("undo puts an unused tag back after a rename or a merge", async () => {
   await mergeTags(await idOf("winter"), await idOf("egypt"));
   await undoLast();
   expect(await values()).toContain("winter");
+});
+
+const answer = () => page.getByRole("button", { name: "Delete Tag" });
+/** A held key's next keydown, where the focus is; false when its press was refused. */
+const repeated = (key: string) =>
+  document.activeElement?.dispatchEvent(
+    new KeyboardEvent("keydown", { key, repeat: true, bubbles: true, cancelable: true }),
+  );
+const withSpares = async (work: () => Promise<void>) => {
+  UNUSED.add("spring").add("summer");
+  try {
+    await work();
+  } finally {
+    while (await undoLast()) {}
+    UNUSED.delete("spring");
+    UNUSED.delete("summer");
+  }
+};
+
+test("a held Delete deletes one unused tag and no more", async () => {
+  await withSpares(async () => {
+    await opened();
+    await expect.element(more("spring")).toBeVisible();
+    (more("spring").element() as HTMLElement).focus();
+    await userEvent.keyboard("{Delete}");
+    await expect.element(more("summer")).toHaveFocus();
+    repeated("Delete");
+    repeated("Delete");
+    expect(await values()).toContain("summer");
+  });
+});
+
+test("Enter held on an answer button does not press the row the focus goes to", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Delete Tag"));
+  (answer().element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(more("travel")).toHaveFocus();
+  expect(repeated("Enter")).toBe(false);
+});
+
+test("Enter held on a menu item does not press the row the focus goes to", async () => {
+  await opened();
+  await userEvent.click(more("winter"));
+  (menuRow("Delete Tag").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(more("travel")).toHaveFocus();
+  expect(repeated("Enter")).toBe(false);
+});
+
+test("a held Enter on a row's ⋯ opens its menu and chooses nothing", async () => {
+  await opened();
+  await expect.element(more("egypt")).toBeVisible();
+  (more("egypt").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter>3/}");
+  await expect.element(page.getByRole("menu")).toBeVisible();
+  await expect.element(page.getByRole("textbox", { name: "Rename egypt" })).not.toBeInTheDocument();
+});
+
+for (const held of ["delete_tag", "list_tags"]) {
+  for (const [name, asks] of [
+    ["winter", false],
+    ["egypt", true],
+  ] as const) {
+    test(`a field moved to while ${held} is out keeps the focus, deleting ${name}`, async () => {
+      await opened();
+      await expect.element(more(name)).toBeVisible();
+      const mock = theMock();
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let deleting = false;
+      let waiting = false;
+      await recording(
+        async () => {
+          await userEvent.click(more(name));
+          await userEvent.click(menuRow("Delete Tag"));
+          if (asks) await userEvent.click(answer());
+          await expect.poll(() => waiting).toBe(true);
+          await userEvent.click(filtering());
+          release();
+          await expect.element(more(name)).not.toBeInTheDocument();
+          await expect.element(filtering()).toHaveFocus();
+        },
+        (cmd, args) => {
+          if (cmd === "delete_tag") deleting = true;
+          if (cmd !== held || !deleting) return undefined;
+          waiting = true;
+          return gate.then(() => mock(cmd, args));
+        },
+      );
+    });
+  }
+}
+
+test("with its own table emptied, a row hands the focus to the other table", async () => {
+  await setFolderLabel(5, "winterkey", "x");
+  try {
+    await opened();
+    await userEvent.fill(filtering(), "winter");
+    await deleteUnused("winter");
+    await expect.element(more("winterkey")).toHaveFocus();
+  } finally {
+    while (await undoLast()) {}
+  }
+});
+
+test("Ctrl+Y carrying a delete out again hands the focus on, so Ctrl+Z still reaches", async () => {
+  await opened();
+  await userEvent.click(more("winter"));
+  await userEvent.click(menuRow("Delete Tag"));
+  await expect.element(more("travel")).toHaveFocus();
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await expect.element(more("winter")).toBeVisible();
+  (more("winter").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Control>}y{/Control}");
+  await expect.element(more("winter")).not.toBeInTheDocument();
+  await expect.element(more("travel")).toHaveFocus();
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await expect.poll(values).toContain("winter");
+});
+
+test("Ctrl+Y carrying a merge out again hands the focus on", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Rename…"));
+  await userEvent.keyboard("{Control>}a{/Control}travel{Enter}");
+  await userEvent.click(page.getByRole("button", { name: "Merge Tags" }));
+  await expect.element(more("travel")).toHaveFocus();
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await expect.element(more("egypt")).toBeVisible();
+  (more("egypt").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Control>}y{/Control}");
+  await expect.element(more("egypt")).not.toBeInTheDocument();
+  await expect.element(more("travel")).toHaveFocus();
 });

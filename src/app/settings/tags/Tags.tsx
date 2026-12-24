@@ -31,6 +31,9 @@ import { TagRow } from "./TagRow";
 // The library's vocabulary, renamed, merged and deleted where each row stands. Artboards › Tags;
 // DECISIONS.md "The tags screen".
 
+/** Where the focus is owed: the row, its element, and the rows to try once it has gone. */
+type Back = { row: string; stood: Element | null; orders: string[][] };
+
 type Menu = { row: string; label: string; anchor: MenuAnchor; groups: MenuGroups };
 
 export function Tags() {
@@ -45,7 +48,7 @@ export function Tags() {
   const asked = useRef<string | null>(null);
   const mine = useRef(new Set<string>());
   const mores = useRef(new Map<string, HTMLButtonElement>());
-  const back = useRef<{ row: string; orders: string[][] } | null>(null);
+  const back = useRef<Back | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const news = useNews();
 
@@ -60,13 +63,17 @@ export function Tags() {
   // Back to the row's ⋯ once a field or a question has gone. DECISIONS.md "The tags screen".
   useEffect(() => {
     if (editing || !back.current) return;
-    const { row, orders } = back.current;
+    const { row, stood, orders } = back.current;
+    back.current = null;
     const listed = new Set(mores.current.keys());
+    // Only a focus that fell to the page, or is leaving with its row, is taken back.
+    const now = document.activeElement;
+    const fell = now === null || now === document.body;
+    if (!fell && (!stood?.contains(now) || (stood.isConnected && listed.has(row)))) return;
     const to = listed.has(row)
       ? row
       : orders.map((order) => neighbour(order, [row], listed)).find((found) => found !== null);
     ((to && mores.current.get(to)) || root.current)?.focus({ preventScroll: true });
-    back.current = null;
   });
 
   const ordersAround = (row: string) => {
@@ -78,18 +85,23 @@ export function Tags() {
     return [own, all].map((list) => list.map(([key]) => key));
   };
 
+  const comeBack = (row: string, leaving: boolean): Back => ({
+    row,
+    stood: mores.current.get(row)?.closest("section > div") ?? null,
+    orders: leaving ? ordersAround(row) : [],
+  });
+
   const line = isUndoNews(news) && news.batchId && mine.current.has(news.batchId) ? news : null;
   const undoing = line?.kind === "done" || line?.kind === "undoFailed";
 
   const stop = () => {
-    if (editing) back.current = { row: editing.row, orders: [] };
+    if (editing) back.current = comeBack(editing.row, false);
     setEditing(null);
   };
   /** Runs a rename, a merge or a delete; `what` is what the foot says when it could not be. */
   const act = async (run: () => Promise<Batch | null>, what: string, leaving?: string) => {
     const row = leaving ?? editing?.row;
-    const orders = leaving ? ordersAround(leaving) : [];
-    const after = row ? { row, orders } : null;
+    const after = row ? comeBack(row, leaving !== undefined) : null;
     setEditing(null);
     let batch: Batch | null;
     try {
@@ -193,15 +205,33 @@ export function Tags() {
       return next;
     });
 
+  /** Redo, or Undo, which can take the focused row away as the act itself did. */
+  const again = async (run: () => Promise<void>, from: EventTarget) => {
+    const row = [...mores.current.keys()].find((key) =>
+      comeBack(key, false).stood?.contains(from as Node),
+    );
+    const after = row ? comeBack(row, true) : null;
+    await run();
+    const read = await listTags().catch(failed("Could not read the tags."));
+    if (read) setVocabulary(read);
+    back.current = after;
+  };
+
   // While the line stands, Ctrl+Z here takes its act back, and Ctrl+Y or Ctrl+Shift+Z after its
   // undo carries it out again: the list it changed is in view.
   const onKeyDown = (event: KeyboardEvent) => {
+    // A held Enter presses the button it began on, not the next the focus is handed to.
+    if (event.key === "Enter" && event.repeat && event.target instanceof HTMLButtonElement) {
+      event.preventDefault();
+      return;
+    }
     const key = undoKeyOf(event);
     if (!line || !key || (key === "undo") !== undoing) return;
     const target = event.target;
     if (target instanceof HTMLElement && target.matches("input, textarea, select")) return;
     event.preventDefault();
-    void (key === "undo" ? undo(line.batchId) : redo(line.batchId));
+    const { batchId } = line;
+    void again(() => (key === "undo" ? undo(batchId) : redo(batchId)), event.target);
   };
 
   return (

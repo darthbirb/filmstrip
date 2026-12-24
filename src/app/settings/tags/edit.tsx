@@ -167,7 +167,7 @@ export function EditRow(props: Props) {
       rename();
     } else if (event.key === "Delete") {
       event.preventDefault();
-      remove();
+      if (!event.repeat) remove();
     } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
       const more = moreOf(row);
       if (!more) return;
