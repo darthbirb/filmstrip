@@ -4,8 +4,8 @@
 
 Node 24 (see `.nvmrc`), Rust stable (1.94 or newer, which Tauri 2.13 and its dialog plugin
 need), and Microsoft Edge — the tests drive the Edge you already have rather than downloading a
-browser. WebView2 ships with Windows 11. For the queue, the Claude desktop app and the GitHub
-CLI (`gh`), signed in.
+browser. WebView2 ships with Windows 11. For the queue (WORKFLOW.md "Running the queue"), the
+Claude desktop app and the GitHub CLI (`gh`), signed in.
 
 ## Commands
 

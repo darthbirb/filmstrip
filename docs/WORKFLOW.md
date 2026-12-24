@@ -12,9 +12,12 @@ A pull request a person wrote is held to the same bar as an agent's. These parts
 
 - **"Designs"**, when it changes the interface: it is built from the sheets, and a shape it adds
   goes in `docs/DESIGN.md`.
-- **"Review"**: the `reviewer` agent posts its findings on the pull request, a push is reviewed
-  again, and `needs-human` holds it. The queue picks up only the owner's pull requests and
-  Dependabot's by itself, so the owner starts the review of any other.
+- **"Review"**: the `reviewer` agent posts its findings on the pull request, and a push is reviewed
+  again. The queue picks up only the owner's pull requests and Dependabot's by itself, so the owner
+  starts the review of any other. A pull request labelled `needs-human` waits for the owner: the
+  reviewer never passes it while the label is on. The Hold workflow cannot mark one from a fork, so
+  one that had already passed still merges unless its auto-merge is turned off too:
+  DECISIONS.md "Hold and Dependabot on pull_request".
 - **"Review tiers"**: what it touches sets how deep the review goes and which CI jobs run, and
   its title is checked. The builder's model, effort and gates are for agents; a person runs every
   gate, as CONTRIBUTING.md "Before opening a pull request" says.
