@@ -235,24 +235,32 @@ mod tests {
     }
 
     #[test]
-    fn a_launch_settles_a_permanent_delete_left_on_the_queue_before_anything_walks() {
-        let path = scratch("settle-for-good");
-        let conn = open_index(&path).unwrap();
-        let stored = serde_json::json!({ "itemIds": [1, 2], "whole": 2 }).to_string();
-        let job_id = db::jobs::enqueue(&conn, jobs::kinds::FOR_GOOD, &stored, 0).unwrap();
-        db::jobs::enqueue(&conn, jobs::kinds::FOR_GOOD, "not json", 0).unwrap();
-        drop(conn);
+    fn a_launch_settles_a_selection_s_delete_left_on_the_queue_before_anything_walks() {
+        for kind in [jobs::kinds::TRASH, jobs::kinds::FOR_GOOD] {
+            let path = scratch(&format!("settle-{kind}"));
+            let conn = open_index(&path).unwrap();
+            let stored = serde_json::json!({ "batchId": "b", "itemIds": [1, 2], "whole": 2 });
+            let job_id = db::jobs::enqueue(&conn, kind, &stored.to_string(), 0).unwrap();
+            db::jobs::enqueue(&conn, kind, "not json", 0).unwrap();
+            drop(conn);
 
-        let conn = open_index(&path).unwrap();
-        let settled: (i64, i64) = conn
-            .query_row(
-                "SELECT json_extract(payload, '$.tried'), json_extract(payload, '$.gone')
-                   FROM job WHERE id = ?1",
-                [job_id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .unwrap();
-        assert_eq!(settled, (2, 2), "neither file is in the index");
+            let conn = open_index(&path).unwrap();
+            let settled: (bool, i64, i64) = conn
+                .query_row(
+                    "SELECT json_extract(payload, '$.relaunched'),
+                            json_extract(payload, '$.tried'),
+                            json_extract(payload, '$.gone')
+                       FROM job WHERE id = ?1",
+                    [job_id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .unwrap();
+            assert_eq!(
+                settled,
+                (true, 2, 2),
+                "neither file is in the index: {kind}"
+            );
+        }
     }
 
     #[test]

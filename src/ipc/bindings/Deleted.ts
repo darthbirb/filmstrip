@@ -15,7 +15,15 @@ export type Deleted = { "kind": "files", jobId: number,
 /**
  * What went, as one batch; nothing when nothing did.
  */
-batch: Batch | null, report: TrashReport, 
+batch: Batch | null, 
+/**
+ * What every run sent, but for those put back since, and each file that stayed.
+ */
+report: TrashReport, 
+/**
+ * Files no longer in the library when their turn came.
+ */
+gone: number, 
 /**
  * Every file it was asked to send.
  */

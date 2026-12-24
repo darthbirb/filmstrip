@@ -7,8 +7,8 @@ use super::*;
 use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::commands::trash::{ItemsGone, start_for_good};
 use crate::db::{folders, items};
-use crate::fs::folders::DeleteReport;
 use crate::fs::folders::asked::{AskedFolder, ToDelete};
+use crate::fs::folders::{DeleteReport, just_after_checking_an_answer};
 use crate::fs::recycle::{drives_read_as, tests as bins};
 use crate::fs::stayed::Stayed;
 use crate::fs::{binless, walk};
@@ -549,6 +549,30 @@ fn a_folder_emptied_inside_the_command_stays_once_another_card_is_in() {
         assert!(!report.deleted && folders::is_live(&conn, trips).unwrap());
         all_on_another(&report.refused, 1);
         assert_eq!(report.refused[0].name, "Trips");
+    }
+}
+
+#[test]
+fn a_folder_delete_inside_the_command_leaves_a_card_put_in_once_its_answer_was_checked() {
+    for contents in BOTH {
+        drives_read_as(|_, serial| serial);
+        let name = format!("drive-command-checked-{contents:?}").to_lowercase();
+        let (conn, dir, trips, _) = library_to_delete(&name, 4);
+        if contents == Contents::Permanently {
+            trips_on_a_stick(&dir);
+        }
+        let cards = Cards::of(&dir);
+        cards.pull();
+        let asked = ToDelete::now(&conn, trips, false).unwrap().asked;
+        just_after_checking_an_answer(move || cards.put_in_second());
+
+        let done = start_folder_delete(&conn, trips, Some(contents), Some(&asked)).unwrap();
+        let FolderDeleted::Done { report, .. } = done else {
+            panic!("four go inside the command: {done:?}");
+        };
+        assert_eq!(on_disk(&dir, 4), 4, "{contents:?}");
+        assert!(!report.deleted && folders::is_live(&conn, trips).unwrap());
+        assert_eq!((report.refused.len(), report.outright), (4, 0));
     }
 }
 

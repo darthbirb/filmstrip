@@ -26,6 +26,7 @@ mod folder_again;
 mod folder_resumed;
 #[cfg(windows)]
 mod folder_stopped;
+mod selection_counted;
 mod selection_resumed;
 
 use folder_resumed::Cut;

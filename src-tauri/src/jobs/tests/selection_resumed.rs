@@ -428,8 +428,13 @@ fn a_selection_s_delete_queued_by_an_earlier_build_goes_by_the_directories_its_f
         let backup = picked.dir.join("backup");
         copied_whole(&picked.at(""), &backup);
         picked.cut_after_four(cut);
-        let stored = "UPDATE job SET payload = json_remove(payload, '$.homes')";
-        picked.conn.execute(stored, []).unwrap();
+        let unknown = if picked.contents == Contents::Trash {
+            "'$.homes', '$.known', '$.on', '$.relaunched', '$.tried', '$.gone', '$.refused'"
+        } else {
+            "'$.homes'"
+        };
+        let stored = format!("UPDATE job SET payload = json_remove(payload, {unknown})");
+        picked.conn.execute(&stored, []).unwrap();
         picked.launch();
         picked.put_in_place(&backup, "");
         picked.launch();
