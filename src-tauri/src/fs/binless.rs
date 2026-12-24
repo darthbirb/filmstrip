@@ -9,13 +9,13 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::db::items::{self, ItemFile, Known, Standing};
+use crate::db::items::{self, ItemFile, Known};
 use crate::db::journal;
 use crate::error::{AppError, Reason, Result};
-use crate::fs::directories::{self, Drives, Homes};
-use crate::fs::paste::Halt;
+use crate::fs::directories::Drives;
 use crate::fs::paths::Place;
 use crate::fs::recycle::{self, Bin, Shell};
+use crate::fs::selection::{Ran, Selection, Took};
 use crate::fs::stayed::{self, Stayed};
 use crate::fs::{paths, relocate, walk};
 
@@ -140,102 +140,39 @@ pub fn delete_items(
     Ok(report)
 }
 
-/// How far deleting files outright on the queue got: what this run did, how many of the files
-/// every run has gone over, and what stopped it before the end: its control, or why it could not
-/// go on.
-#[derive(Debug, Default)]
-pub struct GoneOutcome {
-    pub report: GoneReport,
-    /// Files no longer in the library when their turn came, so this run deleted nothing for them.
-    pub gone: u32,
-    pub tried: u32,
-    pub halted: Option<Halt>,
-    pub stopped: Option<Reason>,
-}
-
-/// Deletes files outright one to a turn of the disk from the first `tried` has not gone over, until
-/// `control` or an unreadable index stops it. Only the file `known` has under an id, `on` a drive
-/// asked about, goes, and with `homes`, after a restart, only while it is as and where it was.
+/// Deletes a selection's files outright on the queue. One already gone from disk, as a crash between
+/// deleting a file and retiring its row leaves it, only has its row retired.
 pub fn delete_watched(
     conn: &Connection,
-    item_ids: &[i64],
-    known: &HashMap<i64, Known>,
-    on: &Drives,
-    homes: Option<&Homes>,
-    tried: u32,
+    asked: &Selection,
     control: &impl relocate::Control,
-) -> GoneOutcome {
-    let whole = u32::try_from(item_ids.len()).unwrap_or(u32::MAX);
-    let mut outcome = GoneOutcome {
-        tried: tried.min(whole),
-        ..GoneOutcome::default()
-    };
-    control.progress(outcome.tried, whole);
-    for &item_id in &item_ids[outcome.tried as usize..] {
-        if let Some(halt) = control.halt() {
-            outcome.halted = Some(halt);
-            break;
+) -> Ran {
+    asked.go_over(conn, control, |item_id| {
+        let went = asked
+            .since(conn, item_id)
+            .and_then(|since| delete_unjournalled(conn, item_id, since, asked.on));
+        let Err(err) = went else {
+            return Ok(Took::Went);
+        };
+        match retire_gone(conn, item_id, asked.on) {
+            Ok(true) => Ok(Took::Gone),
+            _ => Err(err),
         }
-        let _turn = super::turn();
-        let asked = known.get(&item_id);
-        match items::standing(conn, item_id, asked.map(|known| known.uuid.as_str())) {
-            Ok(Standing::Live(_)) => match delete_unless_gone(conn, item_id, asked, on, homes) {
-                Ok(Went::Deleted) => outcome.report.deleted += 1,
-                Ok(Went::Gone) => outcome.gone += 1,
-                Err(err) => match stayed::file(conn, item_id, &err) {
-                    Ok(row) => outcome.report.refused.push(row),
-                    Err(unread) => eprintln!("binless: item {item_id} stays: {err}; {unread}"),
-                },
-            },
-            Ok(Standing::Gone) => outcome.gone += 1,
-            Ok(Standing::Trashed) => {}
-            Err(err) => {
-                outcome.stopped = Some(Reason::of(&err));
-                break;
-            }
-        }
-        outcome.tried += 1;
-        control.progress(outcome.tried, whole);
-    }
-    outcome
+    })
 }
 
-/// What came of a live file's turn, when it did not stay.
-enum Went {
-    Deleted,
-    Gone,
-}
-
-/// Deletes a live file outright, but with `homes` one no longer as and where it was `asked` about.
-/// One already gone from disk, as a crash between deleting a file and retiring its row leaves it,
-/// only has its row retired.
-fn delete_unless_gone(
-    conn: &Connection,
-    item_id: i64,
-    asked: Option<&Known>,
-    on: &Drives,
-    homes: Option<&Homes>,
-) -> Result<Went> {
-    let went = match homes {
-        Some(homes) => {
-            directories::refuse_elsewhere(conn, item_id, on, |dir| homes.had(item_id, dir))
-                .and_then(|()| delete_unjournalled(conn, item_id, asked, on))
-        }
-        None => delete_unjournalled(conn, item_id, None, on),
-    };
-    let Err(err) = went else {
-        return Ok(Went::Deleted);
-    };
-    let Ok(Some(from)) = gone_from(conn, item_id, on) else {
-        return Err(err);
+/// Retires the row of a live file that has gone from disk; whether it had.
+pub(super) fn retire_gone(conn: &Connection, item_id: i64, on: &Drives) -> Result<bool> {
+    let Some(from) = gone_from(conn, item_id, on)? else {
+        return Ok(false);
     };
     retire_deleted(conn, item_id, &from);
-    Ok(Went::Gone)
+    Ok(true)
 }
 
 /// Where a live file was, when it is no longer there and its source's folder is, as a walk judges
 /// it: with its drive away, or not one asked about, nothing says it has gone.
-pub(super) fn gone_from(conn: &Connection, item_id: i64, on: &Drives) -> Result<Option<PathBuf>> {
+fn gone_from(conn: &Connection, item_id: i64, on: &Drives) -> Result<Option<PathBuf>> {
     let (Some(file), Some(root)) = (
         items::file_of(conn, item_id)?,
         items::live_root(conn, item_id)?,
@@ -329,7 +266,7 @@ fn delete_at(
 
 /// Retires the row of a file gone from `from`. It is gone whatever the index says, so a row that
 /// cannot be retired stays live for the next walk to retire.
-pub(super) fn retire_deleted(conn: &Connection, item_id: i64, from: &Path) {
+fn retire_deleted(conn: &Connection, item_id: i64, from: &Path) {
     if let Err(err) = items::retire(conn, item_id) {
         eprintln!(
             "binless: {} is gone, its row not yet: {err}",
@@ -341,8 +278,10 @@ pub(super) fn retire_deleted(conn: &Connection, item_id: i64, from: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::items::Standing;
     use crate::db::sources::{self, SourceKind};
     use crate::db::{self, folders, journal};
+    use crate::fs::directories::Homes;
     use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
     use crate::fs::{settles_to, trash, undo, walk};
     #[cfg(windows)]
@@ -475,11 +414,14 @@ mod tests {
 
         let outcome = delete_watched(
             &conn,
-            &[pyramid, fado, tram],
-            &HashMap::new(),
-            &Drives::default(),
-            None,
-            1,
+            &Selection {
+                item_ids: &[pyramid, fado, tram],
+                known: &HashMap::new(),
+                on: &Drives::default(),
+                homes: None,
+                relaunched: false,
+                tried: 1,
+            },
             &relocate::Hearing(|done, whole| heard.borrow_mut().push((done, whole))),
         );
 
@@ -488,13 +430,7 @@ mod tests {
             (outcome.tried, outcome.gone, outcome.halted, outcome.stopped),
             (3, 1, None, None)
         );
-        assert_eq!(
-            outcome.report,
-            GoneReport {
-                deleted: 1,
-                refused: vec![]
-            }
-        );
+        assert_eq!((outcome.went, outcome.refused), (1, vec![]));
         assert!(
             root.join("Trips/Cairo/pyramid.jpg").is_file(),
             "gone over before"
@@ -516,16 +452,19 @@ mod tests {
 
         let outcome = delete_watched(
             &conn,
-            &[tram, fado],
-            &HashMap::new(),
-            &Drives::default(),
-            None,
-            0,
+            &Selection {
+                item_ids: &[tram, fado],
+                known: &HashMap::new(),
+                on: &Drives::default(),
+                homes: None,
+                relaunched: false,
+                tried: 0,
+            },
             &relocate::Unwatched,
         );
 
-        assert_eq!((outcome.report.deleted, outcome.gone), (1, 1));
-        assert!(outcome.report.refused.is_empty());
+        assert_eq!((outcome.went, outcome.gone), (1, 1));
+        assert!(outcome.refused.is_empty());
         assert!(!items::is_live(&conn, tram).unwrap());
         assert!(!items::is_trashed(&conn, tram).unwrap());
         settles_to(&root.join("Stick/Lisbon"), &[]);
@@ -541,22 +480,20 @@ mod tests {
 
         let outcome = delete_watched(
             &conn,
-            &[tram, fado],
-            &HashMap::new(),
-            &Drives::default(),
-            None,
-            0,
+            &Selection {
+                item_ids: &[tram, fado],
+                known: &HashMap::new(),
+                on: &Drives::default(),
+                homes: None,
+                relaunched: false,
+                tried: 0,
+            },
             &relocate::Unwatched,
         );
 
-        assert_eq!((outcome.report.deleted, outcome.gone), (0, 0));
+        assert_eq!((outcome.went, outcome.gone), (0, 0));
         assert_eq!(
-            outcome
-                .report
-                .refused
-                .iter()
-                .map(|one| one.id)
-                .collect::<Vec<_>>(),
+            outcome.refused.iter().map(|one| one.id).collect::<Vec<_>>(),
             [tram, fado]
         );
         assert!(items::is_live(&conn, tram).unwrap() && items::is_live(&conn, fado).unwrap());
@@ -591,24 +528,27 @@ mod tests {
 
             let outcome = delete_watched(
                 &conn,
-                &[tram, fado],
-                &known,
-                &on,
-                relaunched.then_some(&homes),
-                0,
+                &Selection {
+                    item_ids: &[tram, fado],
+                    known: &known,
+                    on: &on,
+                    homes: Some(&homes),
+                    relaunched,
+                    tried: 0,
+                },
                 &relocate::Unwatched,
             );
 
             assert_eq!(outcome.gone, 0);
             assert_eq!(items::is_live(&conn, tram).unwrap(), relaunched);
             if relaunched {
-                assert_eq!(outcome.report.deleted, 1);
-                assert_eq!(outcome.report.refused.len(), 1);
-                let stayed = &outcome.report.refused[0];
+                assert_eq!(outcome.went, 1);
+                assert_eq!(outcome.refused.len(), 1);
+                let stayed = &outcome.refused[0];
                 assert_eq!((stayed.id, &stayed.reason), (tram, &Reason::Changed));
                 settles_to(&lisbon, &["tram.jpg"]);
             } else {
-                assert_eq!(outcome.report.deleted, 2);
+                assert_eq!(outcome.went, 2);
                 settles_to(&lisbon, &[]);
             }
         }
@@ -623,16 +563,19 @@ mod tests {
 
         let outcome = delete_watched(
             &conn,
-            &[tram],
-            &known,
-            &Drives::default(),
-            None,
-            0,
+            &Selection {
+                item_ids: &[tram],
+                known: &known,
+                on: &Drives::default(),
+                homes: None,
+                relaunched: false,
+                tried: 0,
+            },
             &relocate::Unwatched,
         );
 
-        assert_eq!((outcome.report.deleted, outcome.gone), (0, 1));
-        assert!(outcome.report.refused.is_empty());
+        assert_eq!((outcome.went, outcome.gone), (0, 1));
+        assert!(outcome.refused.is_empty());
         settles_to(&root.join("Stick/Lisbon"), &["fado.mov", "tram.jpg"]);
         assert!(items::is_live(&conn, tram).unwrap());
     }
@@ -645,19 +588,19 @@ mod tests {
 
         let outcome = delete_watched(
             &conn,
-            &[pyramid],
-            &HashMap::new(),
-            &Drives::default(),
-            None,
-            0,
+            &Selection {
+                item_ids: &[pyramid],
+                known: &HashMap::new(),
+                on: &Drives::default(),
+                homes: None,
+                relaunched: false,
+                tried: 0,
+            },
             &relocate::Unwatched,
         );
 
-        assert_eq!(
-            (outcome.tried, outcome.report.deleted, outcome.gone),
-            (1, 0, 0)
-        );
-        assert!(outcome.report.refused.is_empty());
+        assert_eq!((outcome.tried, outcome.went, outcome.gone), (1, 0, 0));
+        assert!(outcome.refused.is_empty());
         assert!(items::is_trashed(&conn, pyramid).unwrap());
     }
 

@@ -7,6 +7,7 @@ import type { AskedFolder } from "../../ipc/bindings/AskedFolder";
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Deleted } from "../../ipc/bindings/Deleted";
 import type { Progress } from "../../ipc/bindings/Progress";
+import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import { folderFileCount, listSources } from "../../ipc/commands";
 import { afterDeleted } from "../deleted";
@@ -112,11 +113,14 @@ const DELETED_40: Batch = {
   folders: 0,
 };
 
+const NOTHING = { trashed: 0, refused: [] };
+
 const files: Extract<Deleted, { kind: "files" }> = {
   kind: "files",
   jobId: 9,
   batch: DELETED_40,
   report: { trashed: 40, refused: [] },
+  gone: 0,
   whole: 120,
   asked: 0,
   cancelled: false,
@@ -158,6 +162,98 @@ test("a delete that stopped on its own says why, with what went and its Undo", a
     kind: "done",
     line: "Moved 40 of 120 files to the Recycle Bin. The disk is full.",
   });
+});
+
+/** A file that stayed in Lisbon, and why. */
+const inLisbon = (id: number, name: string, reason: Reason): Stayed => ({
+  kind: "file",
+  id,
+  name,
+  at: { kind: "folder", folderId: 1, path: ["Pictures", "Lisbon"] },
+  reason,
+});
+
+test("a delete says how many files were no longer in the library as it reached them", async () => {
+  await afterDeleted({ ...files, gone: 4, whole: 44 });
+  expect(getNews()).toEqual({
+    kind: "done",
+    line: "Moved 40 of 44 files to the Recycle Bin. 4 were no longer in the library.",
+    batchId: "d1",
+  });
+  expect(getReport()).toBeNull();
+
+  const changed = inLisbon(5, "DSC_0102.jpg", { kind: "changed" });
+  const held = inLisbon(6, "DSC_0103.jpg", { kind: "inUse" });
+  const report = { trashed: 40, refused: [changed, held] };
+  await afterDeleted({ ...files, report, gone: 4, whole: 46 });
+  expect(getNews()).toMatchObject({
+    line: "Moved 40 of 46 files to the Recycle Bin. 4 were no longer in the library. The other 2 are in the banner.",
+  });
+  expect(getReport()).toMatchObject({
+    sentence: "40 of 46 files went to the Recycle Bin · 4 were no longer in the library",
+    rows: [changed, held],
+  });
+
+  const refused = [inLisbon(7, "DSC_0104.mov", { kind: "binRefused" })];
+  await afterDeleted({ ...files, report: { trashed: 40, refused }, gone: 4, whole: 45 });
+  expect(getNews()).toMatchObject({
+    line: "Moved 40 of 45 files to the Recycle Bin. 4 were no longer in the library. The Recycle Bin would not take DSC_0104.mov, so it stays in Lisbon.",
+  });
+  expect(getReport()).toBeNull();
+
+  await afterDeleted({ ...files, batch: null, report: NOTHING, gone: 12, whole: 12 });
+  expect(getNews(), "every file had gone").toEqual({
+    kind: "said",
+    line: "Moved 0 of 12 files to the Recycle Bin. 12 were no longer in the library.",
+  });
+});
+
+test("a delete cancelled or stopped partway says what had gone, and its banner what stayed", async () => {
+  const report = { trashed: 40, refused: [inLisbon(6, "DSC_0103.jpg", { kind: "inUse" })] };
+  const line = "Moved 40 of 120 files to the Recycle Bin. 4 were no longer in the library.";
+  await afterDeleted({ ...files, report, gone: 4, cancelled: true });
+  expect(getNews()).toEqual({ kind: "done", line, batchId: "d1" });
+  const banner = {
+    sentence: "40 of 120 files went to the Recycle Bin · 4 were no longer in the library",
+    rows: report.refused,
+  };
+  expect(getReport()).toMatchObject(banner);
+
+  showReport(null);
+  const stopped = { kind: "diskFull" } as const;
+  await afterDeleted({ ...files, report, gone: 4, stopped });
+  expect(getNews()).toMatchObject({ kind: "done", line: `${line} The disk is full.` });
+  expect(getReport()).toMatchObject(banner);
+
+  const none = { ...files, batch: null, report: NOTHING };
+  const waited = "Moved 0 of 120 files to the Recycle Bin. 4 were no longer in the library.";
+  await afterDeleted({ ...none, gone: 4, cancelled: true });
+  expect(getNews()).toEqual({ kind: "said", line: waited });
+  await afterDeleted({ ...none, gone: 4, stopped });
+  expect(getNews()).toEqual({ kind: "keyRefused", line: waited, detail: "The disk is full." });
+  await afterDeleted({ ...none, stopped });
+  expect(getNews()).toMatchObject({ kind: "keyRefused", line: "Could not delete 120 files." });
+  expect(getReport(), "none stayed, so another act's banner is left").toMatchObject(banner);
+
+  const { refused } = report;
+  await afterDeleted({ ...none, report: { trashed: 0, refused }, cancelled: true });
+  expect(getReport()?.sentence).toBe("DSC_0103.jpg could not go to the Recycle Bin");
+});
+
+test("Retry sends again only the files that are still the ones Delete was chosen for", async () => {
+  const changed = inLisbon(5, "DSC_0102.jpg", { kind: "changed" });
+  const elsewhere = inLisbon(8, "DSC_0105.jpg", { kind: "otherDrive" });
+  const held = inLisbon(6, "DSC_0103.jpg", { kind: "inUse" });
+  const refused = [changed, held, elsewhere];
+  await afterDeleted({ ...files, report: { trashed: 40, refused }, whole: 43 });
+  await recording(async (calls) => {
+    getReport()?.retry?.();
+    await expect.poll(() => calls).toContainEqual(["binless_items", { itemIds: [6] }]);
+  });
+
+  await afterDeleted({ ...files, report: { trashed: 40, refused: [changed, elsewhere] } });
+  expect(getReport()?.rows).toEqual([changed, elsewhere]);
+  expect(getReport()?.retry).toBeUndefined();
 });
 
 const forGood: Extract<Deleted, { kind: "forGood" }> = {

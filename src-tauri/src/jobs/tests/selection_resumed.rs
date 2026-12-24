@@ -1,17 +1,15 @@
-//! Delete Permanently on a selection that goes on at a launch, after the app closed or crashed
-//! part-way: it takes a file only from the directory it was in.
+//! A selection's delete, to the Recycle Bin or permanent, that goes on at a launch after the app
+//! closed or crashed part-way: it takes a file only from the directory it was in.
 
-use super::folder_resumed::{
-    Cut, copied_whole, given_the_index_again, known_now, say_no_time_made,
-};
+use super::folder_resumed::{copied_whole, given_the_index_again, known_now, say_no_time_made};
 use super::*;
 use crate::db::{folders, items};
 use crate::fs::stayed::Stayed;
 use crate::fs::{directories, recycle, walk};
 
 /// Trips holding twelve files, Trips/Day holding sun.jpg, and Trips/Eve holding dusk.jpg and a
-/// sun.jpg like Day's, on a drive with no Recycle Bin; and Delete Permanently on the queue for all
-/// but Eve's sun.jpg.
+/// sun.jpg like Day's, on a drive with no Recycle Bin for a permanent delete; and a delete on the
+/// queue for all but Eve's sun.jpg.
 pub(super) struct Picked {
     pub(super) conn: Connection,
     pub(super) dir: PathBuf,
@@ -19,6 +17,7 @@ pub(super) struct Picked {
     pub(super) day: i64,
     /// IMG_0.jpg to IMG_11.jpg, Day's sun.jpg, then dusk.jpg.
     pub(super) ids: Vec<i64>,
+    pub(super) contents: Contents,
     pub(super) job_id: i64,
     pub(super) stored: String,
     pub(super) inner: Arc<QueueInner>,
@@ -28,6 +27,7 @@ pub(super) struct Picked {
 /// How the delete ended.
 #[derive(Debug)]
 pub(super) struct Ended {
+    /// The files that went, to the Recycle Bin or permanently.
     pub(super) deleted: u32,
     pub(super) gone: u32,
     pub(super) refused: Vec<Stayed>,
@@ -44,9 +44,13 @@ impl Ended {
 }
 
 impl Picked {
-    pub(super) fn asked(name: &str) -> Picked {
+    pub(super) fn asked(name: &str, contents: Contents) -> Picked {
         let (conn, dir, trips, mut ids) = library_to_delete(name, kinds::AT_ONCE + 2);
-        trips_on_a_stick(&dir);
+        if contents == Contents::Permanently {
+            trips_on_a_stick(&dir);
+        } else {
+            stand_in_as(Fake::new(Stand::Recycles(dir.join("bin"))));
+        }
         let taken = std::time::SystemTime::now() - Duration::from_secs(3600);
         for path in ["Day/sun.jpg", "Eve/sun.jpg", "Eve/dusk.jpg"] {
             let file = dir.join("library/Trips").join(path);
@@ -62,11 +66,13 @@ impl Picked {
             let file = items::existing_by_disk_name(&conn, folder, name).unwrap();
             ids.push(file.unwrap().id);
         }
-        let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
-        let stored = table::queued(&conn, kinds::FOR_GOOD)
-            .unwrap()
-            .remove(0)
-            .payload;
+        let (job_id, kind) = if contents == Contents::Permanently {
+            let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
+            (job_id, kinds::FOR_GOOD)
+        } else {
+            (enqueue_trash(&conn, &ids, 0).unwrap(), kinds::TRASH)
+        };
+        let stored = table::queued(&conn, kind).unwrap().remove(0).payload;
         let (said, heard) = mpsc::channel();
         let inner = Arc::new(hearing_deletes(&dir, said));
         Picked {
@@ -75,6 +81,7 @@ impl Picked {
             trips,
             day,
             ids,
+            contents,
             job_id,
             stored,
             inner,
@@ -126,28 +133,38 @@ impl Picked {
             run_here(&self.inner, &self.dir),
             worker::Done::Finished
         ));
-        let Deleted::ForGood { report, gone, .. } = self.heard.try_recv().unwrap() else {
-            panic!("files were deleted permanently");
-        };
-        Ended {
-            deleted: report.deleted,
-            gone,
-            refused: report.refused,
+        match self.heard.try_recv().unwrap() {
+            Deleted::Files { report, gone, .. } if self.contents == Contents::Trash => Ended {
+                deleted: report.trashed,
+                gone,
+                refused: report.refused,
+            },
+            Deleted::ForGood { report, gone, .. } if self.contents == Contents::Permanently => {
+                Ended {
+                    deleted: report.deleted,
+                    gone,
+                    refused: report.refused,
+                }
+            }
+            other => panic!("another delete ended: {other:?}"),
         }
     }
 }
 
-/// Runs `test` on a delete the app's closing cut short, and one a crash did.
+/// Runs `test` on a delete to the Recycle Bin and a permanent one, each cut short by the app's
+/// closing and by a crash.
 fn each_cut(name: &str, test: impl Fn(&Picked, Cut)) {
-    for cut in [Cut::Closed, Cut::Crashed] {
-        eprintln!("{cut:?}");
-        let own = format!("picked-{name}-{cut:?}").to_lowercase();
-        test(&Picked::asked(&own), cut);
+    for contents in [Contents::Trash, Contents::Permanently] {
+        for cut in [Cut::Closed, Cut::Crashed] {
+            eprintln!("{contents:?}, {cut:?}");
+            let own = format!("picked-{name}-{contents:?}-{cut:?}").to_lowercase();
+            test(&Picked::asked(&own, contents), cut);
+        }
     }
 }
 
 #[test]
-fn delete_permanently_going_on_leaves_every_file_of_a_whole_copy_put_in_its_folder_s_place() {
+fn a_selection_s_delete_going_on_leaves_every_file_of_a_whole_copy_put_in_its_folder_s_place() {
     for (read_before, same_index) in [(false, false), (true, false), (false, true), (true, true)] {
         each_cut(
             &format!("copied-{read_before}-{same_index}"),
@@ -171,8 +188,9 @@ fn delete_permanently_going_on_leaves_every_file_of_a_whole_copy_put_in_its_fold
                 for path in ["Day/sun.jpg", "Eve/sun.jpg", "Eve/dusk.jpg"] {
                     assert!(picked.at(path).is_file());
                 }
-                // The four the killed run deleted have their rows again, so none of them is gone.
-                let four_back = read_before && cut == Cut::Crashed;
+                // The four the killed run deleted outright have their rows again, so none is gone.
+                let outright = picked.contents == Contents::Permanently;
+                let four_back = outright && read_before && cut == Cut::Crashed;
                 let first = if four_back { 0 } else { 4 };
                 ended.left(&picked.ids[first..]);
                 assert_eq!(ended.deleted + ended.gone, first as u32);
@@ -183,7 +201,7 @@ fn delete_permanently_going_on_leaves_every_file_of_a_whole_copy_put_in_its_fold
 }
 
 #[test]
-fn delete_permanently_going_on_leaves_only_what_is_in_a_copy_and_takes_the_rest() {
+fn a_selection_s_delete_going_on_leaves_only_what_is_in_a_copy_and_takes_the_rest() {
     each_cut("copied-one", |picked, cut| {
         let backup = picked.dir.join("backup");
         copied_whole(&picked.at("Day"), &backup);
@@ -201,7 +219,7 @@ fn delete_permanently_going_on_leaves_only_what_is_in_a_copy_and_takes_the_rest(
 }
 
 #[test]
-fn delete_permanently_going_on_leaves_a_file_in_another_of_its_directories_put_in_ones_place() {
+fn a_selection_s_delete_going_on_leaves_a_file_in_another_of_its_directories_put_in_ones_place() {
     each_cut("swapped", |picked, cut| {
         picked.cut_after_four(cut);
         picked.put_in_place(&picked.at("Eve"), "Day");
@@ -218,7 +236,7 @@ fn delete_permanently_going_on_leaves_a_file_in_another_of_its_directories_put_i
 }
 
 #[test]
-fn delete_permanently_going_on_leaves_the_rest_once_a_copy_takes_its_folder_s_place_part_way() {
+fn a_selection_s_delete_going_on_leaves_the_rest_once_a_copy_takes_its_folder_s_place_part_way() {
     each_cut("copied-part-way", |picked, cut| {
         let backup = picked.dir.join("backup");
         copied_whole(&picked.at(""), &backup);
@@ -242,7 +260,7 @@ fn delete_permanently_going_on_leaves_the_rest_once_a_copy_takes_its_folder_s_pl
 }
 
 #[test]
-fn delete_permanently_going_on_counts_a_file_a_copy_does_not_hold_as_gone() {
+fn a_selection_s_delete_going_on_counts_a_file_a_copy_does_not_hold_as_gone() {
     each_cut("copied-without", |picked, cut| {
         let backup = picked.dir.join("backup");
         copied_whole(&picked.at(""), &backup);
@@ -262,16 +280,17 @@ fn delete_permanently_going_on_counts_a_file_a_copy_does_not_hold_as_gone() {
 }
 
 #[test]
-fn delete_permanently_going_on_still_takes_files_from_folders_the_app_renamed_and_moved() {
+fn a_selection_s_delete_going_on_still_takes_files_from_folders_the_app_renamed_and_moved() {
     use crate::fs::folders as fs_folders;
-    use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
 
     for before in [true, false] {
         each_cut(&format!("moved-{before}"), |picked, cut| {
             let library = picked.dir.join("library");
-            let mut bin = Fake::new(Stand::Recycles(picked.dir.join("bin")));
-            bin.binless = vec![(library.clone(), "USB Drive (E:)".into())];
-            stand_in_as(bin);
+            if picked.contents == Contents::Permanently {
+                let mut bin = Fake::new(Stand::Recycles(picked.dir.join("bin")));
+                bin.binless = vec![(library.clone(), "USB Drive (E:)".into())];
+                stand_in_as(bin);
+            }
             std::fs::create_dir_all(library.join("Home")).unwrap();
             picked.walk();
             let root = folders::source_root_folder(&picked.conn, 1).unwrap();
@@ -304,7 +323,7 @@ fn delete_permanently_going_on_still_takes_files_from_folders_the_app_renamed_an
 }
 
 #[test]
-fn delete_permanently_going_on_leaves_a_file_the_app_moved_to_another_of_its_folders() {
+fn a_selection_s_delete_going_on_leaves_a_file_the_app_moved_to_another_of_its_folders() {
     each_cut("file-moved", |picked, cut| {
         picked.cut_after_four(cut);
         let batch = crate::db::journal::new_batch();
@@ -320,7 +339,7 @@ fn delete_permanently_going_on_leaves_a_file_the_app_moved_to_another_of_its_fol
 }
 
 #[test]
-fn delete_permanently_going_on_with_its_source_away_leaves_each_file_and_counts_none_gone() {
+fn a_selection_s_delete_going_on_with_its_source_away_leaves_each_file_and_counts_none_gone() {
     each_cut("away", |picked, cut| {
         let library = picked.dir.join("library");
         let away = picked.dir.join("away");
@@ -338,7 +357,8 @@ fn delete_permanently_going_on_with_its_source_away_leaves_each_file_and_counts_
 }
 
 #[test]
-fn delete_permanently_leaves_all_on_a_drive_that_does_not_say_when_a_directory_was_made() {
+fn a_selection_s_delete_going_on_leaves_all_on_a_drive_that_does_not_say_when_a_directory_was_made()
+{
     for another in [false, true] {
         say_no_time_made(another);
         each_cut(&format!("no-time-{another}"), |picked, cut| {
@@ -350,53 +370,72 @@ fn delete_permanently_leaves_all_on_a_drive_that_does_not_say_when_a_directory_w
             ended.left(&picked.ids[4..]);
         });
 
-        let picked = Picked::asked(&format!("picked-no-time-whole-{another}"));
-        let ended = picked.finish();
-        assert_eq!((ended.deleted, ended.gone), (14, 0), "with no restart");
-        assert!(picked.at("Eve/sun.jpg").is_file());
+        for contents in [Contents::Trash, Contents::Permanently] {
+            let own = format!("picked-no-time-whole-{another}-{contents:?}").to_lowercase();
+            let picked = Picked::asked(&own, contents);
+            let ended = picked.finish();
+            assert_eq!((ended.deleted, ended.gone), (14, 0), "with no restart");
+            assert!(picked.at("Eve/sun.jpg").is_file());
+        }
     }
 }
 
 #[test]
-fn delete_permanently_with_no_restart_takes_the_files_at_their_paths_as_ever() {
-    let picked = Picked::asked("picked-ordinary");
-    let backup = picked.dir.join("backup");
-    copied_whole(&picked.at(""), &backup);
-    picked.put_in_place(&backup, "");
-    let batch = crate::db::journal::new_batch();
-    crate::fs::items::move_items(&picked.conn, &picked.ids[8..9], picked.day, &batch).unwrap();
+fn a_selection_s_delete_with_no_restart_takes_the_files_at_their_paths_as_ever() {
+    for contents in [Contents::Trash, Contents::Permanently] {
+        let own = format!("picked-ordinary-{contents:?}").to_lowercase();
+        let picked = Picked::asked(&own, contents);
+        let backup = picked.dir.join("backup");
+        copied_whole(&picked.at(""), &backup);
+        picked.put_in_place(&backup, "");
+        let batch = crate::db::journal::new_batch();
+        let moved = &picked.ids[8..9];
+        crate::fs::items::move_items(&picked.conn, moved, picked.day, &batch).unwrap();
+        crate::fs::items::rename(&picked.conn, picked.ids[9], "renamed.jpg", &batch).unwrap();
 
-    let ended = picked.finish();
-    ended.left(&[]);
-    assert_eq!((ended.deleted, ended.gone), (14, 0));
+        let ended = picked.finish();
+        ended.left(&[]);
+        assert_eq!((ended.deleted, ended.gone), (14, 0));
+        assert!(!picked.at("Day/IMG_8.jpg").exists());
+        assert!(!picked.at("renamed.jpg").exists());
+    }
 }
 
 #[test]
-fn delete_permanently_looks_each_directory_up_once_as_it_is_queued_and_not_again_at_a_launch() {
-    let looks = std::rc::Rc::new(std::cell::Cell::new(0));
-    let looked = std::rc::Rc::clone(&looks);
-    recycle::directories_made(move |made| {
-        looked.set(looked.get() + 1);
-        made
-    });
+fn a_selection_s_delete_looks_each_directory_up_once_as_it_is_queued_and_not_again_at_a_launch() {
+    for contents in [Contents::Trash, Contents::Permanently] {
+        let looks = std::rc::Rc::new(std::cell::Cell::new(0));
+        let looked = std::rc::Rc::clone(&looks);
+        recycle::directories_made(move |made| {
+            looked.set(looked.get() + 1);
+            made
+        });
 
-    let picked = Picked::asked("picked-looks");
-    assert_eq!(looks.get(), 3);
-    picked.launch();
-    assert_eq!(looks.get(), 3);
-    assert!(directories::identity(&picked.at("Day")).is_some());
-    assert_eq!(looks.get(), 4);
+        let own = format!("picked-looks-{contents:?}").to_lowercase();
+        let picked = Picked::asked(&own, contents);
+        assert_eq!(looks.get(), 3);
+        picked.launch();
+        assert_eq!(looks.get(), 3);
+        assert!(directories::identity(&picked.at("Day")).is_some());
+        assert_eq!(looks.get(), 4);
+    }
 }
 
 #[test]
-fn delete_permanently_queued_by_an_earlier_build_goes_by_the_directories_its_first_launch_finds() {
+fn a_selection_s_delete_queued_by_an_earlier_build_goes_by_the_directories_its_first_launch_finds()
+{
     each_cut("earlier", |picked, cut| {
         let backup = picked.dir.join("backup");
         copied_whole(&picked.at(""), &backup);
         picked.cut_after_four(cut);
-        let stored = "UPDATE job SET payload = json_remove(payload, '$.homes')";
-        picked.conn.execute(stored, []).unwrap();
-        assert!(carried_for_good(&picked.conn).homes.is_none());
+        let unknown = if picked.contents == Contents::Trash {
+            "'$.homes', '$.known', '$.on', '$.relaunched', '$.tried', '$.gone', '$.refused'"
+        } else {
+            "'$.homes'"
+        };
+        let stored = format!("UPDATE job SET payload = json_remove(payload, {unknown})");
+        picked.conn.execute(&stored, []).unwrap();
+        assert!(carried_by(&picked.conn, picked.contents).homes.is_none());
         picked.launch();
         picked.put_in_place(&backup, "");
         picked.launch();

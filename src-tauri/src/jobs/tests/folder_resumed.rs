@@ -3,7 +3,7 @@
 use super::*;
 use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::db::{folders, items};
-use crate::fs::{directories, walk};
+use crate::fs::{directories, redo, undo, walk};
 
 /// How the run before the launch ended.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -12,6 +12,17 @@ pub(super) enum Cut {
     Closed,
     /// The app was killed: its job was left running, as it was stored when it was queued.
     Crashed,
+}
+
+/// How a delete is unfinished when someone acts: cut short, or still running.
+pub(super) const UNFINISHED: [Option<Cut>; 3] = [Some(Cut::Closed), Some(Cut::Crashed), None];
+
+pub(super) fn cut_name(cut: Option<Cut>) -> &'static str {
+    match cut {
+        Some(Cut::Closed) => "closed",
+        Some(Cut::Crashed) => "crashed",
+        None => "running",
+    }
 }
 
 /// Trips holding twelve files and Day/sun.jpg, and its delete on the queue.
@@ -139,6 +150,25 @@ impl Trip {
             worker::Done::Finished
         ));
         self.end()
+    }
+
+    /// Runs the delete to its end with `acts` done by someone else once IMG_1.jpg has gone: after a
+    /// cut and before the next launch, or while it runs.
+    fn finish_with(
+        &self,
+        cut: Option<Cut>,
+        acts: impl FnOnce(&Connection) + Send + 'static,
+    ) -> End {
+        let Some(cut) = cut else {
+            let acted = meanwhile(&self.dir, 5, acts);
+            let end = self.finish();
+            acted();
+            return end;
+        };
+        self.cut_after(4, cut);
+        acts(&self.conn);
+        self.launch();
+        self.finish()
     }
 
     fn end(&self) -> End {
@@ -769,6 +799,52 @@ fn a_folder_delete_going_on_leaves_a_file_restored_from_the_trash_before_the_lau
 }
 
 #[test]
+fn undoing_and_redoing_a_folder_delete_leaves_a_file_put_back_in_it_before_it_ended() {
+    for cut in UNFINISHED {
+        let trip = Trip::asked(&format!("folder-back-{}", cut_name(cut)), Contents::Trash);
+        let first = trip.ids[1];
+        let end = trip.finish_with(cut, move |conn| put_back(conn, &[first], None));
+        kept_by(&end, "IMG_1.jpg", 0);
+        assert_eq!(end.counts(), (12, 0, 0, 13), "{cut:?}");
+
+        let back = undo::undo_last(&trip.conn).unwrap().unwrap();
+        assert_eq!((back.files_back, back.stayed.len()), (12, 0), "{cut:?}");
+        assert_eq!(items::live_under(&trip.conn, trip.trips).unwrap().len(), 13);
+        let again = redo::redo_last(&trip.conn).unwrap().unwrap();
+        assert_eq!((again.files_back, again.stayed.len()), (12, 0), "{cut:?}");
+        assert_eq!(
+            items::live_under(&trip.conn, trip.trips).unwrap(),
+            [first],
+            "{cut:?}: the redo leaves it too"
+        );
+        assert!(trip.at("IMG_1.jpg").is_file());
+    }
+}
+
+#[test]
+fn undoing_and_redoing_a_folder_delete_leaves_a_file_put_back_elsewhere_before_it_ended() {
+    for cut in UNFINISHED {
+        let name = format!("folder-back-elsewhere-{}", cut_name(cut));
+        let trip = Trip::asked(&name, Contents::Trash);
+        let first = trip.ids[1];
+        let library = folders::parent(&trip.conn, trip.trips).unwrap().unwrap();
+        let end = trip.finish_with(cut, move |conn| put_back(conn, &[first], Some(library)));
+        let elsewhere = trip.dir.join("library/IMG_1.jpg");
+        assert!(end.report.deleted, "{cut:?}: {end:?}");
+        assert_eq!(end.counts(), (12, 0, 0, 13), "{cut:?}");
+
+        let back = undo::undo_last(&trip.conn).unwrap().unwrap();
+        assert_eq!((back.files_back, back.stayed.len()), (12, 0), "{cut:?}");
+        assert!(trip.is_live() && elsewhere.is_file());
+        assert!(!trip.at("IMG_1.jpg").exists());
+        let again = redo::redo_last(&trip.conn).unwrap().unwrap();
+        assert_eq!((again.files_back, again.stayed.len()), (12, 0), "{cut:?}");
+        assert!(!trip.is_live());
+        assert!(elsewhere.is_file(), "{cut:?}: the redo leaves it too");
+    }
+}
+
+#[test]
 fn a_folder_delete_cancelled_once_all_it_sent_is_put_back_has_nothing_to_undo() {
     let trip = Trip::asked("folder-all-back", Contents::Trash);
     trip.cut_after(4, Cut::Closed);
@@ -782,6 +858,12 @@ fn a_folder_delete_cancelled_once_all_it_sent_is_put_back_has_nothing_to_undo() 
     assert!(trip.inner.cancel_delete(&trip.conn, trip.job_id).unwrap());
     let end = trip.end();
     assert_eq!((end.undo, end.counts()), (false, (0, 0, 0, 13)));
+    assert_eq!(
+        undo::undo_last(&trip.conn).unwrap().unwrap().files_back,
+        4,
+        "the restore"
+    );
+    assert_eq!(undo::undo_last(&trip.conn).unwrap(), None);
 }
 
 #[test]

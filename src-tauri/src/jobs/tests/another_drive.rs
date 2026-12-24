@@ -1,14 +1,14 @@
 //! Another drive at the letter of the one a delete was asked about: a second card of the same
 //! camera, or a backup stick, put in before the delete's turn or part-way through it.
 
-use super::folder_resumed::{Cut, End, Trip, copied_whole, say_no_time_made};
-use super::for_good_resumed::{Ended, Picked};
+use super::folder_resumed::{End, Trip, copied_whole, say_no_time_made};
+use super::selection_resumed::{Ended, Picked};
 use super::*;
 use crate::commands::folders::{FolderDeleted, start_folder_delete};
 use crate::commands::trash::{ItemsGone, start_for_good};
 use crate::db::{folders, items};
-use crate::fs::folders::DeleteReport;
 use crate::fs::folders::asked::{AskedFolder, ToDelete};
+use crate::fs::folders::{DeleteReport, just_after_checking_an_answer};
 use crate::fs::recycle::{drives_read_as, tests as bins};
 use crate::fs::stayed::Stayed;
 use crate::fs::{binless, walk};
@@ -111,9 +111,15 @@ fn none_went(picked: &Picked, ended: &Ended) {
 }
 
 /// A selection's delete asked about with the first card in.
-fn picked_named(name: &str) -> Picked {
+fn picked_named(name: &str, contents: Contents) -> Picked {
     drives_read_as(|_, serial| serial);
-    Picked::asked(&format!("drive-picked-{name}"))
+    picked_as_read(name, contents)
+}
+
+/// `picked_named` with each drive reading as the test has it.
+fn picked_as_read(name: &str, contents: Contents) -> Picked {
+    let own = format!("drive-picked-{name}-{contents:?}").to_lowercase();
+    Picked::asked(&own, contents)
 }
 
 /// A folder's delete asked about with the first card in.
@@ -133,27 +139,31 @@ fn went(end: &End) -> u32 {
 }
 
 #[test]
-fn delete_permanently_leaves_every_file_of_another_card_put_in_before_its_turn() {
-    let picked = picked_named("before");
-    let cards = Cards::of(&picked.dir);
-    cards.swap();
+fn a_selection_s_delete_leaves_every_file_of_another_card_put_in_before_its_turn() {
+    for contents in BOTH {
+        let picked = picked_named("before", contents);
+        let cards = Cards::of(&picked.dir);
+        cards.swap();
 
-    let ended = picked.finish();
-    assert_eq!(held(&cards.library.join("Trips")), 15);
-    none_went(&picked, &ended);
+        let ended = picked.finish();
+        assert_eq!(held(&cards.library.join("Trips")), 15, "{contents:?}");
+        none_went(&picked, &ended);
+    }
 }
 
 #[test]
-fn delete_permanently_leaves_the_rest_once_another_card_is_put_in_part_way() {
-    let picked = picked_named("part-way");
-    let cards = Cards::of(&picked.dir);
-    swap_at_turn(5, &cards);
+fn a_selection_s_delete_leaves_the_rest_once_another_card_is_put_in_part_way() {
+    for contents in BOTH {
+        let picked = picked_named("part-way", contents);
+        let cards = Cards::of(&picked.dir);
+        swap_at_turn(5, &cards);
 
-    let ended = picked.finish();
-    assert_eq!(held(&cards.library.join("Trips")), 15);
-    assert_eq!(held(&cards.first.join("Trips")), 11);
-    assert_eq!((ended.deleted, ended.gone), (4, 0));
-    all_on_another(&ended.refused, 10);
+        let ended = picked.finish();
+        assert_eq!(held(&cards.library.join("Trips")), 15, "{contents:?}");
+        assert_eq!(held(&cards.first.join("Trips")), 11);
+        assert_eq!((ended.deleted, ended.gone), (4, 0));
+        all_on_another(&ended.refused, 10);
+    }
 }
 
 #[test]
@@ -232,13 +242,13 @@ fn a_delete_goes_on_once_its_own_card_is_put_back() {
             (first + 2, Box::new(move || back.put_back())),
         ]);
     };
-    let picked = picked_named("back");
-    pulled(&Cards::of(&picked.dir), 5);
-    let ended = picked.finish();
-    assert_eq!((ended.deleted, ended.gone, ended.refused.len()), (12, 0, 2));
-    assert_eq!(held(&picked.at("")), 3);
-
     for contents in BOTH {
+        let picked = picked_named("back", contents);
+        pulled(&Cards::of(&picked.dir), 5);
+        let ended = picked.finish();
+        assert_eq!((ended.deleted, ended.gone, ended.refused.len()), (12, 0, 2));
+        assert_eq!(held(&picked.at("")), 3, "{contents:?}");
+
         let trip = folder_named("back", contents);
         pulled(&Cards::of(&trip.dir), 6);
         let end = trip.finish();
@@ -275,16 +285,16 @@ fn a_delete_takes_every_file_on_a_drive_whose_serial_tells_nothing() {
         }),
     ];
     for (name, reads) in ways {
-        drives_read_as(reads());
-        let picked = Picked::asked(&format!("drive-picked-{name}"));
-        let ended = picked.finish();
-        assert_eq!((ended.deleted, ended.refused.len()), (14, 0), "{name}");
-
         for contents in BOTH {
             // The send to the Recycle Bin holds a file by its serial too.
             if contents == Contents::Trash && !["none", "files-otherwise"].contains(&name) {
                 continue;
             }
+            drives_read_as(reads());
+            let picked = picked_as_read(name, contents);
+            let ended = picked.finish();
+            assert_eq!((ended.deleted, ended.refused.len()), (14, 0), "{name}");
+
             let trip = folder_as_read(name, contents);
             let end = trip.finish();
             assert!(end.report.deleted, "{name}: {:?}", end.report.refused);
@@ -301,7 +311,7 @@ fn a_card_that_gives_no_serial_is_told_from_one_that_does() {
             if another == first_gives { 0 } else { serial }
         };
         drives_read_as(move |_, serial| reads(false, serial));
-        let picked = Picked::asked(&format!("drive-picked-{own}"));
+        let picked = picked_as_read(own, Contents::Permanently);
         Cards::reading(&picked.dir, reads).swap();
         none_went(&picked, &picked.finish());
 
@@ -315,11 +325,11 @@ fn a_card_that_gives_no_serial_is_told_from_one_that_does() {
 #[test]
 fn another_card_is_told_apart_where_no_directory_says_when_it_was_made() {
     say_no_time_made(false);
-    let picked = picked_named("untimed");
-    Cards::of(&picked.dir).swap();
-    none_went(&picked, &picked.finish());
-
     for contents in BOTH {
+        let picked = picked_named("untimed", contents);
+        Cards::of(&picked.dir).swap();
+        none_went(&picked, &picked.finish());
+
         let trip = folder_named("untimed", contents);
         Cards::of(&trip.dir).swap();
         all_on_another(&trip.finish().report.refused, 13);
@@ -329,21 +339,21 @@ fn another_card_is_told_apart_where_no_directory_says_when_it_was_made() {
 #[test]
 fn a_file_another_card_does_not_hold_is_never_counted_as_gone() {
     for cut in [None, Some(Cut::Closed), Some(Cut::Crashed)] {
-        let picked = picked_named("missing");
-        let cards = Cards::of(&picked.dir);
-        std::fs::remove_file(cards.second.join("Trips/IMG_9.jpg")).unwrap();
-        if let Some(cut) = cut {
-            picked.cut_after_four(cut);
-            relaunch(&picked.conn);
-        }
-        cards.swap();
-        let ended = picked.finish();
-        assert!(items::is_live(&picked.conn, picked.ids[9]).unwrap());
-        let went = if cut.is_some() { 4 } else { 0 };
-        assert_eq!((ended.deleted + ended.gone) as usize, went, "{cut:?}");
-        all_on_another(&ended.refused, 14 - went);
-
         for contents in BOTH {
+            let picked = picked_named("missing", contents);
+            let cards = Cards::of(&picked.dir);
+            std::fs::remove_file(cards.second.join("Trips/IMG_9.jpg")).unwrap();
+            if let Some(cut) = cut {
+                picked.cut_after_four(cut);
+                relaunch(&picked.conn);
+            }
+            cards.swap();
+            let ended = picked.finish();
+            assert!(items::is_live(&picked.conn, picked.ids[9]).unwrap());
+            let went = if cut.is_some() { 4 } else { 0 };
+            assert_eq!((ended.deleted + ended.gone) as usize, went, "{cut:?}");
+            all_on_another(&ended.refused, 14 - went);
+
             let trip = folder_named("missing", contents);
             let cards = Cards::of(&trip.dir);
             std::fs::remove_file(cards.second.join("Trips/IMG_9.jpg")).unwrap();
@@ -379,7 +389,7 @@ fn unqueued(conn: &Connection) {
 #[test]
 fn delete_permanently_answered_with_the_card_out_takes_only_the_files_of_that_card() {
     for same in [true, false] {
-        let picked = picked_named(&format!("answered-out-{same}"));
+        let picked = picked_named(&format!("answered-out-{same}"), Contents::Permanently);
         unqueued(&picked.conn);
         let cards = Cards::of(&picked.dir);
         let asked = question(&picked.conn, &picked.ids);
@@ -399,7 +409,7 @@ fn delete_permanently_answered_with_the_card_out_takes_only_the_files_of_that_ca
 
 #[test]
 fn delete_permanently_answered_with_another_card_in_leaves_every_file() {
-    let picked = picked_named("answered-other");
+    let picked = picked_named("answered-other", Contents::Permanently);
     unqueued(&picked.conn);
     let cards = Cards::of(&picked.dir);
     let asked = question(&picked.conn, &picked.ids);
@@ -542,11 +552,35 @@ fn a_folder_emptied_inside_the_command_stays_once_another_card_is_in() {
     }
 }
 
+#[test]
+fn a_folder_delete_inside_the_command_leaves_a_card_put_in_once_its_answer_was_checked() {
+    for contents in BOTH {
+        drives_read_as(|_, serial| serial);
+        let name = format!("drive-command-checked-{contents:?}").to_lowercase();
+        let (conn, dir, trips, _) = library_to_delete(&name, 4);
+        if contents == Contents::Permanently {
+            trips_on_a_stick(&dir);
+        }
+        let cards = Cards::of(&dir);
+        cards.pull();
+        let asked = ToDelete::now(&conn, trips, false).unwrap().asked;
+        just_after_checking_an_answer(move || cards.put_in_second());
+
+        let done = start_folder_delete(&conn, trips, Some(contents), Some(&asked)).unwrap();
+        let FolderDeleted::Done { report, .. } = done else {
+            panic!("four go inside the command: {done:?}");
+        };
+        assert_eq!(on_disk(&dir, 4), 4, "{contents:?}");
+        assert!(!report.deleted && folders::is_live(&conn, trips).unwrap());
+        assert_eq!((report.refused.len(), report.outright), (4, 0));
+    }
+}
+
 #[cfg(windows)]
 #[test]
 fn a_permanent_delete_through_the_older_call_takes_every_file() {
     crate::fs::recycle::deletes_the_older_way();
-    let picked = picked_named("older");
+    let picked = picked_named("older", Contents::Permanently);
     let ended = picked.finish();
     assert_eq!((ended.deleted, ended.refused.len()), (14, 0));
     assert_eq!(held(&picked.at("")), 1);
@@ -562,7 +596,7 @@ fn a_permanent_delete_through_the_older_call_takes_every_file() {
 #[test]
 fn a_permanent_delete_through_the_older_call_leaves_the_rest_once_another_card_is_in() {
     crate::fs::recycle::deletes_the_older_way();
-    let picked = picked_named("older-swapped");
+    let picked = picked_named("older-swapped", Contents::Permanently);
     let cards = Cards::of(&picked.dir);
     swap_at_turn(5, &cards);
     let ended = picked.finish();
@@ -777,14 +811,14 @@ fn files_the_app_moved_to_a_source_on_another_drive_go_from_there_as_asked() {
     };
     let batch = crate::db::journal::new_batch();
 
-    let picked = picked_named("moved");
-    let into = other_source(&picked.conn, &picked.dir, Contents::Permanently);
-    let moved = crate::fs::items::move_items(&picked.conn, &picked.ids[..12], into, &batch);
-    assert_eq!(moved.unwrap().refused.len(), 0);
-    let ended = picked.finish();
-    assert_eq!((ended.deleted, ended.refused.len()), (14, 0));
-
     for contents in BOTH {
+        let picked = picked_named("moved", contents);
+        let into = other_source(&picked.conn, &picked.dir, contents);
+        let moved = crate::fs::items::move_items(&picked.conn, &picked.ids[..12], into, &batch);
+        assert_eq!(moved.unwrap().refused.len(), 0);
+        let ended = picked.finish();
+        assert_eq!((ended.deleted, ended.refused.len()), (14, 0));
+
         let trip = folder_named("moved", contents);
         let into = other_source(&trip.conn, &trip.dir, contents);
         assert!(crate::fs::folders::move_into(&trip.conn, trip.trips, into, &batch).unwrap());
@@ -797,16 +831,16 @@ fn files_the_app_moved_to_a_source_on_another_drive_go_from_there_as_asked() {
 #[test]
 fn a_delete_going_on_at_a_launch_names_another_drive_as_the_reason() {
     for cut in [Cut::Closed, Cut::Crashed] {
-        let picked = picked_named("relaunched");
-        let cards = Cards::of(&picked.dir);
-        picked.cut_after_four(cut);
-        relaunch(&picked.conn);
-        cards.swap();
-        let ended = picked.finish();
-        assert_eq!(ended.deleted + ended.gone, 4);
-        all_on_another(&ended.refused, 10);
-
         for contents in BOTH {
+            let picked = picked_named("relaunched", contents);
+            let cards = Cards::of(&picked.dir);
+            picked.cut_after_four(cut);
+            relaunch(&picked.conn);
+            cards.swap();
+            let ended = picked.finish();
+            assert_eq!(ended.deleted + ended.gone, 4);
+            all_on_another(&ended.refused, 10);
+
             let trip = folder_named("relaunched", contents);
             let cards = Cards::of(&trip.dir);
             trip.cut_after(4, cut);
@@ -822,7 +856,7 @@ fn a_delete_going_on_at_a_launch_names_another_drive_as_the_reason() {
 #[test]
 fn a_job_of_the_build_before_goes_on_by_its_directories_alone() {
     for same in [true, false] {
-        let picked = picked_named(&format!("before-build-{same}"));
+        let picked = picked_named(&format!("before-build-{same}"), Contents::Permanently);
         let cards = Cards::of(&picked.dir);
         let kept = "UPDATE job SET payload = json_remove(payload, '$.on', '$.known.drives')";
         picked.conn.execute(kept, []).unwrap();

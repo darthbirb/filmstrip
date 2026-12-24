@@ -196,6 +196,11 @@ migration's own comments and in [DECISIONS.md](DECISIONS.md).
   each row about it alone is deleted outright, unmarked, and its id leaves every row about
   several as above, so an undo passes over it to the act before. A `folder_delete` row left alone in its
   batch by the last of them is deleted too; one whose batch never held a file stays.
+- A delete on the queue, once it has ended or is cancelled as it waits, deletes each `item_trash` row
+  of its batch whose file has been put back since: out of the Trash, or sent there again by a later
+  row not undone (`journal::let_go_of_put_back`). They go in the transaction that deletes the `job`
+  row, since a run after a crash passes over the files its batch has rows about; a job that failed
+  keeps them, as it can be run again. A row marked `gone` stays, for the undo to report.
 - Migration 14 added `journal_subject` and filled it from every row already written. Triggers on
   `journal` keep it: a row inserted gains one subject per file or folder it is about, and one
   deleted takes them with it. No trigger follows an update: marking a row `gone` leaves its

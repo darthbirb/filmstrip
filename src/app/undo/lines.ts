@@ -12,19 +12,21 @@ const are = (n: number) => (n === 1 ? "is" : "are");
 /** Lisbon’s, and Trips’: a name that ends in s takes the apostrophe alone. */
 const whose = (name: string) => (name.endsWith("s") ? `${name}’` : `${name}’s`);
 
+const inBanner = (stayed: number) =>
+  `The other ${formatCount(stayed)} ${are(stayed)} in the banner.`;
+
 /** The line at the foot after an act. `stayed` counts what the act could not carry. */
 export function actLine(batch: Batch, stayed = 0): string {
   const { act, files: carried } = batch;
   const whole = carried + stayed;
-  const rest = `The other ${formatCount(stayed)} ${are(stayed)} in the banner.`;
+  const rest = inBanner(stayed);
   switch (act.kind) {
     case "move":
       if (stayed > 0)
         return `Moved ${formatCount(carried)} of ${files(whole)} to ${act.to}. ${rest}`;
       return `Moved ${act.one ?? files(carried)} to ${act.to}.`;
     case "delete":
-      if (stayed > 0)
-        return `Moved ${formatCount(carried)} of ${files(whole)} to the Recycle Bin. ${rest}`;
+      if (stayed > 0) return deletePartLine(carried, whole, 0, stayed);
       return `Moved ${act.one ?? files(carried)} to the Recycle Bin.`;
     case "renameFile":
     case "renameFolder":
@@ -315,16 +317,21 @@ export function movedBannerLine(moved: number, whole: number, to: string, one?: 
 }
 
 /**
- * The line at the foot after a delete on the queue that was stopped: what went to the Recycle
- * Bin, counted against what it was asked to delete.
+ * The line at the foot after a delete that did not send every file to the Recycle Bin: what went
+ * against what was asked, those no longer in the library, then how many `stayed` in the banner.
  */
-export function deleteStoppedLine(batch: Batch, whole: number): string {
-  return `Moved ${formatCount(batch.files)} of ${files(whole)} to the Recycle Bin.`;
+export function deletePartLine(trashed: number, whole: number, gone = 0, stayed = 0) {
+  const lead = `Moved ${formatCount(trashed)} of ${files(whole)} to the Recycle Bin.${alsoGone(gone)}`;
+  return stayed === 0 ? lead : `${lead} ${inBanner(stayed)}`;
 }
 
-/** The banner's sentence for a delete that finished in part, or not at all. */
-export function deletedBannerLine(trashed: number, whole: number, one?: string) {
-  if (trashed > 0) return `${formatCount(trashed)} of ${files(whole)} went to the Recycle Bin`;
+/**
+ * The banner's sentence for a delete that finished in part, or not at all; `gone` counts files no
+ * longer in the library when their turn came.
+ */
+export function deletedBannerLine(trashed: number, whole: number, one?: string, gone = 0) {
+  if (trashed + gone > 0)
+    return `${formatCount(trashed)} of ${files(whole)} went to the Recycle Bin${goneClause(gone)}`;
   return `${one ?? `The ${files(whole)}`} could not go to the Recycle Bin`;
 }
 
@@ -396,21 +403,22 @@ const folderOf = (one: Stayed) => (one.at.kind === "folder" ? (one.at.path.at(-1
 
 /**
  * What the foot says when the Recycle Bin would not take files Delete sent it: what went, when
- * any did, out of all it was asked to delete, then where the refused stay. `asked` counts those
- * waiting on the question a drive with no Recycle Bin asks. Artboards › The Trash in the Recycle Bin.
+ * any did, out of all it was asked to delete, those no longer in the library, then where the
+ * refused stay. `asked` counts those waiting on the question a drive with no Recycle Bin asks.
+ * Artboards › The Trash in the Recycle Bin.
  */
-export function binRefusedLine(rows: readonly Stayed[], trashed = 0, asked = 0) {
+export function binRefusedLine(rows: readonly Stayed[], trashed = 0, asked = 0, gone = 0) {
   const [first] = rows;
   const places = new Set(rows.map(folderOf));
   const [place] = places;
   const where = places.size === 1 && place ? ` in ${place}` : " where they were";
-  const bin = trashed === 0 ? "The Recycle Bin" : "It";
+  const bin = trashed === 0 || gone > 0 ? "The Recycle Bin" : "It";
   const refused =
     rows.length === 1 && first
       ? `${bin} would not take ${first.name}, so it stays${place ? ` in ${place}` : " where it was"}.`
       : `${bin} would not take ${files(rows.length)}, so they stay${where}.`;
-  if (trashed === 0) return refused;
-  return `Moved ${formatCount(trashed)} of ${files(trashed + rows.length + asked)} to the Recycle Bin. ${refused}`;
+  if (trashed + gone === 0) return refused;
+  return `${deletePartLine(trashed, trashed + gone + rows.length + asked, gone)} ${refused}`;
 }
 
 /** Drives with no Recycle Bin, as a question's head names them: one or two by name, more counted. */
@@ -480,7 +488,7 @@ const were = (count: number) => (count === 1 ? "was" : "were");
 
 const goneBefore = (gone: number) => `${formatCount(gone)} ${were(gone)} no longer in the library`;
 
-/** The sentence, or the banner's clause, a folder's delete adds for files gone before their turn. */
+/** The sentence, or the banner's clause, a delete adds for files gone before their turn. */
 const alsoGone = (gone: number) => (gone === 0 ? "" : ` ${goneBefore(gone)}.`);
 const goneClause = (gone: number) => (gone === 0 ? "" : ` · ${goneBefore(gone)}`);
 

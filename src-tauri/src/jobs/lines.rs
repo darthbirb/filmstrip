@@ -188,7 +188,10 @@ pub enum Deleted {
         job_id: i64,
         /// What went, as one batch; nothing when nothing did.
         batch: Option<Batch>,
+        /// What every run sent, but for those put back since, and each file that stayed.
         report: TrashReport,
+        /// Files no longer in the library when their turn came.
+        gone: u32,
         /// Every file it was asked to send.
         whole: u32,
         /// Files of the same selection left to the question about a drive with no Recycle Bin.

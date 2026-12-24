@@ -12,13 +12,13 @@ import {
   binRefusedLine,
   deletedBannerLine,
   deletedFailed,
-  deleteStoppedLine,
+  deletePartLine,
   forGoodKeptLine,
   forGoodLine,
   forGoodPartLine,
   reasonSentence,
 } from "../undo/lines";
-import { showReport } from "../undo/report-store";
+import { type Report, showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
 import { goingUntilEnd, jobEnded, once } from "./going";
 import { moveOn, moveOnFrom } from "./move-on";
@@ -84,46 +84,60 @@ async function sendToBin(itemIds: number[], asked: number) {
   return report.trashed;
 }
 
-function settleTrashed(batch: Batch | null, report: TrashReport, asked: number) {
-  const binOnly =
-    report.refused.length > 0 && report.refused.every((one) => one.reason.kind === "binRefused");
+function settleTrashed(batch: Batch | null, report: TrashReport, asked: number, gone = 0) {
+  const { trashed, refused } = report;
+  const left = refused.length + asked;
+  const binOnly = refused.length > 0 && refused.every((one) => one.reason.kind === "binRefused");
   if (binOnly) {
-    const line = binRefusedLine(report.refused, report.trashed, asked);
+    const line = binRefusedLine(refused, trashed, asked, gone);
     if (batch) afterAct(batch, 0, line);
-    else setNews({ kind: "binRefused", line, detail: binRefusedDetail(report.refused.length) });
-  } else if (batch) afterAct(batch, report.refused.length + asked);
-  const whole = report.trashed + report.refused.length;
-  const [first] = report.refused;
-  showReport(
-    first && !binOnly
-      ? {
-          sentence: deletedBannerLine(report.trashed, whole, whole === 1 ? first.name : undefined),
-          rows: report.refused,
-          retry: () => void deleteFiles(report.refused.map((one) => one.id)),
-        }
-      : null,
-  );
+    else setNews({ kind: "binRefused", line, detail: binRefusedDetail(refused.length) });
+  } else if (gone > 0) {
+    const line = deletePartLine(trashed, trashed + gone + left, gone, left);
+    if (batch) afterAct(batch, 0, line);
+    else if (refused.length === 0) setNews({ kind: "said", line });
+  } else if (batch) afterAct(batch, left);
+  showReport(binOnly ? null : stayedReport(report, trashed + gone + refused.length, gone));
+}
+
+/**
+ * The files a delete to the Recycle Bin left, for the banner. Retry sends them again, but for one
+ * that was another file, or on another drive, than Delete was chosen for.
+ */
+function stayedReport({ trashed, refused }: TrashReport, whole: number, gone: number) {
+  const [first] = refused;
+  if (!first) return null;
+  const same = refused.filter(({ reason }) => !["changed", "otherDrive"].includes(reason.kind));
+  const report: Report = {
+    sentence: deletedBannerLine(trashed, whole, whole === 1 ? first.name : undefined, gone),
+    rows: refused,
+  };
+  if (same.length > 0) report.retry = () => void deleteFiles(same.map((one) => one.id));
+  return report;
 }
 
 /**
  * How a delete of files on the queue ended: as one inside the command does, or, cancelled, the
- * Line counting what went against what it was asked. One that stopped on its own says why.
+ * Line counting what went against what it was asked, and the banner over the grid what stayed. One
+ * that stopped on its own says why.
  */
 export async function afterTrashed(deleted: Extract<Deleted, { kind: "files" }>) {
   jobEnded(deleted.jobId);
   await libraryChanged();
-  const { batch, report, whole, asked, stopped } = deleted;
-  if (stopped) {
-    const why = reasonSentence(stopped);
-    if (batch) afterAct(batch, 0, `${deleteStoppedLine(batch, whole)} ${why}`);
-    else setNews({ kind: "keyRefused", line: deletedFailed(whole), detail: why });
+  const { batch, report, gone, whole, asked, cancelled, stopped } = deleted;
+  if (!stopped && !cancelled) {
+    settleTrashed(batch, report, asked, gone);
     return;
   }
-  if (deleted.cancelled) {
-    if (batch) afterAct(batch, 0, deleteStoppedLine(batch, whole));
-    return;
-  }
-  settleTrashed(batch, report, asked);
+  const some = report.trashed + gone > 0;
+  const stayed = stayedReport(report, some ? whole : report.refused.length, gone);
+  if (stayed) showReport(stayed);
+  const line = deletePartLine(report.trashed, whole, gone);
+  const why = stopped && reasonSentence(stopped);
+  if (batch) afterAct(batch, 0, why ? `${line} ${why}` : line);
+  else if (why)
+    setNews({ kind: "keyRefused", line: gone > 0 ? line : deletedFailed(whole), detail: why });
+  else if (gone > 0) setNews({ kind: "said", line });
 }
 
 /**

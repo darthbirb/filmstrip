@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::db::items::Known;
 use crate::fs::directories::{Drives, Homes};
+use crate::fs::selection::{Ran, Selection};
+use crate::fs::stayed::Stayed;
 
 pub const INDEX: &str = "index";
 pub const INDEX_FOLDER: &str = "index_folder";
@@ -116,17 +118,85 @@ pub struct MovePayload {
     pub whole: u32,
 }
 
-/// What a delete of files sends to the Recycle Bin, and the batch its journal rows go under: the
-/// same batch when it goes on after a restart, which passes over what already went.
+/// The files of a selection a delete was asked about, and what runs before a restart did with them
+/// that no journal row counts: how many of them they went over, how many were no longer in the
+/// library when their turn came, and which stayed. `way` is what only one of the two kinds keeps.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct TrashPayload {
-    pub batch_id: String,
+pub struct SelectionPayload<W> {
     pub item_ids: Vec<i64>,
+    /// Each file as the index had it when the job was queued, or, for a job an earlier build
+    /// stored, when a launch first found it.
+    #[serde(default)]
+    pub known: HashMap<i64, Known>,
+    /// The directory each was in then; nothing until a launch, in a job an earlier build stored.
+    #[serde(default)]
+    pub homes: Option<Homes>,
+    /// The drives they were on as they were asked about, by what tells each from another; nothing in
+    /// a job an earlier build stored.
+    #[serde(default)]
+    pub on: Drives,
+    /// Left on the queue by a launch before, so one not as it was, or not where it was, stays.
+    #[serde(default)]
+    pub relaunched: bool,
     pub whole: u32,
+    #[serde(default)]
+    pub tried: u32,
+    #[serde(default)]
+    pub gone: u32,
+    #[serde(default)]
+    pub refused: Vec<Stayed>,
+    #[serde(flatten)]
+    pub way: W,
+}
+
+/// Files sent to the Recycle Bin.
+pub type TrashPayload = SelectionPayload<Binned>;
+
+/// Files Delete Permanently deletes outright.
+pub type ForGoodPayload = SelectionPayload<Outright>;
+
+/// The batch a delete's journal rows go under: the same batch when it goes on after a restart, which
+/// passes over what already went, and counts it by those rows.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Binned {
+    pub batch_id: String,
     /// Files of the same selection left to the question about a drive with no Recycle Bin.
     #[serde(default)]
     pub asked: u32,
+}
+
+/// How many files went permanently, which no journal row counts, and the drives they are on, as the
+/// question named them.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Outright {
+    #[serde(default)]
+    pub deleted: u32,
+    #[serde(default)]
+    pub drives: Vec<String>,
+}
+
+impl<W> SelectionPayload<W> {
+    /// The files, for a run to go over.
+    pub fn selection(&self) -> Selection<'_> {
+        Selection {
+            item_ids: &self.item_ids,
+            known: &self.known,
+            on: &self.on,
+            homes: self.homes.as_ref(),
+            relaunched: self.relaunched,
+            tried: self.tried,
+        }
+    }
+
+    /// Adds what a run did to what the runs before it did.
+    pub fn add(&mut self, ran: &mut Ran) {
+        self.tried = ran.tried;
+        self.gone += ran.gone;
+        self.refused.append(&mut ran.refused);
+    }
 }
 
 /// A folder deleted, where its files go, the batch its journal rows go under, and what runs before
@@ -153,41 +223,6 @@ pub struct DeleteFolderPayload {
     pub known: crate::fs::folders::KnownFolder,
 }
 
-/// The files Delete Permanently deletes outright, and what runs before a restart did with them,
-/// which no journal row counts: how many of them they went over, how many went, how many were no
-/// longer in the library when their turn came, and which stayed.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ForGoodPayload {
-    pub item_ids: Vec<i64>,
-    /// Each file as the index had it when the job was queued, or, for a job an earlier build
-    /// stored, when a launch first found it.
-    #[serde(default)]
-    pub known: HashMap<i64, Known>,
-    /// The directory each was in then; nothing until a launch, in a job an earlier build stored.
-    #[serde(default)]
-    pub homes: Option<Homes>,
-    /// The drives they were on as they were asked about, by what tells each from another; nothing in
-    /// a job an earlier build stored.
-    #[serde(default)]
-    pub on: Drives,
-    /// Left on the queue by a launch before, so one not as it was, or not where it was, stays.
-    #[serde(default)]
-    pub relaunched: bool,
-    pub whole: u32,
-    #[serde(default)]
-    pub tried: u32,
-    #[serde(default)]
-    pub deleted: u32,
-    #[serde(default)]
-    pub gone: u32,
-    #[serde(default)]
-    pub refused: Vec<crate::fs::stayed::Stayed>,
-    /// The drives its files are on, as the question named them.
-    #[serde(default)]
-    pub drives: Vec<String>,
-}
-
 /// What the line of a delete that waits says, read without the rest of its job, which can run to
 /// megabytes and is asked about at every report.
 #[derive(Debug, Deserialize)]
@@ -196,6 +231,17 @@ pub struct WaitingDelete {
     #[serde(default)]
     pub name: String,
     pub whole: u32,
+}
+
+/// The batch a delete writes under, read as [`WaitingDelete`] is; none for one no undo takes back.
+pub fn delete_batch(payload: &str) -> Option<String> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Under {
+        batch_id: String,
+    }
+    let under: Under = serde_json::from_str(payload).ok()?;
+    Some(under.batch_id)
 }
 
 /// The files Empty Trash… counted, and what runs before a restart did with them, which no journal
@@ -215,7 +261,7 @@ pub struct EmptyPayload {
     #[serde(default)]
     pub kept: u32,
     #[serde(default)]
-    pub stayed: Vec<crate::fs::stayed::Stayed>,
+    pub stayed: Vec<Stayed>,
 }
 
 /// The act an undo on the queue takes back, described as it was asked, and the folder its line

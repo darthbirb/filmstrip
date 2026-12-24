@@ -328,7 +328,9 @@ pub fn delete(
     batch_id: &str,
 ) -> Result<DeletedAtOnce> {
     let _turn = super::turn();
-    delete_held(conn, folder_id, contents, batch_id, Drives::default())
+    refuse_undeletable(conn, folder_id)?;
+    let on = Drives::under(conn, folder_id)?;
+    delete_held(conn, folder_id, contents, batch_id, &on)
 }
 
 /// `delete` for no more than what was `asked` about: nothing is deleted, and nothing returned, when
@@ -341,10 +343,30 @@ pub fn delete_asked(
     asked: &AskedFolder,
 ) -> Result<Option<DeletedAtOnce>> {
     let _turn = super::turn();
+    refuse_undeletable(conn, folder_id)?;
+    // Before the check: a drive put in after it is then one the delete leaves.
+    let on = asked.drives().or(Drives::under(conn, folder_id)?);
     if !asked.covers(conn, folder_id, &items::live_under(conn, folder_id)?)? {
         return Ok(None);
     }
-    delete_held(conn, folder_id, contents, batch_id, asked.drives()).map(Some)
+    #[cfg(test)]
+    if let Some(then) = CHECKED.with(|hook| hook.borrow_mut().take()) {
+        then();
+    }
+    delete_held(conn, folder_id, contents, batch_id, &on).map(Some)
+}
+
+#[cfg(test)]
+thread_local! {
+    static CHECKED: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `then` once, as this thread's next answered delete inside the command has checked its answer
+/// and taken nothing yet: where a test changes the drive.
+#[cfg(test)]
+pub fn just_after_checking_an_answer(then: impl FnOnce() + 'static) {
+    CHECKED.with(|hook| *hook.borrow_mut() = Some(Box::new(then)));
 }
 
 /// A folder as its delete on the queue was asked about it: all that delete may take.
@@ -511,20 +533,14 @@ impl Asked<'_> {
         match items::standing(conn, item_id, uuid)? {
             Standing::Gone => outcome.gone += 1,
             Standing::Live(_) if is_under(conn, item_id, self.folder_id)? => {
-                let since = self.known.relaunched.then_some(self.known);
-                let gone = if since.is_some() {
-                    binless::gone_from(conn, item_id, &self.known.drives)?
-                } else {
-                    None
-                };
+                let on = &self.known.drives;
                 let way = Way {
                     contents: self.contents,
                     batch_id: self.batch_id,
-                    since,
-                    on: &self.known.drives,
+                    since: self.known.relaunched.then_some(self.known),
+                    on,
                 };
-                if let Some(from) = gone {
-                    binless::retire_deleted(conn, item_id, &from);
+                if self.known.relaunched && binless::retire_gone(conn, item_id, on)? {
                     outcome.gone += 1;
                 } else if !way.send_one(conn, item_id, &mut outcome.report, places)? {
                     outcome.left.push(item_id);
@@ -643,24 +659,21 @@ impl Way<'_> {
             *outright += 1;
             return Ok(());
         }
-        if let Some(folder_id) = items::folder_of(conn, item_id)? {
-            self.on.refuse_other(&paths::place(conn, folder_id)?)?;
-        }
-        trash::trash_unjournalled(conn, item_id, Some(self.batch_id), file)
+        trash::trash_on(conn, item_id, self.batch_id, file, self.on)
     }
 }
 
-/// The whole of a folder's delete, under the caller's one turn of the disk, while it is on the
-/// drives it was `asked` about on, or, with none, on those it is on now.
+/// The whole of a folder's delete, under the caller's one turn of the disk, while it is `on` a drive
+/// it was asked about on.
 fn delete_held(
     conn: &Connection,
     folder_id: i64,
     contents: Option<Contents>,
     batch_id: &str,
-    asked: Drives,
+    on: &Drives,
 ) -> Result<DeletedAtOnce> {
     let mut done = DeletedAtOnce::default();
-    match take_all(conn, folder_id, contents, batch_id, asked, &mut done) {
+    match take_all(conn, folder_id, contents, batch_id, on, &mut done) {
         Err(err) if done.nothing_went() => return Err(err),
         Err(err) => done.stopped = Some(Reason::of(&err)),
         Ok(()) => {}
@@ -674,11 +687,9 @@ fn take_all(
     folder_id: i64,
     contents: Option<Contents>,
     batch_id: &str,
-    asked: Drives,
+    on: &Drives,
     done: &mut DeletedAtOnce,
 ) -> Result<()> {
-    refuse_undeletable(conn, folder_id)?;
-    let on = &asked.or(Drives::under(conn, folder_id)?);
     done.name = folders::title(conn, folder_id)?.unwrap_or_default();
     let held = items::live_under(conn, folder_id)?;
     let report = &mut done.report;
