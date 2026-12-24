@@ -87,6 +87,8 @@ CI runs the same gates on Windows. GitHub is reached with the `gh` CLI. Where pn
 
 ## Docs
 
+- [docs/README.md](docs/README.md) — which doc to read for what
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how the app fits together
 - [docs/PRD.md](docs/PRD.md) — what the app must do, and in what order
 - [docs/PRODUCT.md](docs/PRODUCT.md) — how it behaves
 - [docs/FEATURES.md](docs/FEATURES.md) — every capability, and whether it is built yet

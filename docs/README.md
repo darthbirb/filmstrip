@@ -21,3 +21,6 @@ coding agent working from the queue.
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Contributor, agent | Setting up, running and testing, and how pull requests are reviewed. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Contributor, agent | Branches, commits, pull requests and releases. |
 | [AGENTS.md](../AGENTS.md) | Agent | The rules and commands an agent follows. |
+| [CLAUDE.md](../CLAUDE.md) | Agent | What Claude Code needs on top of AGENTS.md. |
+| [SECURITY.md](../SECURITY.md) | Visitor, contributor | Reporting a vulnerability. |
+| [TRADEMARKS.md](../TRADEMARKS.md) | Visitor, contributor | Using the name and the mark. |

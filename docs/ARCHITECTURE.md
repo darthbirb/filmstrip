@@ -10,7 +10,8 @@ the work on files and data.
 
 The window asks the core to do things through commands. The core answers, and sends events as
 background work moves on. The window loads pictures and videos straight from disk, but only from
-your sources, the thumbnail cache and a trashed file the pane is showing.
+your sources, the thumbnail cache and a trashed file the pane has shown. A removed source stays
+loadable until the app closes.
 
 Your folders are the library. The database is an index of them: moving a file in the app moves
 the file on disk. There is no account and no network service.
@@ -46,6 +47,7 @@ flowchart TB
   fs --> disk
   db --> appdata
   media --> appdata
+  media --> disk
   jobs -.->|events| ui
   ui -.->|pictures and video| data
 ```
@@ -80,13 +82,14 @@ line goes round the commands: events come up, and the window loads pictures and 
 
 Three small modules sit beside them: `launch` readies the index before the window shows,
 `config` reads the settings file, and `error` turns failures into reasons the window can word.
+`lib.rs` starts the app and registers every command.
 
 ## Invariants
 
 The code relies on these. Read the linked section before changing anything near one.
 
 - **Your files are never overwritten.** A move, rename, copy or export refuses a name already taken. See [DECISIONS.md](DECISIONS.md#bringing-files-in) "Bringing files in".
-- **Changes to files are journalled and can be undone.** Deleting a file outright is the exception, and it always asks first. See [DECISIONS.md](DECISIONS.md#undo) "Undo".
+- **Changes to files are journalled, and the newest thousand acts can be undone.** Not permanent deletes, which ask first, nor a copy or a Restore to… onto a drive with no Recycle Bin, whose undo leaves the file there. See [DECISIONS.md](DECISIONS.md#undo) "Undo".
 - **Delete means the Recycle Bin.** The Trash lists what the library sent there. See [DECISIONS.md](DECISIONS.md#the-trash-is-the-recycle-bin) "The Trash is the Recycle Bin".
 - **A walk retires only what it could read.** An unplugged drive empties nothing. See [DECISIONS.md](DECISIONS.md#a-walk-only-judges-what-it-read) "A walk only judges what it read".
 - **Names are compared as NTFS compares them**, with the `NAME_FOLD` collation. See [DECISIONS.md](DECISIONS.md#names-as-ntfs-compares-them) "Names as NTFS compares them".
@@ -103,7 +106,7 @@ The code relies on these. Read the linked section before changing anything near 
 - Slow work such as walks and thumbnails runs on a queue that survives a restart. See [DECISIONS.md](DECISIONS.md#background-work) "Background work".
 - Files brought in from Explorer are copied, never moved. See [DECISIONS.md](DECISIONS.md#bringing-files-in) "Bringing files in".
 - The index is backed up with SQLite's own backup, never by copying its file. See [DECISIONS.md](DECISIONS.md#backing-up-the-index) "Backing up the index".
-- Thumbnails are small WebP files, and making one is when a file is read. See [DECISIONS.md](DECISIONS.md#thumbnails) "Thumbnails".
+- Thumbnails are small WebP files, and the job that makes one also reads the file's dimensions and capture date. See [DECISIONS.md](DECISIONS.md#thumbnails) "Thumbnails".
 - A capture date comes only from the file's metadata, never a guess. See [DECISIONS.md](DECISIONS.md#capture-dates) "Capture dates".
 - ffmpeg is found beside the app or on PATH, never installed. See [DECISIONS.md](DECISIONS.md#video-and-ffmpeg) "Video and ffmpeg".
 - The app draws its own title bar, with search in it. See [DECISIONS.md](DECISIONS.md#the-window) "The window".
@@ -119,7 +122,7 @@ The code relies on these. Read the linked section before changing anything near 
 | Item | A real file the index knows about. |
 | Tag | A single word or phrase on a folder or item. |
 | Label | A key and a value on a folder, such as `location: cairo`. |
-| Inheritance | An item carries the tags and labels of its folder and every folder above it. |
+| Inheritance | An item carries the tags and labels of its folder and those above it: one value per key, the nearest folder's. |
 | Walk | Reading a source's tree into the index. |
 | Retired | A row kept for a file or folder that is gone from disk. |
 | Trash | The files the library sent to the Recycle Bin. |
