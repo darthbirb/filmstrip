@@ -8,6 +8,7 @@ use crate::fs::binless::{AskedDrive, GoneReport};
 use crate::fs::directories::Drives;
 use crate::fs::export::{End, Naming, Scope};
 use crate::fs::folders::{Contents, Discard};
+use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
 use crate::fs::relocate::Control as _;
 #[cfg(windows)]
 use crate::testing::hold_open_as_it_goes;
@@ -25,7 +26,9 @@ mod folder_again;
 mod folder_resumed;
 #[cfg(windows)]
 mod folder_stopped;
-mod for_good_resumed;
+mod selection_resumed;
+
+use folder_resumed::Cut;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = crate::testing::scratch("queue", name);
@@ -1918,8 +1921,6 @@ fn an_empty_trash_going_on_after_a_restart_counts_what_its_first_run_deleted() {
 
 #[test]
 fn a_folder_delete_going_on_after_a_restart_counts_what_its_first_run_deleted_for_good() {
-    use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
-
     let (conn, dir, trips, _) = library_to_delete("delete-folder-resumed", 4);
     let mut bin = Fake::new(Stand::Recycles(dir.join("bin")));
     bin.binless = vec![(dir.join("library/Trips"), "USB Drive (E:)".into())];
@@ -2062,8 +2063,7 @@ fn an_empty_trash_taken_off_the_queue_after_a_restart_still_names_what_its_first
 }
 
 /// Puts Trips on a drive with no Recycle Bin, for this thread.
-fn trips_on_a_stick(dir: &Path) -> std::rc::Rc<crate::fs::recycle::tests::Fake> {
-    use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
+fn trips_on_a_stick(dir: &Path) -> std::rc::Rc<Fake> {
     let mut bin = Fake::new(Stand::Recycles(dir.join("bin")));
     bin.binless = vec![(dir.join("library/Trips"), "USB Drive (E:)".into())];
     stand_in_as(bin)
@@ -2573,72 +2573,97 @@ fn delete_permanently_going_on_leaves_a_new_file_the_index_read_before_the_crash
     assert_eq!((stayed.id, &stayed.reason), (ids[1], &Reason::Changed));
 }
 
-/// Holds a permanent delete in hand while the file with the newest row, which it names, is deleted
-/// and `bytes` are pasted back under its name, last changed as it was when `same_time`; then has it
-/// go on, after a crash or in the same session.
-fn going_on_after_a_paste(name: &str, bytes: &str, same_time: bool, crashed: bool) {
-    let count = kinds::AT_ONCE + 2;
-    let (conn, dir, trips, mut ids) = library_to_delete(name, count);
-    trips_on_a_stick(&dir);
-    ids.sort_unstable_by(|a, b| b.cmp(a));
-    let newest = ids[0];
-    let file = crate::db::items::file_of(&conn, newest).unwrap().unwrap();
-    let there = dir.join("library/Trips").join(&file.disk_name);
-    let changed = std::fs::metadata(&there).unwrap().modified().unwrap();
-    let job_id = enqueue_for_good(&conn, &ids, &asked_stick()).unwrap();
-    let mut claiming = db::open(&dir.join("library.db")).unwrap();
-    assert!(table::claim(&mut claiming, |_, _| ()).unwrap().is_some());
-    crate::fs::binless::delete_items(&conn, &[newest], &[]).unwrap();
-    assert!(!there.exists());
+/// Holds a delete in hand while the file with the newest row, which it names, is deleted from under
+/// it and `bytes` are pasted back under its name, last changed as it was when `same_time`; then has
+/// it go on, in the same session or after it was `cut` short.
+fn going_on_after_a_paste(name: &str, bytes: &str, same_time: bool, cut: Option<Cut>) {
+    for contents in [Contents::Trash, Contents::Permanently] {
+        let permanent = contents == Contents::Permanently;
+        let count = kinds::AT_ONCE + 2;
+        let own = format!("{name}-{contents:?}").to_lowercase();
+        let (conn, dir, trips, mut ids) = library_to_delete(&own, count);
+        let job_id = if permanent {
+            trips_on_a_stick(&dir);
+            ids.sort_unstable();
+            enqueue_for_good(&conn, &ids, &asked_stick()).unwrap()
+        } else {
+            stand_in_as(Fake::new(Stand::Recycles(dir.join("bin"))));
+            ids.sort_unstable();
+            enqueue_trash(&conn, &ids, 0).unwrap()
+        };
+        let newest = ids[count - 1];
+        let file = crate::db::items::file_of(&conn, newest).unwrap().unwrap();
+        let there = dir.join("library/Trips").join(&file.disk_name);
+        let changed = std::fs::metadata(&there).unwrap().modified().unwrap();
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_deletes(&dir, said));
+        if cut == Some(Cut::Closed) {
+            stop_at_turn(&inner, 3);
+            assert!(matches!(run_here(&inner, &dir), worker::Done::Paused));
+            inner.stop.store(false, Ordering::Relaxed);
+        }
+        let mut claiming = db::open(&dir.join("library.db")).unwrap();
+        assert!(table::claim(&mut claiming, |_, _| ()).unwrap().is_some());
+        if permanent {
+            crate::fs::binless::delete_items(&conn, &[newest], &[]).unwrap();
+        } else {
+            std::fs::remove_file(&there).unwrap();
+            crate::fs::walk::reconcile_folder(&conn, trips, &|_| {}).unwrap();
+        }
+        assert!(!there.exists());
 
-    let (said, heard) = mpsc::channel();
-    let inner = hearing_deletes(&dir, said);
-    let outside = dir.join("Downloads").join(&file.disk_name);
-    std::fs::create_dir_all(outside.parent().unwrap()).unwrap();
-    std::fs::write(&outside, bytes).unwrap();
-    if same_time {
-        let source = std::fs::File::options().write(true).open(&outside).unwrap();
-        source.set_modified(changed).unwrap();
+        let outside = dir.join("Downloads").join(&file.disk_name);
+        std::fs::create_dir_all(outside.parent().unwrap()).unwrap();
+        std::fs::write(&outside, bytes).unwrap();
+        if same_time {
+            let source = std::fs::File::options().write(true).open(&outside).unwrap();
+            source.set_modified(changed).unwrap();
+        }
+        enqueue_copy(&conn, trips, &[outside]).unwrap();
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        let pasted = crate::db::items::existing_by_disk_name(&conn, trips, &file.disk_name)
+            .unwrap()
+            .unwrap();
+        assert_eq!(pasted.id, newest, "the pasted file is given the id again");
+        match cut {
+            Some(_) => relaunch(&conn),
+            None => table::release(&conn, job_id).unwrap(),
+        }
+
+        assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
+        assert_eq!(
+            std::fs::read_to_string(&there).unwrap_or_default(),
+            bytes,
+            "{contents:?}"
+        );
+        let (went, gone, refused) = match heard.try_recv().unwrap() {
+            Deleted::Files { report, .. } => (report.trashed, 1, report.refused),
+            Deleted::ForGood { report, gone, .. } => (report.deleted, gone, report.refused),
+            other => panic!("files were deleted: {other:?}"),
+        };
+        assert_eq!((went, gone), (11, 1), "{contents:?}");
+        assert!(refused.is_empty());
+        assert!(crate::db::items::is_live(&conn, newest).unwrap());
+        assert_eq!(on_disk(&dir, count), 1);
     }
-    enqueue_copy(&conn, trips, &[outside]).unwrap();
-    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
-    let pasted = crate::db::items::existing_by_disk_name(&conn, trips, &file.disk_name)
-        .unwrap()
-        .unwrap();
-    assert_eq!(pasted.id, newest, "the pasted file is given the id again");
-    if crashed {
-        relaunch(&conn);
-        let carried = carried_for_good(&conn);
-        assert_eq!((carried.tried, carried.gone), (1, 1));
-    } else {
-        table::release(&conn, job_id).unwrap();
-    }
-
-    assert!(matches!(run_here(&inner, &dir), worker::Done::Finished));
-    assert_eq!(std::fs::read_to_string(&there).unwrap(), bytes);
-    let Deleted::ForGood { report, gone, .. } = heard.try_recv().unwrap() else {
-        panic!("files were deleted permanently");
-    };
-    assert_eq!((report.deleted, gone), (11, 1));
-    assert!(report.refused.is_empty());
-    assert!(crate::db::items::is_live(&conn, newest).unwrap());
-    assert_eq!(on_disk(&dir, count), 1);
 }
 
 #[test]
-fn delete_permanently_going_on_leaves_a_file_pasted_before_the_crash_that_took_a_deleted_one_s_id()
-{
-    going_on_after_a_paste("for-good-pasted", "a new picture", false, true);
+fn a_selection_s_delete_going_on_leaves_a_file_pasted_before_it_that_took_a_removed_one_s_id() {
+    going_on_after_a_paste("pasted-closed", "a new picture", false, Some(Cut::Closed));
+    going_on_after_a_paste("pasted-crashed", "a new picture", false, Some(Cut::Crashed));
 }
 
 #[test]
-fn delete_permanently_going_on_leaves_the_same_picture_pasted_back_before_the_crash() {
-    going_on_after_a_paste("for-good-pasted-back", "bytes", true, true);
+fn a_selection_s_delete_going_on_leaves_the_same_picture_pasted_back_before_it() {
+    going_on_after_a_paste("pasted-back-closed", "bytes", true, Some(Cut::Closed));
+    going_on_after_a_paste("pasted-back-crashed", "bytes", true, Some(Cut::Crashed));
 }
 
 #[test]
-fn delete_permanently_leaves_a_file_given_the_id_of_one_deleted_while_it_waited() {
-    going_on_after_a_paste("for-good-pasted-waiting", "bytes", true, false);
+fn a_selection_s_delete_leaves_a_file_given_the_id_of_one_removed_while_it_waited() {
+    going_on_after_a_paste("pasted-waiting", "a new picture", false, None);
+    going_on_after_a_paste("pasted-back-waiting", "bytes", true, None);
 }
 
 #[test]
