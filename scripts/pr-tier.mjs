@@ -1,4 +1,4 @@
-// A pull request's review tier, and the CI jobs its paths need. DEVELOPMENT.md "Review tiers".
+// A pull request's review tier, and the CI jobs its paths need. WORKFLOW.md "Review tiers".
 // Usage: node scripts/pr-tier.mjs <pr>          prints the tier, then its reasons
 //        node scripts/pr-tier.mjs --jobs [<pr>]  prints job=true|false lines; no <pr>, every job
 import { execFileSync } from "node:child_process";
@@ -19,7 +19,7 @@ const MACHINERY = [
   /^scripts\/pr-tier\.mjs$/,
   /^\.githooks\/commit-msg$/,
 ];
-const POLICY = /^(docs\/DEVELOPMENT\.md|CONTRIBUTING\.md)$/;
+const POLICY = /^(docs\/(WORKFLOW|DEVELOPMENT)\.md|CONTRIBUTING\.md)$/;
 const MIGRATION = /^src-tauri\/src\/db\/migrations\//;
 const USER_FILES = /^src-tauri\/src\/(fs|jobs|db)\//;
 const DOCS = [

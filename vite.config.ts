@@ -7,7 +7,7 @@ import { defineConfig, normalizePath, searchForWorkspaceRoot } from "vite";
 
 const here = normalizePath(dirname(fileURLToPath(import.meta.url)));
 const worktrees = `${here}/.claude/worktrees`;
-// A review worktree finds its packages in the checkout it sits in. DEVELOPMENT.md "Review".
+// A review worktree finds its packages in the checkout it sits in. WORKFLOW.md "Review".
 const checkout = /^(.+)\/\.claude\/worktrees\/[^/]+$/.exec(here)?.[1];
 
 // Tauri expects 1420; Claude's own server runs with --port 1422. DEVELOPMENT.md "Ports".

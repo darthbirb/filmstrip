@@ -24,8 +24,8 @@ go through `npx` at the pinned version.
 
 ## Before opening a pull request
 
-Every gate in [AGENTS.md](AGENTS.md) "Commands" passes. CI runs the same set, each job only when
-the pull request's paths need it.
+Every gate in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) "Commands" passes. CI runs the same set,
+each job only when the pull request's paths need it.
 
 ## Conventions
 
@@ -35,6 +35,7 @@ the pull request's paths need it.
   [docs/DECISIONS.md](docs/DECISIONS.md), which the source cites by heading.
 
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the rest.
+[docs/WORKFLOW.md](docs/WORKFLOW.md) "A contributor's pull request" says how yours is reviewed.
 
 ## Branches, commits and pull requests
 

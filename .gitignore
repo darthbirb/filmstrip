@@ -21,8 +21,8 @@ CLAUDE.local.md
 .claude/settings.local.json
 Thumbs.db
 
-# The queue's run log, local to this machine. DEVELOPMENT.md "Running the queue".
+# The queue's run log, local to this machine. WORKFLOW.md "Running the queue".
 /.queue/
 
-# Worktrees, the reviewers' and Claude Code's own, removed when done. DEVELOPMENT.md "Review".
+# Worktrees, the reviewers' and Claude Code's own, removed when done. WORKFLOW.md "Review".
 /.claude/worktrees/

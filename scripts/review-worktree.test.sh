@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs review-worktree.sh against a throwaway clone made under <temp>. DEVELOPMENT.md "Review".
+# Runs review-worktree.sh against a throwaway clone made under <temp>. WORKFLOW.md "Review".
 # Usage: scripts/review-worktree.test.sh <temp>   (CI passes the runner's temp)
 set -euo pipefail
 

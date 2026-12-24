@@ -14,6 +14,7 @@ export const DOCS = {
   FEATURES: "docs/FEATURES.md",
   DECISIONS: "docs/DECISIONS.md",
   DEVELOPMENT: "docs/DEVELOPMENT.md",
+  WORKFLOW: "docs/WORKFLOW.md",
   SCHEMA: "docs/SCHEMA.md",
   DESIGN: "docs/DESIGN.md",
 };

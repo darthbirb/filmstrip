@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   # A merge a workflow makes starts no push run; this tests main before the Nightly is built.
-  # DEVELOPMENT.md "Testing main".
+  # WORKFLOW.md "Testing main".
   schedule:
     - cron: "17 1 * * *"
   workflow_dispatch:
@@ -43,7 +43,7 @@ jobs:
 
   changes:
     # Which jobs a pull request's paths need; a push, scheduled or manual run needs them all.
-    # DEVELOPMENT.md "Review tiers".
+    # WORKFLOW.md "Review tiers".
     name: Changes
     needs: passed
     if: ${{ !cancelled() && needs.passed.outputs.passed != 'true' }}

@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 40
     steps:
       # A push to main is not a release; hence a schedule, skipping a day main did not move, and
-      # building only a commit Gates passed on. DEVELOPMENT.md "Testing main".
+      # building only a commit Gates passed on. WORKFLOW.md "Testing main".
       - name: Has main moved since the last Nightly, and passed Gates?
         id: moved
         if: github.ref_type != 'tag'
