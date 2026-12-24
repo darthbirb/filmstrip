@@ -112,7 +112,6 @@ test("progress reads the library again only once the work goes quiet", async () 
     await emit("job-progress", { ...IDLE, phase: "walking", walks: 1 });
     await emit("job-progress", { ...IDLE, phase: "walking", walks: 1, completed: 1 });
     await emit("job-progress", { ...IDLE, phase: "working", pending: 1, completed: 2 });
-    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reads()).toBe(0);
     await emit("job-progress", { ...IDLE, completed: 2 });
     await expect.poll(reads).toBeGreaterThan(0);

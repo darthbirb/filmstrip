@@ -993,7 +993,7 @@ test("a delete whose own read is shown first keeps the focus on the next row and
   await opened();
   await userEvent.click(more("winter"));
   const before = await listTags();
-  const after = { ...before, tags: before.tags.filter((tag) => tag.value !== "winter") };
+  const after = await without("tags", "winter");
   await holding("list_tags", async (held) => {
     await libraryChanged();
     await userEvent.click(menuRow("Delete Tag"));
@@ -1013,7 +1013,7 @@ test("a delete whose own read is overtaken still hands the focus to the next row
   await opened();
   await userEvent.click(more("winter"));
   const before = await listTags();
-  const after = { ...before, tags: before.tags.filter((tag) => tag.value !== "winter") };
+  const after = await without("tags", "winter");
   await holding("list_tags", async (held) => {
     await userEvent.click(menuRow("Delete Tag"));
     await expect.poll(() => held.length).toBe(2);
@@ -1041,10 +1041,7 @@ const without = async (kind: "tags" | "keys" | "values", name: string) => {
 /** The library read again as another act or a walk leaves it. */
 const readAs = (list: Awaited<ReturnType<typeof without>>) =>
   recording(
-    async () => {
-      await libraryChanged();
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    },
+    () => libraryChanged(),
     (cmd) => (cmd === "list_tags" ? list : undefined),
   );
 
@@ -1057,6 +1054,7 @@ test("a key picked to merge into, gone before its clashes are read, puts the row
       await userEvent.click(menuRow("Merge Into…"));
       await userEvent.keyboard("loc{Enter}");
       await readAs(await without("keys", "location"));
+      await expect.poll(() => row("location")).toBeNull();
       await held[0]?.answer([]);
     });
     await expect.element(more("season")).toHaveFocus();
