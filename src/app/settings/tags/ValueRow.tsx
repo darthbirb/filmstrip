@@ -8,13 +8,12 @@ import { labelTerm } from "../../../lib/queryTerm";
 import { Chip } from "../../../ui/Chip";
 import { Glyph } from "../../../ui/Glyph";
 import { TermField, TypedTerm } from "../../../ui/TermField";
-import { comesOff, EditRow, Term, useCommit, useEdit } from "./edit";
+import { byName, comesOff, EditRow, Term, useCommit, useEdit } from "./edit";
 
 export function ValueRow({ keyRow: key, value }: { keyRow: KeyRow; value: Value }) {
-  const { editing, stop, set, search } = useEdit();
   const row = `value:${value.tagId}`;
+  const { now, stop, search, askMerge } = useEdit(row);
   const commit = useCommit(row);
-  const now = editing?.row === row ? editing : null;
   const label = `${key.key}: ${value.value}`;
   const existing = (to: string) =>
     key.values.find((other) => other.value === to && other.tagId !== value.tagId);
@@ -43,6 +42,7 @@ export function ValueRow({ keyRow: key, value }: { keyRow: KeyRow; value: Value 
               ? (typed) =>
                   key.values
                     .filter((other) => other.tagId !== value.tagId && other.value.startsWith(typed))
+                    .sort((a, b) => b.folders - a.folders || byName(a.value, b.value))
                     .map((other) => ({
                       value: other.value,
                       said: other.value,
@@ -51,13 +51,16 @@ export function ValueRow({ keyRow: key, value }: { keyRow: KeyRow; value: Value 
               : undefined
           }
           onCancel={stop}
-          onCommit={commit({
-            current: value.value,
-            exists: existing,
-            merging,
-            run: (to) => renameLabelValue(value.tagId, to),
-            failed: (to) => `Could not rename ${label} to ${key.key}: ${to}.`,
-          })}
+          onCommit={
+            merging
+              ? (to) => askMerge(to)
+              : commit({
+                  current: value.value,
+                  exists: (to) => existing(to) !== undefined,
+                  run: (to) => renameLabelValue(value.tagId, to),
+                  failed: (to) => `Could not rename ${label} to ${key.key}: ${to}.`,
+                })
+          }
         />
       </>
     );
@@ -78,7 +81,6 @@ export function ValueRow({ keyRow: key, value }: { keyRow: KeyRow; value: Value 
       renameLabel="Rename Value…"
       moreLabel={`More for ${label}`}
       unused={value.folders === 0}
-      onMerge={() => set({ row, mode: "merge" })}
       merge={
         target
           ? {

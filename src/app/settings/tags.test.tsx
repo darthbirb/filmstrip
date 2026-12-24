@@ -431,6 +431,36 @@ test("a value's Merge Into… offers only its key's other values, and the merge 
   }
 });
 
+test("a value's Merge Into… offers the values on most folders first, then by name", async () => {
+  const given: [number, string][] = [
+    [5, "lisbon"],
+    [2, "lisbon"],
+    [7, "porto"],
+  ];
+  for (const [folder, value] of given) await setFolderLabel(folder, "location", value);
+  const offered = async (value: string) => {
+    await userEvent.click(more(`location: ${value}`));
+    await userEvent.click(menuRow("Merge Into…"));
+    const offers = page.getByRole("listbox");
+    await expect.element(offers).toBeVisible();
+    const said = withoutGlyphs(offers.element().textContent);
+    await userEvent.keyboard("{Escape}");
+    return said;
+  };
+  try {
+    await opened();
+    await userEvent.click(page.getByRole("button", { name: "Show the values of location" }));
+    expect(await offered("porto")).toBe("lisbonon 2 folderscairoon 1 folder");
+    expect(await offered("lisbon")).toBe("cairoon 1 folderportoon 1 folder");
+  } finally {
+    const location = (await listTags()).keys.find((key) => key.key === "location");
+    for (const [folder, value] of given) {
+      const tag = location?.values.find((one) => one.value === value);
+      if (tag) await removeFolderTag(folder, tag.tagId);
+    }
+  }
+});
+
 test("a key clash reads in the band's words, whichever way it runs", () => {
   expect(clashLine({ kind: "both", folder: "Lisbon", deleted: false }, "season", "location")).toBe(
     "Lisbon already has a location.",
