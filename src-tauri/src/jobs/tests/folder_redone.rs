@@ -232,8 +232,8 @@ fn a_folder_s_delete_redone_on_the_queue_after_one_that_stopped_keeps_a_file_put
 }
 
 /// Trips as one act deleted it folder by folder: Night, then Day/Dawn, Day and Trips, each with its
-/// files and at a time of its own; the act, and the tree as it was.
-fn deleted_by_folder(name: &str) -> (Trip, String, Vec<PathBuf>) {
+/// files and at a time of its own; and the tree as it was.
+fn deleted_by_folder(name: &str) -> (Trip, Vec<PathBuf>) {
     let trip = Trip::holding(name, "trash", 3);
     std::fs::create_dir(trip.at("Day/Dawn")).unwrap();
     std::fs::write(trip.at("Day/Dawn/mist.jpg"), "bytes").unwrap();
@@ -256,41 +256,37 @@ fn deleted_by_folder(name: &str) -> (Trip, String, Vec<PathBuf>) {
         assert!(done.report.deleted);
     }
     // Folders that went in the same second come back together, whichever is asked for.
-    let apart = "UPDATE folder SET deleted_at = deleted_at - id WHERE deleted_at IS NOT NULL;
+    let apart = "UPDATE folder SET deleted_at = id WHERE deleted_at IS NOT NULL;
          UPDATE journal
             SET forward = json_set(forward, '$.retiredAt', f.deleted_at),
                 inverse = json_set(inverse, '$.retiredAt', f.deleted_at)
            FROM folder f
           WHERE op = 'folder_delete' AND f.id = json_extract(forward, '$.folderId');";
     trip.conn.execute_batch(apart).unwrap();
-    (trip, batch, was)
+    (trip, was)
 }
 
-/// Writes the act's rows again, taking every `step`th as they were written and then going round.
+/// Writes the act's ten rows again, taking every `step`th as they were written and going round.
 fn rewrite(conn: &Connection, step: usize) {
-    let rows: Vec<(i64, Option<i64>)> = conn
-        .prepare("SELECT id, undone FROM journal ORDER BY id")
+    let rows: Vec<i64> = conn
+        .prepare("SELECT id FROM journal ORDER BY id")
         .unwrap()
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_map([], |r| r.get(0))
         .unwrap()
-        .map(|row| row.unwrap())
+        .map(|id| id.unwrap())
         .collect();
     assert_eq!(rows.len(), 10);
-    for at in 0..rows.len() {
-        let (id, _) = rows[(at + 1) * step % 11 - 1];
-        conn.execute(
-            "INSERT INTO journal (batch_id, op, forward, inverse, created_at, undone)
-             SELECT batch_id, op, forward, inverse, created_at, undone FROM journal WHERE id = ?1",
-            [id],
-        )
-        .unwrap();
-        conn.execute("DELETE FROM journal WHERE id = ?1", [id])
-            .unwrap();
+    for at in 1..=10 {
+        let id = rows[at * step % 11 - 1];
+        let again = "INSERT INTO journal (batch_id, op, forward, inverse, created_at, undone)
+             SELECT batch_id, op, forward, inverse, created_at, undone FROM journal WHERE id = ?1";
+        conn.execute(again, [id]).unwrap();
+        journal::drop_entry(conn, id).unwrap();
     }
 }
 
 fn folders_in_any_order(on: On) {
-    let (trip, _, was) = deleted_by_folder(&format!("redone-nested-{on:?}").to_lowercase());
+    let (trip, was) = deleted_by_folder(&format!("redone-nested-{on:?}").to_lowercase());
     for step in 1..=10 {
         rewrite(&trip.conn, step);
         let back = on.undo(&trip.conn, &trip.dir);
@@ -320,7 +316,7 @@ fn folders_in_one_act_on_the_queue_go_after_their_files_and_come_back_before_the
 fn a_file_put_in_a_folder_within_one_deleted_keeps_each_folder_around_it() {
     for on in [On::Command, On::Queue] {
         let name = format!("redone-nested-kept-{on:?}").to_lowercase();
-        let (trip, _, _) = deleted_by_folder(&name);
+        let (trip, _) = deleted_by_folder(&name);
         assert_eq!(on.undo(&trip.conn, &trip.dir).stayed, []);
         std::fs::write(trip.at("Day/Dawn/new.jpg"), "new").unwrap();
 

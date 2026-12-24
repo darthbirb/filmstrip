@@ -1,6 +1,6 @@
-//! Carrying out again what an undo took back: the batch the last undo took back, oldest row first.
-//! Each row goes back into its batch as the newest as it goes again, and what stayed is still the
-//! redo, so a retry carries out only what stayed. DECISIONS.md "Undo".
+//! Carrying out again what an undo took back: the batch the last undo took back, oldest row first
+//! but for `journal::in_order`. Each row goes back into its batch as the newest as it goes again, and
+//! what stayed is still the redo, so a retry carries out only what stayed. DECISIONS.md "Undo".
 
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;

@@ -1,6 +1,7 @@
 //! The undo journal: what the app changed on disk, and what reverses it.
 //! DECISIONS.md "Undo".
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension, params};
@@ -461,38 +462,58 @@ pub fn undone_batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
 /// deepest folder first, and what a copy brought in after the folders it made to hold it. Their ids
 /// alone stop saying so once a redo has carried out only some. DECISIONS.md "Undo".
 fn in_order(conn: &Connection, rows: Vec<Entry>) -> Result<Vec<Entry>> {
-    let named = |row: &Entry, key: &str| row.inverse.get(key).and_then(Value::as_i64);
-    let of = |op: &'static str| rows.iter().filter(move |row| row.op == op);
-    let made: HashMap<i64, (i64, i64)> = of(FOLDER_COPY)
+    let (deletes, mut rows): (Vec<Entry>, Vec<Entry>) =
+        rows.into_iter().partition(|row| row.op == FOLDER_DELETE);
+    after_folders_made(&mut rows);
+    rows.extend(deepest_first(conn, deletes)?);
+    Ok(rows)
+}
+
+fn deepest_first(conn: &Connection, deletes: Vec<Entry>) -> Result<Vec<Entry>> {
+    if deletes.len() < 2 {
+        return Ok(deletes);
+    }
+    let mut placed = Vec::with_capacity(deletes.len());
+    for row in deletes {
+        let folder_id = named(&row, "folderId").unwrap_or_default();
+        placed.push((folders::ancestry(conn, folder_id)?.len(), row));
+    }
+    placed.sort_by_key(|(depth, _)| Reverse(*depth));
+    Ok(placed.into_iter().map(|(_, row)| row).collect())
+}
+
+/// Sorts rows by age, a copy's as no older than those of the folders it made above them.
+fn after_folders_made(rows: &mut [Entry]) {
+    let made: HashMap<i64, (i64, i64)> = rows
+        .iter()
+        .filter(|row| row.op == FOLDER_COPY)
         .filter_map(|row| Some((named(row, "folderId")?, (row.id, named(row, "parentId")?))))
         .collect();
-    let several_deleted = of(FOLDER_DELETE).nth(1).is_some();
-    let mut placed = Vec::with_capacity(rows.len());
-    for row in rows {
+    let newest_down_to = |folder_id: i64| {
+        let up = |(_, parent_id): &&(i64, i64)| made.get(parent_id);
+        std::iter::successors(made.get(&folder_id), up)
+            .take(made.len())
+            .fold((0, 0), |(newest, depth), (id, _)| {
+                (newest.max(*id), depth + 1)
+            })
+    };
+    let placed: HashMap<i64, (i64, usize)> =
+        made.keys().map(|&id| (id, newest_down_to(id))).collect();
+    rows.sort_by_cached_key(|row| {
         let within = match row.op.as_str() {
-            FOLDER_DELETE => {
-                let depth = match named(&row, "folderId") {
-                    Some(folder_id) if several_deleted => folders::ancestry(conn, folder_id)?.len(),
-                    _ => 0,
-                };
-                placed.push(((true, -(depth as i64), 0), row));
-                continue;
-            }
-            FOLDER_COPY => named(&row, "parentId"),
-            ITEM_COPY => named(&row, "folderId"),
+            FOLDER_COPY => named(row, "parentId"),
+            ITEM_COPY => named(row, "folderId"),
             _ => None,
         };
-        let first = within.and_then(|folder_id| made.get(&folder_id));
-        let above = std::iter::successors(first, |(_, parent_id)| made.get(parent_id));
-        let (newest, depth) = above
-            .take(made.len())
-            .fold((row.id, 0), |(newest, depth), (id, _)| {
-                (newest.max(*id), depth + 1)
-            });
-        placed.push(((false, newest, depth), row));
-    }
-    placed.sort_by_key(|(place, _)| *place);
-    Ok(placed.into_iter().map(|(_, row)| row).collect())
+        match within.and_then(|folder_id| placed.get(&folder_id)) {
+            Some(&(newest, depth)) => (newest.max(row.id), depth),
+            None => (row.id, 0),
+        }
+    });
+}
+
+fn named(row: &Entry, key: &str) -> Option<i64> {
+    row.inverse.get(key).and_then(Value::as_i64)
 }
 
 /// A batch's rows about files it sent to the Recycle Bin that have been put back since: no longer in
