@@ -2488,6 +2488,19 @@ fn killed_after_four(conn: &Connection, dir: &Path, ids: &[i64]) -> i64 {
     job_id
 }
 
+/// What a selection's delete on the queue carries, whichever way it deletes.
+fn carried_by(
+    conn: &Connection,
+    contents: Contents,
+) -> kinds::SelectionPayload<serde_json::Value> {
+    let kind = match contents {
+        Contents::Trash => kinds::TRASH,
+        _ => kinds::FOR_GOOD,
+    };
+    let queued = table::queued(conn, kind).unwrap().remove(0);
+    serde_json::from_str(&queued.payload).unwrap()
+}
+
 fn carried_for_good(conn: &Connection) -> kinds::ForGoodPayload {
     let queued = table::queued(conn, kinds::FOR_GOOD).unwrap().remove(0);
     serde_json::from_str(&queued.payload).unwrap()
@@ -2679,7 +2692,12 @@ fn going_on_after_a_paste(name: &str, bytes: &str, same_time: bool, cut: Option<
             .unwrap();
         assert_eq!(pasted.id, newest, "the pasted file is given the id again");
         match cut {
-            Some(_) => relaunch(&conn),
+            Some(cut) => {
+                relaunch(&conn);
+                let carried = carried_by(&conn, contents);
+                let ran = if cut == Cut::Closed { 3 } else { 0 };
+                assert_eq!((carried.tried, carried.gone), (ran + 1, 1), "{contents:?}");
+            }
             None => table::release(&conn, job_id).unwrap(),
         }
 

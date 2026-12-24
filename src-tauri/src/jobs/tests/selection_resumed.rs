@@ -435,6 +435,7 @@ fn a_selection_s_delete_queued_by_an_earlier_build_goes_by_the_directories_its_f
         };
         let stored = format!("UPDATE job SET payload = json_remove(payload, {unknown})");
         picked.conn.execute(&stored, []).unwrap();
+        assert!(carried_by(&picked.conn, picked.contents).homes.is_none());
         picked.launch();
         picked.put_in_place(&backup, "");
         picked.launch();
