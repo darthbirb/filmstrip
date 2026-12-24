@@ -16,6 +16,7 @@ import { SetChip } from "../../ui/SetChip";
 import { StandingTagField } from "../../ui/TagField";
 import { sayFailed } from "../failure";
 import { libraryChanged, whenLibraryChanges } from "../library";
+import { overlapping } from "../overlapping";
 import { getPlace } from "../place";
 import { afterAct } from "../undo/undo";
 import { countOf, refusal, type SetTag, sections, whoseTag } from "./coverage";
@@ -65,12 +66,22 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
   });
   const ids = itemIds.join(",");
 
+  const [begin] = useState(overlapping);
   const load = useCallback(() => {
+    const { shows } = begin();
     const wanted = ids === "" ? [] : ids.split(",").map(Number);
-    return selectionTagCoverage(wanted).then(setCoverage, () => undefined);
-  }, [ids]);
+    return selectionTagCoverage(wanted).then(
+      (read) => {
+        if (shows()) setCoverage(read);
+      },
+      () => undefined,
+    );
+  }, [begin, ids]);
+  // An act that ends after the set has changed reads the set as it is now.
+  const reload = useRef(load);
 
   useEffect(() => {
+    reload.current = load;
     void load();
     return whenLibraryChanges(() => void load());
   }, [load]);
@@ -110,14 +121,14 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
       batch = await work();
     } catch (error) {
       sayFailed(what, error);
-      await load();
+      await reload.current();
       return false;
     }
     if (batch) {
       afterAct(batch);
       await libraryChanged();
     }
-    await load();
+    await reload.current();
     return true;
   };
   const wanted = () => itemIds.slice();

@@ -4,7 +4,7 @@ import { render } from "vitest-browser-react";
 
 import { failRedo, failUndo } from "../../dev/mock";
 import { UNUSED } from "../../dev/mock/library";
-import { recording, theMock } from "../../dev/recording";
+import { type Held, holding, recording, theMock } from "../../dev/recording";
 import { withoutGlyphs } from "../../dev/words";
 import {
   addItemTag,
@@ -16,6 +16,7 @@ import {
   setFolderLabel,
   undoLast,
 } from "../../ipc/commands";
+import { libraryChanged } from "../library";
 import { getNews, setNews } from "../navigation/foot-slot";
 import { loadIndex, resetIndex } from "../navigation/index-store";
 import { getPlace, setPlace } from "../place";
@@ -436,8 +437,9 @@ test("a value's Merge Into… offers the values on most folders first, then by n
     [5, "lisbon"],
     [2, "lisbon"],
     [7, "porto"],
+    [2, "évora"],
   ];
-  for (const [folder, value] of given) await setFolderLabel(folder, "location", value);
+  for (const [folder, value] of given.slice(0, 3)) await setFolderLabel(folder, "location", value);
   const offered = async (value: string) => {
     await userEvent.click(more(`location: ${value}`));
     await userEvent.click(menuRow("Merge Into…"));
@@ -451,7 +453,11 @@ test("a value's Merge Into… offers the values on most folders first, then by n
     await opened();
     await userEvent.click(page.getByRole("button", { name: "Show the values of location" }));
     expect(await offered("porto")).toBe("lisbonon 2 folderscairoon 1 folder");
-    expect(await offered("lisbon")).toBe("cairoon 1 folderportoon 1 folder");
+    // The list comes in code-point order, which puts é after every plain letter.
+    await setFolderLabel(2, "location", "évora");
+    await libraryChanged();
+    await expect.element(more("location: évora")).toBeVisible();
+    expect(await offered("cairo")).toBe("évoraon 1 folderlisbonon 1 folderportoon 1 folder");
   } finally {
     const location = (await listTags()).keys.find((key) => key.key === "location");
     for (const [folder, value] of given) {
@@ -945,4 +951,168 @@ test("Ctrl+Y that takes the focused heading away leaves the focus on the section
   await userEvent.keyboard("{Control>}y{/Control}");
   await expect.element(more("winter")).not.toBeInTheDocument();
   await expect.poll(() => document.activeElement).toBe(section());
+});
+
+test("an older read of the list that ends last leaves the newer one's", async () => {
+  const list = await listTags();
+  const named = (value: string) => ({
+    keys: [],
+    tags: list.tags.filter((tag) => tag.value === "egypt").map((tag) => ({ ...tag, value })),
+  });
+  await holding("list_tags", async (held) => {
+    await opened();
+    await expect.poll(() => held.length).toBe(1);
+    await libraryChanged();
+    await libraryChanged();
+    expect(held.length).toBe(3);
+    const [older, failing, newer] = held as [Held, Held, Held];
+    await newer.answer(named("newer"));
+    await expect.element(more("newer")).toBeVisible();
+    await older.answer(named("older"));
+    await failing.fail();
+    expect(row("older")).toBeNull();
+    await expect.element(more("newer")).toBeVisible();
+    expect(getNews(), "an overtaken read that fails says nothing").toBeNull();
+  });
+});
+
+test("a newer read of the list that fails says so and leaves the older one's to show", async () => {
+  const list = await listTags();
+  await holding("list_tags", async (held) => {
+    await opened();
+    await expect.poll(() => held.length).toBe(1);
+    await libraryChanged();
+    await held[1]?.fail();
+    expect(getNews()?.kind).toBe("failed");
+    await held[0]?.answer(list);
+    await expect.element(more("egypt")).toBeVisible();
+  });
+});
+
+test("a delete whose own read is shown first keeps the focus on the next row and its line", async () => {
+  await opened();
+  await userEvent.click(more("winter"));
+  const before = await listTags();
+  const after = { ...before, tags: before.tags.filter((tag) => tag.value !== "winter") };
+  await holding("list_tags", async (held) => {
+    await libraryChanged();
+    await userEvent.click(menuRow("Delete Tag"));
+    await expect.poll(() => held.length).toBe(3);
+    const [older, told, own] = held as [Held, Held, Held];
+    await own.answer(after);
+    await expect.element(more("travel")).toHaveFocus();
+    await older.answer(before);
+    await told.fail();
+    expect(row("winter")).toBeNull();
+    await expect.element(more("travel")).toHaveFocus();
+    expect(getNews()?.kind).toBe("done");
+  });
+});
+
+test("a delete whose own read is overtaken still hands the focus to the next row", async () => {
+  await opened();
+  await userEvent.click(more("winter"));
+  const before = await listTags();
+  const after = { ...before, tags: before.tags.filter((tag) => tag.value !== "winter") };
+  await holding("list_tags", async (held) => {
+    await userEvent.click(menuRow("Delete Tag"));
+    await expect.poll(() => held.length).toBe(2);
+    await libraryChanged();
+    await held[2]?.answer(after);
+    await expect.element(more("winter")).not.toBeInTheDocument();
+    await held[1]?.answer(before);
+    expect(row("winter")).toBeNull();
+    await expect.element(more("travel")).toHaveFocus();
+  });
+});
+
+const without = async (kind: "tags" | "keys" | "values", name: string) => {
+  const { tags, keys } = await listTags();
+  if (kind === "tags") return { keys, tags: tags.filter((tag) => tag.value !== name) };
+  if (kind === "keys") return { tags, keys: keys.filter((key) => key.key !== name) };
+  return {
+    tags,
+    keys: keys.map((key) => ({
+      ...key,
+      values: key.values.filter((value) => value.value !== name),
+    })),
+  };
+};
+/** The library read again as another act or a walk leaves it. */
+const readAs = (list: Awaited<ReturnType<typeof without>>) =>
+  recording(
+    async () => {
+      await libraryChanged();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    },
+    (cmd) => (cmd === "list_tags" ? list : undefined),
+  );
+
+test("a key picked to merge into, gone before its clashes are read, puts the row back", async () => {
+  await setFolderLabel(5, "season", "winter");
+  try {
+    await opened();
+    await userEvent.click(more("season"));
+    await holding("label_key_clashes", async (held) => {
+      await userEvent.click(menuRow("Merge Into…"));
+      await userEvent.keyboard("loc{Enter}");
+      await readAs(await without("keys", "location"));
+      await held[0]?.answer([]);
+    });
+    await expect.element(more("season")).toHaveFocus();
+    await userEvent.keyboard("{F2}");
+    await expect.element(page.getByRole("textbox", { name: "Rename season" })).toHaveFocus();
+  } finally {
+    const season = (await listTags()).keys.find((key) => key.key === "season")?.values[0];
+    if (season) await removeFolderTag(5, season.tagId);
+  }
+});
+
+for (const [kind, name, into, renames] of [
+  ["tags", "egypt", "travel", "Rename egypt"],
+  ["keys", "season", "location", "Rename season"],
+  ["values", "location: lisbon", "cairo", "Rename location: lisbon"],
+] as const) {
+  const asking = async () => {
+    await opened();
+    if (kind === "values")
+      await userEvent.click(page.getByRole("button", { name: "Show the values of location" }));
+    await userEvent.click(more(name));
+    await userEvent.click(menuRow("Merge Into…"));
+    await userEvent.keyboard(`${into}{Enter}`);
+    await expect.element(page.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  };
+  const [key, value] = kind === "values" ? ["location", "lisbon"] : ["season", "x"];
+
+  test(`a merge question whose target goes puts the row back, for ${kind}`, async () => {
+    await setFolderLabel(5, key, value);
+    try {
+      await asking();
+      await readAs(await without(kind, into));
+      await expect.element(page.getByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+      await expect.element(more(name)).toHaveFocus();
+      await userEvent.keyboard("{F2}");
+      await expect.element(page.getByRole("textbox", { name: renames })).toHaveFocus();
+    } finally {
+      const own = (await listTags()).keys
+        .find((one) => one.key === key)
+        ?.values.find((one) => one.value === value);
+      if (own) await removeFolderTag(5, own.tagId);
+    }
+  });
+}
+
+test("a merge question whose target goes leaves the focus in a field moved to since", async () => {
+  await opened();
+  await userEvent.click(more("egypt"));
+  await userEvent.click(menuRow("Merge Into…"));
+  await userEvent.keyboard("travel{Enter}");
+  await expect.element(page.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  await userEvent.click(filtering());
+  await readAs(await without("tags", "travel"));
+  await expect.element(page.getByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+  await expect.element(filtering()).toHaveFocus();
+  (more("egypt").element() as HTMLElement).focus();
+  await userEvent.keyboard("{F2}");
+  await expect.element(page.getByRole("textbox", { name: "Rename egypt" })).toHaveFocus();
 });

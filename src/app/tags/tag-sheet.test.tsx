@@ -3,15 +3,18 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { failCommand } from "../../dev/mock";
-import { recording } from "../../dev/recording";
+import { type Held, holding, recording } from "../../dev/recording";
+import type { Coverage } from "../../ipc/bindings/Coverage";
 import { folderItems, undoLast } from "../../ipc/commands";
 import { Grid } from "../grid/Grid";
 import { SelectionBar } from "../grid/SelectionBar";
 import { checkAll, clearChecked } from "../grid/selection";
+import { libraryChanged } from "../library";
 import { getNews, setNews } from "../navigation/foot-slot";
 import { loadIndex, resetIndex } from "../navigation/index-store";
 import { type Place, setPlace } from "../place";
 import { undo } from "../undo/undo";
+import { TagSheet } from "./TagSheet";
 
 // Against the dev mock: Cairo (6) holds felucca.mp4, pyramid.jpg and sphinx.jpg, none tagged of
 // their own. Pictures gives its name, Trips its name, travel and trip:egypt 2024, and Cairo its
@@ -320,4 +323,76 @@ test("while what the set carries is read, stand-ins hold Their Own and the sourc
     },
     (cmd) => (cmd === "selection_tag_coverage" ? new Promise(() => {}) : undefined),
   );
+});
+
+const carrying = (value: string): Coverage => ({
+  files: 3,
+  own: [{ tagId: 900, key: null, value, name: false, files: 3 }],
+  folders: [],
+});
+
+/** The sheet on its own, over a set the test chooses and can change. */
+async function sheetOver(itemIds: readonly number[]) {
+  const anchor = document.createElement("button");
+  document.body.append(anchor);
+  const over = (ids: readonly number[]) => (
+    <TagSheet itemIds={ids} anchor={anchor} onClose={() => undefined} />
+  );
+  const screen = await render(over(itemIds));
+  return {
+    change: (ids: readonly number[]) => screen.rerender(over(ids)),
+    done: async () => {
+      await screen.unmount();
+      anchor.remove();
+    },
+  };
+}
+
+test("an older read of what the set carries that ends last leaves the newer one's", async () => {
+  const ids = await cairo();
+  await holding("selection_tag_coverage", async (held) => {
+    const sheet = await sheetOver(ids);
+    await libraryChanged();
+    await libraryChanged();
+    await expect.poll(() => held.length).toBe(3);
+    const [older, failing, newer] = held as [Held, Held, Held];
+    await newer.answer(carrying("newer"));
+    await expect.poll(own).toEqual(["newer"]);
+    await older.answer(carrying("older"));
+    await failing.fail();
+    expect(own()).toEqual(["newer"]);
+    await sheet.done();
+  });
+});
+
+test("a newer read of what the set carries that fails leaves the older one's to show", async () => {
+  const ids = await cairo();
+  await holding("selection_tag_coverage", async (held) => {
+    const sheet = await sheetOver(ids);
+    await libraryChanged();
+    await expect.poll(() => held.length).toBe(2);
+    await held[1]?.fail();
+    await held[0]?.answer(carrying("older"));
+    await expect.poll(own).toEqual(["older"]);
+    await sheet.done();
+  });
+});
+
+test("a tag added as a file leaves the set reads what the files still in it carry", async () => {
+  const ids = await cairo();
+  const still = ids.slice(1);
+  const sheet = await sheetOver(ids);
+  await expect.element(field(3)).toHaveFocus();
+  await holding("add_items_tag", async (adding) => {
+    await userEvent.type(field(3), "dawn{Enter}");
+    await expect.poll(() => adding.length).toBe(1);
+    await sheet.change(still);
+    await recording(async (calls) => {
+      await adding[0]?.answer(null);
+      const asked = () => calls.filter(([cmd]) => cmd === "selection_tag_coverage");
+      await expect.poll(() => asked().length).toBe(1);
+      expect(asked()[0]?.[1]).toEqual({ itemIds: still });
+    });
+  });
+  await sheet.done();
 });

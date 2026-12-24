@@ -28,10 +28,11 @@ import { EmptyState } from "../../ui/EmptyState";
 import { Line } from "../../ui/Line";
 import { PushDown } from "../../ui/PushDown";
 import { RowQuestion } from "../../ui/TermTable";
-import { failed, unasked } from "../failure";
+import { failed, sayFailed, unasked } from "../failure";
 import { libraryChanged } from "../library";
 import { setNews } from "../navigation/foot-slot";
 import { useWork } from "../navigation/work-store";
+import { overlapping } from "../overlapping";
 import { whyFailed } from "../undo/lines";
 import { howTaken, notBackedUp } from "./backup-words";
 import { Rows } from "./Rows";
@@ -69,11 +70,20 @@ export function Backups() {
   const root = useRef<HTMLDivElement>(null);
   const { progress } = useWork();
 
+  const [begin] = useState(overlapping);
   const load = useCallback(() => {
-    void listBackups().then(setShelved).catch(failed(UNREAD));
-  }, []);
+    const { shows, overtaken } = begin();
+    return listBackups().then(
+      (read) => {
+        if (shows()) setShelved(read);
+      },
+      (error: unknown) => {
+        if (!overtaken()) sayFailed(UNREAD, error);
+      },
+    );
+  }, [begin]);
   useEffect(() => {
-    load();
+    void load();
     const heard = listen("backups-changed", load).catch(unasked);
     return () => {
       void heard.then((unlisten) => unlisten?.());
@@ -88,11 +98,8 @@ export function Backups() {
         ? { kind: "band", sentence: ended.sentence }
         : { kind: "line", sentence: ended.sentence },
     );
-    void listBackups()
-      .then(setShelved)
-      .catch(failed(UNREAD))
-      .finally(() => setFocus(ended.focus));
-  }, [ended]);
+    void load().finally(() => setFocus(ended.focus));
+  }, [ended, load]);
 
   useEffect(() => {
     if (focus === null || asking || restoring) return;
@@ -116,7 +123,7 @@ export function Backups() {
       )
       .finally(() => {
         setWriting(null);
-        load();
+        void load();
       });
   };
 
