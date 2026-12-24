@@ -38,7 +38,7 @@ flowchart TB
   end
 
   ui --> ipc
-  ipc -->|command boundary| commands
+  ipc -->|commands| commands
   commands --> jobs
   commands --> query
   commands --> work
@@ -47,10 +47,11 @@ flowchart TB
   db --> appdata
   media --> appdata
   jobs -.->|events| ui
-  data -.->|pictures and video| ui
+  ui -.->|pictures and video| data
 ```
 
-The diagram shows the main direction only. A solid line is one part using the next; a dotted line is what comes back to the window.
+The diagram shows the main direction only. A solid line is one part using the next. A dotted
+line goes round the commands: events come up, and the window loads pictures and videos itself.
 
 ## Code map
 
