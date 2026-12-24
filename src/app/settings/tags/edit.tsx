@@ -1,4 +1,11 @@
-import { createContext, type KeyboardEvent, type ReactNode, useContext } from "react";
+import {
+  createContext,
+  type KeyboardEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useEffectEvent,
+} from "react";
 
 import type { Batch } from "../../../ipc/bindings/Batch";
 import { files, formatCounted } from "../../../lib/format";
@@ -108,6 +115,12 @@ export function EditRow(props: Props) {
     props.unused
       ? void act(props.remove.run, props.remove.failed, row)
       : set({ row, mode: "askDelete" });
+
+  const nothingToAsk = now?.mode === "askMerge" && props.merge === null;
+  const putBack = useEffectEvent(() => stop());
+  useEffect(() => {
+    if (nothingToAsk) putBack();
+  }, [nothingToAsk]);
 
   const cancel = (
     <Button tone="quiet" onClick={() => stop()}>

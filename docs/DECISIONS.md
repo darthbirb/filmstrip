@@ -99,11 +99,27 @@ once, and a slow drive can hold the earlier one until the later has been shown.
 - **The listing a place is followed by keeps the same rule**, numbered as it is asked for, so an
   older one never takes the place back to where a folder was.
 - **Every read takes in each folder whose contents have been asked for**, one still being asked for
-  included, so a read that drops another holds all that one would have shown. A read that took in
-  the sources' own folders alone would empty every folder open inside them each time background work
-  ended. It costs one query for each folder opened since the window did.
+  included, so a read that drops another holds all that one would have shown, but for a folder it
+  could not itself read: that one keeps what it held, and a newer list of it that the dropped read
+  had is lost until the next. A read that took in the sources' own folders alone would empty every
+  folder open inside them each time background work ended. It costs one query for each folder opened
+  since the window did.
 - **A folder keeps what it holds** when a read could not read it, or began before it was opened. One
   that is gone reads as empty, and its parent no longer lists it.
+
+The pane's file, folder and set, Settings › Tags, the tag sheet and Backups each read again as what
+they show changes, and keep the same rule through one helper, `overlapping`. The grid, its checked
+branch and the folder band keep guards of their own.
+
+- **In the pane a failed read stands in for an answer**, as a file or a folder gone, or a set given
+  up, so it shows only when no other read has been shown since it began and none that began earlier
+  is still under way. Otherwise the older one's answer is the better account of what is there.
+- **The pane counts afresh for each file, folder and set**, so a read of the one before never shows
+  under the next, however late it ends. The tag sheet does the same for the files checked.
+- **In Tags and Backups a failure is a line**, which hides nothing that is listed, so it is said
+  unless the read was overtaken. The tag sheet says nothing, and keeps what it has read of the same
+  files. When the files have changed and the new ones cannot be read, it goes back to its stand-ins,
+  so the old ones' tags never stand under the new ones' heading.
 
 ## Renames made while the app was closed
 
@@ -2558,6 +2574,8 @@ disk, and a list of words is not.
   act ran keeps it, and so does whatever a click away from a rename or a merge field went to. A
   held Delete or Enter presses once, as "One press, one act" has it, so it never runs on into the
   row the focus was handed to.
+- **A merge question closes when what it would merge into leaves the library**, before it shows or
+  while it stands, and hands the focus back to its row in the same way.
 - **Ctrl+Z works in the section while its line stands**, because the list it changes is in view;
   elsewhere in Settings it still does nothing, as DECISIONS.md "Undo" has it. In the filter or a
   field it is the field's own. An undo or a redo of its act that failed stands there too, as the

@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { forgetOnRestore, resetBackups } from "../../dev/mock";
+import { type Held, holding, theMock } from "../../dev/recording";
 import type { Progress } from "../../ipc/bindings/Progress";
 import { listBackups } from "../../ipc/commands";
 import { getNews, setNews } from "../navigation/foot-slot";
@@ -312,4 +313,61 @@ test("the launch's backup refused says so at the foot of navigation, naming the 
     path: "D:\\Filmstrip\\data\\backups",
   });
   setNews(null);
+});
+
+test("an older read of the backups that ends last leaves the newer one's", async () => {
+  setNews(null);
+  const drawn = await listBackups();
+  const keeping = (keep: number) => ({ ...drawn, keep });
+  const kept = (keep: number) => page.getByRole("button", { name: `Backups to Keep: ${keep}` });
+  await holding("list_backups", async (held) => {
+    await opened();
+    await expect.poll(() => held.length).toBe(1);
+    await emit("backups-changed", null);
+    await emit("backups-changed", null);
+    await expect.poll(() => held.length).toBe(3);
+    const [older, failing, newer] = held as [Held, Held, Held];
+    await newer.answer(keeping(14));
+    await expect.element(kept(14)).toBeVisible();
+    await older.answer(keeping(3));
+    await failing.fail();
+    await expect.element(kept(14)).toBeVisible();
+    expect(getNews(), "an overtaken read that fails says nothing").toBeNull();
+  });
+});
+
+test("a newer read of the backups that fails says so and leaves the older one's to show", async () => {
+  setNews(null);
+  const drawn = await listBackups();
+  await holding("list_backups", async (held) => {
+    await opened();
+    await expect.poll(() => held.length).toBe(1);
+    await emit("backups-changed", null);
+    await expect.poll(() => held.length).toBe(2);
+    await held[1]?.fail();
+    expect(getNews()?.kind).toBe("failed");
+    await held[0]?.answer(drawn);
+    await expect.poll(() => rows().length).toBe(7);
+  });
+  setNews(null);
+});
+
+test("a restore whose own read is overtaken still puts the focus on the way back", async () => {
+  await opened();
+  await expect.poll(() => rows().length).toBe(7);
+  await userEvent.click(restoreOn(1) as HTMLElement);
+  const mock = theMock();
+  await holding("list_backups", async (held) => {
+    await userEvent.click(page.getByRole("button", { name: "Restore Index" }));
+    await expect.element(page.getByText(/^Restored the index from/)).toBeVisible();
+    await expect.poll(() => held.length).toBe(1);
+    await emit("backups-changed", null);
+    await expect.poll(() => held.length).toBe(2);
+    const restored = (await mock("list_backups")) as Awaited<ReturnType<typeof listBackups>>;
+    await held[1]?.answer(restored);
+    await expect.poll(() => rowText(0)).toMatch(/before restore/);
+    await held[0]?.answer({ ...restored, backups: restored.backups.slice(1) });
+    expect(rowText(0)).toMatch(/before restore/);
+    expect(document.activeElement).toBe(restoreOn(0));
+  });
 });

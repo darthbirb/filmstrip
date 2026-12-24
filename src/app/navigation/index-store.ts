@@ -56,10 +56,9 @@ let settledOn: SourceSummary[] | null = null;
 const pending = new Set<number>();
 
 /**
- * Reads the sources and every folder already known, so what is open stays open and every count is
- * current, then settles where the window is looking. One that a later read has overtaken shows
- * nothing, a failure included, and still settles, so what awaits it finds a tree and a place at
- * least as new as its own.
+ * Reads the sources and every folder already known, so what is open stays open, then settles where
+ * the window is looking. One that a later read has overtaken shows nothing, a failure included, and
+ * still settles. DECISIONS.md "Reads that overlap".
  */
 export async function loadIndex() {
   const mine = ++begun;

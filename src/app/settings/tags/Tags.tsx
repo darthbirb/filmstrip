@@ -19,6 +19,7 @@ import { MoreButton, TermGroup, type TermSort } from "../../../ui/TermTable";
 import { failed, sayFailed, unasked } from "../../failure";
 import { libraryChanged, whenLibraryChanges } from "../../library";
 import { setNews, useNews } from "../../navigation/foot-slot";
+import { overlapping } from "../../overlapping";
 import { neighbour } from "../../pane/move-on";
 import { addToSearch, searchFor } from "../../search/search";
 import { afterAct, redo, undo, undoKeyOf } from "../../undo/undo";
@@ -36,6 +37,8 @@ type Back = { row: string; orders: string[][] };
 
 type Menu = { row: string; label: string; anchor: MenuAnchor; groups: MenuGroups };
 
+const UNREAD = "Could not read the tags.";
+
 /** Every tag, then every label key with its values, each with what carries it. */
 export function Tags() {
   const [vocabulary, setVocabulary] = useState<Vocabulary | null>(null);
@@ -51,10 +54,23 @@ export function Tags() {
   const mores = useRef(new Map<string, HTMLButtonElement>());
   const root = useRef<HTMLDivElement>(null);
   const news = useNews();
+  const [begin] = useState(overlapping);
 
-  const load = useCallback(() => {
-    void listTags().then(setVocabulary).catch(failed("Could not read the tags."));
-  }, []);
+  /** Reads the list again, and hands a lost focus back in the one render, whether or not it is read. */
+  const read = useCallback(
+    async (unread: (error: unknown) => void, after?: Back) => {
+      const { shows, overtaken } = begin();
+      try {
+        const list = await listTags();
+        if (shows()) setVocabulary(list);
+      } catch (error) {
+        if (!overtaken()) unread(error);
+      }
+      if (after) setBack(after);
+    },
+    [begin],
+  );
+  const load = useCallback(() => void read(failed(UNREAD)), [read]);
   useEffect(() => {
     load();
     return whenLibraryChanges(load);
@@ -82,13 +98,6 @@ export function Tags() {
     return [own, all].map((list) => list.map(([key]) => key));
   };
 
-  /** Reads the list again and hands the focus back in the one render, whether or not it is read. */
-  const readThen = async (after: Back, unread: (error: unknown) => void) => {
-    const read = await listTags().catch(unread);
-    if (read) setVocabulary(read);
-    setBack(after);
-  };
-
   const line = isUndoNews(news) && news.batchId && mine.current.has(news.batchId) ? news : null;
   const undoing = line?.kind === "done" || line?.kind === "undoFailed";
 
@@ -108,7 +117,7 @@ export function Tags() {
       batch = await run();
     } catch (error) {
       sayFailed(what, error);
-      await readThen(after, unasked);
+      await read(unasked, after);
       return;
     }
     if (batch) {
@@ -116,7 +125,7 @@ export function Tags() {
       afterAct(batch);
       await libraryChanged();
     }
-    await readThen(after, failed("Could not read the tags."));
+    await read(failed(UNREAD), after);
   };
   if (!vocabulary) return <Head count="" />;
   const { tags, keys } = vocabulary;
@@ -210,7 +219,7 @@ export function Tags() {
     const row = held?.[0] ?? "";
     const after = { row, orders: ordersAround(row) };
     await run();
-    await readThen(after, failed("Could not read the tags."));
+    await read(failed(UNREAD), after);
   };
 
   // While the line stands, Ctrl+Z here takes its act back, and Ctrl+Y or Ctrl+Shift+Z after its

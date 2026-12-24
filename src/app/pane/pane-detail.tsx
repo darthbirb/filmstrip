@@ -9,6 +9,7 @@ import { unasked } from "../failure";
 import { diskPath, useDetailVersion } from "../grid/folder-detail";
 import { whenLibraryChanges } from "../library";
 import { useIndex } from "../navigation/index-store";
+import { overlapping } from "../overlapping";
 import { leavePane, type PaneFolder, usePaneFolder, usePaneItem, usePaneSet } from "./pane-store";
 import { type Shown, useItemDetail } from "./useItemDetail";
 
@@ -50,27 +51,34 @@ function useFolderShown(folder: PaneFolder | null): FolderShown {
   const version = useDetailVersion();
   const [found, setFound] = useState<{ id: number; detail: FolderDetail | null } | null>(null);
   const last = useRef<{ id: number; path: string } | null>(null);
+  const load = useRef<(() => void) | null>(null);
   const folderId = folder?.folderId ?? null;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the index and the version are when to read again.
   useEffect(() => {
     if (folderId === null) return;
     let live = true;
-    const load = () => {
+    const begin = overlapping();
+    const read = () => {
+      const { shows, standsAlone } = begin();
       folderDetail(folderId).then(
-        (detail) => live && setFound({ id: folderId, detail }),
-        () => live && setFound({ id: folderId, detail: null }),
+        (detail) => live && shows() && setFound({ id: folderId, detail }),
+        () => live && standsAlone() && setFound({ id: folderId, detail: null }),
       );
     };
-    load();
-    const unlisten = listen("job-progress", load).catch(unasked);
-    const stop = whenLibraryChanges(load);
+    load.current = read;
+    const unlisten = listen("job-progress", read).catch(unasked);
+    const stop = whenLibraryChanges(read);
     return () => {
       live = false;
+      load.current = null;
       stop();
       void unlisten.then((stop) => stop?.());
     };
-  }, [folderId, sources, version]);
+  }, [folderId]);
+
+  // After the effect above, which begins a new folder's reads.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the folder, the index and the version are when to read again.
+  useEffect(() => load.current?.(), [folderId, sources, version]);
 
   if (folderId === null) return { status: "empty" };
   if (found?.id !== folderId) return { status: "loading" };
@@ -110,30 +118,33 @@ function useSetDetail(ids: readonly number[]) {
     }
     let live = true;
     const seen = new Map<number, ItemDetail>();
+    const begin = overlapping();
+    const show = (found: readonly (ItemDetail | null)[]) => {
+      const leaving: number[] = [];
+      const kept: ItemDetail[] = [];
+      ids.forEach((id, at) => {
+        const now = found[at];
+        const was = seen.get(id);
+        const left =
+          !now ||
+          (was !== undefined &&
+            (was.folderId !== now.folderId ||
+              (was.trashedAt === null) !== (now.trashedAt === null)));
+        if (left) leaving.push(id);
+        else if (now) {
+          seen.set(id, now);
+          kept.push(now);
+        }
+      });
+      setItems(kept);
+      if (leaving.length > 0) leavePane(leaving);
+    };
     const load = () => {
-      void itemsDetail(ids)
-        .catch(() => ids.map(() => null))
-        .then((found) => {
-          if (!live) return;
-          const leaving: number[] = [];
-          const kept: ItemDetail[] = [];
-          ids.forEach((id, at) => {
-            const now = found[at];
-            const was = seen.get(id);
-            const left =
-              !now ||
-              (was !== undefined &&
-                (was.folderId !== now.folderId ||
-                  (was.trashedAt === null) !== (now.trashedAt === null)));
-            if (left) leaving.push(id);
-            else if (now) {
-              seen.set(id, now);
-              kept.push(now);
-            }
-          });
-          setItems(kept);
-          if (leaving.length > 0) leavePane(leaving);
-        });
+      const { shows, standsAlone } = begin();
+      itemsDetail(ids).then(
+        (found) => live && shows() && show(found),
+        () => live && standsAlone() && show([]),
+      );
     };
     load();
     const unlisten = listen("job-progress", load).catch(unasked);

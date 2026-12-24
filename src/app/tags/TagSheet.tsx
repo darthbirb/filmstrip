@@ -1,12 +1,4 @@
-import {
-  type CSSProperties,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import type { Coverage } from "../../ipc/bindings/Coverage";
 import { addItemsTag, removeItemsTag, selectionTagCoverage, tagOffers } from "../../ipc/commands";
@@ -14,8 +6,9 @@ import { Files, files, formatCount } from "../../lib/format";
 import { keepEscape, SURFACE } from "../../ui/Menu";
 import { SetChip } from "../../ui/SetChip";
 import { StandingTagField } from "../../ui/TagField";
-import { sayFailed } from "../failure";
+import { sayFailed, unasked } from "../failure";
 import { libraryChanged, whenLibraryChanges } from "../library";
+import { overlapping } from "../overlapping";
 import { getPlace } from "../place";
 import { afterAct } from "../undo/undo";
 import { countOf, refusal, type SetTag, sections, whoseTag } from "./coverage";
@@ -47,6 +40,9 @@ type Props = {
 const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim uppercase";
 const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-line";
 
+/** What a sheet that has closed reads: nothing. */
+const ENDED = async () => true;
+
 /**
  * Tag…: what a set of checked files carries and whose each tag is, with the shared tag field to
  * add one to all of them. Each add and remove is one batch, with the Line. Artboards › Tagging a set.
@@ -56,7 +52,8 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
   const name = `--tag-sheet-${id.replace(/[^\w-]/g, "")}`;
   const sheet = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
-  const [coverage, setCoverage] = useState<Coverage | null>(null);
+  const [held, setHeld] = useState<{ ids: string; coverage: Coverage } | null>(null);
+  const coverage = held?.coverage ?? null;
   const [echo, setEcho] = useState<number | null>(null);
   const [ringed] = useState(() => document.activeElement?.matches(":focus-visible") ?? false);
   const [root] = useState(() => {
@@ -65,15 +62,36 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
   });
   const ids = itemIds.join(",");
 
-  const load = useCallback(() => {
-    const wanted = ids === "" ? [] : ids.split(",").map(Number);
-    return selectionTagCoverage(wanted).then(setCoverage, () => undefined);
-  }, [ids]);
+  const load = useRef<() => Promise<boolean>>(ENDED);
 
   useEffect(() => {
-    void load();
-    return whenLibraryChanges(() => void load());
-  }, [load]);
+    let live = true;
+    const begin = overlapping();
+    const wanted = ids === "" ? [] : ids.split(",").map(Number);
+    /** Whether these are still the files checked once what they carry has been read. */
+    const read = async () => {
+      const { shows } = begin();
+      const coverage = await selectionTagCoverage(wanted).catch(unasked);
+      if (!live) return false;
+      if (!coverage) setHeld((was) => (was?.ids === ids ? was : null));
+      else if (shows()) setHeld({ ids, coverage });
+      return true;
+    };
+    load.current = read;
+    void read();
+    const stop = whenLibraryChanges(() => void read());
+    return () => {
+      live = false;
+      load.current = ENDED;
+      stop();
+    };
+  }, [ids]);
+
+  /** Reads what the checked files carry, and again when they change before it ends. */
+  const reread = async () => {
+    let current = false;
+    while (!current) current = await load.current();
+  };
 
   useLayoutEffect(() => {
     const element = sheet.current;
@@ -110,14 +128,14 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
       batch = await work();
     } catch (error) {
       sayFailed(what, error);
-      await load();
+      await reread();
       return false;
     }
     if (batch) {
       afterAct(batch);
       await libraryChanged();
     }
-    await load();
+    await reread();
     return true;
   };
   const wanted = () => itemIds.slice();

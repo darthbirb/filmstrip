@@ -3,15 +3,19 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { failCommand } from "../../dev/mock";
-import { recording } from "../../dev/recording";
+import { type Held, holding, recording } from "../../dev/recording";
+import type { Coverage } from "../../ipc/bindings/Coverage";
+import type { Covered } from "../../ipc/bindings/Covered";
 import { folderItems, undoLast } from "../../ipc/commands";
 import { Grid } from "../grid/Grid";
 import { SelectionBar } from "../grid/SelectionBar";
 import { checkAll, clearChecked } from "../grid/selection";
+import { libraryChanged } from "../library";
 import { getNews, setNews } from "../navigation/foot-slot";
 import { loadIndex, resetIndex } from "../navigation/index-store";
 import { type Place, setPlace } from "../place";
 import { undo } from "../undo/undo";
+import { TagSheet } from "./TagSheet";
 
 // Against the dev mock: Cairo (6) holds felucca.mp4, pyramid.jpg and sphinx.jpg, none tagged of
 // their own. Pictures gives its name, Trips its name, travel and trip:egypt 2024, and Cairo its
@@ -320,4 +324,198 @@ test("while what the set carries is read, stand-ins hold Their Own and the sourc
     },
     (cmd) => (cmd === "selection_tag_coverage" ? new Promise(() => {}) : undefined),
   );
+});
+
+const carrying = (value: string): Coverage => ({
+  files: 3,
+  own: [{ tagId: 900, key: null, value, name: false, files: 3 }],
+  folders: [],
+});
+
+/** The sheet on its own, over a set the test chooses and can change. */
+async function sheetOver(itemIds: readonly number[]) {
+  const anchor = document.createElement("button");
+  document.body.append(anchor);
+  const over = (ids: readonly number[]) => (
+    <TagSheet itemIds={ids} anchor={anchor} onClose={() => undefined} />
+  );
+  const screen = await render(over(itemIds));
+  return {
+    change: (ids: readonly number[]) => screen.rerender(over(ids)),
+    done: async () => {
+      await screen.unmount();
+      anchor.remove();
+    },
+  };
+}
+
+test("an older read of what the set carries that ends last leaves the newer one's", async () => {
+  const ids = await cairo();
+  await holding("selection_tag_coverage", async (held) => {
+    const sheet = await sheetOver(ids);
+    await libraryChanged();
+    await libraryChanged();
+    await expect.poll(() => held.length).toBe(3);
+    const [older, failing, newer] = held as [Held, Held, Held];
+    await newer.answer(carrying("newer"));
+    await expect.poll(own).toEqual(["newer"]);
+    await older.answer(carrying("older"));
+    await failing.fail();
+    expect(own()).toEqual(["newer"]);
+    await sheet.done();
+  });
+});
+
+test("a newer read of what the set carries that fails leaves the older one's to show", async () => {
+  const ids = await cairo();
+  await holding("selection_tag_coverage", async (held) => {
+    const sheet = await sheetOver(ids);
+    await libraryChanged();
+    await expect.poll(() => held.length).toBe(2);
+    await held[1]?.fail();
+    await held[0]?.answer(carrying("older"));
+    await expect.poll(own).toEqual(["older"]);
+    await sheet.done();
+  });
+});
+
+test("a tag added as a file leaves the set reads what the files still in it carry", async () => {
+  const ids = await cairo();
+  const still = ids.slice(1);
+  const sheet = await sheetOver(ids);
+  await expect.element(field(3)).toHaveFocus();
+  await holding("add_items_tag", async (adding) => {
+    await userEvent.type(field(3), "dawn{Enter}");
+    await expect.poll(() => adding.length).toBe(1);
+    await sheet.change(still);
+    await recording(async (calls) => {
+      await adding[0]?.answer(null);
+      const asked = () => calls.filter(([cmd]) => cmd === "selection_tag_coverage");
+      await expect.poll(() => asked().length).toBe(1);
+      expect(asked()[0]?.[1]).toEqual({ itemIds: still });
+    });
+  });
+  await sheet.done();
+});
+
+const standIns = () => document.querySelectorAll("[role=dialog] [aria-hidden] > span").length;
+
+test("a late read of the files before never shows once the checked files have changed", async () => {
+  const ids = await cairo();
+  await holding("selection_tag_coverage", async (held) => {
+    const sheet = await sheetOver(ids);
+    await libraryChanged();
+    await expect.poll(() => held.length).toBe(2);
+    await sheet.change(ids.slice(1));
+    await expect.poll(() => held.length).toBe(3);
+    const [answered, failed, current] = held as [Held, Held, Held];
+    await answered.answer(carrying("before"));
+    expect(own()).toEqual([]);
+    await current.answer(carrying("current"));
+    await expect.poll(own).toEqual(["current"]);
+    await failed.fail();
+    expect(own()).toEqual(["current"]);
+    await sheet.done();
+  });
+});
+
+test("the tags of the files before stand until the new files' are read, and go if that fails", async () => {
+  const ids = await cairo();
+  await holding("selection_tag_coverage", async (held) => {
+    const sheet = await sheetOver(ids);
+    await expect.poll(() => held.length).toBe(1);
+    await held[0]?.answer(carrying("before"));
+    await expect.poll(own).toEqual(["before"]);
+    expect(standIns()).toBe(0);
+
+    await sheet.change(ids.slice(1));
+    await expect.poll(() => held.length).toBe(2);
+    expect(own()).toEqual(["before"]);
+    await held[1]?.fail();
+    await expect.poll(own).toEqual([]);
+    expect(standIns()).toBeGreaterThan(0);
+
+    await libraryChanged();
+    await held[2]?.answer(carrying("current"));
+    await expect.poll(own).toEqual(["current"]);
+    await libraryChanged();
+    await held[3]?.fail();
+    expect(own(), "the same files keep what was read").toEqual(["current"]);
+    await sheet.done();
+  });
+});
+
+test("an add and a removal begun as the checked files change go to the files checked now", async () => {
+  const ids = await cairo();
+  const still = ids.slice(1);
+  await holding("selection_tag_coverage", async (held) => {
+    const sheet = await sheetOver(ids);
+    await expect.poll(() => held.length).toBe(1);
+    await held[0]?.answer(carrying("before"));
+    await expect.poll(own).toEqual(["before"]);
+    await sheet.change(still);
+    await holding("remove_items_tag", async (removing) => {
+      await holding("add_items_tag", async (adding) => {
+        expect(own(), "the new files are not read yet").toEqual(["before"]);
+        document.querySelector<HTMLElement>("[data-own] [data-stop]")?.focus();
+        await userEvent.keyboard("{Delete}");
+        await expect
+          .poll(() => removing.map((one) => one.args))
+          .toEqual([{ itemIds: still, tagId: 900 }]);
+        await userEvent.type(field(2), "dusk{Enter}");
+        await expect
+          .poll(() => adding.map((one) => one.args))
+          .toEqual([{ itemIds: still, value: "dusk" }]);
+        await removing[0]?.answer(null);
+        await adding[0]?.answer(null);
+      });
+    });
+    await sheet.done();
+  });
+});
+
+test("a tag taken off as the checked files change hands its stop on once they are read", async () => {
+  const ids = await cairo();
+  const both: Coverage = {
+    ...carrying("dawn"),
+    own: [...carrying("dawn").own, { ...(carrying("dusk").own[0] as Covered), tagId: 901 }],
+  };
+  await holding("selection_tag_coverage", async (held) => {
+    const sheet = await sheetOver(ids);
+    await expect.poll(() => held.length).toBe(1);
+    await held[0]?.answer(both);
+    await expect.poll(own).toEqual(["dawn", "dusk"]);
+    const stop = (at: number) =>
+      document.querySelectorAll<HTMLElement>("[data-own] [data-stop]").item(at);
+    stop(0).focus();
+    await recording(
+      async () => {
+        await userEvent.keyboard("{Delete}");
+        await expect.poll(() => held.length).toBe(2);
+      },
+      (cmd) => (cmd === "remove_items_tag" ? null : undefined),
+    );
+    await sheet.change(ids.slice(1));
+    await expect.poll(() => held.length).toBe(3);
+    await held[1]?.answer(both);
+    await expect.poll(() => held.length).toBe(4);
+    await held[3]?.answer(carrying("dusk"));
+    await expect.poll(own).toEqual(["dusk"]);
+    await expect.poll(() => document.activeElement).toBe(stop(0));
+    await sheet.done();
+  });
+});
+
+test("an add that ends once the sheet has closed reads nothing more", async () => {
+  const sheet = await sheetOver(await cairo());
+  await expect.element(field(3)).toHaveFocus();
+  await holding("add_items_tag", async (adding) => {
+    await userEvent.type(field(3), "dusk{Enter}");
+    await expect.poll(() => adding.length).toBe(1);
+    await sheet.done();
+    await holding("selection_tag_coverage", async (held) => {
+      await adding[0]?.answer(null);
+      expect(held).toHaveLength(0);
+    });
+  });
 });

@@ -5,6 +5,7 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { kindsAdded } from "../../dev/kinds-added";
+import { recording } from "../../dev/recording";
 import type { Progress } from "../../ipc/bindings/Progress";
 import { getPlace, setPlace } from "../place";
 import { Breadcrumb } from "./Breadcrumb";
@@ -102,6 +103,19 @@ test("a folder open inside another keeps its rows when background work goes quie
   await screen.rerender(<Navigation />);
   await expect.element(row("Trips 2 of 5")).toHaveAttribute("aria-expanded", "true");
   expect(row("Cairo 3 of 3").query()).not.toBeNull();
+});
+
+test("progress reads the library again only once the work goes quiet", async () => {
+  await startIndex();
+  await recording(async (calls) => {
+    const reads = () => calls.filter(([cmd]) => cmd === "list_sources").length;
+    await emit("job-progress", { ...IDLE, phase: "walking", walks: 1 });
+    await emit("job-progress", { ...IDLE, phase: "walking", walks: 1, completed: 1 });
+    await emit("job-progress", { ...IDLE, phase: "working", pending: 1, completed: 2 });
+    expect(reads()).toBe(0);
+    await emit("job-progress", { ...IDLE, completed: 2 });
+    await expect.poll(reads).toBeGreaterThan(0);
+  });
 });
 
 test("every place ends in a count pill of two figures, and only an offline source has none", async () => {
