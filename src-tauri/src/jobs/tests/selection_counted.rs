@@ -52,7 +52,7 @@ impl Sending {
     }
 
     /// Runs it over its first four files: two go, one stays and one had gone. Closes the app there,
-    /// or has it crash, and opens it again.
+    /// or has it crash.
     fn cut_after_four(&self, cut: Cut) {
         stop_at_turn(&self.inner, 4);
         let run = || run_here(&self.inner, &self.dir);
@@ -64,7 +64,6 @@ impl Sending {
         assert!(self.heard.try_recv().is_err());
         assert_eq!(on_disk(&self.dir, 12), 9);
         self.inner.stop.store(false, Ordering::Relaxed);
-        relaunch(&self.conn);
     }
 
     fn finish(&self) -> End {
@@ -150,6 +149,7 @@ fn a_delete_going_on_after_a_restart_counts_both_runs() {
     for cut in [Cut::Closed, Cut::Crashed] {
         let sending = Sending::queued(&format!("counted-{cut:?}").to_lowercase());
         sending.cut_after_four(cut);
+        relaunch(&sending.conn);
 
         let end = sending.finish();
         end.counts(&sending, 10);
@@ -189,6 +189,7 @@ fn a_delete_cancelled_part_way_counts_what_went_was_gone_and_stayed() {
 fn a_delete_cancelled_as_it_waits_after_a_restart_counts_what_its_first_run_did() {
     let sending = Sending::queued("counted-waiting");
     sending.cut_after_four(Cut::Closed);
+    relaunch(&sending.conn);
 
     let cancelled = sending.inner.cancel_delete(&sending.conn, sending.job_id);
     assert!(cancelled.unwrap());
