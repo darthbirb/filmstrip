@@ -2,10 +2,11 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { beforeEach, expect, test } from "vitest";
 
 import type { FolderEntry } from "../../ipc/bindings/FolderEntry";
+import type { FolderNode } from "../../ipc/bindings/FolderNode";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import { getPaneItem, getPaneOrigin, showInPane } from "../pane/pane-store";
 import { getPlace, type Place, setPlace } from "../place";
-import { loadIndex, refreshIndex, resetIndex } from "./index-store";
+import { ensureChildren, getIndex, loadIndex, refreshIndex, resetIndex } from "./index-store";
 import { getOpenFolders } from "./open-folders";
 
 function source(id: number, title: string): SourceSummary {
@@ -47,13 +48,45 @@ const TREE = [
 ];
 let folders: FolderEntry[] | null = null;
 
+const holds = new Map<string, Promise<void>>();
+
+/** Keeps the next answer to a command, read as it was asked, until it is let go or fails. */
+function hold(cmd: string) {
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  holds.set(cmd, promise);
+  return { letGo: () => resolve(), fail: () => reject(new Error("unread")) };
+}
+
 // This file answers the IPC itself, so the index can be made to lose a source between two reads.
-mockIPC((cmd) => {
+mockIPC((cmd, args) => {
+  const answer = answerTo(cmd, args as { folderId?: number });
+  const held = holds.get(cmd);
+  holds.delete(cmd);
+  return held ? held.then(() => answer) : answer;
+});
+
+function answerTo(cmd: string, { folderId }: { folderId?: number }) {
   if (cmd === "list_sources") return registered;
-  if (cmd === "folder_children") return [];
+  if (cmd === "folder_children")
+    return (folders ?? []).filter((one) => one.parentId === folderId).map(node);
   if (cmd === "list_folders" && folders) return folders;
   throw new Error(`unexpected command "${cmd}"`);
+}
+
+const node = ({ id, title }: FolderEntry): FolderNode => ({
+  id,
+  title,
+  childCount: 0,
+  itemCount: 0,
+  allCount: 0,
+  favorite: false,
 });
+
+/** The folders the tree holds in a folder, or none while it does not know them. */
+const inside = (id: number) =>
+  getIndex()
+    .children.get(id)
+    ?.map((one) => one.title);
 
 const CAIRO: Place = {
   kind: "folder",
@@ -77,6 +110,7 @@ beforeEach(async () => {
   showInPane(null);
   registered = [PICTURES, VIDEOS];
   folders = null;
+  holds.clear();
   await loadIndex();
 });
 
@@ -141,4 +175,186 @@ test("with every source gone there is nowhere to be", async () => {
   await loadIndex();
 
   expect(getPlace()).toBeNull();
+});
+
+/** The tree with Trips open, before anything in it changes. */
+async function openTree() {
+  folders = TREE;
+  await loadIndex();
+  ensureChildren([10]);
+  await expect.poll(() => [inside(1), inside(10)]).toEqual([["Trips", "People"], ["Cairo"]]);
+}
+
+const without = (id: number) => TREE.filter((one) => one.id !== id);
+const movedCairo = () => TREE.map((one) => (one.id === 11 ? { ...one, parentId: 12 } : one));
+
+test("a read overtaken by a later one does not put a deleted folder back", async () => {
+  await openTree();
+  const held = hold("list_sources");
+  const older = refreshIndex();
+  folders = without(11);
+  await refreshIndex();
+  expect(inside(10)).toEqual([]);
+
+  held.letGo();
+  await older;
+  expect(inside(10)).toEqual([]);
+});
+
+test("reads that end in the order they began each show what they read", async () => {
+  await openTree();
+  const first = hold("list_sources");
+  const older = refreshIndex();
+  folders = without(11);
+  const second = hold("list_sources");
+  const newer = refreshIndex();
+  registered = [PICTURES];
+
+  first.letGo();
+  await older;
+  expect(getIndex().sources).toEqual([PICTURES, VIDEOS]);
+  expect(inside(10)).toEqual(["Cairo"]);
+
+  second.letGo();
+  await newer;
+  expect(inside(10)).toEqual([]);
+});
+
+test.each(["before", "after"])(
+  "a later read that fails %s the older one ends leaves the older one's answer",
+  async (when) => {
+    await openTree();
+    folders = without(12);
+    const first = hold("list_sources");
+    const older = refreshIndex();
+    const second = hold("list_sources");
+    const newer = refreshIndex();
+    const failed = expect(newer).rejects.toThrow("unread");
+
+    if (when === "before") {
+      second.fail();
+      await failed;
+      first.letGo();
+      await older;
+    } else {
+      first.letGo();
+      await older;
+      second.fail();
+      await failed;
+    }
+    expect(inside(1)).toEqual(["Trips"]);
+  },
+);
+
+test("a read that fails once a later one has been shown reports no failure", async () => {
+  await openTree();
+  const held = hold("list_sources");
+  const older = refreshIndex();
+  folders = without(11);
+  await refreshIndex();
+
+  held.fail();
+  await expect(older).resolves.toBeUndefined();
+  expect(inside(10)).toEqual([]);
+});
+
+test("an overtaken read ends only once where you are has followed the later one", async () => {
+  await openTree();
+  setPlace(CAIRO);
+  const held = hold("list_sources");
+  const older = refreshIndex();
+  folders = movedCairo();
+  const listing = hold("list_folders");
+  const newer = refreshIndex();
+  await expect.poll(() => inside(12) ?? inside(10)).toEqual([]);
+  expect(at()).toBe("Pictures/Trips/Cairo");
+
+  held.letGo();
+  await older;
+  expect(at()).toBe("Pictures/People/Cairo");
+  listing.letGo();
+  await newer;
+  expect(at()).toBe("Pictures/People/Cairo");
+});
+
+test("an older listing of the folders does not take you back to where a folder was", async () => {
+  await openTree();
+  setPlace(CAIRO);
+  const held = hold("list_folders");
+  const older = refreshIndex();
+  await expect.poll(() => holds.size).toBe(0);
+  folders = movedCairo();
+  await refreshIndex();
+  expect(at()).toBe("Pictures/People/Cairo");
+
+  held.letGo();
+  await older;
+  expect(at()).toBe("Pictures/People/Cairo");
+});
+
+test("a source made sorting still takes you to the Sorting Box when a later read settles first", async () => {
+  await openTree();
+  setPlace(CAIRO);
+  registered = [{ ...PICTURES, kind: "sorting" }, VIDEOS];
+  const held = hold("list_folders");
+  const older = refreshIndex();
+  await expect.poll(() => holds.size).toBe(0);
+  await refreshIndex();
+  expect(at()).toBe("sorting");
+
+  held.letGo();
+  await older;
+  expect(at()).toBe("sorting");
+});
+
+test("a folder opened just before a delete does not bring back what was deleted", async () => {
+  folders = TREE;
+  await loadIndex();
+  const held = hold("folder_children");
+  ensureChildren([10]);
+  folders = without(11);
+  await refreshIndex();
+  expect(inside(10)).toEqual([]);
+
+  held.letGo();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(inside(10)).toEqual([]);
+});
+
+test("a source's folders asked for before a load are asked for again after it", async () => {
+  await openTree();
+  resetIndex();
+  const held = hold("folder_children");
+  ensureChildren([1]);
+  folders = without(12);
+  await loadIndex();
+  await expect.poll(() => inside(1)).toEqual(["Trips"]);
+
+  held.letGo();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(inside(1)).toEqual(["Trips"]);
+});
+
+test("a folder opened while the tree is read again keeps what is inside it", async () => {
+  folders = TREE;
+  await loadIndex();
+  const held = hold("list_sources");
+  const reading = refreshIndex();
+  ensureChildren([10]);
+  await expect.poll(() => inside(10)).toEqual(["Cairo"]);
+
+  held.letGo();
+  await reading;
+  expect(inside(10)).toEqual(["Cairo"]);
+});
+
+test("the first load overtaken by a later read still leaves each source its folders", async () => {
+  resetIndex();
+  folders = TREE;
+  const held = hold("list_sources");
+  const first = loadIndex();
+  await refreshIndex();
+  held.letGo();
+  await first;
+  await expect.poll(() => inside(1)).toEqual(["Trips", "People"]);
 });

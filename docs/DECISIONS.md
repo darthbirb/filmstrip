@@ -84,6 +84,22 @@ row it comes back as, rather than to a folder the person last saw as part of the
 Sorting Box itself stays open either way, gaining or losing the source's files. The kind is set
 as a rename is, through `libraryChanged`, so the pane's file and the grid read it again as well.
 
+## Reads that overlap
+
+Navigation reads the library again after every act and every job, so two reads can be under way at
+once, and a slow drive can hold the earlier one until the later has been shown.
+
+- **A read is dropped only once one that began later has been shown.** Otherwise the older answer
+  puts a deleted folder back in the tree until the next change. Dropping it as soon as a later one
+  begins would leave a run of quick changes showing nothing until the last, and nothing at all when
+  the last fails.
+- **An overtaken read that fails says nothing**, since what it would have shown is already there.
+- **An overtaken read still settles the place** before it ends, so a delete that awaits it moves on
+  from a tree and a place at least as new as its own.
+- **A folder's own children, and the listing a place is followed by, keep the same rule**, each
+  numbered as it is asked for. A folder opened while the library is being read keeps what was found
+  inside it, and one still being asked for is read with the rest.
+
 ## Renames made while the app was closed
 
 A directory renamed or moved while the app is closed reads, on the next walk, as one folder
@@ -1582,9 +1598,9 @@ Shift+F10 did nothing at all.
     made, is asked nothing about, and is said to be no longer in the index.
   - **× deletes nothing** and leaves a Retry's banner as it was, under the question until then.
   - **One thing at a time is done to a folder.** Delete on a folder whose question is up, or is being
-    read, does nothing, nor does Delete or Retry while an answer or a Retry is being carried out. Two
-    reads would ask twice, the second changing the count of the question under a click, or saying
-    the folder just deleted is no longer in the index.
+    read, does nothing, nor does Delete or Retry while an answer or a Retry is being carried out, until
+    its delete has ended or been queued. Two reads would ask twice, the second changing the count of
+    the question under a click, or saying the folder just deleted is no longer in the index.
 - **A question never takes another's place**, whose answer a click could be on its way to. One that
   comes up late, its folder a large one or its answer short of a file, waits until the one that is up
   is answered or put away. Delete on another folder, or Retry, puts that one away as it is pressed;
