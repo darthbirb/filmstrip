@@ -93,6 +93,7 @@ export function TermRow({ name, files, folders, nested, more, asking, onKeyDown 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the keys a row answers arrive from its chip, its ⋯ and its question, which the keyboard reaches.
     <div
+      data-question={asking ? "" : undefined}
       onKeyDown={onKeyDown}
       className={`not-first:border-line not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
     >

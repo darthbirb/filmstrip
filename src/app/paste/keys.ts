@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 
+import type { Key } from "../../ui/tooltip";
 import { setNews } from "../navigation/foot-slot";
 import { getIndex } from "../navigation/index-store";
-import { getPlace } from "../place";
+import { getPlace, placeFolder } from "../place";
 import { inField } from "../undo/undo";
 import { counted, readClipboard } from "./clipboard";
-import { openPick, pasteInto, sayNoFiles, sortingPlaces } from "./copy";
+import { type Into, openPick, pasteInto, sayNoFiles, sortingPlaces } from "./copy";
 
 /**
  * Ctrl+V pastes into the place the grid shows, wherever the focus is but a field, which keeps its
@@ -25,6 +26,21 @@ export function usePasteKey() {
   }, []);
 }
 
+/** Where Ctrl+V pastes: the folder the grid shows, or the sorting sources it asks between. */
+function pastesInto(): Into[] {
+  const place = getPlace();
+  if (place?.kind === "sorting") return sortingPlaces(getIndex().sources ?? []);
+  const folder = placeFolder(place);
+  return folder ? [folder] : [];
+}
+
+/** The key a Paste into these places names: none while a press would paste anywhere else. */
+export function pasteKey(into: readonly { id: number }[]): Key | null {
+  const places = pastesInto();
+  if (places.length === 0 || places.length !== into.length) return null;
+  return places.every((place, at) => place.id === into[at]?.id) ? "Ctrl+V" : null;
+}
+
 /** A paste into wherever the grid stands, or the band's reason it cannot go there. */
 export async function pasteHere() {
   const place = getPlace();
@@ -36,13 +52,7 @@ export async function pasteHere() {
     setNews({ kind: "keyRefused", line: "Only Delete sends to the Trash." });
     return;
   }
-  if (place?.kind === "folder") {
-    const folder = place.path.at(-1);
-    if (folder) await pasteInto(folder);
-    return;
-  }
-  if (place?.kind !== "sorting") return;
-  const places = sortingPlaces(getIndex().sources ?? []);
+  const places = pastesInto();
   const [one] = places;
   if (!one) return;
   if (places.length === 1) {

@@ -450,7 +450,8 @@ test("folded, the rail's Undo is a label and its key, the act's line read out as
       { kind: "undoFailed", line: failure, batchId: "b" },
     ] as const) {
       setNews(news);
-      const undo = screen.getByRole("button", { name: "Undo · Ctrl+Z", exact: true });
+      const undo = screen.getByRole("button", { name: "Undo", exact: true });
+      await undo.hover();
       await expect.element(undo).toHaveAttribute("title", "Undo · Ctrl+Z");
       await expect.element(undo).toHaveAttribute("aria-description", news.line);
     }

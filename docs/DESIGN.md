@@ -796,8 +796,8 @@ toward the rest surface.
   a `badge` square at the `badge` corner on `inset` in a `line-control` ring. It sits beside a
   tree row's count and sinks into a plated row as the count does, on `on-plate-wash` in
   `on-plate-dim`; a key whose folder has gone is `danger` in a `line-danger` ring. A menu row can
-  lead with one in place of its glyph, as the list of keys does, or end with its digit alone in
-  `small` mono `fg-dim`, as Assign Key… says the key its folder holds.
+  lead with one in place of its glyph, as the list of keys does, or end with its digit alone where
+  a row's key goes, as Assign Key… says the key its folder holds.
 - **Place button.** A folder as a button that picks another: `bar-field` tall at the `nested` corner
   on `raised` in a `line-control` ring, the filled folder in `fg-dim`, the name in `ui` `fg`, the
   folder it is in after it in `small` `fg-dim` as Move to… says it, and a caret at its end. With
@@ -942,7 +942,9 @@ toward the rest surface.
   `line-control` hairline and the overlay shadow. Its rows are `control` tall in `fg`, each glyph
   `glyph`-sized in `fg-dim`, and `raised-hi` under the pointer. A row that needs telling from its
   neighbours ends in quieter words in `small` `fg-dim`, as a Sorting Box row names its source;
-  they are cut before the label is, and the label is cut at the row's end, never past it.
+  they are cut before the label is, and the label is cut at the row's end, never past it. A row
+  whose key would do the same ends in that key, `key` in `--font-mono` `fg-dim`, on a `danger` row
+  and under the pointer too, and is never cut; DESIGN.md "Words" says when.
   A rule in `line` stands between two
   groups only when both hold rows. A menu about a thing that is not the row itself, as a
   source's is, opens under a heading: `eyebrow` capitals in `fg-dim`, `chip` tall. The one row

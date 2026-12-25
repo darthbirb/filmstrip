@@ -7,6 +7,7 @@ import {
   type RefObject,
   useId,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -14,6 +15,7 @@ import {
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { KeyChip } from "./KeyChip";
+import { type Key, spokenKey } from "./tooltip";
 
 export type MenuAction = {
   id: string;
@@ -27,8 +29,10 @@ export type MenuAction = {
   tone?: "danger";
   /** A destination key drawn where the glyph would be, as a list of keys has them. */
   chip?: string;
-  /** Quiet words at the row's end, in the mono face: the key its subject holds now. */
+  /** The destination key its subject holds now, at the row's end. */
   trail?: string;
+  /** The key that would do the same to the same thing, at the row's end; none when it would not. */
+  shortcut?: Key | null;
   /** Quieter words after the label, in `small` `fg-dim`, cut before the label is: which sorting source a Sorting Box row is. */
   detail?: string;
   /** The choice already made, on the selection plate. */
@@ -50,6 +54,8 @@ export const SURFACE =
 
 const ROW =
   "focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left text-ui";
+
+const ROW_END = "shrink-0 pl-2 font-mono text-fg-dim text-key";
 
 const TONE = {
   quiet: "text-fg hover:bg-raised-hi",
@@ -78,6 +84,7 @@ function MenuList({
           type="button"
           role="menuitem"
           tabIndex={-1}
+          aria-keyshortcuts={action.shortcut ? spokenKey(action.shortcut) : undefined}
           onClick={() => onChoose(action)}
           onKeyDown={(event) => moveWithin(menu, event)}
           className={`${ROW} ${action.chosen ? "hover-wash bg-plate text-on-plate" : TONE[action.tone ?? "quiet"]}`}
@@ -102,8 +109,12 @@ function MenuList({
               {action.detail}
             </span>
           )}
-          {action.trail !== undefined && (
-            <span className="shrink-0 font-mono text-fg-dim text-small">{action.trail}</span>
+          {action.trail !== undefined && <span className={ROW_END}>{action.trail}</span>}
+          {/* The row's name is its label alone; the key is told by aria-keyshortcuts. */}
+          {action.shortcut && (
+            <span aria-hidden="true" className={ROW_END}>
+              {action.shortcut}
+            </span>
           )}
         </button>
       ))}
@@ -157,7 +168,8 @@ type Props = {
   /** What the trigger is called, and the menu's own name. */
   label: string;
   glyph: GlyphName;
-  groups: MenuGroups;
+  /** Its rows; a function is asked again each time the menu opens, for the keys they end in. */
+  groups: MenuGroups | (() => MenuGroups);
   /** The trigger's edge the menu lines up with. */
   align?: "start" | "end";
 };
@@ -169,6 +181,7 @@ export function Menu({ label, glyph, groups, align = "end" }: Props) {
   const anchor = `--menu-${id.replace(/[^\w-]/g, "")}`;
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const [, askAgain] = useReducer((asked: number) => asked + 1, 0);
 
   const choose = (action: MenuAction) => {
     menu.current?.hidePopover();
@@ -202,6 +215,9 @@ export function Menu({ label, glyph, groups, align = "end" }: Props) {
         popover="auto"
         role="menu"
         aria-label={label}
+        onBeforeToggle={(event) => {
+          if (event.newState === "open") askAgain();
+        }}
         onToggle={(event) => {
           if (event.newState === "open") rows(menu)[0]?.focus();
         }}
@@ -217,7 +233,11 @@ export function Menu({ label, glyph, groups, align = "end" }: Props) {
         }
         className={`mt-1 ${SURFACE}`}
       >
-        <MenuList menu={menu} groups={groups} onChoose={choose} />
+        <MenuList
+          menu={menu}
+          groups={typeof groups === "function" ? groups() : groups}
+          onChoose={choose}
+        />
       </div>
     </>
   );

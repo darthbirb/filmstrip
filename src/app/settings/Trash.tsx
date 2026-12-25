@@ -91,6 +91,7 @@ export function Trash() {
       {asking && !emptying && (
         // biome-ignore lint/a11y/noStaticElementInteractions: Escape from either answer puts the question away.
         <div
+          data-question
           onKeyDown={questionKeys}
           className="overflow-hidden rounded-control border border-line-danger"
         >

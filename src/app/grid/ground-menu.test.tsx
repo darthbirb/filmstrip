@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { recording } from "../../dev/recording";
+import { rowKeys } from "../../dev/words";
 import { clipboardFiles, copyItems, folderItems, undoLast } from "../../ipc/commands";
 import { ExportSheetHost } from "../export/ExportSheet";
 import { openSheet } from "../export/export";
@@ -69,13 +70,13 @@ function grid() {
 
 const menu = () => page.getByRole("menu");
 
-/** The open menu's heading and the labels of its rows, read without their glyphs. */
+/** The open menu's heading and the labels of its rows, without their glyphs and keys. */
 function read() {
   const open = menu().element();
   return {
     heading: open.querySelector("p")?.textContent ?? null,
-    rows: [...open.querySelectorAll("[role=menuitem]")].map((one) =>
-      one.textContent?.replace(/[-]/g, "").trim(),
+    rows: [...open.querySelectorAll("[role=menuitem]")].map(
+      (one) => one.querySelector(".truncate")?.textContent,
     ),
   };
 }
@@ -104,11 +105,13 @@ test("the ground opens the place's own menu under its name, the rows its row has
   await page.getByRole("treeitem", { name: /^Cairo / }).click({ button: "right" });
   await expect.element(menu()).toBeVisible();
   const row = read();
+  expect(rowKeys(menu().element())).toEqual({ Rename: "F2" });
   await userEvent.keyboard("{Escape}");
 
   await rightClickGround();
   await expect.element(menu()).toBeVisible();
   expect(read()).toEqual({ heading: "Cairo", rows: row.rows });
+  expect(rowKeys(menu().element())).toEqual({ "Paste 1 File": "Ctrl+V" });
   expect(row.rows.slice(0, 3)).toEqual(["Show in Pane", "New Folder", "Paste 1 File"]);
 
   await recording(async (calls) => {
@@ -151,6 +154,7 @@ test("the Sorting Box's ground has its row's menu, Paste only while the clipboar
   await rightClickGround();
   await expect.element(menu()).toBeVisible();
   expect(read()).toEqual({ heading: "Sorting Box", rows: ["Paste 1 File", "Add Sorting Source…"] });
+  expect(rowKeys(menu().element())).toEqual({ "Paste 1 File": "Ctrl+V" });
   await recording(async (calls) => {
     await page.getByRole("menuitem", { name: "Paste 1 File" }).click();
     await expect.poll(() => calls).toContainEqual(["paste_files", { folderId: 2 }]);

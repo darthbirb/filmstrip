@@ -39,8 +39,8 @@ type Props = {
   onSelect: (id: string) => void;
   onExpand: (id: string) => void;
   onCollapse: (id: string) => void;
-  /** A row's right-click menu; an empty one opens nothing. */
-  menuFor?: (id: string) => HeadedMenu;
+  /** A row's right-click menu, and whether that row has the focus, which F2 acts on; an empty one opens nothing. */
+  menuFor?: (id: string, focused: boolean) => HeadedMenu;
   /** The row whose name is a field for now, and what becomes of what is typed there. */
   renaming?: Renaming | null;
   /** F2 on a row: its name becomes a field, where the row can be renamed. */
@@ -188,7 +188,8 @@ export function Tree({
               onKeyDown={(event) => onKeyDown(event, index)}
               onContextMenu={(event) => {
                 if (!menuFor) return;
-                const { heading, groups } = menuFor(row.id);
+                const focused = document.activeElement === event.currentTarget;
+                const { heading, groups } = menuFor(row.id, focused);
                 context.open(event, row.label, groups, heading);
               }}
               className={`focus-ring mx-row-inset flex h-row shrink-0 cursor-default items-center gap-2 rounded-control pr-2 pl-1 text-row transition-colors duration-(--motion-quick) motion-reduce:transition-none ${tone}`}

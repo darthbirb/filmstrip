@@ -5,7 +5,12 @@ import type { Place } from "../place";
 export type Point = { x: number; y: number };
 
 /** What a place menu's follow-ups open against: a menu, a picker, and the export sheet hung under it. */
-export type Against = { anchor: () => MenuAnchor; sheet: () => HTMLElement | null };
+export type Against = {
+  anchor: () => MenuAnchor;
+  sheet: () => HTMLElement | null;
+  /** Whose keys its rows end in: the ground's Ctrl+V, or F2 on a row that has the focus. */
+  keys?: "ground" | "row";
+};
 
 /**
  * Navigation's menu for a place, the one its row has, opened somewhere other than its row: the
@@ -39,7 +44,7 @@ export function placeMenu(place: Place, against: Against) {
 
 /** The menu a right-click on the grid's ground opens: the place's own, under its name. */
 export function groundMenu(place: Place, at: Point) {
-  return menu(place, { anchor: () => at, sheet: placeHeader });
+  return menu(place, { anchor: () => at, sheet: placeHeader, keys: "ground" });
 }
 
 /** The header naming the place, which a sheet asked for from the ground hangs under. */

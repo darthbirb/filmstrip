@@ -3,12 +3,11 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { BranchFile } from "../../ipc/bindings/BranchFile";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import { folderBranchFiles } from "../../ipc/commands";
+import { escapeCloses } from "../escape";
 import { keyIsFree } from "../key-free";
 import { whenLibraryChanges } from "../library";
-import { getFullScreen } from "../pane/full-screen";
 import { getPaneItem } from "../pane/pane-store";
 import { getPlace, placeFolder, placeKey, whenPlaceChanges } from "../place";
-import { dragging } from "./drag";
 
 /** The files checked, in the order they were checked, and the one a range runs from. */
 export type Selection = { ids: readonly number[]; anchor: number | null };
@@ -234,8 +233,7 @@ export function useSelectionKeys(order: readonly number[]) {
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.metaKey || !keyIsFree(event, { modifiers: true })) return;
       if (event.key === "Escape" && !event.ctrlKey && !event.shiftKey) {
-        if (getFullScreen() || dragging()) return;
-        if (held.selection.ids.length === 0) return;
+        if (escapeCloses() !== "selection") return;
         event.preventDefault();
         clearChecked();
       } else if (event.key.toLowerCase() === "a" && event.ctrlKey && !event.shiftKey) {

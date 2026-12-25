@@ -1,15 +1,16 @@
 import { useEffect } from "react";
 
 import { copyItemPaths, itemDetail } from "../ipc/commands";
+import type { Key } from "../ui/tooltip";
 import { failed } from "./failure";
 import { inTrash } from "./grid/place-items";
-import { getChecked } from "./grid/selection";
+import { getChecked, getSelection } from "./grid/selection";
 import { keyIsFree } from "./key-free";
 import { setNews } from "./navigation/foot-slot";
 import { getIndex } from "./navigation/index-store";
 import { deleteFiles } from "./pane/delete";
 import { moveFiles } from "./pane/move-picker";
-import { getPaneItem, getPaneSet } from "./pane/pane-store";
+import { getPaneSet } from "./pane/pane-store";
 import { copyFiles } from "./paste/clipboard";
 import { getPlace } from "./place";
 import { saidPath } from "./sorting-box";
@@ -46,7 +47,7 @@ export function useDestinationKeys() {
   }, []);
 }
 
-type FileKey = "delete" | "copy" | "copyPath";
+export type FileKey = "delete" | "copy" | "copyPath";
 
 function fileKeyOf(event: KeyboardEvent): FileKey | null {
   if (event.altKey || event.metaKey) return null;
@@ -75,6 +76,19 @@ export function useFileKeys() {
   }, []);
 }
 
+const WRITTEN: Record<FileKey, Key> = {
+  delete: "Delete",
+  copy: "Ctrl+C",
+  copyPath: "Ctrl+Shift+C",
+};
+
+/** The key a row or a button for these files names: none while a press would act on any others. */
+export function fileKey(key: FileKey, ids: readonly number[]): Key | null {
+  const chosen = chosenIds();
+  if (!chosen || chosen.length === 0 || chosen.length !== ids.length) return null;
+  return chosen.every((id, at) => id === ids[at]) ? WRITTEN[key] : null;
+}
+
 const oneFailed = (key: FileKey) => {
   if (key === "delete") return deletedFailed(1);
   return key === "copy" ? copiedFailed(1) : pathsFailed(1);
@@ -91,17 +105,23 @@ async function actOn(key: FileKey) {
   else await copyItemPaths(ids).catch(failed(pathsFailed(what)));
 }
 
-/**
- * What is checked, else the pane's one file; none when the pane shows several and none is checked.
- * `what` says what could not be done when the pane's file cannot be read.
- */
+/** What is checked, else the pane's one file; null when the pane shows several and none is checked. */
+function chosenIds(): readonly number[] | null {
+  const { ids } = getSelection();
+  if (ids.length > 0) return ids;
+  const shown = getPaneSet();
+  return shown.length > 1 ? null : shown;
+}
+
+/** The files behind those ids. `what` says what could not be done when the pane's cannot be read. */
 async function chosenFiles(what: string) {
+  const ids = chosenIds();
+  if (!ids) return null;
   const { checked, listed } = getChecked();
-  if (checked.length > 0) return { files: checked };
-  if (getPaneSet().length > 1) return null;
-  const shown = getPaneItem();
+  if (getSelection().ids.length > 0) return { files: checked };
+  const [shown] = ids;
   const file =
-    shown === null
+    shown === undefined
       ? null
       : (listed.find((row) => row.id === shown) ?? (await itemDetail(shown).catch(failed(what))));
   return { files: file ? [file] : [] };

@@ -10,3 +10,14 @@ const PRIVATE = new RegExp(
 export function withoutGlyphs(text: string | null | undefined) {
   return (text ?? "").replace(PRIVATE, "").trim();
 }
+
+/** The rows of a menu that end in a key, by label. */
+export function rowKeys(menu: Element) {
+  const keys: Record<string, string> = {};
+  for (const row of menu.querySelectorAll("[role=menuitem]")) {
+    const key = row.lastElementChild;
+    if (!key?.matches("[aria-hidden]")) continue;
+    keys[row.querySelector(".truncate")?.textContent ?? ""] = key.textContent ?? "";
+  }
+  return keys;
+}

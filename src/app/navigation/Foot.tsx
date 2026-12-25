@@ -272,7 +272,8 @@ function News({ news, rail }: { news: FootNews; rail: boolean }) {
           <OutOfRail news={news} sentence={news.kind === "undoFailed" ? news.line : null} alarm>
             <GlyphButton
               glyph="undo"
-              label="Undo · Ctrl+Z"
+              label="Undo"
+              shortcut={() => "Ctrl+Z"}
               description={news.line}
               onClick={() => void undo(news.batchId)}
             />
@@ -281,7 +282,8 @@ function News({ news, rail }: { news: FootNews; rail: boolean }) {
           <OutOfRail news={news} sentence={news.line} alarm>
             <GlyphButton
               glyph="redo"
-              label="Redo · Ctrl+Y"
+              label="Redo"
+              shortcut={() => "Ctrl+Y"}
               description={news.line}
               onClick={() => void redo(news.batchId)}
             />

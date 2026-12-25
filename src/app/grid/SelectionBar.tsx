@@ -12,9 +12,12 @@ import { Button } from "../../ui/Button";
 import { DismissButton } from "../../ui/DismissButton";
 import { Menu, type MenuAction } from "../../ui/Menu";
 import { PushDown } from "../../ui/PushDown";
+import { escapeKey } from "../escape";
 import { exportChecked } from "../export/export";
 import { failed } from "../failure";
 import { setFavourites, useEveryFavourite } from "../favourites";
+import { whileFree } from "../key-free";
+import { fileKey } from "../keys";
 import { deleteFiles } from "../pane/delete";
 import { openMovePicker } from "../pane/move-picker";
 import { restoreFiles } from "../pane/restore";
@@ -167,11 +170,22 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       id: "copy",
       group: 1,
       node: (
-        <Button glyph="copy" onClick={run.copy}>
+        <Button
+          glyph="copy"
+          title="Copy"
+          shortcut={whileFree(() => fileKey("copy", ids))}
+          onClick={run.copy}
+        >
           Copy
         </Button>
       ),
-      action: { id: "copy", label: "Copy", glyph: "copy", onSelect: run.copy },
+      action: {
+        id: "copy",
+        label: "Copy",
+        glyph: "copy",
+        shortcut: fileKey("copy", ids),
+        onSelect: run.copy,
+      },
     },
     {
       id: "export",
@@ -191,11 +205,24 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       id: "delete",
       group: 2,
       node: (
-        <Button tone="danger" glyph="trash" onClick={run.delete}>
+        <Button
+          tone="danger"
+          glyph="trash"
+          title={remove}
+          shortcut={whileFree(() => fileKey("delete", ids))}
+          onClick={run.delete}
+        >
           {remove}
         </Button>
       ),
-      action: { id: "delete", label: remove, glyph: "trash", tone: "danger", onSelect: run.delete },
+      action: {
+        id: "delete",
+        label: remove,
+        glyph: "trash",
+        tone: "danger",
+        shortcut: fileKey("delete", ids),
+        onSelect: run.delete,
+      },
     },
   ];
   return (
@@ -271,6 +298,7 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
     id: "selectAll",
     label: "Select All",
     glyph: "checkAll",
+    shortcut: "Ctrl+A",
     onSelect: () => checkAll(),
   };
   const labels = pieces.map((piece) => piece.action?.label ?? piece.id).join("\n") + rows.length;
@@ -294,7 +322,12 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
     </span>,
     (measured || !gone.has("selectAll")) && (
       <span key="selectAll" data-piece="selectAll" className="contents">
-        <Button glyph="checkAll" title="Select All · Ctrl+A" onClick={() => checkAll()}>
+        <Button
+          glyph="checkAll"
+          title="Select All"
+          shortcut={whileFree(() => "Ctrl+A")}
+          onClick={() => checkAll()}
+        >
           Select All
         </Button>
       </span>
@@ -341,7 +374,11 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
       </div>
       {line(false)}
       {shed > 0 && <Menu label="More" glyph="more" groups={folded} />}
-      <DismissButton label="Clear Selection" title="Clear Selection · Esc" onClick={clearChecked} />
+      <DismissButton
+        label="Clear Selection"
+        shortcut={whileFree(() => escapeKey("selection"))}
+        onClick={clearChecked}
+      />
     </div>
   );
 }

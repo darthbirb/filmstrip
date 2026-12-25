@@ -139,6 +139,13 @@ export function Grid({ mode }: { mode: LayoutMode }) {
     element.querySelector<HTMLElement>(`[data-item="${id}"]`)?.focus({ preventScroll: true });
   });
 
+  /** The file F2 renames: the one whose tile has the focus, unless it is in the Trash. */
+  const renamed = (focus: HTMLElement | null) => {
+    const index = indexOf.get(Number(focus?.dataset.item));
+    const item = index === undefined ? undefined : items?.[index];
+    return item && !inTrash(item) ? item : null;
+  };
+
   // The arrows move the ring and nothing else; Space is the box, Enter shows the tile, F2 renames it.
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const target = event.target instanceof HTMLElement ? event.target : null;
@@ -147,8 +154,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
     if (index === undefined || !result || event.altKey || event.metaKey || event.ctrlKey) return;
     if (event.key === "F2") {
       event.preventDefault();
-      const item = items?.[index];
-      if (event.shiftKey || !item || inTrash(item)) return;
+      if (event.shiftKey || !renamed(target)) return;
       showInPane(from, place);
       startRename(from);
       return;
@@ -207,6 +213,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
           ringed={item.id === ring}
           onCheck={check}
           setOf={setOf}
+          renamed={renamed}
           onPress={inTrash(item) ? undefined : press}
           onRing={setRinged}
           onKeyDown={onKeyDown}
@@ -446,6 +453,8 @@ type TileProps = {
   onCheck: (event: MouseEvent, id: number) => void;
   /** The checked set's menu, which a right-click on a checked tile opens. */
   setOf: () => HeadedMenu;
+  /** The file F2 renames with the focus there. */
+  renamed: (focus: HTMLElement | null) => ItemRow | null;
   /** A press that may become a drag onto a folder; none where files cannot be dragged. */
   onPress?: (event: PointerEvent, item: ItemRow) => void;
   onRing: (id: number) => void;
@@ -463,7 +472,7 @@ type TileProps = {
 };
 
 function Tile(props: TileProps) {
-  const { item, at, of, from, shown, checked, boxes, ringed, onCheck, setOf } = props;
+  const { item, at, of, from, shown, checked, boxes, ringed, onCheck, setOf, renamed } = props;
   const { onPress, onRing, onKeyDown } = props;
   const { left, top, width, height, origin, fromTrash, below } = props;
   // Opening it moves nothing: the pane keeps what it shows until a verb says otherwise.
@@ -493,10 +502,12 @@ function Tile(props: TileProps) {
             onKeyDown={onKeyDown}
             onContextMenu={(event) => {
               if (!checked) {
+                const focused = document.activeElement === event.currentTarget;
+                const renameKey = focused && renamed(event.currentTarget) ? "F2" : null;
                 context.open(
                   event,
                   item.diskName,
-                  itemMenu(item, () => showInPane(item.id, from)),
+                  itemMenu(item, () => showInPane(item.id, from), renameKey),
                 );
                 return;
               }

@@ -171,7 +171,7 @@ test("the header names the search by its terms, counts what it found, and goes b
   expect(withoutGlyphs(scope.element().textContent)).toBe("Trips");
   await expect.element(header.getByText("cairo", { exact: true })).toBeVisible();
 
-  await screen.getByRole("button", { name: "Back to Trips · Escape" }).click();
+  await screen.getByRole("button", { name: "Back to Trips", exact: true }).click();
   expect(getPlace()).toEqual(TRIPS);
 });
 

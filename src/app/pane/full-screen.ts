@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { autoPopoverOpen } from "../../ui/Menu";
+import { escapeCloses } from "../escape";
 import { getPaneItem, getPaneSet } from "./pane-store";
 import { focusPicture, forgetPictureFocus } from "./picture-focus";
 
@@ -37,6 +38,7 @@ export function useEscapeLeavesFullScreen() {
     if (!shown) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || autoPopoverOpen()) return;
+      if (escapeCloses() !== "fullScreen") return;
       event.preventDefault();
       setFullScreen(false);
     };

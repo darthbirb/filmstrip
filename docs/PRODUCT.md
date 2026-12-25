@@ -169,11 +169,15 @@ files have gone sends nothing more.
 - **Ctrl+V** pastes into the place the grid shows.
 - **Ctrl+Z** undoes the newest act, and **Ctrl+Y** or **Ctrl+Shift+Z** redoes what it undid,
   until a new act replaces it. The line at the foot after an undo offers Redo too.
-- **Ctrl+A** checks the whole place, and **Escape** clears it.
+- **Ctrl+A** checks the whole place, and **Esc** clears it.
 - **Ctrl+F** goes to the search field.
 - **1 to 0** move the files to the folders bound to them.
 - **Ctrl+wheel** over the grid steps the tile size; **Ctrl+=**, **Ctrl+-** and **Ctrl+0** set the
   size of the whole interface.
+
+A menu's row and a button's tooltip name their key, and only while pressing it would do the same to
+the same thing: a tile right-clicked while others are checked has no Delete, since the key would
+delete those.
 
 ## Later
 

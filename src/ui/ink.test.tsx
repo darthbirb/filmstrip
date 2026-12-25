@@ -79,7 +79,7 @@ test("a note's box says its keys and its placeholder in ink that can be read", a
   await userEvent.click(screen.getByRole("button", { name: "Add Note…" }));
   const box = screen.getByRole("textbox", { name: "Note on cover.jpg" });
   await expect.element(box).toBeVisible();
-  const keys = screen.getByText("Ctrl+Enter saves · Escape abandons");
+  const keys = screen.getByText("Ctrl+Enter saves · Esc abandons");
   expect(readable(keys.element(), "panel")).toBeGreaterThanOrEqual(4.5);
   expect(readable(box.element(), "ground", "::placeholder")).toBeGreaterThanOrEqual(4.5);
 });

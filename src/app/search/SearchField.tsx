@@ -16,6 +16,7 @@ import { readQuery, searchSuggestions } from "../../ipc/commands";
 import { Glyph } from "../../ui/Glyph";
 import type { GlyphName } from "../../ui/glyphs";
 import { TermChip } from "../../ui/TermChip";
+import { withKey } from "../../ui/tooltip";
 import { unasked } from "../failure";
 import { backFrom, getPlace, type Place, placeKey, usePlace } from "../place";
 import { faultSentence, marksCharacter } from "./fault";
@@ -167,6 +168,9 @@ export function SearchField() {
   const offering = focused && here !== null && scope !== null && !chips.some(scoping);
   // An empty field passes Tab on. DECISIONS.md "Search".
   const begun = text !== "" || chips.length > 0;
+  // A plated row takes Tab before the offer does.
+  const row = listed && plate !== null ? offered.rows[plate] : undefined;
+  const tabTakes = offering && begun && row === undefined;
 
   /** Takes the offer: where you stand becomes the first term. */
   async function takeOffer() {
@@ -217,14 +221,13 @@ export function SearchField() {
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    const row = listed && plate !== null ? offered.rows[plate] : undefined;
     if (listed && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
       setPlate(movePlate(plate, event.key === "ArrowDown" ? 1 : -1, offered.rows.length));
     } else if (row && (event.key === "Enter" || event.key === "Tab")) {
       event.preventDefault();
       pick(row);
-    } else if (offering && begun && event.key === "Tab" && !event.shiftKey) {
+    } else if (tabTakes && event.key === "Tab" && !event.shiftKey) {
       event.preventDefault();
       void takeOffer();
     } else if (event.key === "Enter") {
@@ -357,14 +360,14 @@ export function SearchField() {
           type="button"
           tabIndex={-1}
           aria-label={`Search Only in ${placeName(here)}`}
-          title={`Search Only in ${placeName(here)}${begun ? " · Tab" : ""}`}
+          title={withKey(`Search Only in ${placeName(here)}`, tabTakes ? "Tab" : null)}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void takeOffer()}
-          className="flex h-badge shrink-0 items-center gap-1.25 whitespace-nowrap rounded-badge border border-line-strong border-dashed pr-0.75 pl-1.5 text-fg-dim text-small hover:bg-panel hover:text-fg"
+          className={`flex h-badge shrink-0 items-center gap-1.25 whitespace-nowrap rounded-badge border border-line-strong border-dashed pl-1.5 text-fg-dim text-small hover:bg-panel hover:text-fg ${tabTakes ? "pr-0.75" : "pr-1.5"}`}
         >
           <Glyph name={OFFER_GLYPHS[here.kind]} className="text-glyph-small" />
           in {placeName(here)}
-          {begun && (
+          {tabTakes && (
             <span className="flex items-center rounded-badge bg-panel px-1.25 text-eyebrow text-fg-dim inset-ring inset-ring-line-control">
               Tab
             </span>

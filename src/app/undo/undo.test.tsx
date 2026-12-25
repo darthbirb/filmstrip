@@ -114,9 +114,9 @@ test("folded, a failed undo keeps the rail's Undo and its sentence comes out bes
   const failure = "Could not undo “Moved 2 files to People”. The disk is full.";
   failUndo(true);
   try {
-    await screen.getByRole("button", { name: "Undo · Ctrl+Z", exact: true }).click();
+    await screen.getByRole("button", { name: "Undo", exact: true }).click();
     await expect.element(screen.getByText(failure)).toBeVisible();
-    const again = screen.getByRole("button", { name: "Undo · Ctrl+Z", exact: true });
+    const again = screen.getByRole("button", { name: "Undo", exact: true });
     await expect.element(again).toBeVisible();
     expect(again.element().getAttribute("aria-description")).toBe(failure);
     expect(document.activeElement, "the focus stays on the button pressed").toBe(again.element());
@@ -130,9 +130,7 @@ test("folded, a failed undo keeps the rail's Undo and its sentence comes out bes
   expect(out()?.matches(":popover-open")).toBe(true);
   await userEvent.keyboard("{Shift}");
   await expect.poll(() => out()?.matches(":popover-open")).toBe(false);
-  await expect
-    .element(screen.getByRole("button", { name: "Undo · Ctrl+Z", exact: true }))
-    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
 });
 
 test("the newest news takes the slot: a refusal replaces the line, and the line a refusal", async () => {

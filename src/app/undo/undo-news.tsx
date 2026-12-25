@@ -16,16 +16,27 @@ export function isUndoNews(news: FootNews | null): news is UndoNewsKind {
 /**
  * What an act or an undo did, or could not, with the way back or forward. DECISIONS.md "Undo".
  * A plain function, never a component: the caller's Line or Band must stay the same element type
- * as the news beside it, so React keeps the focused button when the news changes.
+ * as the news beside it, so React keeps the focused button when the news changes. `reaches` says
+ * whether its key would be heard from where the focus is.
  */
-export function undoNews(news: UndoNewsKind, onDismiss: () => void) {
+export function undoNews(news: UndoNewsKind, onDismiss: () => void, reaches = () => true) {
   const action =
     news.kind === "done" || news.kind === "undoFailed" ? (
-      <Button glyph="undo" title="Undo · Ctrl+Z" onClick={() => void undo(news.batchId)}>
+      <Button
+        glyph="undo"
+        title="Undo"
+        shortcut={() => (reaches() ? "Ctrl+Z" : null)}
+        onClick={() => void undo(news.batchId)}
+      >
         Undo
       </Button>
     ) : (
-      <Button glyph="redo" title="Redo · Ctrl+Y" onClick={() => void redo(news.batchId)}>
+      <Button
+        glyph="redo"
+        title="Redo"
+        shortcut={() => (reaches() ? "Ctrl+Y" : null)}
+        onClick={() => void redo(news.batchId)}
+      >
         Redo
       </Button>
     );

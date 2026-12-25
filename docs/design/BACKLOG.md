@@ -28,22 +28,6 @@ One is a change of layout and not of words: a folder's "set 14 Jun 2025" moves f
 to after Status, in the band and in the pane, since it is the date the status was set and beside
 Favourite it read as the favourite's.
 
-## Keys where the act is · DRAWN
-
-#227. Drawn in Components › Keys, and on every menu and tooltip in the sheets: which rows have a
-key and which have none, how a key is spelled, and where it sits.
-
-A key is shown only while pressing it would do what the row or the button does, to the same thing,
-asked each time the menu opens or the tooltip shows; DESIGN.md "Words" has the rule. So a file's
-Delete, Copy and Copy as Path, and the pane's tooltips for them, have theirs only while that file is
-what `chosenFiles` in `src/app/keys.ts` would return, and Components › Keys draws the tile
-right-clicked while others are checked, which has none of the three. F2 is on a tile's menu and a
-tree row's, and off the ground's, the picture's, a strip frame's and the pane's ⋯, though a tile, the
-picture and a frame share one `itemMenu`. Back to Cairo loses Esc while anything is checked. The
-video plate has its keys only with the focus on the video or in it, and a clip among several has
-none. The search field's offer hides its Tab while a row of the list is plated, which the app does
-not do yet.
-
 ## The header in a narrow window · DRAWN
 
 #228. Drawn in Artboards › The header, narrowing, at 1280, 1024, 800 and 640, and at 640 × 480 at

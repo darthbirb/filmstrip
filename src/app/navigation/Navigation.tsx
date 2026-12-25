@@ -40,6 +40,7 @@ import {
   sortingLanding,
   useOutsideDrag,
 } from "../paste/drop";
+import { pasteKey } from "../paste/keys";
 import { type Place, placeFolder, setPlace, usePlace } from "../place";
 import { searchIn } from "../search/SearchField";
 import { openSettings } from "../settings/settings-store";
@@ -222,11 +223,13 @@ export function Navigation() {
     const [one] = boxes;
     if (!held || !one) return { groups: [[nominate]] };
     const what = counted(held, true);
+    const shortcut = against.keys === "ground" ? pasteKey(boxes) : null;
     if (boxes.length === 1) {
       const paste: MenuAction = {
         id: "paste",
         label: `Paste ${what}`,
         glyph: "paste",
+        shortcut,
         onSelect: () => void pasteInto(one),
       };
       return { groups: [[paste], [nominate]] };
@@ -242,7 +245,7 @@ export function Navigation() {
     };
     return {
       groups: [
-        [{ id: "paste", label: `Paste ${what}…`, glyph: "paste", onSelect: ask }],
+        [{ id: "paste", label: `Paste ${what}…`, glyph: "paste", shortcut, onSelect: ask }],
         [nominate],
       ],
     };
@@ -284,6 +287,7 @@ export function Navigation() {
             id: "paste",
             label: `Paste ${counted(held, true)}`,
             glyph: "paste",
+            shortcut: against.keys === "ground" ? pasteKey([{ id: folder }]) : null,
             onSelect: () =>
               void pasteInto({ id: folder, title: path.at(-1)?.title ?? source.title }),
           },
@@ -350,13 +354,20 @@ export function Navigation() {
         });
       },
     };
+    const naming: MenuAction = {
+      id: "rename",
+      label: "Rename",
+      glyph: "rename",
+      shortcut: against.keys === "row" ? "F2" : null,
+      onSelect: rename,
+    };
     if (folder === source.rootFolderId) {
       const search = searchHere("Search in Source");
       return {
         heading: "Source",
         groups: sourceMenu(
           source,
-          rename,
+          naming,
           { showInPane, newFolder, star, assign, search, inside, exportHere },
           pasteHere,
         ),
@@ -393,7 +404,7 @@ export function Navigation() {
           inside,
           revealFolderRow(folder, title),
           exportHere,
-          renameRow(rename),
+          naming,
           readAgainRow(folder, title),
         ],
         [remove],
@@ -401,7 +412,8 @@ export function Navigation() {
     };
   };
 
-  const menuFor = (id: string) => menuAt(id, places.get(id), fromFocus);
+  const menuFor = (id: string, focused = false) =>
+    menuAt(id, places.get(id), focused ? { ...fromFocus, keys: "row" } : fromFocus);
 
   // Its row's menu under its name, since it is not on its row; what it opens, opens where it was.
   ground.current = (place, against) => {
@@ -554,7 +566,7 @@ function keyGroups(keys: readonly DestinationKey[], { folder, title }: Keying): 
  */
 function sourceMenu(
   source: SourceSummary,
-  rename: () => void,
+  naming: MenuAction,
   rows: Record<
     "showInPane" | "newFolder" | "star" | "assign" | "search" | "inside" | "exportHere",
     MenuAction
@@ -569,7 +581,6 @@ function sourceMenu(
     glyph: "folderOpen",
     onSelect: () => void revealSource(source.id).catch(failed(shownFailed(source.title))),
   };
-  const naming = renameRow(rename);
   // New Folder is on it because a source's row is the only row that stands for its top level.
   return [
     source.reachable ? [showInPane, newFolder, ...paste, star, assign] : [showInPane, star, assign],
@@ -603,10 +614,6 @@ function revealFolderRow(folder: number, title: string): MenuAction {
     glyph: "folderOpen",
     onSelect: () => void revealFolder(folder).catch(failed(shownFailed(title))),
   };
-}
-
-function renameRow(rename: () => void): MenuAction {
-  return { id: "rename", label: "Rename", glyph: "rename", onSelect: rename };
 }
 
 function readAgainRow(folder: number, title: string): MenuAction {

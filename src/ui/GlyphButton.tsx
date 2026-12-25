@@ -1,11 +1,14 @@
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
+import { type AskKey, tooltip } from "./tooltip";
 
 type Props = {
   glyph: GlyphName;
   label: string;
   /** What the label's short tail leaves out, for whoever reads it aloud. */
   description?: string;
+  /** The key its tooltip names after the label. */
+  shortcut?: AskKey;
   onClick: () => void;
   pressed?: boolean;
   /** The filled family, for a glyph naming a state the button is in rather than an action. */
@@ -27,6 +30,7 @@ export function GlyphButton({
   glyph,
   label,
   description,
+  shortcut,
   onClick,
   pressed,
   filled,
@@ -40,7 +44,7 @@ export function GlyphButton({
       aria-label={label}
       aria-description={description}
       aria-pressed={pressed}
-      title={label}
+      {...tooltip(label, shortcut)}
       disabled={disabled}
       onClick={onClick}
       className={`focus-ring grid size-control shrink-0 place-items-center rounded-control text-icon inset-ring transition-colors duration-(--motion-quick) disabled:bg-inset disabled:text-fg-faint disabled:inset-ring-line motion-reduce:transition-none ${danger ? DANGER : REST}`}

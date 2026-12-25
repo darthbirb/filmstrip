@@ -1,10 +1,13 @@
 import { copyItemPaths, openItem, revealItem } from "../../ipc/commands";
 import { formatCounted } from "../../lib/format";
 import type { HeadedMenu, MenuAction, MenuGroups } from "../../ui/Menu";
+import type { Key } from "../../ui/tooltip";
+import { escapeKey } from "../escape";
 import { exportChecked } from "../export/export";
 import { failed } from "../failure";
 import { isFavourite, setFavourite, setFavourites } from "../favourites";
 import { oneFolder } from "../grid/selection";
+import { fileKey } from "../keys";
 import { deleteFiles } from "../pane/delete";
 import { getFullScreen, setFullScreen } from "../pane/full-screen";
 import { openMovePicker } from "../pane/move-picker";
@@ -83,12 +86,14 @@ export function setMenu(items: readonly Item[], trash: boolean): HeadedMenu {
           id: "copy",
           label: "Copy",
           glyph: "copy",
+          shortcut: fileKey("copy", ids),
           onSelect: () => void copyFiles(ids).catch(failed(copiedFailed(nameOrCount(items)))),
         },
         {
           id: "copy-path",
           label: "Copy as Path",
           glyph: "copy",
+          shortcut: fileKey("copyPath", ids),
           onSelect: () => void copyItemPaths(ids).catch(failed(pathsFailed(nameOrCount(items)))),
         },
         { id: "export", label: "Export…", glyph: "zip", onSelect: () => exportChecked(ids) },
@@ -99,6 +104,7 @@ export function setMenu(items: readonly Item[], trash: boolean): HeadedMenu {
           label: `Delete ${count}`,
           glyph: "trash",
           tone: "danger",
+          shortcut: fileKey("delete", ids),
           onSelect: () => void deleteFiles(ids),
         },
       ],
@@ -108,9 +114,14 @@ export function setMenu(items: readonly Item[], trash: boolean): HeadedMenu {
 
 /**
  * A file's right-click menu: the pane's bar in its own order, with only the verbs that exist.
- * `show` puts this item in the pane, as a click on it would. DECISIONS.md "Right-click menus".
+ * `show` puts this item in the pane, as a click on it would, and `renameKey` is F2 on a tile that
+ * has the focus. DECISIONS.md "Right-click menus".
  */
-export function itemMenu(item: Item & { diskName: string }, show: () => void): MenuGroups {
+export function itemMenu(
+  item: Item & { diskName: string },
+  show: () => void,
+  renameKey: Key | null = null,
+): MenuGroups {
   const favourite = isFavourite(item.id, item.favorite);
   const saying = (work: Promise<void>, what: string) => void work.catch(failed(what));
   const full: MenuAction = getFullScreen()
@@ -118,6 +129,7 @@ export function itemMenu(item: Item & { diskName: string }, show: () => void): M
         id: "leave",
         label: "Exit Full Screen",
         glyph: "leaveFullScreen",
+        shortcut: escapeKey("fullScreen"),
         onSelect: () => setFullScreen(false),
       }
     : {
@@ -179,12 +191,14 @@ export function itemMenu(item: Item & { diskName: string }, show: () => void): M
         id: "copy",
         label: "Copy",
         glyph: "copy",
+        shortcut: fileKey("copy", [item.id]),
         onSelect: () => saying(copyFiles([item.id]), copiedFailed(item.diskName)),
       },
       {
         id: "copy-path",
         label: "Copy as Path",
         glyph: "copy",
+        shortcut: fileKey("copyPath", [item.id]),
         onSelect: () => saying(copyItemPaths([item.id]), pathsFailed(item.diskName)),
       },
       {
@@ -197,6 +211,7 @@ export function itemMenu(item: Item & { diskName: string }, show: () => void): M
         id: "rename",
         label: "Rename",
         glyph: "rename",
+        shortcut: renameKey,
         // The pane's Name row is where a name is changed, so the file goes there first.
         onSelect: () => {
           show();
@@ -210,6 +225,7 @@ export function itemMenu(item: Item & { diskName: string }, show: () => void): M
         label: "Delete",
         glyph: "trash",
         tone: "danger",
+        shortcut: fileKey("delete", [item.id]),
         onSelect: () => void deleteFiles([item.id]),
       },
     ],
