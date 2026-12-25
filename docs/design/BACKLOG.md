@@ -36,9 +36,11 @@ key and which have none, how a key is spelled, and where it sits.
 
 ## The first launch · DRAWN
 
-#233. Drawn in Artboards › Sources, first, and in Components › Empty places: the grid with no
-sources, its two ways in, the picker open, a folder refused, and the first source being indexed.
-A first source that is a sorting source opens the Sorting Box, which the app does not do yet.
+#233. Drawn in Artboards › Sources, first, and in Components › Standing in for something: the grid
+with no sources, its two ways in, the picker open, a folder refused, and the first source being
+indexed. Two things the app does not do yet: a first source that is a sorting source opens the
+Sorting Box, and the Sorting Box and the Trash stand quiet in navigation before there is any
+source.
 
 ## A file that cannot be shown · DRAWN
 

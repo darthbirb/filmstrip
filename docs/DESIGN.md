@@ -593,25 +593,28 @@ capital: "Backing up…".
 A line or a question says what happens to the files, never to a part of the app: "Moved 3 of 5
 files to Cairo. 2 stayed in Trips.", not that the other two are in the banner. Two facts are two
 sentences, never one with a middle dot in it: "Lisbon could not be deleted. Its 214 files are in
-Inbox." A question that takes something away names all of it: Remove Source says "The folder and its
-files stay on disk. What you added to them in Filmstrip is lost: tags, labels, notes, statuses,
+Inbox." A question that takes something away names all of it: Remove Source says "The folder and
+its files stay on disk. What you added to them in Filmstrip is lost: tags, labels, notes, statuses,
 favourites, covers and destination keys.", a folder on a drive with no bin says "USB Drive (E:) has
 no Recycle Bin. Its 214 files, 3.1 GB, will be deleted permanently. Undo cannot bring them back.",
 and a backup's question ends "…favourites and destination keys go back to then, and Undo forgets
 what came after." A question that has several answers asks: "Lisbon holds 214 files. Where should
-they go?", over **Move Without Asking Next Time**. A tag comes off as it went on, "Removed felucca
-from 12 files.", and Undo says "felucca is back on 12 files." An offline source at the foot is
-"Archive is offline. Its 6,120 files were last indexed on 3 Oct." An export names its files by
-**Keep Names** or **Folder and Date**, and a taken name is "Trips.zip is already in Exports. Choose
-another name." A rename in place has no ellipsis: Rename Tag, Rename Label Key, Rename Value. The
-band's pencil is **Choose Cover** while the first picture stands in and **Change Cover** once one is
-chosen, since each says what the click does.
+they go?", over **Move Without Asking Next Time**. With one answer it asks for that one: "Lisbon
+holds 214 files. Delete them too?" A tag comes off as it went on, "Removed felucca from 12 files.",
+and Undo says "felucca is back on 12 files." An offline source at the foot is "Archive is offline.
+Its 6,120 files were last indexed on 3 Oct.", with "last indexed today" on the day. An export names
+its files by **Keep Names** or **Folder and Date**, and a taken name is "Trips.zip is already in
+Exports. Choose another name." A rename in place has no ellipsis: Rename Tag, Rename Label Key,
+Rename Value. The band's pencil is **Choose Cover** while the first picture stands in and **Change
+Cover** once one is chosen, since each says what the click does.
 
 A label may be contracted, **Can’t Play Here**; a sentence is not: "A name cannot contain “:”."
-**Can’t Show Here** is a picture's. With no sources the grid says **No Sources Yet**, "Add a folder
-of pictures and videos to start. Your files stay where they are, on this computer." A move into a
-folder made on the way is one line, "Created Khan in Trips and moved 3 files to it.", and one Undo,
-"3 files are back in Cairo. Khan is gone from Trips."
+**Can’t Show Here** is a picture's. The message is never cut: the extension is beside it, then
+**Open with Default App**, whose glyph stands for its words where they do not fit; where the
+extension does not fit either, it leads the figures in the header. With no sources the grid says
+**No Sources Yet**, "Add a folder of pictures and videos to start. Your files stay where they are,
+on this computer." A move into a folder made on the way is one line, "Created Khan in Trips and
+moved 3 files to it.", and one Undo, "3 files are back in Cairo. Khan is gone from Trips."
 
 A key is written as Windows menus write it: Esc, Delete, F2, Ctrl+Shift+C. It ends a menu's row in
 `key` `fg-dim`, and ends a tooltip after a middle dot, "Undo · Ctrl+Z". It is shown only where
