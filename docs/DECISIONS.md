@@ -1413,14 +1413,19 @@ and one height in justified rows is equal cells by another measure.
   measure: `setTimeout(33)` averaged 33.7ms there and 34 on CI, above the window, with up to two
   gaps in five at 33 or less. So the test also holds the usual gap 3ms clear of the window, which
   fails every run at 34ms. The counts of 26 October used 34ms, those of 2 November 37ms.
-- **The test clip is counted in frames, and a stall records it again.** `clip()` pushes one frame
-  for each 37ms of the length asked, so a late timer makes the clip longer and never shorter of
-  frames. Stopped by the clock instead, a one-second pause leaves 17 gaps of the 42, under the
-  test's floor of more than 20. An encoder can also leave pushed frames out, so the stall is looked
-  for in the file: 300ms between two of its frames' times, or that much of the pushing missing from
-  it, records the clip again, three tries in all, and then fails naming the stall.
-  `src/dev/media.test.ts` reads the times from the file too, since playback on a busy computer skips
-  frames the file holds.
+- **The test clip is counted in frames, and a stall records it again.** The usual stall is the
+  encoder starting: a page's first recording keeps about eleven frames and drops the rest until it
+  has, a hole of 232 to 662ms. So `clip()` first records, once a page, until a frame is written, and
+  throws that away, which takes about a second. One size starts it for every size tried: unwarmed,
+  320×180 and 1920×1080 had holes of 461 and 506ms; warmed at 320×180, no gap from 320×180 to
+  1920×1080 passed 89ms. `clip()` pushes one frame for each 37ms of the length asked, so a late
+  timer makes the clip longer and never shorter of frames. Stopped by the clock instead, a
+  one-second pause leaves 17 gaps of the 42, under the test's floor of more than 20. An encoder can
+  also leave pushed frames out, so the stall is looked for in the file: 300ms between two of its
+  frames' times, or that much of the pushing missing from it, records the clip again with a warning
+  on the console, three tries in all, and then fails naming the stall. A few frames can still be
+  missing. `src/dev/media.test.ts` reads the times from the file too, since playback on a busy
+  computer skips frames the file holds.
 - **No pace bounds the stamps under heavy load, so the test can still fail there.** With 16
   above-normal CPU hogs on 8 logical cores, 1 of 216 fresh pages failed the minimum: its gaps ran
   74, 48, 32, 38 with every pushed gap 37.7ms or more, one frame stamped about 6ms off its

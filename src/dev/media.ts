@@ -24,18 +24,25 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const STALL = 300;
 const TRIES = 3;
 
+let encoder: Promise<unknown> | undefined;
+
 /**
  * A WebM clip of this size, at least this long, recorded from a canvas as it changes colour.
  * DECISIONS.md "Several files in the pane".
  */
 export async function clip(width: number, height: number, ms: number) {
+  // The page's first recording loses frames while the encoder starts, so one is thrown away.
+  encoder ??= record(320, 180, 1);
+  await encoder;
   for (let attempt = 1; ; attempt += 1) {
     const { blob, pushed } = await record(width, height, Math.ceil(ms / 37));
-    const stall = longestWait(await frameTimes(blob), pushed);
+    const times = await frameTimes(blob);
+    if (times.length === 0) throw new Error("the recorded clip has no frame that can be read");
+    const stall = longestWait(times, pushed);
     if (stall < STALL) return URL.createObjectURL(blob);
-    if (attempt === TRIES) {
-      throw new Error(`the recording stalled for ${Math.round(stall)}ms, ${TRIES} tries running`);
-    }
+    const stalled = `the recording stalled for ${Math.round(stall)}ms`;
+    if (attempt === TRIES) throw new Error(`${stalled}, ${TRIES} tries running`);
+    console.warn(`${stalled}: recording it again`);
   }
 }
 

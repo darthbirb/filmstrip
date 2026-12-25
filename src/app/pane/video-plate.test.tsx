@@ -506,7 +506,10 @@ async function renderStage(task: Timed) {
   return render(<Stage src={src} />);
 }
 
-test("a clip that comes after its test's time is not drawn", async () => {
+test("a clip that comes after its test's time is not drawn", async ({ task: running }) => {
+  // Starts the page's encoder first, so the recording held below is the clip's own.
+  const first = await inTime(running, "the recorded test clip", clip(160, 90, 100));
+  URL.revokeObjectURL(first);
   const held: (() => void)[] = [];
   const stop = MediaRecorder.prototype.stop;
   const hold = vi.spyOn(MediaRecorder.prototype, "stop").mockImplementation(function (
