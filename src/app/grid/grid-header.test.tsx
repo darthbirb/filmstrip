@@ -348,6 +348,29 @@ test("in the narrowest header Reverse is a row of the sort's menu, and Random ha
   expect(screen.getByRole("button", { name: /^Reverse/ }).elements()).toHaveLength(0);
 });
 
+test("a dropdown losing its caret or getting it back does not fade between its two inks", async () => {
+  await renderHeader(LONG, WIDE);
+  // Clear of the header, whose buttons would light up as they moved under the pointer.
+  await userEvent.hover(document.documentElement, { position: { x: 600, y: 700 } });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const ink = () =>
+    getComputedStyle(button("Tile Size")?.querySelector(".glyph") as HTMLElement).color;
+  const wide = ink();
+  const moves: string[] = [];
+  const record = (event: TransitionEvent) => moves.push(event.propertyName);
+  document.addEventListener("transitionstart", record);
+  try {
+    await resize(LEAST);
+    expect(read().carets).toBe(false);
+    expect(ink()).not.toBe(wide);
+    await resize(WIDE);
+    expect(ink()).toBe(wide);
+    expect(moves).toEqual([]);
+  } finally {
+    document.removeEventListener("transitionstart", record);
+  }
+});
+
 test("a source that is away says offline until its count would have gone", async () => {
   const scans: Place = {
     kind: "folder",

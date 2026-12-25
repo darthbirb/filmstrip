@@ -39,7 +39,7 @@ const RAISED =
 
 const TRIGGER = {
   control: `${RAISED} flex h-control min-w-0 items-center whitespace-nowrap pr-1.5 pl-2.5 text-fg text-ui`,
-  glyph: `${RAISED} grid size-control place-items-center text-fg-mid hover:text-fg aria-expanded:text-fg`,
+  glyph: `${RAISED} group/trigger grid size-control place-items-center text-fg`,
   plate:
     "focus-ring flex h-full shrink-0 items-center whitespace-nowrap rounded-badge tabular-nums transition-colors duration-(--motion-quick) motion-reduce:transition-none",
 };
@@ -65,6 +65,7 @@ export function Dropdown<T extends string>({
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const chosen = options.find((option) => option.value === value) ?? options[0];
+  const shape = plate ? "plate" : shows?.caret === false ? "glyph" : "control";
 
   const targets = () => [
     ...(menu.current?.querySelectorAll<HTMLElement>('[role="option"], [data-act]') ?? []),
@@ -115,12 +116,19 @@ export function Dropdown<T extends string>({
         className={
           plate
             ? `${TRIGGER.plate} ${plate.active ? "text-in-pane" : "text-fg-mid hover:text-fg"}`
-            : TRIGGER[shows?.caret === false ? "glyph" : "control"]
+            : TRIGGER[shape]
         }
         data-piece={shows?.piece}
       >
         <span className="sr-only">{label}: </span>
-        {glyph && <Glyph name={glyph} className="text-glyph" />}
+        {/* Keyed by shape, so its ink fades under the pointer and never as the header is measured. */}
+        {glyph && (
+          <Glyph
+            key={shape}
+            name={glyph}
+            className={`text-glyph ${shape === "glyph" ? "text-fg-mid transition-colors duration-(--motion-quick) group-hover/trigger:text-fg group-aria-expanded/trigger:text-fg motion-reduce:transition-none" : ""}`}
+          />
+        )}
         <span
           data-piece={shows && `${shows.piece}Word`}
           className={shows?.word === false ? "sr-only" : `truncate ${glyph ? "pl-2" : ""}`}
