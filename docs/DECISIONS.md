@@ -1764,10 +1764,9 @@ scope writes `is:trashed`, so the two meet only when someone types both.
 
 ## Undo
 
-**Every change the app makes on disk is journalled and can be undone, across a restart**, built
-on 23 September 2026. It came before any verb that changes the disk, so none of them ever existed
-without a way back. On screen since 24 September 2026, as Artboards › Undo draws it. Two acts
-delete for good, and both ask first: Empty Trash…, and Delete on a drive with no bin
+**Every change the app makes on disk is journalled and can be undone, across a restart**, so that no
+verb is without a way back, as Artboards › Undo draws it. Two acts delete for good, and both ask
+first: Empty Trash…, and Delete on a drive with no bin
 (DECISIONS.md "The Trash is the Recycle Bin").
 
 - **The line has no timer.** An act ends with one line at the foot of navigation, in the slot the
@@ -1784,35 +1783,34 @@ delete for good, and both ask first: Empty Trash…, and Delete on a drive with 
   keeps it under. After an undo its button is Show in Trash, which goes there with the file in
   the pane; after a refused Restore it is Restore to…, since the answer is a place to choose.
 
-- **What an undo took back can be redone, until the next act.** Ctrl+Y and Ctrl+Shift+Z, and
-  Redo on the line after an undo, carry it out again, as Explorer and Lightroom do: the owner asked
-  for it after the interface audit (#246). The rows an undo took back stay in the journal, marked
-  undone, rather than going, so whatever forgets or drops a file from the journal reaches them
-  too and a redo answers per file as an undo does: what cannot go again stays in the banner with
-  Retry, saying why. Each undo marks its rows one higher than the last, so redo walks back
-  through the undos the last first, and each row redone is journalled again as the newest, so
-  Ctrl+Z takes it back once more. A new act drops the redo as it writes its first row, since what
-  it would put back no longer follows from what is there; so does a file deleted for good, by
-  Empty Trash… or on a drive with no bin, and a restore of the index. The line after an undo
-  loses its Redo once the redo is dropped, checked as a copy, move or delete going on reports,
+- **What an undo took back can be redone, until the next act.** Ctrl+Y and Ctrl+Shift+Z, and Redo on
+  the line after an undo, carry it out again, as Explorer and Lightroom do. The rows an undo took
+  back stay in the journal, marked undone, rather than going, so whatever forgets or drops a file
+  from the journal reaches them too and a redo answers per file as an undo does: what cannot go
+  again stays in the banner with Retry, saying why. Each undo marks its rows one higher than the
+  last, so redo walks back through the undos the last first, and each row redone is journalled again
+  as the newest, so Ctrl+Z takes it back once more. A new act drops the redo as it writes its first
+  row, since what it would put back no longer follows from what is there; so does a file deleted for
+  good, by Empty Trash… or on a drive with no bin, and a restore of the index. The line after an
+  undo loses its Redo once the redo is dropped, checked as a copy, move or delete going on reports,
   since those journal as they go. A tags screen act does not wait for the disk, so a redo checks
   each row is still undone before carrying it out, and stops at the first that is not. The row
   already past its check when the new act came is carried out and journalled, as is everything
-  before it; nothing after it is. The line then counts what went against what the redo held and
-  says a newer act stopped it; when rows also stayed, the banner says so after its count, without
-  Retry, since the newer act dropped what was left of the redo. **A redo never deletes for good:** a
-  file whose drive has lost its bin since stays, as an undo's does, and nothing that cannot be
-  undone is ever offered as a redo, since it was never journalled. A folder an undo took away keeps
-  its title for the redo, made again under a new id; a tags screen act is carried out again by the
-  words its line names, since its undo can give terms back under other ids.
+  before it; nothing after it is. The line then counts what went against what the redo held and says
+  a newer act stopped it; when rows also stayed, the banner says so after its count, without Retry,
+  since the newer act dropped what was left of the redo. **A redo never deletes for good:** a file
+  whose drive has lost its bin since stays, as an undo's does, and nothing that cannot be undone is
+  ever offered as a redo, since it was never journalled. A folder an undo took away keeps its title
+  for the redo, made again under a new id; a tags screen act is carried out again by the words its
+  line names, since its undo can give terms back under other ids.
 - **The disk changes first, then the index and the journal together.** A disk that refuses leaves
   nothing claiming it succeeded, and a transaction that fails puts the disk back.
 - **One act, one batch, one undo.** A batch comes back newest row first. Each row leaves the
   batch as it comes back and what failed stays, so trying again takes back only what stayed.
-- **The order is settled as a batch is read, never by the rows' ids alone** (#436). A redo writes
-  each row it carries out anew, so one that stopped, at a file or folder open in another app or at
-  Cancel, leaves the rest under older ids. Undone and redone again by those ids, a folder's delete
-  came before its files, was refused since it still held them, and took a Retry to finish; so did a
+- **The order is settled as a batch is read, never by the rows' ids alone.** A redo writes each row
+  it carries out anew, so one that stopped, at a file or folder open in another app or at Cancel,
+  leaves the rest under older ids. Undone and redone again by those ids, a folder's delete comes
+  before its files, is refused since it still holds them, and takes a Retry to finish; so does a
   file a copy brought in, tried before the folder made for it. So a redo carries out a folder's
   delete after every other row of its act, the deepest folder first, and what a copy brought in
   after the folders it made above it (`journal::in_order`), and an undo goes the other way round. No
@@ -1834,41 +1832,40 @@ delete for good, and both ask first: Empty Trash…, and Delete on a drive with 
   `fs::take_away`; a delete also looks again, for as long, while it finds a file it does not
   show, and names the file that kept the folder when one stays. A directory around one where
   something stayed cannot empty, so it is tried once and not waited on.
-- **One change to the disk at a time, and a walk's turn is one directory** (#249). A walk that read
-  a directory while a verb renamed it would find the old name gone and retire everything under it,
-  so they take turns: a verb holds the turn for its whole change, a job on the queue one file at a
-  time (DECISIONS.md "Background work"), an undo or a redo for its whole replay, an undo or a redo
-  on the queue one row at a time, and the walk for one directory, or 256 of a directory's files, at
-  a time. A rename, move or delete made while a 100,000-file source is first read waits for one
-  directory, never the walk. **The turn goes in the order it was asked for**, a ticket each: a
-  plain lock lets the thread that just let go take it straight back, so a walk letting go between
-  directories would still keep a verb waiting for the whole source. Between two of its turns the
-  walk follows what a verb changed, as "A walk only judges what it read" says. It writes nothing to
-  the journal, so it never drops the redo, and never lands between the rows of one replay inside a
-  command, whose turn it waits for like any verb; between two rows of an undo on the queue it finds
-  each file back or where the act put it, as between two files of a move.
-- **The journal is found by what it is about, never read whole** (#220). Each row's files and
-  folders are kept in `journal_subject` beside it, indexed, so letting go of a file emptied from
-  the bin reads the few rows about it, not every row's JSON: emptying 10,000 files against a
-  journal of 200,000 rows was 10,000 scans of all of it inside the disk's turn. Triggers add a
-  row's subjects as it is written and take them as it goes, so no path that writes or drops a row
-  can leave them behind. An update has no trigger: rewriting every subject of thousands of tag rows
-  to take one file out of each cost more than the rest of letting go together, so the one rewrite
-  that takes files out of rows deletes just their subjects. The look and Empty Trash… read each
-  folder's directory and each bin's volume once, not per file, and Empty Trash… lets go of what it
-  deleted 200 files to a transaction, under the turn of the last of them. The bounds, each
-  with its timing test against a journal of 200,000 rows: 10,000 files let go of the journal at
-  once well inside a second; a look in the bin that finds 10,000 emptied inside five seconds;
-  Empty Trash… of 10,000 inside ten, one turn of the disk per file as it always was. The Trash's
-  listing names the folder each file left, and whether a live one stands at its place, for all of
-  them in three statements, never two queries a file: 10,000 trashed files from 1,000 folders
-  inside a second (#264).
-- **Undo reaches back 1,000 acts** (#264). Each launch deletes every act older than the newest
-  1,000, counted by each act's newest row, so the journal and `journal_subject` stop growing with
-  every act ever made; Ctrl+Z walks the acts in that same order, so it simply finds nothing further
-  back, as it finds nothing past a restore's floor. A count rather than an age, since an age bounds
-  nothing for someone who makes thousands of acts a week; and a thousand is deeper than anyone walks
-  back with Ctrl+Z. An act goes whole or not at all, never a part of one; and the newest act always
+- **One change to the disk at a time, and a walk's turn is one directory.** A walk that read a
+  directory while a verb renamed it would find the old name gone and retire everything under it, so
+  they take turns: a verb holds the turn for its whole change, a job on the queue one file at a time
+  (DECISIONS.md "Background work"), an undo or a redo for its whole replay, an undo or a redo on the
+  queue one row at a time, and the walk for one directory, or 256 of a directory's files, at a time.
+  A rename, move or delete made while a 100,000-file source is first read waits for one directory,
+  never the walk. **The turn goes in the order it was asked for**, a ticket each: a plain lock lets
+  the thread that just let go take it straight back, so a walk letting go between directories would
+  still keep a verb waiting for the whole source. Between two of its turns the walk follows what a
+  verb changed, as "A walk only judges what it read" says. It writes nothing to the journal, so it
+  never drops the redo, and never lands between the rows of one replay inside a command, whose turn
+  it waits for like any verb; between two rows of an undo on the queue it finds each file back or
+  where the act put it, as between two files of a move.
+- **The journal is found by what it is about, never read whole.** Each row's files and folders are
+  kept in `journal_subject` beside it, indexed, so letting go of a file emptied from the bin reads
+  the few rows about it, not every row's JSON, which for 10,000 files emptied against a journal of
+  200,000 rows is 10,000 scans of all of it inside the disk's turn. Triggers add a row's subjects as
+  it is written and take them as it goes, so no path that writes or drops a row can leave them
+  behind. An update has no trigger: rewriting every subject of thousands of tag rows to take one
+  file out of each cost more than the rest of letting go together, so the one rewrite that takes
+  files out of rows deletes just their subjects. The look and Empty Trash… read each folder's
+  directory and each bin's volume once, not per file, and Empty Trash… lets go of what it deleted
+  200 files to a transaction, under the turn of the last of them. The bounds, each with its timing
+  test against a journal of 200,000 rows: 10,000 files let go of the journal at once well inside a
+  second; a look in the bin that finds 10,000 emptied inside five seconds; Empty Trash… of 10,000
+  inside ten, one turn of the disk per file. The Trash's listing names the folder each file left,
+  and whether a live one stands at its place, for all of them in three statements, never two queries
+  a file: 10,000 trashed files from 1,000 folders inside a second.
+- **Undo reaches back 1,000 acts.** Each launch deletes every act older than the newest 1,000,
+  counted by each act's newest row, so the journal and `journal_subject` stop growing with every act
+  ever made; Ctrl+Z walks the acts in that same order, so it simply finds nothing further back, as
+  it finds nothing past a restore's floor. A count rather than an age, since an age bounds nothing
+  for someone who makes thousands of acts a week; and a thousand is deeper than anyone walks back
+  with Ctrl+Z. An act goes whole or not at all, never a part of one; and the newest act always
   stays, so a row written after a restore is never numbered under its floor. Three kinds of act stay
   whatever their age: one the redo holds any of, one a job on the queue still names, since a copy,
   move or delete going on writes under its batch, and one a send to the Recycle Bin the app was
@@ -1880,25 +1877,24 @@ delete for good, and both ask first: Empty Trash…, and Delete on a drive with 
   whole; an original that will not go once its copy is whole is left for the next walk, so the
   index follows the copy and no file loses its identity. Both removals take only what the copy
   read and wrote, each directory only once empty: a file someone put in either meanwhile stays.
-- **A move of files between drives is a job**, as a copy in is, since a card's worth of files
-  copied inside the command held the window and every other verb with no progress and no Cancel.
-  The command decides by the drive or share each path names: files moving on one drive are
-  renamed at once, as before, and a selection with any file going to another drive goes on the
-  queue whole, one batch and one undo. A drive mounted in a folder is judged the drive around it,
-  so its move copies inside the command as it always did. The move has a line at the foot as a
-  copy has, "Moving to Lisbon…", whose dismiss is Cancel Move, and ends with the Line and Undo for
-  what went and the banner for what stayed.
+- **A move of files between drives is a job**, as a copy in is, since a card's worth of files copied
+  inside the command would hold the window and every other verb with no progress and no Cancel. The
+  command decides by the drive or share each path names: files moving on one drive are renamed at
+  once, and a selection with any file going to another drive goes on the queue whole, one batch and
+  one undo. A drive mounted in a folder is judged the drive around it, so its move copies inside the
+  command. The move has a line at the foot as a copy has, "Moving to Lisbon…", whose dismiss is
+  Cancel Move, and ends with the Line and Undo for what went and the banner for what stayed.
   - **Files go one to a turn**, each moved whole or left where it was, so Cancel finishes the file
-    in hand and starts no other, and a walk or another verb waits for one file, never the
-    selection. A folder the move is going into that goes meanwhile stops it, and the foot says
-    why. A move on one drive, inside the command, keeps one turn for the whole selection, as it
-    always did: it is quick, and a walk between its files would read it half done.
-  - **A folder still moves inside the command**, between drives too, in one turn for its whole
-    tree, each copy flushed before any original goes. On the queue, a folder whose originals were
-    still being taken away when the app closed came back as two folders, or as a hidden one the
-    index lost when the resumed move could not run: its drive away, the move cancelled or held
-    by a restore, the folder renamed first. A folder moved between drives is rarer than a card's
-    files, and the window waiting for it costs less than either.
+    in hand and starts no other, and a walk or another verb waits for one file, never the selection.
+    A folder the move is going into that goes meanwhile stops it, and the foot says why. A move on
+    one drive, inside the command, keeps one turn for the whole selection: it is quick, and a walk
+    between its files would read it half done.
+  - **A folder still moves inside the command**, between drives too, in one turn for its whole tree,
+    each copy flushed before any original goes. On the queue, a folder whose originals are still
+    being taken away when the app closes comes back as two folders, or as a hidden one the index
+    loses when the resumed move cannot run: its drive away, the move cancelled or held by a restore,
+    the folder renamed first. A folder moved between drives is rarer than a card's files, and the
+    window waiting for it costs less than either.
   - **Copies arrive under a hidden part name and are named only once whole**, as a paste's do:
     `.Lisbon.filmstrip-part` beside the place, copied, checked and flushed, then renamed onto
     the name, refused if anything took it meanwhile. The app's closing stops the file in hand,
@@ -1979,9 +1975,9 @@ delete for good, and both ask first: Empty Trash…, and Delete on a drive with 
 
 ## Bringing files in
 
-**Files from Explorer come in by a copy, never a move**, built on 14 October 2026 from Artboards ›
-Bringing files in. A paste or a drop takes nothing from where it was: the files are not the
-library's until they arrive, and the originals stay as Explorer left them.
+**Files from Explorer come in by a copy, never a move**, as Artboards › Bringing files in draws it.
+A paste or a drop takes nothing from where it was: the files are not the library's until they
+arrive, and the originals stay as Explorer left them.
 
 - **Under their own names, as a move is.** A file keeps its name, never given a fresh one, and a
   name already taken is refused and reported in the banner, never suffixed and never overwritten
@@ -2054,9 +2050,9 @@ library's until they arrive, and the originals stay as Explorer left them.
 
 ## Exporting a zip
 
-**A branch or a set leaves the library as one zip, and the library is only read**, built on 15
-October 2026 from Artboards › Exporting a zip. An export moves, renames and tags nothing, so it is
-not in the journal, has no Undo, never waits for a walk and never makes a move wait for it.
+**A branch or a set leaves the library as one zip, and the library is only read**, as Artboards ›
+Exporting a zip draws it. An export moves, renames and tags nothing, so it is not in the journal,
+has no Undo, never waits for a walk and never makes a move wait for it.
 
 - **Windows' own save dialog comes first**, then one short sheet for the naming: a choice about
   names is only worth making once there is somewhere to write. The dialog opens in the last
@@ -2093,9 +2089,8 @@ not in the journal, has no Undo, never waits for a walk and never makes a move w
 ## Backing up the index
 
 **The index is backed up beside it, in `data\backups`, and any backup can be restored from
-Settings**, built on 15 October 2026 from Artboards › Backing up the index. The index holds
-everything the disk does not: tags, labels, notes, statuses, covers, favourites, keys and the
-undo journal.
+Settings**, as Artboards › Backing up the index draws it. The index holds everything the disk does
+not: tags, labels, notes, statuses, covers, favourites, keys and the undo journal.
 
 - **SQLite's own online backup, never a copy of the file.** A backup is taken while the app runs
   and writes, so it is read in one step of the backup API, as of one moment, and whole even while
@@ -2141,13 +2136,11 @@ undo journal.
 ## The Trash is the Recycle Bin
 
 **Delete sends a file to the Windows Recycle Bin on its own drive, and the Trash lists what the
-library sent there**, as the owner decided on 15 November 2026 and built for #192 from Artboards ›
-The Trash in the Recycle Bin. It replaced `data\trash`, a folder of the app's own beside the
-executable, with the three limits it kept and the hourly run that expired files from it to the
-Recycle Bin (#184), and Delete's refusal of a file too large for it (#186). That folder copied a
-file across drives to keep it, and kept limits beside the ones Windows already keeps for each
-drive's bin; and expiry still ended in the Recycle Bin. Now there is one place a deleted file
-waits, where Explorer can see it too.
+library sent there**, as Artboards › The Trash in the Recycle Bin draws it. A trash folder of the
+app's own beside the executable copies a file across drives to keep it, refuses one too large for
+it, and keeps limits beside the ones Windows already keeps for each drive's bin; and expiry from it
+still ends in the Recycle Bin. This way there is one place a deleted file waits, where Explorer can
+see it too.
 
 - **Each trashed row records where the bin keeps its file.** The send already reads the file's
   names before and after the shell takes it (DECISIONS.md "Sending to the Recycle Bin"), and the
@@ -2157,36 +2150,34 @@ waits, where Explorer can see it too.
   `item.bin_file`, so a file is known by what it is rather than by a name another file could
   take. No crate reads the bin: listing it through the shell's namespace means COM and every file
   in every drive's bin, where the send has already seen the one name it needs.
-- **Restore, Restore to… and Ctrl+Z move the file back out**, from its name in the bin to its
-  folder or the one picked, by the same no-clobber move the app's other moves use, under its own
-  name; a taken name or a gone folder keeps it in the Trash as before. Once the file is out, the
-  shell's record of it, `$I…` beside it, is removed too, so Explorer's bin stops listing a file it
-  no longer holds, as the shell's own restore does. Only a record inside the bin whose file has
-  gone is ever removed.
-- **The Trash looks in the bin at launch and whenever it opens.** At launch the window asks once
-  it has opened, never before it is built, since a look reads every trashed file on disk and a
-  Trash of thousands kept the window from appearing for seconds (#220). The look reads without the
-  disk's turn, and takes it only once it found something to change, looking at each of those
-  files again under it before writing, so a Trash whose files are all still in the bin never holds
-  up a verb. Each trashed file is looked for
-  by its identity, at its name in the bin and then at its own path. Still in the bin, it stays.
-  Back at its path, put back from Explorer, it is restored in the index, tags and all, as if
-  Restore had done it; a row a walk made for it meanwhile, under the name it took back, is
-  forgotten. In neither, it was emptied outside the app: its row retires where it was, keeping its
-  name and tags, as a walk retires a file it finds gone, and the journal lets it go in the same
-  transaction, as it lets go of a file Empty Trash… deleted (DECISIONS.md "Emptying the Trash").
-  The look has already said the file left the Trash, so Ctrl+Z passes over it to the act before;
-  a folder deleted with its files goes from the journal with the last of them, and is never made
-  again empty. A look that changed anything, either way, can take a whole act from the journal: a
-  forgotten row leaves every tagging it was the last file of. So an act's line still at the foot
-  then asks `can_undo` of its batch, and one the journal no longer holds loses its Undo, its
-  sentence kept, since an Undo there could only say "Nothing to undo."; removing a source asks
-  the same, and Empty Trash… already puts its own line in its place. A drive that is away is
-  left until it is back, and so is one where another volume answers at its letter or folder,
-  since its serial is not the one `bin_file` names: that volume's bin is not where the file went.
-  A row with no record of where the bin keeps it is retired too: only a build before this one
-  made such rows, and no library predates it. On FAT, whose index changes as a file moves, one put
-  back from Explorer is not known at its path and is taken for emptied:
+- **Restore, Restore to… and Ctrl+Z move the file back out**, from its name in the bin to its folder
+  or the one picked, by the same no-clobber move the app's other moves use, under its own name; a
+  taken name or a gone folder keeps it in the Trash. Once the file is out, the shell's record of it,
+  `$I…` beside it, is removed too, so Explorer's bin stops listing a file it no longer holds, as the
+  shell's own restore does. Only a record inside the bin whose file has gone is ever removed.
+- **The Trash looks in the bin at launch and whenever it opens.** At launch the window asks once it
+  has opened, never before it is built, since a look reads every trashed file on disk and a Trash of
+  thousands would keep the window from appearing for seconds. The look reads without the disk's
+  turn, and takes it only once it found something to change, looking at each of those files again
+  under it before writing, so a Trash whose files are all still in the bin never holds up a verb.
+  Each trashed file is looked for by its identity, at its name in the bin and then at its own path.
+  Still in the bin, it stays. Back at its path, put back from Explorer, it is restored in the index,
+  tags and all, as if Restore had done it; a row a walk made for it meanwhile, under the name it
+  took back, is forgotten. In neither, it was emptied outside the app: its row retires where it was,
+  keeping its name and tags, as a walk retires a file it finds gone, and the journal lets it go in
+  the same transaction, as it lets go of a file Empty Trash… deleted
+  (DECISIONS.md "Emptying the Trash"). The look has already said the file left the Trash, so Ctrl+Z
+  passes over it to the act before; a folder deleted with its files goes from the journal with the
+  last of them, and is never made again empty. A look that changed anything, either way, can take a
+  whole act from the journal: a forgotten row leaves every tagging it was the last file of. So an
+  act's line still at the foot then asks `can_undo` of its batch, and one the journal no longer
+  holds loses its Undo, its sentence kept, since an Undo there could only say "Nothing to undo.";
+  removing a source asks the same, and Empty Trash… already puts its own line in its place. A drive
+  that is away is left until it is back, and so is one where another volume answers at its letter or
+  folder, since its serial is not the one `bin_file` names: that volume's bin is not where the file
+  went. A row with no record of where the bin keeps it is retired too: only a build older than that
+  record made such rows, and no library predates it. On FAT, whose index changes as a file moves,
+  one put back from Explorer is not known at its path and is taken for emptied:
   DECISIONS.md "Sending to the Recycle Bin".
 - **A Restore or Ctrl+Z that reaches a file emptied from the bin says so**, before any look has
   found it: listed under Gone from the Recycle Bin, with no row button, its row retired. Retry
@@ -2217,10 +2208,10 @@ waits, where Explorer can see it too.
   removing a source is the index forgetting rows again. Artboards › Sources, "What removing does
   with its trashed files".
 - **A drive's own Recycle Bin is never walked.** A source at a drive's root holds `$Recycle.Bin`,
-  where Delete now sends the library's files; walked, they would come back in as new files in a
-  folder of that name.
+  where Delete sends the library's files; walked, they would come back in as new files in a folder
+  of that name.
 - **`data\trash` is never touched.** A folder of that name from an earlier build is neither read,
-  emptied nor deleted; the app no longer makes one.
+  emptied nor deleted; the app makes none.
 - **Two acts delete for good, and both ask first**, as PRD.md "What must always hold" has it.
   Empty Trash… deletes for good only what the library sent to the bin
   (DECISIONS.md "Emptying the Trash"), and Delete on a drive with no bin only the files it asked
@@ -2231,10 +2222,10 @@ waits, where Explorer can see it too.
 
 ## Emptying the Trash
 
-**Empty Trash… deletes for good the files the library sent to the Recycle Bin, and nothing else
-in it**, as the owner decided on 15 November 2026 and built for #194 from Artboards › The Trash in
-the Recycle Bin. It lives in Settings › Trash, one question away, since the Trash place keeps only
-the way back; a single file is never purged from the app, as Explorer's bin can do that.
+**Empty Trash… deletes for good the files the library sent to the Recycle Bin, and nothing else in
+it**, as Artboards › The Trash in the Recycle Bin draws it. It lives in Settings › Trash, one
+question away, since the Trash place keeps only the way back; a single file is never purged from the
+app, as Explorer's bin can do that.
 
 - **Only what the question counted.** Asking reads each trashed row and the name the bin keeps its
   file under, `bin_path`; the answer hands those pairs back. A row taken out of the Trash since, or
@@ -2255,12 +2246,12 @@ the way back; a single file is never purged from the app, as Explorer's bin can 
   row retires; put back from Explorer, it is restored in the index; either way it was no longer in
   the Recycle Bin. One open in another app, on a drive that is away, or whose name in the bin is
   no longer its own stays in the Trash under its row, whole, and Empty Trash… asks again for it.
-- **One file that cannot be finished never stops the rest** (#219). Anything that fails for one
-  file, the disk or the index, keeps that file in the Trash with why, and the empty goes on to the
-  next, so a failure at file 3,000 of 10,000 still empties the other 9,999 and counts them. The
-  foot counts what went and what stayed, and the banner over the grid lists each that stayed,
-  under Still in the Trash, with its reason and Show in Trash; there is no Retry, since Empty
-  Trash… asks again for what is left.
+- **One file that cannot be finished never stops the rest.** Anything that fails for one file, the
+  disk or the index, keeps that file in the Trash with why, and the empty goes on to the next, so a
+  failure at file 3,000 of 10,000 still empties the other 9,999 and counts them. The foot counts
+  what went and what stayed, and the banner over the grid lists each that stayed, under Still in the
+  Trash, with its reason and Show in Trash; there is no Retry, since Empty Trash… asks again for
+  what is left.
 - **The row retires and the journal lets it go.** A deleted file's row retires where it was, as
   the Trash retires one emptied outside the app, and every journal row about it alone goes in the
   same transaction, its id leaving every row about several (SCHEMA.md "The undo journal"). The
@@ -2273,20 +2264,19 @@ the way back; a single file is never purged from the app, as Explorer's bin can 
   the next look in the bin, which lets its journal go the same way.
 - **Nothing to cancel.** What has gone has gone, so the head counts as it goes with the walk's bar
   where the button was, and the foot says when it is done; leaving Settings loses nothing. It runs
-  as a job (#252), so the window and every other verb go on meanwhile, and its line at the foot
-  counts it too, with no dismiss: DECISIONS.md "Background work".
+  as a job, so the window and every other verb go on meanwhile, and its line at the foot counts it
+  too, with no dismiss: DECISIONS.md "Background work".
 - **Tests never reach the real bin.** In a test build `Shell::holds` is the stand-in's, so only a
   folder of the test's own can be emptied, and each test writes the files it deletes.
 
 ## Sending to the Recycle Bin
 
-**`fs::recycle::send` hands a file to the shell's Recycle Bin and never lets it be destroyed**,
-built on 20 October 2026 for #110, and since #192 the way every Delete goes. The Recycle Bin cannot
-take every file: a drive with none, such as a removable one or a network share, the bin turned off,
-or a file over its quota. There the shell deletes it outright, and asking it not to means a dialog,
-which the app never shows on its behalf. Two guards keep the promise since #263: the shell's own
-word on each file before it deletes it, on every drive, and the file's names read from the disk,
-wherever the drive has hard links.
+**`fs::recycle::send` hands a file to the shell's Recycle Bin and never lets it be destroyed**, and
+is the way every Delete goes. The Recycle Bin cannot take every file: a drive with none, such as a
+removable one or a network share, the bin turned off, or a file over its quota. There the shell
+deletes it outright, and asking it not to means a dialog, which the app never shows on its behalf.
+Two guards keep the promise: the shell's own word on each file before it deletes it, on every drive,
+and the file's names read from the disk, wherever the drive has hard links.
 
 - **`IFileOperation`, with a sink that stops any delete outright**, as Electron's send to the bin
   does. Before the shell deletes the file it calls the sink's `PreDeleteItem`, and sets
@@ -2297,9 +2287,9 @@ wherever the drive has hard links.
   apartment, which the interface needs and the app's other threads are never asked to be.
   `PostDeleteItem` hands back the file's new name in the bin. What the sink answers is decided by
   `fs::recycle::Watch`, plain code the tests run; the COM around it only passes the shell's flags in
-  and the answer out. It replaced `SHFileOperationW`, which had no way to refuse, so the second name
-  alone kept the promise and a drive without hard links could not delete at all. Why the bin refused
-  a file is not told apart: too large, the bin off, or a delete outright are all the Recycle Bin
+  and the answer out. `SHFileOperationW` has no way to refuse: with it the second name alone would
+  keep the promise, and a drive without hard links could not delete at all. Why the bin refused a
+  file is not told apart: too large, the bin off, or a delete outright are all the Recycle Bin
   refusing, and a send that fails on the disk is said in the log.
 - **A second name first, then its names, then the shell, then its names again.** Before the
   shell is asked, the file is given a second name beside it by a hard link, and that file's names
@@ -2317,50 +2307,48 @@ wherever the drive has hard links.
   one can even be in the bin already, when the user recycled another of its names. Those never
   count as the send, being there before it.
 - **A file whose names cannot be read is never sent.** A drive or filter that gives a second name
-  but cannot list a file's names would leave the app unable to tell a send from a delete; read
-  only after the shell, it turned a file the bin took into a refusal, and every retry left one
-  more copy in the bin. So the names are read before the shell is asked, and where they
-  cannot be, the second name is removed and the file refused without asking. Names are read in
-  verbatim form, as `std::fs` and `noclobber` pass theirs, since the second name is longer than
-  the file's and can pass MAX_PATH where the file does not.
+  but cannot list a file's names would leave the app unable to tell a send from a delete; read only
+  after the shell, they turn a file the bin took into a refusal, and every retry leaves one more
+  copy in the bin. So the names are read before the shell is asked, and where they cannot be, the
+  second name is removed and the file refused without asking. Names are read in verbatim form, as
+  `std::fs` and `noclobber` pass theirs, since the second name is longer than the file's and can
+  pass MAX_PATH where the file does not.
 - **What a cut-short send left is settled at the next.** A crash between the steps leaves the
   second name. Beside the file it is removed. Alone, it is the file again, put back and sent once
   more, unless the launch finds the bin took it, as the next bullet says; at worst the bin then
   holds the same file twice. A second name that is not the same file is never removed.
-- **A send the bin took before the app stopped is in the Trash at the next launch**, built for
-  #215. Before the shell is asked, the send's mark keeps the item's id and uuid, its act, the
-  file's identity and every name it has; the second name stays until the row is recorded. At
-  launch a mark whose row already names that file in the bin only lets the second name go.
-  Otherwise a name the second name gained in the bin since is where the bin put it, and the row is
-  recorded as the send would have: in the Trash with its tags, under its act, so one undo still
-  brings it back. The look in the bin that follows finds it there, or retires it if the bin was
-  emptied while the app was closed. The row must still be the file the mark names, live at that
-  path and with its uuid: a source removed while its drive was away can free its items' ids for
-  other files, even one at the same name once the source is added back, and such a mark only
-  settles the second name as above, as does one with no such name in the bin. A name the file had
-  in the bin before is never taken for the send's, and another file that took the file's name
-  meanwhile does not stop it being recorded. Removing a source leaves its marks, since each still
-  has a second name beside its file to settle once that folder is reached. A list of marks
-  written before they kept the uuid (#255) no longer parses and is dropped whole, its second names
-  left where they are: no real library had been made by then, the ground on which the owner ruled
-  out migrating older indexes on 12 October 2026 (DECISIONS.md "A folder's details").
+- **A send the bin took before the app stopped is in the Trash at the next launch.** Before the
+  shell is asked, the send's mark keeps the item's id and uuid, its act, the file's identity and
+  every name it has; the second name stays until the row is recorded. At launch a mark whose row
+  already names that file in the bin only lets the second name go. Otherwise a name the second name
+  gained in the bin since is where the bin put it, and the row is recorded as the send would have:
+  in the Trash with its tags, under its act, so one undo still brings it back. The look in the bin
+  that follows finds it there, or retires it if the bin was emptied while the app was closed. The
+  row must still be the file the mark names, live at that path and with its uuid: a source removed
+  while its drive was away can free its items' ids for other files, even one at the same name once
+  the source is added back, and such a mark only settles the second name as above, as does one with
+  no such name in the bin. A name the file had in the bin before is never taken for the send's, and
+  another file that took the file's name meanwhile does not stop it being recorded. Removing a
+  source leaves its marks, since each still has a second name beside its file to settle once that
+  folder is reached. A list of marks written before they kept the uuid does not parse and is dropped
+  whole, its second names left where they are: no real library had been made by then, the ground on
+  which older indexes are not migrated either (DECISIONS.md "A folder's details").
 - **The send says where the bin put it**: the name the file gained under `$Recycle.Bin`, and its
   identity, read from the second name before the shell is asked, since the file keeps it in the
   bin, or for a file with no second name from its name in the bin afterwards.
   DECISIONS.md "The Trash is the Recycle Bin".
-- **A file that can never have a second name is sent on the shell's word** (#263). A fixed exFAT
-  or FAT32 drive has a bin but no hard links, which the disk is taken to say as
-  `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`, and a file with all the names NTFS allows one
-  is refused another with `ERROR_TOO_MANY_LINKS`. Such a file is handed to the shell with the sink
-  alone, and only once the serial of its volume has been read: without it no name the shell gives
-  can be told to be on that volume, so the file is refused without asking. Still at its path
-  afterwards, or when the disk cannot say, it was refused. Gone, it counts as sent only under the
-  name `PostDeleteItem` gave, inside the bin of its own volume and still a file with the size and
-  last write it had; its identity is read there rather than before, since FAT gives a file a new
-  index when it moves to another folder.
-  Gone with no such name, it is said to be no longer on disk, and the log says the shell did not
-  say where: the sink let it go only into the bin, so Explorer has it, but the Trash cannot list
-  what it cannot find, and the next walk retires its row.
+- **A file that can never have a second name is sent on the shell's word.** A fixed exFAT or FAT32
+  drive has a bin but no hard links, which the disk is taken to say as `ERROR_INVALID_FUNCTION` or
+  `ERROR_NOT_SUPPORTED`, and a file with all the names NTFS allows one is refused another with
+  `ERROR_TOO_MANY_LINKS`. Such a file is handed to the shell with the sink alone, and only once the
+  serial of its volume has been read: without it no name the shell gives can be told to be on that
+  volume, so the file is refused without asking. Still at its path afterwards, or when the disk
+  cannot say, it was refused. Gone, it counts as sent only under the name `PostDeleteItem` gave,
+  inside the bin of its own volume and still a file with the size and last write it had; its
+  identity is read there rather than before, since FAT gives a file a new index when it moves to
+  another folder. Gone with no such name, it is said to be no longer on disk, and the log says the
+  shell did not say where: the sink let it go only into the bin, so Explorer has it, but the Trash
+  cannot list what it cannot find, and the next walk retires its row.
 - **What a send without a second name cannot do**, written down rather than built:
   - A stop between the shell taking the file and its row being recorded leaves the file in the
     Recycle Bin and its row where it was. Its mark has no second name and no names to settle, so
@@ -2380,15 +2368,15 @@ wherever the drive has hard links.
     the row as emptied while Explorer still lists the file.
   - The one guard is the shell's word. A shell that deleted such a file outright without asking
     the sink first would leave nothing to put back, where the second name would have.
-- **What the shell is never asked is refused with its own reason** (#219). The shell is handed no
-  path of MAX_PATH or longer, the limit `SHFileOperationW` had and the send keeps, so such a file
-  is refused before its second name is made, as a path too long for the Recycle Bin, rather than
-  handed over to fail as the bin's refusal. A file gone before its second name is made is no
-  longer on disk. When the disk says the file itself is the cause, another app holding it or
-  access denied, that reason is given. Only where the disk refuses the second name for a reason
-  that says neither, or the names of one it made cannot be read, or the volume of a file that can
-  have none, is the file refused naming its drive as Explorer names it, since then neither guard
-  can be trusted to run: the send never falls back to the sink alone on an answer it cannot read.
+- **What the shell is never asked is refused with its own reason.** The shell is handed no path of
+  MAX_PATH or longer, the limit `SHFileOperationW` has and the send keeps, so such a file is refused
+  before its second name is made, as a path too long for the Recycle Bin, rather than handed over to
+  fail as the bin's refusal. A file gone before its second name is made is no longer on disk. When
+  the disk says the file itself is the cause, another app holding it or access denied, that reason
+  is given. Only where the disk refuses the second name for a reason that says neither, or the names
+  of one it made cannot be read, or the volume of a file that can have none, is the file refused
+  naming its drive as Explorer names it, since then neither guard can be trusted to run: the send
+  never falls back to the sink alone on an answer it cannot read.
 - **The second name is made in the file's own folder.** Delete hands `send` a file where it is,
   so its second name is made there, hidden by its dot from the walk, and nothing else would ever
   find it. Its mark joins the list in `setting.recycling` before the send and leaves only once
@@ -2407,8 +2395,8 @@ wherever the drive has hard links.
   read, second names the disk refuses, and a volume that cannot be read or is another, are made so
   by switches only tests have. No test covers the COM between the shell and `Watch`, or what the
   real shell passes it.
-- **The send without a second name was never tried on a real exFAT or FAT32 drive.** The owner took
-  it on what Electron does and Microsoft documents, and two facts under it are assumptions:
+- **The send without a second name was never tried on a real exFAT or FAT32 drive.** It rests on
+  what Electron does and Microsoft documents, and two facts under it are assumptions:
   - That a hard link there fails with `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`. Microsoft
     says only that hard links are for NTFS, not how another drive refuses one. On any other code
     the file is refused where it was, naming its drive, so a wrong guess costs Delete on that
@@ -2421,10 +2409,10 @@ wherever the drive has hard links.
 
 ## A drive with no Recycle Bin
 
-**Delete asks before it deletes outright a file on a drive with no Recycle Bin**, a USB stick, an
-SD card or a network share, as the owner decided on 15 November 2026 and built for #193 from
-Artboards › The Trash in the Recycle Bin. Windows deletes outright whatever is sent from such a
-drive, so the send could only ever refuse it; asking is the one way such a file can go.
+**Delete asks before it deletes outright a file on a drive with no Recycle Bin**, a USB stick, an SD
+card or a network share, as Artboards › The Trash in the Recycle Bin draws it. Windows deletes
+outright whatever is sent from such a drive, so the send could only ever refuse it; asking is the
+one way such a file can go.
 
 - **Told apart before anything is sent, by the drive's kind.** Windows keeps a Recycle Bin on a
   fixed drive only, so `fs::recycle::Bin::binless` reads the kind of the volume a file is on
@@ -2457,9 +2445,9 @@ drive, so the send could only ever refuse it; asking is the one way such a file 
   and never deletes outright one whose drive has a bin. A read-only file is refused before it is
   touched, and one open in another app is refused by the disk, so a file that would not go is
   whole where it was, and the foot names it.
-- **The question carries each drive's serial, and its answer brings it back** (#433). A question can
-  stand for hours, and a card put in for another meanwhile holds files of the same names, so each
-  file goes only from a drive the question named, inside the command or on the queue (DECISIONS.md
+- **The question carries each drive's serial, and its answer brings it back.** A question can stand
+  for hours, and a card put in for another meanwhile holds files of the same names, so each file
+  goes only from a drive the question named, inside the command or on the queue (DECISIONS.md
   "Background work").
 - **A folder's delete asks the same in its own question**: Delete Files Too becomes Delete Files
   Permanently, `Contents::Permanently`, whose files on such a drive go outright and any others to
