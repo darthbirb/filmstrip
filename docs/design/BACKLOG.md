@@ -110,11 +110,10 @@ Settings. The light values stand once at the top of each of the three sheets, un
 The hatch, the washes, the scrim and the strip's fades are tokens throughout and need nothing. The
 mark, `assets/mark.svg`, is a picture of its own colours and stays as it is in both.
 
-**The dark values measured too, and left as they are.** Some fall short as built: `danger` as words
-is 3.98:1 on `panel` and no more than 3.6 on its own tint; `on-danger` on `danger` is 3.86;
-`on-plate-dim` is 3.73 on the plate and 3.30 in its pill; `fg-dim` is 3.7 to 4.3 under a hover, and
-3.39 on the hatch. Light passes every one. One dark red cannot be both words on the panel and the
-ground of pale words, so mending it takes a second name and an issue of its own.
+**No dark value changes in this build but `focus`.** The token sheet's figures show where the dark
+theme already falls short: `fg-dim` on `raised-hi`, under a hover and on the hatch, `danger` as words,
+`on-plate-dim`, `on-danger` on `danger`, and `line-strong` on `inset`. Those have an issue of their
+own, #463, and are not mended here. Light passes every one.
 
 DECISIONS.md "The look" and DESIGN.md "Colors", "Overview", "Elevation & Depth" and "Components"
 describe one dark palette, and change with the build: hover is one step toward the ink, not lighter,
@@ -136,6 +135,12 @@ it moves:
 
 `app/search/SearchField.tsx` draws its own outline rather than a `focus-ring` utility, from the same
 token. A search that cannot be read keeps its `danger` ring, and a refused name its `line-danger` one.
+
+The reason under a refused field is `danger` wherever the field is, as a name in the pane, a tag, a
+label and a note have it today. `ui/Tree.tsx` alone says it in `fg-dim` and changes, with DESIGN.md
+"Components", Tree row. It is drawn in Components › Focus and Right-click, and in Pane › A new
+folder from the picker.
+
 DECISIONS.md "The look" says the ring is the red of close, and DESIGN.md "Overview" that red is where
 the keyboard is: both change with the build.
 
