@@ -1,6 +1,6 @@
-//! Reversing what the journal holds: one batch at a time, newest row first. A reversal writes
-//! nothing to the journal, and each row leaves the batch for the redo as it comes back, so a retry
-//! takes back only what stayed. DECISIONS.md "Undo".
+//! Reversing what the journal holds: one batch at a time, newest row first but for
+//! `journal::in_order`. A reversal writes nothing to the journal, and each row leaves the batch for
+//! the redo as it comes back, so a retry takes back only what stayed. DECISIONS.md "Undo".
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
