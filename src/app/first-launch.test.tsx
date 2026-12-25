@@ -264,6 +264,26 @@ test("a first source is not called empty before a walk has read it", async () =>
   await expect.element(main.getByText("Nothing to Sort")).toBeVisible();
 });
 
+test("a first source of folders only lists them before its walk has ended", async () => {
+  has({ ...PICTURES, indexedAt: null });
+  const { main } = await launch();
+  await recording(
+    async () => {
+      setPlace({
+        kind: "folder",
+        sourceId: PICTURES.id,
+        path: [
+          { id: 1, title: "Pictures" },
+          { id: 4, title: "Trips" },
+        ],
+      });
+      await expect.element(main.getByText("No Pictures Here")).toBeVisible();
+      await expect.element(main.getByRole("button", { name: /Cairo/ })).toBeVisible();
+    },
+    (cmd) => (cmd === "folder_items" ? [] : undefined),
+  );
+});
+
 test("while the picker is open both ways wait, and cancelled they come back with the focus", async () => {
   const { title, add, addSorting, nav } = await launch();
   await holding("pick_folder", async (held) => {

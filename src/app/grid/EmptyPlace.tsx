@@ -51,9 +51,10 @@ export function EmptyPlace({ place }: { place: Place }) {
   }
 
   // Until the folders below are known, no sentence about them would be true yet.
-  if (!children.has(folder.id) || (source && unread(source))) return null;
+  if (!children.has(folder.id)) return null;
   const inside = children.get(folder.id) ?? [];
   if (inside.length === 0) {
+    if (source && unread(source)) return null;
     return <EmptyState glyph="folderDashed" title="This Folder Is Empty" />;
   }
   return (

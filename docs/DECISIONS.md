@@ -869,9 +869,10 @@ about. **Only a folder of folders, the Sorting Box and a library with no sources
 a folder of folders lists them as buttons, because going into one is the obvious next move and the
 counts are already known; an empty Sorting Box offers Add Sorting Source…, the one way it fills, as
 "Places, not queries" says; and a library with no sources offers its two ways in. A button that only
-restates the situation is worse than no button. A place whose folders are not known yet, or whose
-source no walk has read, says nothing at all rather than guessing at "empty", and an unreachable
-source says what it last held — see "A walk only judges what it read".
+restates the situation is worse than no button. A place whose folders are not known yet says nothing
+at all rather than guessing at "empty", and so does one with none found yet in a source no walk has
+read; once there are folders they are listed, since they are there to go into. An unreachable source
+says what it last held — see "A walk only judges what it read".
 
 **Checking files is a gesture of its own.** A click shows a picture and never checks it; the box on
 the tile checks it, and so do Ctrl and Shift with a click, as in Explorer, but a modified click
