@@ -9,6 +9,7 @@ import { showInPane } from "../pane/pane-store";
 import { type Place, setPlace } from "../place";
 import { getPreferences, updatePreferences } from "../preferences";
 import { Grid } from "./Grid";
+import { GridHeader } from "./GridHeader";
 import { SortOrder } from "./SortOrder";
 import { clearChecked, getSelection } from "./selection";
 import { TileSize } from "./TileSize";
@@ -36,7 +37,7 @@ beforeEach(async () => {
 function Harness() {
   return (
     <PaneDetailProvider>
-      <div className="@container flex items-center gap-2" style={{ width: 700 }}>
+      <div className="flex items-center gap-2" style={{ width: 700 }}>
         <SortOrder />
         <TileSize />
       </div>
@@ -201,19 +202,18 @@ test("each kind of place keeps the order last chosen in it, and the Trash has no
 
 test("as the header narrows the tile size gives up its word first, then the sort", async () => {
   const screen = await render(
-    <div className="@container flex items-center gap-2" style={{ width: "40rem" }}>
-      <SortOrder />
-      <TileSize />
+    <div className="flex h-toolbar" style={{ width: "44.5rem" }}>
+      <GridHeader />
     </div>,
   );
   const header = screen.container.firstElementChild as HTMLElement;
   const shows = (word: string) =>
-    screen.getByRole("button").getByText(word).element().getBoundingClientRect().width > 2;
+    screen.getByRole("button").getByText(word).first().element().getBoundingClientRect().width > 2;
   expect([shows("Date Taken"), shows("Medium")]).toEqual([true, true]);
 
-  header.style.width = "28rem";
+  header.style.width = "28.5rem";
   await expect.poll(() => [shows("Date Taken"), shows("Medium")]).toEqual([true, false]);
-  header.style.width = "20rem";
+  header.style.width = "22rem";
   await expect.poll(() => [shows("Date Taken"), shows("Medium")]).toEqual([false, false]);
   await expect.element(sortButton(screen)).toHaveAccessibleName("Sort: Date Taken");
   await expect

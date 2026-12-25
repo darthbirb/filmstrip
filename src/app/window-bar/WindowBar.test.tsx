@@ -108,6 +108,51 @@ test("nothing is cut off in the narrowest window", async () => {
   }
 });
 
+test("the name beside the mark is whole or gone, never under the field, which narrows first", async () => {
+  recordIPC();
+  const screen = await render(
+    <WindowBar
+      search={<div data-testid="search" className="h-full w-full" />}
+      onSettings={() => undefined}
+    />,
+  );
+  const search = screen.getByTestId("search").element();
+  const name = screen.getByText("Filmstrip").element() as HTMLElement;
+  const box = (element: Element) => element.getBoundingClientRect();
+  let before = Number.POSITIVE_INFINITY;
+  for (const [width, size] of [
+    [1280, 16],
+    [800, 16],
+    [640, 16],
+    [640, 20],
+    [640, 24],
+    [640, 26.3],
+    [640, 26.6],
+    [640, 32],
+  ] as const) {
+    await page.viewport(width, 480);
+    document.documentElement.style.fontSize = `${size}px`;
+    await expect.poll(() => window.innerWidth).toBe(width);
+    const rem = width / size;
+    const field = box(search).width / size;
+    expect(field, `${rem}rem wide`).toBeGreaterThanOrEqual(5);
+    const close = screen.getByRole("button", { name: "Close" }).element();
+    expect(box(close).right, `${rem}rem wide`).toBeLessThanOrEqual(width);
+    if (rem >= 24.25) {
+      expect(name.scrollWidth, `${rem}rem wide`).toBeLessThanOrEqual(name.clientWidth);
+      expect(box(name).right).toBeLessThanOrEqual(box(search).left);
+      expect(field).toBeLessThanOrEqual(before);
+      before = field;
+    } else {
+      expect(box(name).width, `${rem}rem wide`).toBe(0);
+    }
+  }
+  await expect.element(screen.getByRole("banner").getByRole("presentation")).toBeVisible();
+  // Narrower than the window can be, the field still stops at its least.
+  document.documentElement.style.fontSize = "40px";
+  await expect.poll(() => box(search).width / 40).toBeCloseTo(5, 1);
+});
+
 test("search sits centred on the window, and narrows before anything is cut off", async () => {
   recordIPC();
   await page.viewport(1600, 400);

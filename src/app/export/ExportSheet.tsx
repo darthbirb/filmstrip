@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useId, useLayoutEffect, useRef, useState
 
 import type { Naming } from "../../ipc/bindings/Naming";
 import { Button } from "../../ui/Button";
+import { focusOwner } from "../../ui/focus-back";
 import { Glyph } from "../../ui/Glyph";
 import { keepEscape, SURFACE } from "../../ui/Menu";
 import { Segmented } from "../../ui/Segmented";
@@ -68,7 +69,7 @@ export function ExportSheet({ sheet }: { sheet: Sheet }) {
           surface.current?.contains(document.activeElement) ||
           document.activeElement === document.body
         )
-          anchor.focus({ preventScroll: true });
+          focusOwner(anchor);
         openSheet(null);
       }}
       onKeyDown={(event) => {

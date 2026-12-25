@@ -8,6 +8,7 @@ import type { Scope } from "../../ipc/bindings/Scope";
 import type { ZipPick } from "../../ipc/bindings/ZipPick";
 import { exportPlan, pickExportZip, startExport } from "../../ipc/commands";
 import { Files, files, formatCount } from "../../lib/format";
+import { focusOwner } from "../../ui/focus-back";
 import { sayFailed, unasked } from "../failure";
 import { type FootNews, setNews } from "../navigation/foot-slot";
 import { getPlace } from "../place";
@@ -144,7 +145,7 @@ export async function exportFiles(asked: Asked) {
     const pick = await pickExportZip(asked.name, getPreferences().exportDir ?? null).catch(failing);
     const anchor = asked.anchor();
     if (!pick || pick.kind === "cancelled") {
-      anchor?.focus({ preventScroll: true });
+      if (anchor) focusOwner(anchor);
       return;
     }
     if (pick.kind === "taken") {

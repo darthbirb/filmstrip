@@ -185,6 +185,25 @@ test("a pane shown where it fits stays folded when the window then narrows", asy
   await expect.poll(() => inSight(screen.getByText("pane content"))).toBe(false);
 });
 
+test("the grid meets a folded panel's rail, whose splitter still brings the panel back", async () => {
+  await page.viewport(1024, 700);
+  updatePreferences({ widths: { nav: 15, pane: 40 }, hidden: undefined });
+  const screen = await renderFrame();
+  const main = screen.getByRole("main").element();
+  const pane = screen.getByRole("complementary", { name: "Pane" }).element();
+  await expect.element(screen.getByRole("button", { name: "Show Pane" })).toBeVisible();
+  expect(main.getBoundingClientRect().right).toBeCloseTo(pane.getBoundingClientRect().left, 0);
+
+  const splitter = screen.getByRole("separator", { name: "Resize Pane" });
+  await splitter.click();
+  await userEvent.keyboard("{Home}");
+  await expect.poll(() => inSight(screen.getByText("pane content"))).toBe(true);
+  // Docked, the splitter stands between the two again.
+  await expect
+    .poll(() => pane.getBoundingClientRect().left - main.getBoundingClientRect().right)
+    .toBeCloseTo(4, 0);
+});
+
 test("nothing overflows at any width or text size", async () => {
   const screen = await renderFrame();
   const frame = screen.container.firstElementChild as HTMLElement;

@@ -154,10 +154,9 @@
   --container-badge: 7rem;
   /* A tile narrower than this leaves out what it cannot do, which would crowd its length. */
   --container-note: 10rem;
-  /* A grid header narrower than this keeps the tile size's glyph without its word. */
-  --container-header-roomy: 32rem;
-  /* Narrower than this, the sort's glyph goes without its word too. */
-  --container-header-narrow: 24rem;
+  /* The name beside the mark, the search field at its least and the caption buttons. A window bar
+     narrower than this keeps the mark alone. */
+  --container-bar-name: 24.25rem;
   /* A filmstrip frame's shape, whatever the picture's own. */
   --aspect-strip: 4 / 3;
 
@@ -177,6 +176,10 @@
   --spacing-grip-width: 0.125rem;
   --spacing-bar-field: 1.75rem;
   --spacing-bar-search: 36rem;
+  /* The narrowest the search field gets, before the name beside the mark goes instead. */
+  --spacing-bar-search-min: 5rem;
+  /* The shortest the grid's header cuts the name of the place it shows. */
+  --spacing-header-name-min: 4.5rem;
   --spacing-row: 2.125rem;
   --spacing-row-inset: 0.5rem;
   --spacing-row-gap: 0.1875rem;
@@ -261,6 +264,13 @@
   --text-icon--line-height: 1;
   --text-glyph-large: 2rem;
   --text-glyph-large--line-height: 1;
+}
+
+/* A menu with no room above or below its button slides along the window's edge, as a right-click's
+   does. DESIGN.md "Components". */
+@position-try --slide {
+  inset-block: auto 0;
+  margin: 0;
 }
 
 /* A box arriving under the row above it: it grows, lifts and fades as one move, and at rest it is

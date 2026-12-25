@@ -1,27 +1,37 @@
 import { useEffect } from "react";
 
 import { files, formatBytes, formatCount } from "../../lib/format";
-import { countWords } from "../../ui/Count";
+import { hereWords, inAllWords } from "../../ui/Count";
 import { Glyph } from "../../ui/Glyph";
+import { GlyphButton } from "../../ui/GlyphButton";
+import { Menu, type MenuAction, type MenuGroups } from "../../ui/Menu";
+import { wholeWhenCut } from "../../ui/tooltip";
 import { setBandOpen, useBandOpen } from "../grid/folder-detail";
+import { type HeaderFit, WHOLE } from "../grid/header-fit";
 import { type Place, setPlace, usePlace } from "../place";
 import { SearchHeader } from "../search/SearchHeader";
 import { ensureChildren, useIndex } from "./index-store";
 
 /** Where the user is: a folder's header opens its details; the app's own places only name themselves. */
-export function Breadcrumb() {
+export function Breadcrumb({ fit = WHOLE }: { fit?: HeaderFit }) {
   const place = usePlace();
   if (!place) return null;
-  if (place.kind === "search") return <SearchHeader place={place} />;
-  if (place.kind === "folder") return <FolderHeader place={place} />;
-  return <PlainHeader place={place} />;
+  if (place.kind === "search") return <SearchHeader place={place} fit={fit} />;
+  if (place.kind === "folder") return <FolderHeader place={place} fit={fit} />;
+  return <PlainHeader place={place} fit={fit} />;
 }
 
 /**
  * The Sorting Box says what waits in it, and names a sorting source that is away; the Trash says
  * what it holds and its size.
  */
-function PlainHeader({ place }: { place: Place & { kind: "sorting" | "trash" } }) {
+function PlainHeader({
+  place,
+  fit,
+}: {
+  place: Place & { kind: "sorting" | "trash" };
+  fit: HeaderFit;
+}) {
   const { sources, totals } = useIndex();
   const sorting = (sources ?? []).filter((source) => source.kind === "sorting");
   const waiting = sorting.reduce((sum, source) => sum + source.itemCount, 0);
@@ -32,13 +42,22 @@ function PlainHeader({ place }: { place: Place & { kind: "sorting" | "trash" } }
     place.kind === "trash"
       ? trash && trash.count > 0 && `${files(trash.count)} · ${formatBytes(trash.bytes)}`
       : waiting > 0 && `${formatCount(waiting)} waiting`;
+  const name = place.kind === "trash" ? "Trash" : "Sorting Box";
   return (
-    <nav aria-label="Location" className="flex min-w-0 flex-1 items-center gap-1.5 pl-3">
-      <span aria-current="location" className="truncate text-fg-hi text-title">
-        {place.kind === "trash" ? "Trash" : "Sorting Box"}
+    <nav aria-label="Location" className="flex min-w-0 flex-1 items-center pl-3">
+      <span
+        data-piece="name"
+        aria-current="location"
+        className="truncate text-fg-hi text-title"
+        {...wholeWhenCut(name)}
+      >
+        {name}
       </span>
-      {(count || offline) && (
-        <span className="shrink-0 whitespace-nowrap text-fg-dim text-small tabular-nums">
+      {fit.count && (count || offline) && (
+        <span
+          data-piece="count"
+          className="shrink-0 whitespace-nowrap pl-1.5 text-fg-dim text-small tabular-nums"
+        >
           {count}
           {count && offline && " · "}
           {offline && <span className="font-mono text-key">{offline}</span>}
@@ -49,11 +68,10 @@ function PlainHeader({ place }: { place: Place & { kind: "sorting" | "trash" } }
 }
 
 /**
- * The chevron, every folder above as a quiet step back, the folder as the grid's title, and its
- * two counts in words. The whole header opens the band; only the steps back are buttons of their
- * own, laid over the one that opens it. DECISIONS.md "A folder's details".
+ * Every folder above as a quiet step back, the folder as the grid's title, the button that opens
+ * its details, and its two counts in words. DECISIONS.md "A folder's details".
  */
-function FolderHeader({ place }: { place: Place & { kind: "folder" } }) {
+function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: HeaderFit }) {
   const { sources, children } = useIndex();
   const open = useBandOpen();
   const source = sources?.find((candidate) => candidate.id === place.sourceId);
@@ -70,54 +88,111 @@ function FolderHeader({ place }: { place: Place & { kind: "folder" } }) {
     if (parentId !== undefined) ensureChildren([parentId]);
   }, [parentId]);
 
+  const goTo = (step: number) => setPlace({ ...place, path: place.path.slice(0, step + 1) });
+  const above = place.path.slice(0, -1);
+  const folded = above.slice(0, fit.folded).map(
+    (crumb, step): MenuAction => ({
+      id: String(crumb.id),
+      label: crumb.title,
+      glyph: step === 0 ? "source" : "folder",
+      filled: true,
+      onSelect: () => goTo(step),
+    }),
+  );
+
   return (
-    <div className="relative ml-1 flex h-control min-w-0 flex-1 items-center gap-1 px-1">
-      <button
-        type="button"
-        aria-label="Details"
-        aria-expanded={open}
-        onClick={() => setBandOpen(!open)}
-        className={`focus-ring absolute inset-0 rounded-control transition-colors duration-(--motion-quick) motion-reduce:transition-none ${open ? "bg-raised" : "hover:bg-wash"}`}
-      />
-      <span className="pointer-events-none relative grid w-chevron shrink-0 place-items-center text-fg-mid text-icon">
-        <Glyph name={open ? "chevronDown" : "chevronRight"} />
-      </span>
-      <nav aria-label="Location" className="pointer-events-none relative flex min-w-0">
-        <ol className="flex min-w-0 items-center gap-1">
-          {place.path.slice(0, -1).map((crumb, index) => (
-            <li key={crumb.id} className="flex min-w-0 items-center gap-1">
+    // biome-ignore lint/a11y/noStaticElementInteractions: Details is the control; a click anywhere on the header only presses it.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Details is the keyboard's way to the same thing.
+    <div
+      data-place-header
+      onClick={(event) => {
+        if (!(event.target as Element).closest("button, [popover]")) setBandOpen(!open);
+      }}
+      className={`relative ml-1 flex h-control min-w-0 flex-1 items-center rounded-control px-1 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${open ? "bg-raised" : "hover:not-has-[nav_:is(button,[popover]):hover]:bg-wash"}`}
+    >
+      <nav aria-label="Location" className="flex min-w-0">
+        <ol className="flex min-w-0 items-center">
+          {folded.length > 0 && (
+            <li className="flex shrink-0">
+              <Folded groups={[folded]} separator={fit.carets} />
+            </li>
+          )}
+          {above.slice(fit.folded).map((crumb, index) => (
+            <li
+              key={crumb.id}
+              data-piece={`above-${index}`}
+              className="flex shrink-0 items-center pr-1"
+            >
               <button
                 type="button"
-                className={`focus-ring pointer-events-auto flex h-control min-w-0 items-center rounded-nested px-1.5 text-row transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none ${offline ? "text-fg-dim" : "text-fg-mid"}`}
-                onClick={() => setPlace({ ...place, path: place.path.slice(0, index + 1) })}
+                className={`focus-ring flex h-control items-center whitespace-nowrap rounded-nested px-1.5 text-row transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none ${offline ? "text-fg-dim" : "text-fg-mid"}`}
+                onClick={() => goTo(fit.folded + index)}
               >
-                <span className="truncate">{crumb.title}</span>
+                {crumb.title}
               </button>
-              <Glyph name="chevronRight" className="text-fg-faint text-glyph" />
+              <Separator />
             </li>
           ))}
-          <li className="flex min-w-0 items-center">
+          <li className="flex min-w-0 items-center px-1">
             <span
+              key={here?.id}
+              data-piece="name"
               aria-current="location"
-              className={`truncate px-1 text-title ${offline ? "text-fg-mid" : "text-fg-hi"}`}
+              className={`truncate text-title ${offline ? "text-fg-mid" : "text-fg-hi"}`}
+              {...wholeWhenCut(here?.title ?? "")}
             >
               {here?.title}
             </span>
           </li>
         </ol>
       </nav>
+      <span className="flex shrink-0 pl-1">
+        <GlyphButton
+          focusBack
+          glyph={open ? "chevronUp" : "chevronDown"}
+          label="Details"
+          expanded={open}
+          small
+          onClick={() => setBandOpen(!open)}
+        />
+      </span>
       {/* The drive cannot vouch for a count while it is away, so the header says why instead. */}
-      {offline ? (
-        <span className="pointer-events-none relative shrink-0 pl-1.5 font-mono text-fg-dim text-key">
+      {fit.count && offline && (
+        <span data-piece="count" className="shrink-0 pl-2.5 font-mono text-fg-dim text-key">
           offline
         </span>
-      ) : (
-        figures && (
-          <span className="pointer-events-none relative shrink-0 whitespace-nowrap pl-1.5 text-fg-dim text-small tabular-nums">
-            {countWords(figures)}
-          </span>
-        )
+      )}
+      {fit.count && !offline && figures && (
+        <span
+          data-piece="count"
+          className="shrink-0 whitespace-nowrap pl-2.5 text-fg-dim text-small tabular-nums"
+        >
+          {hereWords(figures)}
+          {fit.all && <span data-piece="all">{inAllWords(figures)}</span>}
+        </span>
       )}
     </div>
+  );
+}
+
+/** The folders above that had no room, behind one step in their place. */
+export function Folded({ groups, separator = true }: { groups: MenuGroups; separator?: boolean }) {
+  return (
+    <span className="flex items-center pr-1">
+      <Menu label="Folders Above" glyph="more" tone="quiet" align="start" groups={groups} />
+      {separator && (
+        <span data-piece="separator" className="flex">
+          <Separator />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Separator() {
+  return (
+    <span className="flex pl-1">
+      <Glyph name="chevronRight" className="text-fg-faint text-glyph" />
+    </span>
   );
 }

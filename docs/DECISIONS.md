@@ -649,8 +649,9 @@ has focus. The candidates it beat were a 48px header and a strip that receded ov
 the pointer reached the top.
 
 **Search lives in the bar**, as VS Code's command centre does. It is centred on the window, not on
-the gap between the title and the buttons, and it narrows before anything else has to give.
-Everything else the app shows sits in the frame below.
+the gap between the title and the buttons, and it narrows before anything else has to give. At its
+least the name beside the mark goes, whole, since half a name reads as a fault and the mark alone
+still says whose window it is. Everything else the app shows sits in the frame below.
 
 **The gear for Settings sits in the bar**, before the caption buttons and at their width: Settings
 belongs to the window rather than to any one column, the same reason search is there.
@@ -683,7 +684,8 @@ or the zoom changes. Widths, and which panels are hidden, are kept between sessi
 width against the columns' actual widths and the grid's minimum: the pane folds first, then
 navigation, and the grid never does. A folded panel leaves a rail at the window's edge, and its
 button opens the panel over the grid until Escape or a click elsewhere. A panel hidden by hand
-behaves the same way.
+behaves the same way. Its splitter stays, laid over the rail's edge and taking no room: a panel
+widened until it folded can be narrowed again from the same place, and a drag that folds it goes on.
 
 **A panel never gets narrower than a button's label.** A label wrapping inside a button is the
 window saying it ran out of room, which the frame is supposed to have decided already. So a
@@ -769,6 +771,14 @@ for good. Favourite places stay in the tree's panel too: the rail holds only the
 
 **Where you are shows as a breadcrumb** in the grid's header, and every step above the last goes
 back to that folder.
+
+**The header gives way in one order, and the place's own name last.** The words that repeat what a
+glyph or a menu already says go first, then the ways back, then the figures, since the name is what
+says where you are. The folders above fold from the source down, because the one just above is the
+step most often taken, and they fold into a menu rather than going, so every one stays a click away.
+The order is one for every place, and a header with nothing for a step to take passes it by. It is
+measured against a hidden copy of the whole header, as the selection bar's is, so a short name keeps
+what a long one has to give up.
 
 **The foot says what the library holds and what it weighs**: `41,236 files · 312 GB`. A count says
 how many, not how much, and a library of videos and one of phone pictures read the same; the size is
@@ -941,8 +951,8 @@ has no direction.
 Trips keeps the folder's, and the Sorting Box can run oldest added first while folders run
 newest taken. A key picked starts the way it reads first. **The Trash has no sort**: it runs by
 the day each file left, and any other order would scatter its days. Reordering keeps the tiles
-until the new order arrives, as a place read again does. As the header narrows the tile size
-gives up its word first, then the sort, each keeping its glyph, which says the direction.
+until the new order arrives, as a place read again does. As the header narrows the sort keeps its
+glyph, which says the direction, and in the narrowest Reverse is a row of its menu.
 
 ## A folder's details
 
@@ -950,6 +960,10 @@ gives up its word first, then the sort, each keeping its glyph, which says the d
 Artboards › 04 draws it. Same caption column, same row, same chips: a folder and a file both have
 a path, labels and tags, and should not need two vocabularies. The Sorting Box and the Trash keep a
 plain header, having none of these.
+
+**Details is a button after the name**, because a caret before a path of carets reads as one more
+separator. The whole header still opens the band for a pointer, a larger target than the button; the
+keyboard has the one tab stop, and a sheet hung from the header gives the focus back there.
 
 - **Its tags start with its own, its name first, then what it inherits**, each folder above in
   path order from the source down, that folder's name before its tags. A tag carried at two levels

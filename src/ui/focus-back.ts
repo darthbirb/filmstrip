@@ -16,3 +16,9 @@ export function useFocusBack() {
   }, []);
   return { ref, arm };
 }
+
+/** Gives the focus back to what a sheet hung from: the control in it that says so, or itself. */
+export function focusOwner(anchor: HTMLElement) {
+  const control = anchor.querySelector<HTMLElement>("[data-focus-back]");
+  (control ?? anchor).focus({ preventScroll: true });
+}

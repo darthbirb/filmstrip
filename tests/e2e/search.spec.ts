@@ -32,7 +32,7 @@ test("a search typed in a folder stands in its results, opens one, widens, acts 
   const grid = page.getByRole("main");
   await expect(grid.getByRole("heading", { name: "Folders · 1" })).toBeVisible();
   await expect(grid.getByRole("heading", { name: "Files · 3" })).toBeVisible();
-  await expect(page.getByText("1 folder · 3 files")).toBeVisible();
+  await expect(page.getByText("1 folder · 3 files").first()).toBeVisible();
 
   await grid.getByRole("button", { name: "pyramid.jpg" }).click();
   const pane = page.getByRole("complementary", { name: "Pane" });

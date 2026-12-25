@@ -134,17 +134,25 @@ export function SidePanel({
     </>
   );
 
+  // Folded, it lies over the rail's inner edge and takes no room, so the grid meets the rail. It
+  // stays, since a panel widened until it folded is only narrowed again from here.
+  const edge = side === "nav" ? "right-0" : "left-0";
   const splitter = (
-    <Splitter
-      label={`Resize ${copy.label}`}
-      value={layout.widths[side]}
-      min={Math.max(limits.min, layout.floors[side])}
-      max={limits.max}
-      initial={limits.initial}
-      panel={side === "nav" ? "before" : "after"}
-      onChange={(rem) => layout.setWidth(side, rem)}
-      onSizing={setSizing}
-    />
+    <div className={folded ? `relative ${showRail ? "z-(--z-overlay)" : ""}` : "flex shrink-0"}>
+      <div className={folded ? `absolute inset-y-0 flex ${edge}` : "contents"}>
+        <Splitter
+          over={folded}
+          label={`Resize ${copy.label}`}
+          value={layout.widths[side]}
+          min={Math.max(limits.min, layout.floors[side])}
+          max={limits.max}
+          initial={limits.initial}
+          panel={side === "nav" ? "before" : "after"}
+          onChange={(rem) => layout.setWidth(side, rem)}
+          onSizing={setSizing}
+        />
+      </div>
+    </div>
   );
   // The row keeps the panel's place while the box itself is positioned against the frame.
   const place = <div aria-hidden="true" className="shrink-0" style={{ width: held }} />;

@@ -7,6 +7,7 @@ import { rowKeys } from "../../dev/words";
 import { clipboardFiles, copyItems, folderItems, undoLast } from "../../ipc/commands";
 import { ExportSheetHost } from "../export/ExportSheet";
 import { openSheet } from "../export/export";
+import { Breadcrumb } from "../navigation/Breadcrumb";
 import { setNews } from "../navigation/foot-slot";
 import { loadIndex, resetIndex } from "../navigation/index-store";
 import { Navigation } from "../navigation/Navigation";
@@ -50,7 +51,9 @@ async function renderAt(place: Place) {
           <Navigation />
         </nav>
         <div style={{ display: "flex", flexDirection: "column", width: 800 }}>
-          <button type="button" aria-label="Details" style={{ height: 40, width: 200 }} />
+          <div style={{ display: "flex", height: 44, alignItems: "center" }}>
+            <Breadcrumb />
+          </div>
           <div style={{ flex: 1, minHeight: 0 }}>
             <Grid mode="uniform" />
           </div>
@@ -258,12 +261,27 @@ test("Export… from the ground hangs its sheet under the header that names the 
   await page.getByRole("menuitem", { name: "Export…" }).click();
   const sheet = page.getByRole("dialog", { name: /^Cairo · / });
   await expect.element(sheet).toBeVisible();
-  const header = document.querySelector('button[aria-label="Details"]')?.getBoundingClientRect();
+  const header = document.querySelector("[data-place-header]")?.getBoundingClientRect();
   const open = sheet.element().getBoundingClientRect();
   expect(header).toBeDefined();
   expect(Math.abs(open.left - (header?.left ?? 0))).toBeLessThanOrEqual(1);
   expect(open.top).toBeGreaterThanOrEqual(header?.bottom ?? 0);
   expect(open.top).toBeLessThan((header?.bottom ?? 0) + 24);
+});
+
+test("the save dialog cancelled from the ground's Export… leaves the focus on the place's Details", async () => {
+  await renderAt(CAIRO);
+  await expect.element(page.getByRole("button", { name: "pyramid.jpg" })).toBeVisible();
+  await recording(
+    async () => {
+      await rightClickGround({ x: 300, y: 320 });
+      await page.getByRole("menuitem", { name: "Export…" }).click();
+      await expect
+        .element(page.getByRole("button", { name: "Details", exact: true }))
+        .toHaveFocus();
+    },
+    (cmd) => (cmd === "pick_export_zip" ? { kind: "cancelled" } : undefined),
+  );
 });
 
 test("a right-click on the ground menu's own heading leaves the menu where it is", async () => {

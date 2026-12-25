@@ -3,6 +3,7 @@ import { SORT_KEYS } from "../../ipc/sort";
 import { Dropdown } from "../../ui/Dropdown";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { usePlace } from "../place";
+import { type HeaderFit, WHOLE } from "./header-fit";
 import { chooseKey, reverse, shuffle, sortPlace, useSort } from "./sort";
 
 // The five keys and what each reads at first and reversed. DECISIONS.md "Sorting a place".
@@ -15,8 +16,11 @@ const WORDS: Record<SortKey, { label: string; first?: string; reversed?: string 
 };
 const KEYS = SORT_KEYS.map((value) => ({ value, ...WORDS[value] }));
 
-/** The order a place's grid runs in, and the button that turns it over, in the grid's header. */
-export function SortOrder() {
+/**
+ * The order a place's grid runs in, and the button that turns it over, in the grid's header; in the
+ * narrowest one that button is a row of the order's menu.
+ */
+export function SortOrder({ fit = WHOLE }: { fit?: HeaderFit }) {
   const place = usePlace();
   const kind = sortPlace(place);
   const sort = useSort(place);
@@ -43,17 +47,28 @@ export function SortOrder() {
                 glyph: "reshuffle",
                 onSelect: () => shuffle(kind),
               }
-            : undefined
+            : fit.reverse
+              ? undefined
+              : {
+                  label: "Reverse",
+                  hint: next ?? "",
+                  glyph: "reverse",
+                  onSelect: () => reverse(kind),
+                }
         }
-        words="narrow"
+        shows={{ word: fit.sortWord, caret: fit.carets, piece: "sort" }}
       />
-      <GlyphButton
-        glyph="reverse"
-        label={random ? "Reverse · Not for Random" : `Reverse · ${next}`}
-        description={random ? "A random order has no direction." : undefined}
-        disabled={random}
-        onClick={() => reverse(kind)}
-      />
+      {fit.reverse && (
+        <span data-piece="reverse" className="flex shrink-0">
+          <GlyphButton
+            glyph="reverse"
+            label={random ? "Reverse · Not for Random" : `Reverse · ${next}`}
+            description={random ? "A random order has no direction." : undefined}
+            disabled={random}
+            onClick={() => reverse(kind)}
+          />
+        </span>
+      )}
     </>
   );
 }

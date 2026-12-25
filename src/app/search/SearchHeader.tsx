@@ -4,6 +4,7 @@ import { Button } from "../../ui/Button";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { TermChip } from "../../ui/TermChip";
 import { escapeKey } from "../escape";
+import type { HeaderFit } from "../grid/header-fit";
 import { whileFree } from "../key-free";
 import { type Place, setPlace } from "../place";
 import { useSearchOutcome } from "./results";
@@ -13,10 +14,19 @@ import { goBack, placeName, withoutScope } from "./search";
  * The results' header: the way back, the query that made them in the field's shapes, read-only,
  * how much it found, and Search Everywhere while the query holds a scope. Artboards › A search is a place.
  */
-export function SearchHeader({ place }: { place: Place & { kind: "search" } }) {
+export function SearchHeader({
+  place,
+  fit,
+}: {
+  place: Place & { kind: "search" };
+  fit: HeaderFit;
+}) {
   const outcome = useSearchOutcome(place.query);
   const found = outcome?.kind === "found" ? outcome : undefined;
   const wider = found && withoutScope(found.terms);
+  const count = found && counted(found.folders.length, found.items.length);
+  const everywhere = () =>
+    setPlace(wider ? { kind: "search", query: wider, back: place.back } : place.back);
   const back = place.back ? `Back to ${placeName(place.back)}` : "Back";
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 pl-3">
@@ -27,22 +37,33 @@ export function SearchHeader({ place }: { place: Place & { kind: "search" } }) {
         onClick={goBack}
       />
       {/* The place's name, as a folder's title is the grid's. */}
-      <h2 className="m-0 flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden font-normal">
-        {found ? <Terms terms={found.terms} /> : <span className="truncate">{place.query}</span>}
-        {found && (
-          <span className="ml-1 shrink-0 whitespace-nowrap text-fg-dim text-small tabular-nums">
-            {counted(found.folders.length, found.items.length)}
+      <h2
+        title={count && !fit.count ? `${place.query} · ${count}` : undefined}
+        className="m-0 flex min-w-0 flex-1 items-center font-normal"
+      >
+        <span
+          data-piece="name"
+          className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap"
+        >
+          {found ? <Terms terms={found.terms} /> : <span className="truncate">{place.query}</span>}
+        </span>
+        {count && fit.count && (
+          <span
+            data-piece="count"
+            className="shrink-0 whitespace-nowrap pl-2.5 text-fg-dim text-small tabular-nums"
+          >
+            {count}
           </span>
         )}
       </h2>
       {wider !== undefined && (
-        <Button
-          onClick={() =>
-            setPlace(wider ? { kind: "search", query: wider, back: place.back } : place.back)
-          }
-        >
-          Search Everywhere
-        </Button>
+        <span data-piece="wider" className="flex shrink-0">
+          {fit.wider ? (
+            <Button onClick={everywhere}>Search Everywhere</Button>
+          ) : (
+            <GlyphButton glyph="search" label="Search Everywhere" onClick={everywhere} />
+          )}
+        </span>
       )}
     </div>
   );
