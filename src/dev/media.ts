@@ -32,7 +32,10 @@ let encoder: Promise<unknown> | undefined;
  */
 export async function clip(width: number, height: number, ms: number) {
   // The page's first recording loses frames while the encoder starts, so one is thrown away.
-  encoder ??= record(320, 180, 1);
+  encoder ??= record(320, 180, 1).catch((error: unknown) => {
+    encoder = undefined;
+    throw error;
+  });
   await encoder;
   for (let attempt = 1; ; attempt += 1) {
     const { blob, pushed } = await record(width, height, Math.ceil(ms / 37));
