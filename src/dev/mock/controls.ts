@@ -1,6 +1,16 @@
 import type { Failure } from "../../ipc/bindings/Failure";
 import type { Reason } from "../../ipc/bindings/Reason";
-import { allItems, attach, backupsDrawn, ITEMS, recount, SOURCES } from "./library";
+import {
+  allItems,
+  attach,
+  backupsDrawn,
+  FOLDERS,
+  ITEMS,
+  OWN,
+  recount,
+  SOURCES,
+  UNUSED,
+} from "./library";
 import {
   binless,
   binlessFolders,
@@ -76,6 +86,17 @@ export const undoFails = () => state.undoFailing || toggled("undo-fails");
 // `?across` makes every move of files one between drives: a job with its line, so its Cancel
 // can be reached.
 export const movesAcross = () => toggled("across");
+
+// `?picks=D:\Filmstrip,D:\Pictures` has the folder picker answer with each of these in turn, as
+// long as `PICKING_MS` after it opens, then with nothing, as one cancelled. The first of them is
+// the app's own folder, which is refused. `?no-sources` alone picks D:\Pictures.
+const picks = (
+  new URLSearchParams(location.search).get("picks") ?? (toggled("no-sources") ? "D:\\Pictures" : "")
+)
+  .split(",")
+  .filter(Boolean);
+export const PICKING_MS = 1000;
+export const nextPick = () => picks.shift() ?? null;
 
 // Commands made to fail with a reason, for tests and for looking: `?fails=reveal_item` has each
 // one named fail as Windows refusing access.
@@ -169,6 +190,13 @@ export function resetBin() {
   recount();
 }
 
+// `?no-sources` empties the library, as before the first source is added.
+if (toggled("no-sources")) {
+  SOURCES.length = 0;
+  for (const held of [FOLDERS, ITEMS]) for (const id of Object.keys(held)) delete held[Number(id)];
+  OWN.clear();
+  UNUSED.clear();
+}
 // `?no-backups` empties the folder, `?backup-refused` refuses the launch's and Back Up Now.
 resetBackups(toggled("backup-refused") ? { kind: "diskFull" } : null);
 if (toggled("no-backups")) state.backups = [];

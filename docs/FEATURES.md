@@ -13,6 +13,7 @@ drawn. **Not started** — neither.
 | Capability | State | Where |
 | --- | --- | --- |
 | Register a folder as a source | Built | `add_source`, and both doorways |
+| Say what to do first, with no sources | Built | the grid's two ways in, each saying what its kind is for; the first source added opens by itself: DECISIONS.md "Places, not queries" |
 | Several sources at once, library and sorting | Built | `list_sources`, `set_source_kind` |
 | Rename a source | Built | `rename_source`, in Settings and on its tree row; whatever shows the source reads it again |
 | Remove a source, leaving the folder alone | Built | `remove_source`; its trashed rows are forgotten and their files stay in the Recycle Bin, so nothing is sent |

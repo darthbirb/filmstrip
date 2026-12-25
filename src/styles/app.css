@@ -230,6 +230,8 @@
   --spacing-dialog-rail: 12rem;
   /* The measure of the line under an empty state's title, so it never runs the grid's width. */
   --spacing-note: 34ch;
+  /* Each of the two ways in at first launch, its line wrapping under its button. */
+  --spacing-first-way: 14rem;
 
   --text-title: 1.0625rem;
   --text-title--line-height: 1.5rem;

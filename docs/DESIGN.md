@@ -156,6 +156,7 @@ spacing:
   dialog-height: 27rem
   dialog-rail: 12rem
   note: 34ch
+  first-way: 14rem
 components:
   window-bar:
     backgroundColor: "{colors.panel}"
@@ -732,7 +733,9 @@ toward the rest surface.
   whole name selected in `plate` with `on-plate` ink; the row keeps everything else. A folder's
   name that is taken turns the hairline `line-danger`, and where it is taken comes down under the
   row as a push-down, in `small` `fg-dim`, lined up with the name. New Folder's row is the same
-  field, arriving in its place among the folders it joins.
+  field, arriving in its place among the folders it joins. With no sources the app's own two are
+  quiet: `fg-dim` names, `fg-faint` glyphs, no count, no wash, no menu and no tab stop. While no
+  library source is there, one `small` `fg-dim` line stands under the rule where they will be.
 - **Favourite place.** A tree row at the first level: a filled star where the chevron's square
   and the glyph would be, the name, then the folder it is in right after it in `small`, quieter
   than the name, and the count pill at the end. A source's has no parent. The group
@@ -750,6 +753,8 @@ toward the rest surface.
   `on-plate` ink when it is where you are, a `wash` under the pointer otherwise. Its count rides the
   glyph's top-right corner as a `mark-badge` plate in `micro` figures, ringed in the panel's own
   colour to hold it off the glyph; on the selected square it inverts to `fg` with `on-plate` ink.
+  With no sources the Sorting Box's and the Trash's are quiet, as their rows are: the glyph
+  `fg-faint`, no wash and nothing to press.
 - **Panel foot.** Pinned under a panel: a `foot`-tall baseline of what the library holds and
   weighs, `41,236 files · 312 GB`, in `small` tabular `fg-dim`, and above it, only while a walk
   runs, its line and a `progress`-thin track on `raised` filling with `plate`. The baseline never
@@ -1011,6 +1016,12 @@ toward the rest surface.
   `--font-mono` — or there is no line; it never explains the app. Where there is one move worth offering it follows as `control`-tall
   buttons on `raised`: a folder's folders, and Add Sorting Source… under Nothing to Sort; most
   places have none.
+- **First launch.** The empty state of the grid with no sources, and the one that says what to do:
+  its lead in `small` `fg-dim`, then the ways in, each `first-way` wide, a raised button with its
+  `plus` over the line saying what it is for. They stand side by side, or one over the other where
+  they do not fit. Where the whole is taller than the grid the glyph goes, the lead keeps its second
+  half, and each line becomes its button's tooltip. While the picker is open every way waits,
+  disabled. The header above it is a bare strip, and the pane beside it is empty.
 - **Stand-in.** A tile still being read: `inset` at the `control` corner, in rows of photograph
   shapes at the tile size, filling the view until the place's tiles arrive. Never a spinner.
 - **Plate.** A small fact laid over a picture: `badge`-tall at the `badge` corner on `veil`, `small`

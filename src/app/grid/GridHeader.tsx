@@ -12,7 +12,8 @@ import { TileSize } from "./TileSize";
 
 /**
  * The grid's header: where the user is, then the order and the tile size. What has no room gives
- * way in a fixed order, the place's own name last. Artboards › The header, narrowing.
+ * way in a fixed order, the place's own name last. With no place it is a bare strip. Artboards ›
+ * The header, narrowing.
  */
 export function GridHeader() {
   const row = useRef<HTMLDivElement>(null);
@@ -37,13 +38,13 @@ export function GridHeader() {
     >
       <Breadcrumb fit={fit} />
       <SortOrder fit={fit} />
-      <TileSize fit={fit} />
+      {place && <TileSize fit={fit} />}
       {/* The whole header as it would be drawn, out of sight, so what gives way is measured. */}
       <div inert aria-hidden className="invisible absolute inset-0 overflow-hidden">
         <div ref={copy} className="flex w-max items-center gap-2">
           <Breadcrumb fit={WHOLE} />
           <SortOrder fit={WHOLE} />
-          <TileSize fit={WHOLE} />
+          {place && <TileSize fit={WHOLE} />}
           {/* What a step puts in the place of what it takes, and the name's floor. */}
           <span data-piece="folded" className="absolute flex">
             <Folded groups={[]} />

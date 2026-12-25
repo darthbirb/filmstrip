@@ -8,6 +8,7 @@ export function Rail() {
   const { sources, totals } = useIndex();
   const place = usePlace();
   const at = selectedRowId(place);
+  const quiet = sources?.length === 0;
   const places: [ReturnType<typeof trashRow>, Place][] = [
     [sortingRow(sources ?? []), { kind: "sorting" }],
     [trashRow(totals?.trash), { kind: "trash" }],
@@ -21,9 +22,10 @@ export function Rail() {
           glyph={row.glyph ?? "folder"}
           label={row.label}
           // One figure, and none at nought: two do not fit a glyph's corner. DECISIONS.md "Navigation".
-          count={row.count || undefined}
+          count={(!quiet && row.count) || undefined}
           filled
           selected={row.id === at}
+          disabled={quiet}
           onClick={() => setPlace(target)}
         />
       ))}

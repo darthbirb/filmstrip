@@ -16,7 +16,13 @@ import {
   listSources,
 } from "../../ipc/commands";
 import { unasked } from "../failure";
-import { dropPaneFolder, getPaneOrigin, movePaneOrigin, showInPane } from "../pane/pane-store";
+import {
+  dropPaneFolder,
+  getPaneItem,
+  getPaneOrigin,
+  movePaneOrigin,
+  showInPane,
+} from "../pane/pane-store";
 import { type Crumb, getPlace, type Place, setPlace } from "../place";
 import { whyFailed } from "../undo/lines";
 import { openFolders, setOpenFolders } from "./open-folders";
@@ -91,8 +97,9 @@ export async function loadIndex() {
 /**
  * A place follows its folder: moved, it goes with it, opened down to; gone, it is the nearest
  * folder above it still there; and with its source gone it is left, so nothing waits on a folder
- * that no longer exists. A source of another kind takes it to where that kind is shown. Then an
- * empty window settles on the first library. DECISIONS.md "Places, not queries".
+ * that no longer exists. A source of another kind takes it to where that kind is shown. With no
+ * sources at all there is no place; an empty window settles on the first library or, with none, the
+ * Sorting Box, and so does any window as the first source arrives. DECISIONS.md "Places, not queries".
  */
 async function settle() {
   const mine = ++begun;
@@ -102,6 +109,13 @@ async function settle() {
   if (folders) settled = mine;
   const was = settledOn;
   settledOn = sources;
+  // The app's own places and a search hold nothing either, so none of them is kept.
+  if (sources.length === 0) {
+    if (getPlace() !== null) setPlace(null);
+    if (getPaneItem() !== null) showInPane(null);
+    dropPaneFolder(() => true);
+    return;
+  }
   const held = (place: Place | null) =>
     place?.kind !== "folder" || sources.some((source) => source.id === place.sourceId);
   const now = (place: Place | null) =>
@@ -121,14 +135,17 @@ async function settle() {
   else if (from && from !== origin) movePaneOrigin(from);
   dropPaneFolder((shown) => !sources.some((source) => source.id === shown.sourceId));
 
+  if (getPlace() !== null && was?.length !== 0) return;
   const library = sources.find((source) => source.kind === "library");
-  if (getPlace() === null && library) {
-    setPlace({
-      kind: "folder",
-      sourceId: library.id,
-      path: [{ id: library.rootFolderId, title: library.title }],
-    });
-  }
+  setPlace(
+    library
+      ? {
+          kind: "folder",
+          sourceId: library.id,
+          path: [{ id: library.rootFolderId, title: library.title }],
+        }
+      : { kind: "sorting" },
+  );
 }
 
 /** Loads what is indexed, and again each time the background work goes quiet. */

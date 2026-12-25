@@ -38,7 +38,7 @@ const SHAPES = [
   [6000, 2000],
 ];
 
-function source(
+export function source(
   id: number,
   root: string,
   title: string,

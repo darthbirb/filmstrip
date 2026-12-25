@@ -36,6 +36,9 @@ export const state = {
   redoFailing: false,
   redoStopsAfter: null as number | null,
   redoStays: 0,
+  /** The first walk of a source just added: how many files it has read, and has still to. */
+  walk: null as { sourceId: number; read: number; left: number } | null,
+  walks: 0,
 };
 
 /** Trashed files emptied from the bin outside the app, which an undo still finds gone. */

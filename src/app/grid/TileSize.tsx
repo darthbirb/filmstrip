@@ -45,8 +45,11 @@ function stepTile(by: 1 | -1) {
 
 const WHEEL_STEP_PX = 50;
 
-/** Ctrl+wheel over the element steps the tile size, as Explorer's does, and scrolls nothing. */
-export function useTileWheel(element: RefObject<HTMLElement | null>) {
+/**
+ * Ctrl+wheel over the element steps the tile size, as Explorer's does, and scrolls nothing. With no
+ * `tiles` to size it steps nothing.
+ */
+export function useTileWheel(element: RefObject<HTMLElement | null>, tiles: boolean) {
   useEffect(() => {
     const over = element.current;
     if (!over) return;
@@ -54,6 +57,7 @@ export function useTileWheel(element: RefObject<HTMLElement | null>) {
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
       event.preventDefault();
+      if (!tiles) return;
       turned +=
         event.deltaMode === WheelEvent.DOM_DELTA_PIXEL
           ? event.deltaY
@@ -65,7 +69,7 @@ export function useTileWheel(element: RefObject<HTMLElement | null>) {
     // Not passive, or the wheel would scroll the grid as it steps.
     over.addEventListener("wheel", onWheel, { passive: false });
     return () => over.removeEventListener("wheel", onWheel);
-  }, [element]);
+  }, [element, tiles]);
 }
 
 /** How big the tiles are: a row's height before it is fitted, or a square cell's side. */

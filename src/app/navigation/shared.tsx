@@ -4,7 +4,7 @@ import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import type { Tally } from "../../ipc/bindings/Tally";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
-import type { TreeRow } from "../../ui/Tree";
+import { TreeNote, type TreeRow } from "../../ui/Tree";
 import type { Crumb, Place } from "../place";
 
 export const SORTING_ID = "sorting";
@@ -197,13 +197,15 @@ export function Unopened({ why, onRetry }: { why: string; onRetry: () => void })
   );
 }
 
-/** The doorway, where the tree will be. A folder is read where it stands, never moved. */
-export function NoSources({ onAdd }: { onAdd: () => void }) {
-  return (
-    <EmptyState glyph="folders" title="No Sources Yet">
-      <Button glyph="plus" onClick={onAdd}>
-        Add Source…
-      </Button>
-    </EmptyState>
-  );
+/** The app's own two places before there is any source: where they will be, and nothing to open. */
+export const QUIET_ROWS: TreeRow[] = [sortingRow([]), trashRow()].map((row) => ({
+  ...row,
+  count: undefined,
+  total: undefined,
+  disabled: true,
+}));
+
+/** Where the library sources will be, while there is none. Artboards › Sources, first. */
+export function NoLibrary() {
+  return <TreeNote>The folders you add are listed here.</TreeNote>;
 }

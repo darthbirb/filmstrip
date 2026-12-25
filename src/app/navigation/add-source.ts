@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 import type { Refusal } from "../../ipc/bindings/Refusal";
 import type { SourceKind } from "../../ipc/bindings/SourceKind";
 import { addSource, pickFolder } from "../../ipc/commands";
@@ -20,11 +22,41 @@ export function refusalSentence(why: Refusal, clash: string | null) {
   }
 }
 
+let adding = 0;
+const listeners = new Set<() => void>();
+
+function count(by: 1 | -1) {
+  adding += by;
+  for (const listener of listeners) listener();
+}
+
+/** Whether a folder is being picked or added, from whichever doorway. */
+export function useAdding() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    () => adding > 0,
+  );
+}
+
 /**
  * The picker, then the folder. Which doorway was pressed is the kind, so nothing is
  * asked afterwards. DECISIONS.md "Places, not queries".
  */
 export async function addFolder(kind: SourceKind) {
+  count(1);
+  try {
+    await pickAndAdd(kind);
+  } finally {
+    count(-1);
+  }
+}
+
+async function pickAndAdd(kind: SourceKind) {
   const root = await pickFolder().catch((error: unknown) => {
     sayFailed("Could not open the folder picker.", error);
     return null;

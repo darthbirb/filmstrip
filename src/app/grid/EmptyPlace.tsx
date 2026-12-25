@@ -6,6 +6,7 @@ import { Button } from "../../ui/Button";
 import { countText } from "../../ui/Count";
 import { EmptyState } from "../../ui/EmptyState";
 import { addFolder } from "../navigation/add-source";
+import { unread } from "../navigation/first-walk";
 import { ensureChildren, useIndex } from "../navigation/index-store";
 import { type Place, setPlace } from "../place";
 import { NothingMatched } from "../search/NothingMatched";
@@ -21,6 +22,7 @@ export function EmptyPlace({ place }: { place: Place }) {
   }, [folderId]);
 
   if (place.kind === "sorting") {
+    if (sources?.some((source) => source.kind === "sorting" && unread(source))) return null;
     return (
       <EmptyState glyph="checkCircle" title="Nothing to Sort">
         <Button glyph="plus" onClick={() => void addFolder("sorting")}>
@@ -49,7 +51,7 @@ export function EmptyPlace({ place }: { place: Place }) {
   }
 
   // Until the folders below are known, no sentence about them would be true yet.
-  if (!children.has(folder.id)) return null;
+  if (!children.has(folder.id) || (source && unread(source))) return null;
   const inside = children.get(folder.id) ?? [];
   if (inside.length === 0) {
     return <EmptyState glyph="folderDashed" title="This Folder Is Empty" />;

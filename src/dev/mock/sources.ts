@@ -1,4 +1,5 @@
 import { emit } from "@tauri-apps/api/event";
+import type { AddOutcome } from "../../ipc/bindings/AddOutcome";
 import type { BranchFile } from "../../ipc/bindings/BranchFile";
 import type { Crumb } from "../../ipc/bindings/Crumb";
 import type { DestinationKey } from "../../ipc/bindings/DestinationKey";
@@ -13,7 +14,7 @@ import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import type { Tally } from "../../ipc/bindings/Tally";
 import type { AppError } from "../../ipc/commands";
-import { movesAcross, toggled } from "./controls";
+import { movesAcross, nextPick, PICKING_MS } from "./controls";
 import { MOVE_STEP_MS, sendProgress } from "./jobs";
 import { record, type Step } from "./journal";
 import {
@@ -29,13 +30,17 @@ import {
   type Handlers,
   ITEMS,
   invalid,
+  items,
+  lastName,
   live,
   parents,
   placeName,
+  recount,
   relocate,
   retireGone,
   SOURCES,
   sorted,
+  source,
   stayedIn,
   TRASH,
   taken,
@@ -84,6 +89,67 @@ function renameSource(id: number, title: string) {
   const name = title.trim();
   if (name) one.title = name;
   return null;
+}
+
+const APP_DIR = "D:\\Filmstrip";
+
+/** Why a folder is not taken as a source, as `sources::checked_root` answers. */
+function refusalOf(root: string): AddOutcome | null {
+  const at = (path: string) => `${path.toLowerCase().replace(/\\+$/, "")}\\`;
+  const holds = (outer: string, inner: string) => at(inner).startsWith(at(outer));
+  if (holds(APP_DIR, root)) return { kind: "refused", why: "appFolder", clash: null };
+  for (const one of SOURCES) {
+    const [inside, contains] = [holds(one.root, root), holds(root, one.root)];
+    if (!inside && !contains) continue;
+    const why = inside && contains ? "same" : inside ? "inside" : "contains";
+    return { kind: "refused", why, clash: one.title };
+  }
+  return null;
+}
+
+/** Files a new source's walk finds at a step, some in the source's own folder and some in one below. */
+const WALK_STEP_MS = 700;
+const FOUND = [
+  ["harbour.jpg", "lighthouse.jpg", "tide.mp4"],
+  ["ferry.jpg", "market.jpg"],
+  ["rooftops.jpg", "sunset.jpg", "tram.jpg"],
+];
+
+/** Takes a folder as a source and walks it a step at a time, as the Rust side's queue would. */
+function addSource(root: string, kind: SourceKind): AddOutcome {
+  const refused = refusalOf(root);
+  if (refused) return refused;
+  const id = state.nextFolderId++;
+  const added: SourceSummary = { ...source(id, root, lastName(root), kind, 0), indexedAt: null };
+  SOURCES.push(added);
+  const below = folder(state.nextFolderId++, "2025", 0, 0);
+  const whole = FOUND.flat().length;
+  let read = 0;
+  const step = (at: number) => {
+    const names = FOUND[at];
+    if (!names || !SOURCES.includes(added)) {
+      added.indexedAt = Math.floor(Date.now() / 1000);
+      state.walk = null;
+      state.walks += 1;
+      sendProgress();
+      return;
+    }
+    if (at === 1) attach(below, id);
+    const into = at === 1 ? below.id : id;
+    ITEMS[into] = [...(ITEMS[into] ?? []), ...items(into, names)];
+    recount();
+    read += names.length;
+    state.walk = { sourceId: id, read, left: whole - read };
+    sendProgress();
+    setTimeout(step, WALK_STEP_MS, at + 1);
+  };
+  setTimeout(() => {
+    state.walk = { sourceId: id, read, left: whole };
+    sendProgress();
+    setTimeout(step, WALK_STEP_MS, 0);
+  }, WALK_STEP_MS);
+  const { title, addedAt, indexedAt } = added;
+  return { kind: "added", source: { id, root, title, kind, addedAt, indexedAt } };
 }
 
 /** Makes a source a library or a sorting one, as `sources::set_kind` does. */
@@ -171,11 +237,14 @@ export const commands: Handlers = {
     storedPreferences = preferences;
     return null;
   },
-  // `?no-sources` empties the library, which is the only way to see the doorways it draws instead.
-  list_sources: () => (toggled("no-sources") ? [] : SOURCES.map(withTrashCount)),
-  add_source: () => invalid(),
-  // The picker is the system's, so outside Tauri there is nothing to open and nothing chosen.
-  pick_folder: () => null,
+  list_sources: () => SOURCES.map(withTrashCount),
+  add_source: ({ root, kind }) => addSource(root as string, kind as SourceKind),
+  // The picker is the system's, so outside Tauri nothing opens; what it chose is in the address.
+  pick_folder: () => {
+    const picked = nextPick();
+    if (picked === null) return null;
+    return new Promise((resolve) => setTimeout(() => resolve(picked), PICKING_MS));
+  },
   rename_source: ({ id, title }) => renameSource(id as number, title as string),
   set_source_kind: ({ id, kind }) => setSourceKind(id as number, kind as SourceKind),
   reveal_source: () => null,
