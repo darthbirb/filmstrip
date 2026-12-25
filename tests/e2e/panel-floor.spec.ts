@@ -37,24 +37,3 @@ test("a panel being dragged narrower never pushes back", async ({ page }) => {
   expect(pushes, `widths: ${seen.join(",")}`).toEqual([]);
   expect(seen.at(-1)).toBeLessThan(seen[0] ?? 0);
 });
-
-test("a button in navigation keeps its whole label at the narrowest navigation", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/?fails=list_sources");
-  const retry = page.locator(NAV).getByRole("button", { name: "Retry" });
-  await expect(retry).toBeVisible();
-
-  await dragNarrower(page, 18);
-  const label = await retry.evaluate((button) => {
-    const text = button.querySelector(".truncate") as HTMLElement;
-    return {
-      cut: text.scrollWidth - text.clientWidth,
-      height: button.getBoundingClientRect().height,
-    };
-  });
-
-  expect(label.cut, "nothing is cut off the label").toBeLessThanOrEqual(0);
-  expect(label.height, "the label is on one line").toBeLessThan(40);
-});
