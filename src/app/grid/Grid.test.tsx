@@ -82,6 +82,8 @@ beforeEach(() => {
 
 afterEach(() => {
   updatePreferences({ tile: undefined });
+  resetWork();
+  resetIndex();
 });
 
 test("justified rows run edge to edge and keep each picture's shape", async () => {
@@ -257,41 +259,52 @@ test("a walk under way reads the place again at most once a window, however ofte
     if (n > 0) expect(at - (reads[n - 1] ?? 0)).toBeGreaterThanOrEqual(RELOAD_WINDOW_MS - 20);
 });
 
-test("a first walk's one report has the place read again and again until the walk ends", async () => {
-  const listed: number[] = [];
-  const walked = { ...QUIET, phase: "walking", walks: 0, walkedSource: 1 } as const;
-  let indexedAt: number | null = null;
+/** A source under its first walk, reported before the grid was there to hear it. */
+async function walkingNew(list: () => unknown) {
+  const walked: Progress = { ...QUIET, phase: "walking", walks: 0, walkedSource: 1 };
+  const NEW = { id: 1, root: "D:\\New", title: "New", kind: "library", favorite: false };
+  const held = { rootFolderId: 1, itemCount: 4, rootCount: 4, totalBytes: 0, trashCount: 0 };
   mockIPC(
     (cmd) => {
-      if (cmd === "list_sources") {
-        const kept = { rootFolderId: 1, itemCount: 4, rootCount: 4, totalBytes: 0, trashCount: 0 };
-        const named = { id: 1, root: "D:\\New", title: "New", kind: "library", favorite: false };
-        return [{ ...named, ...kept, addedAt: 0, reachable: true, indexedAt }];
-      }
-      // Reported before the grid was there to hear it.
+      if (cmd === "list_sources")
+        return [{ ...NEW, ...held, addedAt: 0, reachable: true, indexedAt: null }];
       if (cmd === "index_progress") return walked;
       if (/^(favourite_places|destination_keys|folder_children)$/.test(cmd)) return [];
-      if (cmd !== "folder_items") return undefined;
-      listed.push(performance.now());
-      return rows(4);
+      return cmd === "folder_items" ? list() : undefined;
     },
     { shouldMockEvents: true },
   );
   await watchWork();
   await loadIndex();
-  try {
-    await renderGrid("justified");
-    await expect.poll(() => listed.length, { timeout: RELOAD_WINDOW_MS * 4 }).toBe(4);
-    for (const [n, at] of listed.entries())
-      if (n > 0) expect(at - (listed[n - 1] ?? 0)).toBeGreaterThanOrEqual(RELOAD_WINDOW_MS - 20);
-    await emit("job-progress", { ...walked, phase: "idle", walks: 1, walkedSource: null });
-    indexedAt = 1;
-    await pause(RELOAD_WINDOW_MS * 2.5);
-    expect(listed).toHaveLength(5);
-  } finally {
-    resetWork();
-    resetIndex();
-  }
+  await renderGrid("justified");
+  return () => emit("job-progress", { ...walked, phase: "idle", walks: 1, walkedSource: null });
+}
+
+test("a first walk's one report has the place read again and again until the walk ends", async () => {
+  const listed: number[] = [];
+  const end = await walkingNew(() => {
+    listed.push(performance.now());
+    return rows(4);
+  });
+  await expect.poll(() => listed.length, { timeout: RELOAD_WINDOW_MS * 4 }).toBe(4);
+  for (const [n, at] of listed.entries())
+    if (n > 0) expect(at - (listed[n - 1] ?? 0)).toBeGreaterThanOrEqual(RELOAD_WINDOW_MS - 20);
+  await end();
+  await pause(RELOAD_WINDOW_MS * 2.5);
+  expect(listed).toHaveLength(5);
+});
+
+test("a first walk that ends while the place is first read has it read once more", async () => {
+  const answers: ((rows: ItemRow[]) => void)[] = [];
+  const end = await walkingNew(() => new Promise<ItemRow[]>((resolve) => answers.push(resolve)));
+  await expect.poll(() => answers.length).toBe(1);
+  await end();
+  answers[0]?.(rows(2));
+  await expect.poll(() => answers.length, { timeout: RELOAD_WINDOW_MS * 2 }).toBe(2);
+  answers[1]?.(rows(4));
+  await expect.poll(() => tiles().length).toBe(4);
+  await pause(RELOAD_WINDOW_MS * 1.5);
+  expect(answers).toHaveLength(2);
 });
 
 test("a copy landing files reads the place again at most once a window", async () => {

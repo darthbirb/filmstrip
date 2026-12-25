@@ -12,9 +12,8 @@ const sources = () => getIndex().sources ?? [];
 
 /** Whether a source is being walked for the first time, now. */
 export function firstWalk() {
-  const progress = getProgress();
-  if (progress?.phase !== "walking") return false;
-  return sources().some((source) => source.id === progress.walkedSource && unread(source));
+  const walked = getProgress()?.walkedSource;
+  return sources().some((source) => source.id === walked && unread(source));
 }
 
 let seen: Progress | null = null;
