@@ -84,6 +84,8 @@ label. Labels only raise it.
    re-review. Count the rounds by verdicts, never by reviews posted: still failing at the third
    `<!-- review: fail -->`, label the pull request `needs-human`, comment with what remains in
    dispute, and go on to the next issue.
+   A fork's failed review or red check waits for its author's push: log it and go on, with no
+   builder unless the owner allows one in chat, which its prompt then says. AGENTS.md "Rules".
 6. **Land.** `gh pr merge <n> --squash --auto`, then `gh pr checks <n> --watch --required`. A red
    check is a fix round like any other (step 5), then Review again. Merged: take `in-progress`
    off every issue the pull request names, and close each issue it names with `Closes #n` that

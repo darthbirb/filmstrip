@@ -21,6 +21,8 @@ description: Conventions for driving a Filmstrip pull request to merged — CI, 
   update or any GitHub Actions bump goes through the queue like any pull request: the reviewer
   reviews it. A major the queue skill's step 1 says to skip is closed with one comment, or held
   with `needs-human` when it fixes a security advisory.
+- **A fork's pull request** with a failed review, a red check or a conflict waits for its author's
+  push: AGENTS.md "Rules".
 - **Commits and descriptions carry no AI attribution**: no co-author trailer, no generated-by
   line. They are authored as the repository's owner.
 - **A red `main`** is fixed before anything else lands.
