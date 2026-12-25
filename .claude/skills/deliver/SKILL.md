@@ -44,7 +44,7 @@ The gates the tier asks for, all green: the tier you were given, else the issue'
 label, `standard` without one. `docs` runs `lint` and `check:docs`; `light` runs `lint`,
 `check`, `check:docs` and `test`, and leaves the timing and end-to-end suites to CI; `standard`
 and `deep` run every gate in `AGENTS.md` "Commands", as CI does. A branch that has grown past
-its tier, by DEVELOPMENT.md "Review tiers", runs the gates of the tier it is now.
+its tier, by WORKFLOW.md "Review tiers", runs the gates of the tier it is now.
 
 Then look at anything visible: the dev server on 1422 and the Playwright MCP, at several widths,
 against the sheet it was drawn on; and for anything the mock cannot show, the real window

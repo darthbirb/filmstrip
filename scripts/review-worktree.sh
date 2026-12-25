@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A reviewer's worktree under the main checkout's .claude/worktrees. DEVELOPMENT.md "Review".
+# A reviewer's worktree under the main checkout's .claude/worktrees. WORKFLOW.md "Review".
 # Usage: scripts/review-worktree.sh open <n> <sha> | close <n>
 set -euo pipefail
 

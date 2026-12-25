@@ -2686,7 +2686,7 @@ requests reach this repository:
 - **The pull request's own copy of the workflow runs**, from its merge commit, so a branch that
   edits `hold.yml` runs its edit. That opens nothing new: a branch in this repository could
   already add a workflow that sets a status, which is why Review is only as trustworthy as the
-  accounts and workflows that can set it (DEVELOPMENT.md "Review"), and an edit to a workflow is
+  accounts and workflows that can set it (WORKFLOW.md "Review"), and an edit to a workflow is
   reviewed at `deep`. Neither workflow checks out or runs anything else from the pull request.
 - **A fork's pull request gets a read-only token**, so Hold cannot mark one and its run fails
   where the owner sees it. Pull requests here come from branches in the repository and from

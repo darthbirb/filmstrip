@@ -81,7 +81,7 @@ describe("check:docs pointers", () => {
     });
   }
 
-  for (const doc of ["FEATURES", "CONTRIBUTING", "AGENTS"]) {
+  for (const doc of ["FEATURES", "CONTRIBUTING", "AGENTS", "WORKFLOW"]) {
     it(`resolves ${doc}.md through the map`, () => {
       const live = repo({ "AGENTS.md": `## Live\n\n${FORMS.plain(doc, "Live")}\n` });
       assert.deepEqual(live.failures, []);

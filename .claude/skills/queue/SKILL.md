@@ -11,7 +11,7 @@ takes. GitHub holds the state, so a run that stops (a usage limit, the app closi
 the issues and pull requests; "continue the queue" picks up where it left off.
 
 **Tiers.** Each builder, fixer and reviewer starts at its tier's model and effort, from the table
-in `docs/DEVELOPMENT.md` "Review tiers", passed as `model` and `effort` on the Agent call;
+in `docs/WORKFLOW.md` "Review tiers", passed as `model` and `effort` on the Agent call;
 `inherit` leaves `model` off, so it runs on this session's model. A builder's tier is its
 issue's `tier:<t>` label, `standard` without one. A pull request's tier is the higher of what
 `node scripts/pr-tier.mjs <n>` prints, run in the main checkout and never from the pull

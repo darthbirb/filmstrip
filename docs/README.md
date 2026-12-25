@@ -18,7 +18,8 @@ coding agent working from the queue.
 | [DESIGN.md](DESIGN.md) | Contributor, agent | How it looks: tokens and shapes. |
 | [design/README.md](design/README.md) | Contributor, agent | The drawn sheets the interface is built from. |
 | [design/BACKLOG.md](design/BACKLOG.md) | Contributor, agent | What still needs drawing. |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | Contributor, agent | Setting up, running and testing, and how pull requests are reviewed. |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Contributor, agent | Setting up, running and testing the app. |
+| [WORKFLOW.md](WORKFLOW.md) | Visitor, contributor, agent | How work is queued, built and reviewed, and what applies to your pull request. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Contributor, agent | Branches, commits, pull requests and releases. |
 | [AGENTS.md](../AGENTS.md) | Agent | The rules and commands an agent follows. |
 | [CLAUDE.md](../CLAUDE.md) | Agent | What Claude Code needs on top of AGENTS.md. |

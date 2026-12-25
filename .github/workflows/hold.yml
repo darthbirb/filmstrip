@@ -2,7 +2,7 @@ name: Hold
 
 # Labelled needs-human, a pull request's head is marked Review = failure, so nothing merges it
 # until the owner takes the label off and a fresh passing review replaces the mark.
-# DEVELOPMENT.md "Review".
+# WORKFLOW.md "Review".
 on:
   # The pull request's own copy of this file runs; nothing else from it is checked out or run.
   # DECISIONS.md "Hold and Dependabot on pull_request".

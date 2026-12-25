@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 // A slice's candidates are switched live from the dev readout; a production build always takes
-// the first. DEVELOPMENT.md "Slices".
+// the first. WORKFLOW.md "Slices".
 export const CANDIDATE_KEY = "filmstrip:candidate:";
 export const COMPARE = "compare";
 

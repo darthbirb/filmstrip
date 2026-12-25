@@ -7,27 +7,10 @@ Tauri 2 · Rust · React 19 · TypeScript · Vite · Tailwind v4 · Base UI · S
 
 ## How work flows
 
-Work is built in a Claude Code session in the desktop app on the owner's Windows machine, from a
-queue, with the owner stepping in only where a pull request asks. The `queue` skill runs it.
-
-- **The queue is GitHub issues.** `docs/PRD.md` says what the app must do; each capability not
-  yet built is an issue with acceptance criteria, labelled `design` until it is drawn and
-  `ready` once it can be built. Progress lives in issues and pull requests, never only in a
-  conversation.
-- **One issue, one branch, one pull request.** The `queue` skill hands each issue to a fresh
-  builder subagent running `deliver`, up to an open pull request; `design-pass` draws what is
-  waiting on `design`; `review` is the bar both meet.
-- **Every pull request is reviewed independently** by the `reviewer` subagent, which did not
-  write it, sees only the change, and marks the commit it passed with the Review status;
-  Dependabot's grouped npm and cargo updates excepted, which the gates review. It merges by
-  squash once Gates, Title and Review pass; `needs-human` holds it for the owner. See the
-  `steward` skill.
-- **What a pull request touches sets its tier**: the model and effort it is built and reviewed
-  at, the gates its builder runs, and the CI jobs that run. DEVELOPMENT.md "Review tiers" says
-  how; DECISIONS.md "Review tiers" says why.
-- **`main` is always releasable.** A Nightly `Filmstrip.zip` is built from it each day it moves
-  and passes the Gates; `scripts/update-latest.ps1` unpacks it in `latest\`, where the owner
-  tries the app.
+Work is a queue of GitHub issues: one issue, one branch, one pull request. Each is reviewed by an
+agent that did not write it, and merges once Gates, Title and Review pass; `needs-human` holds it
+for the owner. Progress lives in issues and pull requests, never only in a conversation.
+[docs/WORKFLOW.md](docs/WORKFLOW.md) says how the work is run.
 
 ## Commands
 
@@ -49,8 +32,9 @@ CI runs the same gates on Windows. GitHub is reached with the `gh` CLI. Where pn
 
 ## Rules
 
-- **Never push to `main`.** Branch from an up-to-date `origin/main`, never from unmerged work,
-  and land through a pull request. No force-push to a branch someone else is working on.
+- **Never push to `main`**, which is always releasable. Branch from an up-to-date `origin/main`,
+  never from unmerged work, and land through a pull request. No force-push to a branch someone else
+  is working on.
 - **Branches, commits and pull requests follow CONTRIBUTING.md.** No AI attribution anywhere:
   no co-author trailer, no generated-by line.
 - **A change in behaviour lands with a test that fails without it.** A bug fix starts with the
@@ -87,13 +71,19 @@ CI runs the same gates on Windows. GitHub is reached with the `gh` CLI. Where pn
 
 ## Docs
 
-- [docs/README.md](docs/README.md) — which doc to read for what
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how the app fits together
-- [docs/PRD.md](docs/PRD.md) — what the app must do, and in what order
-- [docs/PRODUCT.md](docs/PRODUCT.md) — how it behaves
-- [docs/FEATURES.md](docs/FEATURES.md) — every capability, and whether it is built yet
-- [docs/DECISIONS.md](docs/DECISIONS.md) — why it is built this way
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — how to work on it
-- [docs/SCHEMA.md](docs/SCHEMA.md) — the tables and the rules the data keeps
-- [docs/DESIGN.md](docs/DESIGN.md) — how it looks: the tokens and the shapes
-- [docs/design/](docs/design/README.md) — the drawn sheets it is built from
+| To | Read | Section |
+| --- | --- | --- |
+| choose a doc | [docs/README.md](docs/README.md) | the table |
+| find your way around the code | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | ARCHITECTURE.md "Code map", ARCHITECTURE.md "Invariants" |
+| learn what the app must do, and in what order | [docs/PRD.md](docs/PRD.md) | PRD.md "What must always hold", PRD.md "Milestones" |
+| learn how the app behaves | [docs/PRODUCT.md](docs/PRODUCT.md) | the one for that surface |
+| see or update what is built | [docs/FEATURES.md](docs/FEATURES.md) | the one for that area |
+| learn why code is built the way it is | [docs/DECISIONS.md](docs/DECISIONS.md) | the ones the code's comments cite |
+| run, test or look at the app | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | DEVELOPMENT.md "Commands", DEVELOPMENT.md "Tests", DEVELOPMENT.md "Seeing the app" |
+| add or change a command the frontend calls | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | DEVELOPMENT.md "The command boundary" |
+| edit a doc | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | DEVELOPMENT.md "Keeping the docs true" |
+| tell which gates and CI jobs a change needs | [docs/WORKFLOW.md](docs/WORKFLOW.md) | WORKFLOW.md "Review tiers" |
+| run the queue, review or merge | [docs/WORKFLOW.md](docs/WORKFLOW.md) | WORKFLOW.md "Running the queue", WORKFLOW.md "Review" |
+| change what the index stores | [docs/SCHEMA.md](docs/SCHEMA.md) | SCHEMA.md "Migrations", SCHEMA.md "Tables", SCHEMA.md "The undo journal" |
+| change how it looks or what it says | [docs/DESIGN.md](docs/DESIGN.md) | DESIGN.md "Components", DESIGN.md "Shapes", DESIGN.md "Words" |
+| see a surface as it was drawn | [docs/design/](docs/design/README.md) | its sheet |

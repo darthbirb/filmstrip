@@ -110,7 +110,7 @@ describe("tierOf", () => {
   });
 
   it("puts the docs that set how pull requests are built and reviewed in standard", () => {
-    for (const path of ["docs/DEVELOPMENT.md", "CONTRIBUTING.md"]) {
+    for (const path of ["docs/WORKFLOW.md", "docs/DEVELOPMENT.md", "CONTRIBUTING.md"]) {
       assert.equal(tierOf([changed(path, 1, 1)]).tier, "standard", path);
     }
   });

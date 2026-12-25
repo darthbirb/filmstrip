@@ -11,7 +11,7 @@ finding. Report what affects correctness, safety, tests or the design system; sk
 linters own.
 
 The depth follows the pull request's tier, `docs`, `light`, `standard` or `deep`
-(DEVELOPMENT.md "Review tiers"); "By tier" below says what each changes. A self-review reviews at
+(WORKFLOW.md "Review tiers"); "By tier" below says what each changes. A self-review reviews at
 the issue's `tier:<t>` label, `standard` without one, and never escalates.
 
 ## Gather
