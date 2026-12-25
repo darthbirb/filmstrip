@@ -46,7 +46,7 @@ it("refuses an import of the dev mock from app code alone, by biome.json as it i
   const { diagnostics } = JSON.parse(stdout);
   const found = (rule) =>
     diagnostics
-      .filter(({ category }) => category === rule)
+      .filter(({ category, severity }) => category === rule && severity === "error")
       .map(({ location }) => `${location.path.replaceAll("\\", "/")}:${location.start.line}`)
       .sort();
   const lines = (files, numbers) =>

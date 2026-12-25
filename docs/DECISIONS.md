@@ -1065,9 +1065,10 @@ the verb.
 worded and from the left, and no ⋯, since nothing is left to fold; its menu holds the same two under
 Full Screen. Favourite, Move to… and Rename would change a file that is not in the library, and Show
 in Explorer, Copy and Open with Default App would hand Windows the name the Recycle Bin keeps it
-under, never the one it was given; all of them are absent rather than greyed. Nothing purges:
-emptying the Trash is under Later. Its details say where it came from and when it went, in place of
-where it is, and the Name row is only its name. Restored from the Trash, the pane moves on as it
+under, never the one it was given; all of them are absent rather than greyed. Nothing here deletes
+it permanently: Empty Trash… is in Settings › Trash, for the whole Trash at once
+(DECISIONS.md "Emptying the Trash"). Its details say where it came from and when it went, in place
+of where it is, and the Name row is only its name. Restored from the Trash, the pane moves on as it
 does after a delete.
 
 **A move takes the pane on as a delete does**: Move to…, a drop on a row of navigation and a
@@ -2278,11 +2279,13 @@ app, as Explorer's bin can do that.
 ## Sending to the Recycle Bin
 
 **`fs::recycle::send` hands a file to the shell's Recycle Bin and never lets it be destroyed**, and
-is the way every Delete goes. The Recycle Bin cannot take every file: a drive with none, such as a
-removable one or a network share, the bin turned off, or a file over its quota. There the shell
-deletes it outright, and asking it not to means a dialog, which the app never shows on its behalf.
-Two guards keep the promise: the shell's own word on each file before it deletes it, on every drive,
-and the file's names read from the disk, wherever the drive has hard links.
+is the only way the app puts a file there. A file on a drive with no Recycle Bin never goes through
+it: Delete asks, then deletes it outright (DECISIONS.md "A drive with no Recycle Bin"). The Recycle
+Bin cannot take every file: a drive with none, such as a removable one or a network share, the bin
+turned off, or a file over its quota. There the shell deletes it outright, and asking it not to
+means a dialog, which the app never shows on its behalf. Two guards keep the promise: the shell's
+own word on each file before it deletes it, on every drive, and the file's names read from the disk,
+wherever the drive has hard links.
 
 - **`IFileOperation`, with a sink that stops any delete outright**, as Electron's send to the bin
   does. Before the shell deletes the file it calls the sink's `PreDeleteItem`, and sets
