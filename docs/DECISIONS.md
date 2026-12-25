@@ -139,8 +139,8 @@ moves the directory and records the move in one step.
 
 A directory cannot hold two names NTFS calls one, and a walk pairs what it finds on disk with the
 rows it has by name, so folder titles and file names are matched as NTFS matches them. SQLite's
-`NOCASE` folds ASCII only: under it, `Ägypten` renamed to `ägypten` in Explorer reads as one folder
-gone and another arrived, and its files come back as new items without their tags.
+`NOCASE` folds ASCII only: under it, `Ägypten` renamed to `ägypten` in Explorer would read as one
+folder gone and another arrived, and its files would come back as new items without their tags.
 
 The comparison is `NAME_FOLD`, a collation the app registers on every connection
 (`db::compare_names`). It maps each UTF-16 unit through a fixed table in source (`db::upcase`),
@@ -546,7 +546,7 @@ read there is nothing else for navigation to show, and an empty panel reads as a
 ## A launch that fails says why
 
 **A launch that fails says so in a native message box before the app exits.** The release build has
-no console, so without the box a failure before the window opens is a double-click that does
+no console, so without the box a failure before the window opens would be a double-click that does
 nothing, every time. Everything before the window is `start` in `lib.rs`; a failure there is shown
 by `launch::refuse` through the dialog plugin, titled Filmstrip Could Not Start, and the app exits
 once it is closed. The box says what failed, "Filmstrip could not open its index." or "Filmstrip
@@ -658,10 +658,10 @@ hovering maximise, and the system menu on right-clicking the bar.
 
 **Nothing selects and nothing offers the browser's menu, except a field.** A drag across the window
 that highlights words in blue and a right-click that offers to print or copy a link to a highlight
-both say, plainly, that this is a web page. So `body` does not select, and the page's own menu is
-turned off everywhere but in a field, where cut, copy, paste and the spell-checker live and the app
-does not reimplement them. A field keeps its own text whatever it sits in. The pane's details do not
-select either: the drawing names fields as the only exception, and copying a file is the bar's.
+would both say, plainly, that this is a web page. So `body` does not select, and the page's own menu
+is turned off everywhere but in a field, where cut, copy, paste and the spell-checker live and the
+app does not reimplement them. A field keeps its own text whatever it sits in. The pane's details do
+not select either: the drawing names fields as the only exception, and copying a file is the bar's.
 
 **The 640×480 minimum holds**: the bar, the grid's header and the Settings dialog fit it at
 200%, as the tests measure. Whether a smaller window would also hold is not yet measured.
@@ -698,10 +698,10 @@ not.
 
 **A side panel is one box, not three.** Docked, folded to a rail, laid over the grid and filling the
 window are four widths of the same element, with its rows and its rail two layers cross-fading
-inside it. With a separate tree for each, every change between them is a swap rather than a move:
-React rebuilds the pane on the way into full screen, which reloads the picture behind its thumbnail
-and starts a playing video again from zero. The box keeps its place in the row while it grows, so
-the grid never reflows under its own fade.
+inside it. With a separate tree for each, every change between them would be a swap rather than a
+move: React would rebuild the pane on the way into full screen, reloading the picture behind its
+thumbnail and starting a playing video again from zero. The box keeps its place in the row while it
+grows, so the grid never reflows under its own fade.
 
 ## The interface size
 
@@ -726,21 +726,21 @@ level at a time.
 
 **The Sorting Box and the Trash sit together at the top, above a rule.** They are the app's own two
 places: they never move and never nest, and nobody looking for one should have to read past a tree
-to find it. **Nesting is indentation alone**, one step a level; a guide line per level competes with
-the panel's edge for the little structure the chrome has, and the chevrons already say which rows
-have children.
+to find it. **Nesting is indentation alone**, one step a level; a guide line per level would compete
+with the panel's edge for the little structure the chrome has, and the chevrons already say which
+rows have children.
 
 **A row's count is a pill.** A bare number at the end of a row runs into the title beside it, where
 a plate ends the row and groups itself. **It reads a place's own files, then everything at or below
-it, always both**, as `3/9`, `3/3` and `0/0`. With one figure a row, a library of nine files can
+it, always both**, as `3/9`, `3/3` and `0/0`. With one figure a row, a library of nine files could
 read as five, three of them loose in the source and one in a folder folded shut; and one figure only
-where the two agree is ambiguous, since a lone `3` could be either number. The own figure comes
-first because it is what a click shows; the second is what folding hides, so a row reads the same
-folded or open, and a folder of folders reads `0/9`. Every row has its pill, a source's and an empty
-folder's included, so the column has no gaps to explain; the Sorting Box and the Trash read `3/3`
-the same way. Two exceptions: an offline source shows only its word, since the app cannot stand
-behind a count while the drive is away, and the folded rail's badges keep one figure, because two do
-not fit a glyph's corner and neither place has subfolders.
+where the two agree would be ambiguous, since a lone `3` could be either number. The own figure
+comes first because it is what a click shows; the second is what folding hides, so a row reads the
+same folded or open, and a folder of folders reads `0/9`. Every row has its pill, a source's and an
+empty folder's included, so the column has no gaps to explain; the Sorting Box and the Trash read
+`3/3` the same way. Two exceptions: an offline source shows only its word, since the app cannot
+stand behind a count while the drive is away, and the folded rail's badges keep one figure, because
+two do not fit a glyph's corner and neither place has subfolders.
 
 **Choosing a row goes there; only its chevron, Right or a double-click opens it.** The tree is
 one tab stop and follows the ARIA tree pattern: the arrow keys move and open, Enter goes. A
@@ -792,7 +792,7 @@ hold first.
 
 **The tile size stays in the header**, the one view preference people change while looking, as one
 button naming the step it is on: Small, Medium, Large or Extra large, 8, 11, 15 and 20rem. A named
-step says where the size is without a click, which two nudge buttons and a slider do not. A size
+step says where the size is without a click, which two nudge buttons and a slider would not. A size
 saved before the steps existed lands on the nearest. **Ctrl+wheel over the grid steps it too**, as
 Explorer, Photos and XnView do, a notch a step and a touchpad's small turns gathered into one;
 Ctrl+= and Ctrl+- stay with the interface size, as a browser's do.
@@ -1016,7 +1016,7 @@ plain header, having none of these.
   its own name, so there is one name to show; a heading only assistive technology reads keeps
   the pane findable.
 - **The picture takes the rest**, at its own shape, standing on the panel. A recessed well would be
-  a fixed box, which a picture of another shape shows as black bars above and below, and a well
+  a fixed box, which a picture of another shape would show as black bars above and below, and a well
   sized to the picture would be a mount board around someone's photograph. The picture carries the
   app's one corner and nothing is drawn behind it.
 - **The filmstrip runs through the place the item was clicked in**, not whatever the grid shows
@@ -1144,18 +1144,18 @@ not zoom: its controls and its track already own the picture.
 
 **Left and Right step through the strip's place wherever the focus is in the pane, and anywhere in
 full screen; Home and End go to its first and last.** Every viewer steps this way, and keys only the
-strip answers, eight Tab presses from the picture, read as keys that do nothing. A field, an open
-menu or list, a dialog and the video's track keep the keys first, and so does a zoomed picture
+strip answers, eight Tab presses from the picture, would read as keys that do nothing. A field, an
+open menu or list, a dialog and the video's track keep the keys first, and so does a zoomed picture
 holding the focus: its arrows pan, and back at fit they step again. A step taken from anywhere but
 the strip puts the focus on the new picture, since the bar and the picture it was on go with the
 file; from the strip it stays on the frame. However full screen is entered, the focus goes to the
 picture, so the first press steps. Several files in the pane do not step, as the strip only stands
 on the first of them and a step would put the set down.
 
-**Nothing stands in while the original loads.** A thumbnail under it shows for a split second as a
-low copy of the picture, first small and then at the picture's size, and only when the original is
-not already cached. An original the window cannot draw is stood in for by its thumbnail, at the size
-the original would fit at, from the shape the index read when it made it.
+**Nothing stands in while the original loads.** A thumbnail under it would show for a split second
+as a low copy of the picture, first small and then at the picture's size, and only when the original
+is not already cached. An original the window cannot draw is stood in for by its thumbnail, at the
+size the original would fit at, from the shape the index read when it made it.
 
 **What the pane knows comes from the file.** Capture dates, a video's length and codec, and a
 rotated recording's true shape are read when the thumbnail is made; "Capture dates" and "Video
@@ -1281,29 +1281,30 @@ another measure.
     MP4 spans that showed every frame due, so held through no loop, dropped 6 of 36478, and those a
     loop's hold fell in dropped 236 of 46687. Two clips that loop in different spans put a loop in
     two of three, so the middle span held one: 4K at two clips is due about 300 frames a span, and
-    its three drops at a restart made 1.02 to 1.06% in runs 45734049941 and 45877907463, over the
-    pane's 1% for a span, with no clip behind. Frames are read at every frame the window draws, so
-    only those near a loop are left out, and a loop just outside the count is placed by the clip's
-    clock. Each clip loops at most once in a count, so at least a second of it stays in every span,
-    and a pane playing too many, which drops throughout, still fails. The test checks that: every
-    clip is longer than the count, the recorded WebM by a second, and a clip whose clock went back
-    twice fails it, since a pane that restarts clips would otherwise hide its own drops as loops.
-    Not every drop is a loop's: a runner's hitch drops in one span now and then, as 18 of 1092 did
-    at 1080p60 in run 45884619678, and pooled over three spans it stays under the bound.
+    its three drops at a restart made 1.02 to 1.06% in runs 45734049941 and 45877907463, with no
+    clip behind, so a test holding each span to 1% would fail on them. Frames are read at every
+    frame the window draws, so only those near a loop are left out, and a loop just outside the
+    count is placed by the clip's clock. Each clip loops at most once in a count, so at least a
+    second of it stays in every span, and a pane playing too many, which drops throughout, still
+    fails. The test checks that: every clip is longer than the count, the recorded WebM by a second,
+    and a clip whose clock went back twice fails it, since a pane that restarts clips would
+    otherwise hide its own drops as loops. Not every drop is a loop's: a runner's hitch drops in one
+    span now and then, as 18 of 1092 did at 1080p60 in run 45884619678, and pooled over three spans
+    it stays under the bound.
   - **The test bounds the drops on its own terms, not the measure's.** The counts the bench times
     are those the pane rests on, and those drop up to about 1%, sometimes over. Holding their middle
-    five-second span under 1%, the pane's own line, makes the test a coin flip at the edge: held so
-    from 14 to 28 November 2026, the step went red in about 10 of 211 attempts on pull requests that
-    never touched the pane, every time on drops and never on pace. 4K30 at two clips dropped 3/192
-    0/285 3/206; 1080p60 at six, 9/1473 17/1655 15/1062, steady at the edge; 1080p60 at four,
-    20/1186 0/1200 40/1159, the worst at 1.7% pooled. A count past the edge drops far more: 1080p60
-    at five 7.3% on CI, 4K30 at four 13%. So `judge` in `src/dev/set-bench.tsx` sums the frames
-    dropped across the three spans, of those kept, and holds them under 3%: 1.8 times the worst
-    noise seen, 2.4 times under the least overload, and three times the sample of one span, so 4K's
-    few drops at two clips read 6 of 683. Pace stays the middle span's, over 0.95, where it never
-    failed on noise. A steady drop of 1 to 3% passes the test; the pane's measure still pauses clips
-    at 1%. Hysteresis in the measure, resuming only under 0.5%, would let the test keep 1%, but it
-    changes when clips pause, which is the owner's call.
+    five-second span under 1%, the pane's own line, would make the test a coin flip at the edge:
+    held so from 14 to 28 November 2026, the step went red in about 10 of 211 attempts on pull
+    requests that never touched the pane, every time on drops and never on pace. 4K30 at two clips
+    dropped 3/192 0/285 3/206; 1080p60 at six, 9/1473 17/1655 15/1062, steady at the edge; 1080p60
+    at four, 20/1186 0/1200 40/1159, the worst at 1.7% pooled. A count past the edge drops far more:
+    1080p60 at five 7.3% on CI, 4K30 at four 13%. So `judge` in `src/dev/set-bench.tsx` sums the
+    frames dropped across the three spans, of those kept, and holds them under 3%: 1.8 times the
+    worst noise seen, 2.4 times under the least overload, and three times the sample of one span, so
+    4K's few drops at two clips read 6 of 683. Pace stays the middle span's, over 0.95, where it
+    never failed on noise. A steady drop of 1 to 3% passes the test; the pane's measure still pauses
+    clips at 1%. Hysteresis in the measure, resuming only under 0.5%, would let the test keep 1%,
+    but it changes when clips pause, which is the owner's call.
   - **Only the cases that test the pane gate.** The resize case, the recorded WebM and H.264
     1080p30 gate pull requests that touch the pane's paths, and every run of `main`. H.264
     1080p60 and 4K30 settle on one to six clips at CI's software-decode edge, so they measure the
@@ -1461,7 +1462,7 @@ file leaves it.
 **A right-click is a shortcut to what the interface already does.** A file's menu is the pane's bar
 in the bar's order; a folder's and a source's hold the verbs the bar cannot reach because it is
 about a file. The browser's own menu is off everywhere but in a field, so without these a
-right-click, the menu key and Shift+F10 do nothing at all.
+right-click, the menu key and Shift+F10 would do nothing at all.
 
 - **A verb that does not exist yet is absent, never greyed.** A greyed row describes a feature at
   the moment it refuses it. A rule only stands
@@ -1646,29 +1647,30 @@ the Trash, whose only way out is Restore. The top row and the number pad are the
 
 **A press that deletes or moves files acts once.** The pane moves on only once a send lands, so
 until then a second Delete, a second click on the bar's Delete or a second digit finds the same
-file; sent again, the Trash finds it no longer live and the banner says it was not deleted, with
-Retry, though it was. So while a delete or a move is still sending a file, another asked for it
-sends nothing, whichever key, bar or menu asked. That holds for an outright delete on a drive with
-no Recycle Bin once its question is answered, and for a delete on the queue or a move between drives
-until it has left the queue; otherwise a second job would send the same files, with its own line and
-Cancel. It has left once its end is heard, cancelled or stopped too, or once the queue's report no
-longer lists it after listing it, which also covers a job that failed or panicked and said nothing.
-A job already gone when its start is answered lets its files go at once, and one whose check then
-fails lets them go on the next report that does not list it, rather than holding them until the
-window reloads. A report heard while that check is still in flight does not count, and an idle queue
-sends no report until something next changes, so such a hold can last until then. A job id, which
-the queue reuses, is remembered only while its job holds files. A worker claims a job a moment
-before its line starts, so the queue lists a move or a delete it has claimed at none settled until
-its line does. Once its line has ended, the queue leaves its id out while the row still runs, which
-it does a moment longer, and lists the id again only on a row waiting its turn: a new job given that
-id, or the same job tried again. So no report leaves out a job still running, or brings back one
-that has ended at none settled, but for that retry: its line ends before its row goes back to
-waiting, so a report in that moment lets its files go, and the next lists it as waiting; the cost is
-a second job, which the pass-over below keeps quiet. A row the worker could not take out of running
-is logged with its id and stays left out until the next launch puts it back to waiting. A held
-Delete or digit acts on its first press alone, or Windows' repeat would go on to the file that took
-the pane's place. Behind that, a file already in the Trash when a delete reaches it is passed over,
-neither sent nor refused, since the act that sent it already said so, with its Undo.
+file. Sent again with nothing to pass it over, it would be refused as no longer live, and the banner
+would say it was not deleted, with Retry, though it was. So while a delete or a move is still
+sending a file, another asked for it sends nothing, whichever key, bar or menu asked. That holds for
+an outright delete on a drive with no Recycle Bin once its question is answered, and for a delete on
+the queue or a move between drives until it has left the queue; otherwise a second job would send
+the same files, with its own line and Cancel. It has left once its end is heard, cancelled or
+stopped too, or once the queue's report no longer lists it after listing it, which also covers a job
+that failed or panicked and said nothing. A job already gone when its start is answered lets its
+files go at once, and one whose check then fails lets them go on the next report that does not list
+it, rather than holding them until the window reloads. A report heard while that check is still in
+flight does not count, and an idle queue sends no report until something next changes, so such a
+hold can last until then. A job id, which the queue reuses, is remembered only while its job holds
+files. A worker claims a job a moment before its line starts, so the queue lists a move or a delete
+it has claimed at none settled until its line does. Once its line has ended, the queue leaves its id
+out while the row still runs, which it does a moment longer, and lists the id again only on a row
+waiting its turn: a new job given that id, or the same job tried again. So no report leaves out a
+job still running, or brings back one that has ended at none settled, but for that retry: its line
+ends before its row goes back to waiting, so a report in that moment lets its files go, and the next
+lists it as waiting; the cost is a second job, which the pass-over below keeps quiet. A row the
+worker could not take out of running is logged with its id and stays left out until the next launch
+puts it back to waiting. A held Delete or digit acts on its first press alone, or Windows' repeat
+would go on to the file that took the pane's place. Behind that, a file already in the Trash when a
+delete reaches it is passed over, neither sent nor refused, since the act that sent it already said
+so, with its Undo.
 
 ## Search
 
@@ -1764,10 +1766,9 @@ scope writes `is:trashed`, so the two meet only when someone types both.
 
 ## Undo
 
-**Every change the app makes on disk is journalled and can be undone, across a restart**, so that no
-verb is without a way back, as Artboards › Undo draws it. Two acts delete for good, and both ask
-first: Empty Trash…, and Delete on a drive with no bin
-(DECISIONS.md "The Trash is the Recycle Bin").
+**Every change the app makes on disk is journalled and can be undone, across a restart**, as
+Artboards › Undo draws it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on
+a drive with no bin (DECISIONS.md "The Trash is the Recycle Bin").
 
 - **The line has no timer.** An act ends with one line at the foot of navigation, in the slot the
   refusal band uses, and it stays until dismissed or replaced by the next news: a line gone
@@ -1809,8 +1810,8 @@ first: Empty Trash…, and Delete on a drive with no bin
   batch as it comes back and what failed stays, so trying again takes back only what stayed.
 - **The order is settled as a batch is read, never by the rows' ids alone.** A redo writes each row
   it carries out anew, so one that stopped, at a file or folder open in another app or at Cancel,
-  leaves the rest under older ids. Undone and redone again by those ids, a folder's delete comes
-  before its files, is refused since it still holds them, and takes a Retry to finish; so does a
+  leaves the rest under older ids. Undone and redone again by those ids, a folder's delete would
+  come before its files, be refused since it still held them, and take a Retry to finish; so would a
   file a copy brought in, tried before the folder made for it. So a redo carries out a folder's
   delete after every other row of its act, the deepest folder first, and what a copy brought in
   after the folders it made above it (`journal::in_order`), and an undo goes the other way round. No
@@ -1848,11 +1849,11 @@ first: Empty Trash…, and Delete on a drive with no bin
 - **The journal is found by what it is about, never read whole.** Each row's files and folders are
   kept in `journal_subject` beside it, indexed, so letting go of a file emptied from the bin reads
   the few rows about it, not every row's JSON, which for 10,000 files emptied against a journal of
-  200,000 rows is 10,000 scans of all of it inside the disk's turn. Triggers add a row's subjects as
-  it is written and take them as it goes, so no path that writes or drops a row can leave them
-  behind. An update has no trigger: rewriting every subject of thousands of tag rows to take one
-  file out of each cost more than the rest of letting go together, so the one rewrite that takes
-  files out of rows deletes just their subjects. The look and Empty Trash… read each folder's
+  200,000 rows would be 10,000 scans of all of it inside the disk's turn. Triggers add a row's
+  subjects as it is written and take them as it goes, so no path that writes or drops a row can
+  leave them behind. An update has no trigger: rewriting every subject of thousands of tag rows to
+  take one file out of each cost more than the rest of letting go together, so the one rewrite that
+  takes files out of rows deletes just their subjects. The look and Empty Trash… read each folder's
   directory and each bin's volume once, not per file, and Empty Trash… lets go of what it deleted
   200 files to a transaction, under the turn of the last of them. The bounds, each with its timing
   test against a journal of 200,000 rows: 10,000 files let go of the journal at once well inside a
@@ -1890,11 +1891,11 @@ first: Empty Trash…, and Delete on a drive with no bin
     one drive, inside the command, keeps one turn for the whole selection: it is quick, and a walk
     between its files would read it half done.
   - **A folder still moves inside the command**, between drives too, in one turn for its whole tree,
-    each copy flushed before any original goes. On the queue, a folder whose originals are still
-    being taken away when the app closes comes back as two folders, or as a hidden one the index
-    loses when the resumed move cannot run: its drive away, the move cancelled or held by a restore,
-    the folder renamed first. A folder moved between drives is rarer than a card's files, and the
-    window waiting for it costs less than either.
+    each copy flushed before any original goes. On the queue, a folder whose originals were still
+    being taken away when the app closed would come back as two folders, or as a hidden one the
+    index would lose when the resumed move could not run: its drive away, the move cancelled or held
+    by a restore, the folder renamed first. A folder moved between drives is rarer than a card's
+    files, and the window waiting for it costs less than either.
   - **Copies arrive under a hidden part name and are named only once whole**, as a paste's do:
     `.Lisbon.filmstrip-part` beside the place, copied, checked and flushed, then renamed onto
     the name, refused if anything took it meanwhile. The app's closing stops the file in hand,
@@ -2137,10 +2138,10 @@ not: tags, labels, notes, statuses, covers, favourites, keys and the undo journa
 
 **Delete sends a file to the Windows Recycle Bin on its own drive, and the Trash lists what the
 library sent there**, as Artboards › The Trash in the Recycle Bin draws it. A trash folder of the
-app's own beside the executable copies a file across drives to keep it, refuses one too large for
-it, and keeps limits beside the ones Windows already keeps for each drive's bin; and expiry from it
-still ends in the Recycle Bin. This way there is one place a deleted file waits, where Explorer can
-see it too.
+app's own beside the executable would copy a file across drives to keep it, refuse one too large for
+it, and keep limits beside the ones Windows already keeps for each drive's bin; and expiry from it
+would still end in the Recycle Bin. This way there is one place a deleted file waits, where Explorer
+can see it too.
 
 - **Each trashed row records where the bin keeps its file.** The send already reads the file's
   names before and after the shell takes it (DECISIONS.md "Sending to the Recycle Bin"), and the
@@ -2308,11 +2309,11 @@ and the file's names read from the disk, wherever the drive has hard links.
   count as the send, being there before it.
 - **A file whose names cannot be read is never sent.** A drive or filter that gives a second name
   but cannot list a file's names would leave the app unable to tell a send from a delete; read only
-  after the shell, they turn a file the bin took into a refusal, and every retry leaves one more
-  copy in the bin. So the names are read before the shell is asked, and where they cannot be, the
-  second name is removed and the file refused without asking. Names are read in verbatim form, as
-  `std::fs` and `noclobber` pass theirs, since the second name is longer than the file's and can
-  pass MAX_PATH where the file does not.
+  after the shell, they would turn a file the bin took into a refusal, and every retry would leave
+  one more copy in the bin. So the names are read before the shell is asked, and where they cannot
+  be, the second name is removed and the file refused without asking. Names are read in verbatim
+  form, as `std::fs` and `noclobber` pass theirs, since the second name is longer than the file's
+  and can pass MAX_PATH where the file does not.
 - **What a cut-short send left is settled at the next.** A crash between the steps leaves the
   second name. Beside the file it is removed. Alone, it is the file again, put back and sent once
   more, unless the launch finds the bin took it, as the next bullet says; at worst the bin then
@@ -2580,11 +2581,12 @@ build back.
 ## Review tiers
 
 One treatment for every pull request, built and reviewed at the session's top model and effort and
-tested by one serial Windows job of 13 to 18 minutes, spends on a one-word tooltip what it spends on
-a move across drives. Over 28 merged pull requests handled that way, 71% failed their first review,
-and each failure re-ran a full review and a full CI; a docs change of eight lines took two of each.
-The two timing suites took 8.4 of CI's 13.3 minutes on changes that could not move them. And the
-queue fed itself: nearly every ready issue was a follow-up filed from an earlier review.
+tested by one serial Windows job of 13 to 18 minutes, would spend on a one-word tooltip what it
+spends on a move across drives. Over 28 merged pull requests handled that way, 71% failed their
+first review, and each failure re-ran a full review and a full CI; a docs change of eight lines took
+two of each. The two timing suites took 8.4 of CI's 13.3 minutes on changes that could not move
+them. And the queue fed itself: nearly every ready issue was a follow-up filed from an earlier
+review.
 
 **The blast radius sets the tier, not the size.** What breaks if the change is wrong is a
 question of where it lands: the user's files, the index, the machinery that reviews and merges.
@@ -2607,13 +2609,13 @@ fails at a higher setting is cheap when the failure signal is reliable, and a re
 
 **A fix round is reviewed as a delta.** It reviews what changed since the failed review against that
 review's findings, and in full only when the fix wandered beyond them. Most fix rounds are a few
-lines; re-reading the whole change each time costs as much as the first review.
+lines; re-reading the whole change each time would cost as much as the first review.
 
 **Follow-ups are capped at their worth.** Nits fold into a fix round when there is one and are
 otherwise grouped or dropped; one review files at most one issue of small edits, and an issue of its
 own only for a finding bigger than that. A review of a follow-up files only what blocks. A reviewer
-asked for findings always finds some, and filing each one makes the queue its own largest source of
-work.
+asked for findings always finds some, and filing each one would make the queue its own largest
+source of work.
 
 **CI runs what the paths need, behind one required check.** A workflow skipped by a path filter
 leaves its required check pending, and a skipped job reads as passed. So the jobs are gated by an
@@ -2668,10 +2670,10 @@ reach this repository:
 
 ## Dependency updates wait
 
-By default Dependabot proposes any release more than three days old at its next weekly run. That
-brings majors that do not compile here, as `windows-sys` 0.101 and `walkdir` 3.0 did, the second a
-rewrite eleven days old, and each is read, commented on and held for the owner, for a version
-nothing here needs.
+By default Dependabot proposes any release more than three days old at its next weekly run. Left so,
+it would bring majors that do not compile here, as it brought `windows-sys` 0.101 and `walkdir` 3.0,
+the second a rewrite eleven days old, and each costs a reading and an answer, for a version nothing
+here needs.
 
 - **A cooldown: 7 days for any release, 30 for a major.** A bad release is usually found, and
   yanked or patched, in its first days, by projects that take it first. Dependabot's own default is
@@ -2696,8 +2698,8 @@ nothing here needs.
 
 A pull request's title becomes its squash commit's subject on `main` and a line in the release
 notes, so it is the project's most public text. Unchecked, titles drift into the voice of these
-docs: house words, several outcomes joined by "and", references to other pull requests, and a median
-of 64 characters against a cap of 72 that GitHub's ` (#123)` pushes past.
+docs: house words, several outcomes joined by "and", and references to other pull requests. Before
+the check, their median was 64 characters against a cap of 72 that GitHub's ` (#123)` pushed past.
 
 **One script holds the form.** `.githooks/commit-msg` is both the local hook and what the Title
 check runs, so the two cannot drift, as two copies of the pattern would. It checks only what a
@@ -2709,7 +2711,7 @@ reviewer's to judge; a pattern for that would refuse good titles.
 where GitHub's lists cut it. The script counts UTF-8 characters with `tr` and `wc`, since
 `${#subject}` counts bytes in dash, Ubuntu's `sh`, and in the C locale.
 
-**Its own workflow, run on edits.** Without that, a title edited without a push keeps its old
+**Its own workflow, run on edits.** Without that, a title edited without a push would keep its old
 result. Running `ci.yml` on `edited` would cancel the Gates in progress on every edit to a
 description, so Title runs alone, keyed per pull request, and an edit reruns nothing else.
 
