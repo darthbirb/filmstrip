@@ -4,7 +4,7 @@ import { render } from "vitest-browser-react";
 
 import { recording } from "../dev/recording";
 import { rowKeys } from "../dev/words";
-import { folderItems, undoLast } from "../ipc/commands";
+import { addItemTag, folderItems, itemTags, removeItemTag, undoLast } from "../ipc/commands";
 import { App } from "./App";
 import { clearChecked } from "./grid/selection";
 import { setNews } from "./navigation/foot-slot";
@@ -66,6 +66,8 @@ async function keysOn(target: Locator) {
   await expect.element(menu).toBeVisible();
   return rowKeys(menu.element());
 }
+
+const clearFocus = () => (document.activeElement as HTMLElement | null)?.blur();
 
 /** What a button's tooltip says with the pointer on it. */
 async function tip(button: Locator) {
@@ -181,19 +183,70 @@ test("a file among several in the pane has no key for any act on it", async () =
   expect(await keysOn(pane().getByRole("button", { name: "sphinx.jpg", exact: true }))).toEqual({});
 });
 
-test("a question or an open popover that has the keyboard takes the keys off the tooltips", async () => {
+test("a question with the focus or an open popover takes the keys off the tooltips", async () => {
   await opened("sphinx.jpg");
   const remove = paneBar().getByRole("button", { name: "Delete", exact: true });
   const auto = document.createElement("div");
   auto.popover = "auto";
-  document.body.append(auto);
+  const question = document.createElement("section");
+  question.dataset.question = "";
+  const answer = document.createElement("button");
+  question.append(answer);
+  document.body.append(auto, question);
   try {
     auto.showPopover();
     expect(await tip(remove)).toBe("Delete");
     auto.hidePopover();
     expect(await tip(remove)).toBe("Delete · Delete");
+    answer.focus();
+    expect(await tip(remove)).toBe("Delete");
+    answer.blur();
+    expect(await tip(remove)).toBe("Delete · Delete");
   } finally {
     auto.remove();
+    question.remove();
+  }
+});
+
+test("Delete is on no tooltip while a tag that takes it has the focus, and there it takes the tag off", async () => {
+  const sphinx = await idOf("sphinx.jpg");
+  await addItemTag(sphinx, "dusk");
+  const own = async () => (await itemTags(sphinx)).filter((tag) => tag.from === null);
+  try {
+    updatePreferences({ details: true });
+    await opened("sphinx.jpg");
+    const chip = pane().getByRole("button", { name: "dusk", exact: true });
+    await expect.element(chip).toBeVisible();
+    const button = (name: string) => paneBar().getByRole("button", { name, exact: true });
+    expect(await tip(button("Delete"))).toBe("Delete · Delete");
+
+    (chip.element() as HTMLElement).focus();
+    expect(await tip(button("Delete"))).toBe("Delete");
+    expect(await tip(button("Copy"))).toBe("Copy · Ctrl+C");
+    await recording(async (calls) => {
+      await userEvent.keyboard("{Delete}");
+      await expect.poll(own).toEqual([]);
+      expect(calls.map(([cmd]) => cmd)).not.toContain("trash_items");
+    });
+  } finally {
+    for (const tag of await own()) await removeItemTag(sphinx, tag.tagId);
+  }
+});
+
+test("Delete is off the checked set's bar while either half of a folder's own label has the focus", async () => {
+  await opened();
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await check("felucca.mp4");
+  await check("pyramid.jpg");
+  const remove = setBar().getByRole("button", { name: "Delete 2 Files", exact: true });
+  const value = page.getByRole("button", { name: "Change location: cairo", exact: true });
+  const key = page.getByRole("button", { name: "location", exact: true });
+  for (const half of [key, value]) {
+    clearFocus();
+    expect(await tip(remove)).toBe("Delete 2 Files · Delete");
+    (half.element() as HTMLElement).focus();
+    await expect.element(half).toHaveFocus();
+    expect(await tip(remove)).toBe("Delete 2 Files");
   }
 });
 

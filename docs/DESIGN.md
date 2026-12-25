@@ -630,8 +630,9 @@ the ground's Paste and not on a tree row's. A folder's Delete has none, because 
 on files. Back to Cairo has Esc while nothing is checked, since Esc clears the checks first. A
 video's plate has its keys while the focus is on the video or in the plate, Space on Play only while
 no other button there has the focus, and the mute of a clip among several has none. The search
-field's offer has Tab once something is typed, while no row of the list is plated. A field that has
-the focus keeps its own keys, and takes none off what is shown elsewhere.
+field's offer has Tab once something is typed, while no row of the list is plated. While the focus is
+on a tag or label that Delete takes off, no tooltip has Delete. A field that has the focus keeps its
+own keys, and takes none off what is shown elsewhere.
 
 What the person counts is files: the foot, Sources, a place that is offline, every act and every
 question say "files" for the same thing. "Item" is a word of the code and these docs; the person

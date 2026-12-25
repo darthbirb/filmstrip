@@ -7,7 +7,10 @@ import { getPlace } from "./place";
 
 type Closes = "volume" | "drag" | "fullScreen" | "selection" | "search";
 
-/** What Escape closes next, once no field, menu or question has the key: one thing a press. */
+/**
+ * Which of these Escape closes next, once no field, menu or question has the key. A panel open over
+ * the grid is not among them: it closes itself, on the same press as a set or a search.
+ */
 export function escapeCloses(): Closes | null {
   if (volumeOpen()) return "volume";
   if (dragging()) return "drag";

@@ -1,4 +1,5 @@
 import { autoPopoverOpen } from "../ui/Menu";
+import { keyTaken } from "../ui/taken-keys";
 import type { AskKey } from "../ui/tooltip";
 
 const FIELD = "input, textarea, select, [contenteditable]";
@@ -29,9 +30,12 @@ export function keyIsFree(event: KeyboardEvent, { modifiers = false }: Options =
 }
 
 /**
- * A tooltip's key, and none while something open has the keys. A field that has the focus takes
- * none off what is shown elsewhere. DESIGN.md "Words".
+ * A tooltip's key, and none while something open has the keys or the control with the focus takes
+ * that one. A field that has the focus takes none off what is shown elsewhere. DESIGN.md "Words".
  */
 export function whileFree(ask: AskKey): AskKey {
-  return (button) => (surfaceHasKeys() ? null : ask(button));
+  return (button) => {
+    const key = surfaceHasKeys() ? null : ask(button);
+    return key && keyTaken(key) ? null : key;
+  };
 }
