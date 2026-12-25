@@ -602,7 +602,8 @@ what came after." A question that has several answers asks: "Lisbon holds 214 fi
 they go?", over **Move Without Asking Next Time**. With one answer it asks for that one: "Lisbon
 holds 214 files. Delete them too?" A tag comes off as it went on, "Removed felucca from 12 files.",
 and Undo says "felucca is back on 12 files." An offline source at the foot is "Archive is offline.
-Its 6,120 files were last indexed on 3 Oct.", with "last indexed today" on the day. An export names
+Its 6,120 files were last indexed on 3 Oct.", with "last indexed today" on the day. **Theme** in Settings is **System**,
+**Light** or **Dark**, and System is whichever Windows is set to. An export names
 its files by **Keep Names** or **Folder and Date**, and a taken name is "Trips.zip is already in
 Exports. Choose another name." A rename in place has no ellipsis: Rename Tag, Rename Label Key,
 Rename Value. The band's pencil is **Choose Cover** while the first picture stands in and **Change

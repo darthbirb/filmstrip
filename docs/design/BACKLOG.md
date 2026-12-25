@@ -13,7 +13,7 @@ from an incomplete drawing is built twice.
 
 "The old drawing" is `old-drawing.html` in this folder. Where an entry borrows from it,
 take its structure and behaviour, and fit its values to the current token sheet: Plex, Phosphor,
-the red focus ring, the white in-pane mark.
+the blue focus ring, the in-pane mark.
 
 Always update the existing sheets in place. A new drawing belongs on the sheet its subject
 already lives on, never in a file of its own.
@@ -71,6 +71,73 @@ and in a narrow pane, for a video and for a picture.
 
 #235. Drawn in Pane › A new folder from the picker: the row, the name in the tree, a name taken, a
 name Windows does not take, a refusal, and the lines after it, after Undo and after Redo.
+
+## A light theme that follows Windows · DRAWN
+
+#247. Two values for every colour token, with the contrast of each pair, in Tokens › Colour, in both
+themes; Contrast, measured; and Two themes, one list of names. The window, Settings with its Theme
+row, first launch, a selection with its menu, and a question that cannot be undone are in Artboards
+› F · In light, and the shapes and the tile's states in Components › In light. Theme is also on E ·
+Settings. The light values stand once at the top of each of the three sheets, under
+`[data-theme="light"]`: any board drawn in token names turns light with that attribute on it.
+
+**How it is meant to be built**
+
+- A theme is a value for every `--color-*` and for `color-scheme`, on the root as `data-theme`.
+  No component asks which theme it is in. The attribute is there before the first paint.
+- **System** is the default and follows `prefers-color-scheme` live. Light and Dark hold, and
+  Tauri's window theme is set to match, so the frame agrees. The change is instant, with no fade.
+- **The dark values are also a set of their own**, on `[data-theme="dark"]`, for the root while the
+  pane is full screen and for whatever is laid over a picture. Both rules set `color` too, since an
+  inherited colour has already been worked out from the other set. The speed list and the volume are
+  inside the plate in the page, so they take the set with it.
+- One token is new: `shade`, the shadow's colour.
+
+**What in `src/` assumes a dark ground**
+
+| Where | What |
+| --- | --- |
+| `styles/app.css` `--shadow-overlay` | Holds its own black, and Tailwind writes a shadow's value into the class, so overriding the variable does nothing: it has to name `var(--color-shade)`. |
+| `styles/app.css` `:root` | `color-scheme: dark`, which also colours the native caret, fields and scrollbars. |
+| `ui/Plate.tsx`, `ui/BadgeButton.tsx`, `ui/StepButton.tsx`, `ui/DragGhost.tsx` | `fg`, `fg-mid`, `line-control-hi` and `wash` on `veil`: dark ink on dark glass in light. They take the dark set. |
+| `app/pane/VideoPlate.tsx` | The same, and its volume column: a pale `track` on `raised`. The dark set on the plate covers both, and `ui/Dropdown.tsx` where it is on a plate. |
+| `ui/SelectBox.tsx` | A checked box is `in-pane`, which turns dark in light. The dark set keeps it white. |
+| `ui/Thumb.tsx` | The scrub's line, fill and tick take the dark set. The in-pane ring and its plate do not. |
+| `app/grid/FolderBand.tsx`, no cover | A hairline's token, `line-control-hi`, as a glyph's ink. It should be `fg-faint`. |
+| `src-tauri/src/lib.rs` | The window is made with no background colour, so what shows before the page paints is not the theme's. |
+| `styles/tokens.test.ts` | Reads the root in one theme, on four surfaces. The pairs are in Contrast, measured. |
+
+The hatch, the washes, the scrim and the strip's fades are tokens throughout and need nothing. The
+mark, `assets/mark.svg`, is a picture of its own colours and stays as it is in both.
+
+**The dark values measured too, and left as they are.** Some fall short as built: `danger` as words
+is 3.98:1 on `panel` and no more than 3.6 on its own tint; `on-danger` on `danger` is 3.86;
+`on-plate-dim` is 3.73 on the plate and 3.30 in its pill; `fg-dim` is 3.7 to 4.3 under a hover, and
+3.39 on the hatch. Light passes every one. One dark red cannot be both words on the panel and the
+ground of pale words, so mending it takes a second name and an issue of its own.
+
+DECISIONS.md "The look" and DESIGN.md "Colors", "Overview", "Elevation & Depth" and "Components"
+describe one dark palette, and change with the build: hover is one step toward the ink, not lighter,
+and `wash` is not white.
+
+## The focus ring stops using the danger red · DRAWN
+
+#248. Drawn in Components › Focus, in both themes, and in every focus ring on the sheets. `focus` is
+`#5f9bd1` in the dark and `#1d5fa3` in light: one token, with nothing else blue. The ring's shape is
+as it was. It reaches 3:1 on every surface; it cannot on a plate or on a picture, so in three places
+it moves:
+
+- **A chosen option in a menu or a list** draws its plate in by `focus-width` and `focus-gap` while it
+  has the focus, so the ring has the list's own surface on both sides.
+- **A control laid over a picture** takes the inset ring, on the glass: `ui/BadgeButton.tsx`,
+  `ui/StepButton.tsx` and the button in `ui/Plate.tsx`.
+- **A button in the video plate** is `badge` tall and not the plate's height, the track and the speed
+  included, so its ring falls on the glass.
+
+`app/search/SearchField.tsx` draws its own outline rather than a `focus-ring` utility, from the same
+token. A search that cannot be read keeps its `danger` ring, and a refused name its `line-danger` one.
+DECISIONS.md "The look" says the ring is the red of close, and DESIGN.md "Overview" that red is where
+the keyboard is: both change with the build.
 
 ## Scrubbing a video's tile · DRAWN
 

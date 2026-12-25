@@ -14,5 +14,9 @@ imports from it.
 | `notes.dc.html` | notes beside the drawings |
 | `old-drawing.html` | an earlier drawing, for structure and behaviour only |
 
+The colour tokens are written once at the top of the artboards, components and pane sheets, dark and
+light. A board drawn in token names shows in light with `data-theme="light"` on it; the older boards
+write the dark values out.
+
 `BACKLOG.md` is what the next pass draws; the `design-pass` skill draws it in these sheets.
 To look at them, serve the folder: `npx --yes pnpm@12.4.1 exec vite docs/design --port 1423`.
