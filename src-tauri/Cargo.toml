@@ -57,7 +57,7 @@ windows = { version = "=0.62.2", features = [
     "Win32_System_Com",
     "Win32_UI_Shell",
 ] }
-windows-core = "=0.62.2"
+windows-core = "=0.101.0"
 
 [profile.release]
 opt-level = 3
