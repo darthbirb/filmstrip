@@ -36,9 +36,13 @@ export const state = {
   redoFailing: false,
   redoStopsAfter: null as number | null,
   redoStays: 0,
-  /** The first walk of a source just added: how many files it has read, and has still to. */
-  walk: null as { sourceId: number; read: number; left: number } | null,
+  /** The source the walk is reading, while one runs, and how many walks have ended. */
+  walkedSource: null as number | null,
   walks: 0,
+  /** Thumbnails still to make, how many jobs are done, and what was made since the last report. */
+  thumbsLeft: 0,
+  completed: 0,
+  thumbed: [] as number[],
 };
 
 /** Trashed files emptied from the bin outside the app, which an undo still finds gone. */

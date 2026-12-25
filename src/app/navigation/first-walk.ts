@@ -1,36 +1,68 @@
-import { listen } from "@tauri-apps/api/event";
-
 import type { Progress } from "../../ipc/bindings/Progress";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import { unasked } from "../failure";
 import { RELOAD_WINDOW_MS } from "../library";
 import { getIndex, refreshIndex } from "./index-store";
+import { getProgress, whenReported } from "./work-store";
 
-/** A source no walk has read yet, so what it holds is not known. */
+/** A source no walk has read yet, so what it holds is not all known. */
 export const unread = (source: SourceSummary) => source.reachable && source.indexedAt === null;
 
-let recount: ReturnType<typeof setTimeout> | undefined;
+const sources = () => getIndex().sources ?? [];
 
-/** Drops a recount still due, for tests. */
+/** Whether a source is being walked for the first time, now. */
+export function firstWalk() {
+  const progress = getProgress();
+  if (progress?.phase !== "walking") return false;
+  return sources().some((source) => source.id === progress.walkedSource && unread(source));
+}
+
+let seen: Progress | null = null;
+/** A walk went on to another source or ended, and what it left has not been read again. */
+let owed = false;
+let reading = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Drops a read still due, for tests. */
 export function resetFirstWalk() {
-  clearTimeout(recount);
-  recount = undefined;
+  clearTimeout(timer);
+  timer = undefined;
+  seen = null;
+  owed = false;
 }
 
 /**
- * Navigation reads the index again at most once a window while a source is walked for the first
- * time, and as that walk ends: its folders and counts do not wait for its thumbnails.
- * DECISIONS.md "The grid".
+ * Navigation reads the index again a window after each read settles for as long as a source has
+ * its first walk, and once as that walk ends. The queue reports a walk only as it starts and ends,
+ * so the reads cannot wait on reports. DECISIONS.md "The grid".
  */
-export async function watchFirstWalks() {
-  let was: Progress | null = null;
-  await listen<Progress>("job-progress", ({ payload }) => {
-    const reading = payload.phase === "walking" || payload.walks !== was?.walks;
-    was = payload;
-    if (!reading || recount !== undefined || !getIndex().sources?.some(unread)) return;
-    recount = setTimeout(() => {
-      recount = undefined;
-      void refreshIndex().catch(unasked);
-    }, RELOAD_WINDOW_MS);
-  }).catch(unasked);
+export function watchFirstWalks() {
+  follow();
+  return whenReported(follow);
+}
+
+function follow() {
+  const now = getProgress();
+  if (now === seen) return;
+  owed ||= now?.walks !== seen?.walks || now?.walkedSource !== seen?.walkedSource;
+  seen = now;
+  readSoon();
+}
+
+function readSoon() {
+  if (timer !== undefined || reading) return;
+  if (owed || getProgress()?.phase === "walking") timer = setTimeout(read, RELOAD_WINDOW_MS);
+}
+
+// Sources are looked at as the window ends: a walk's report can come before its source is listed.
+async function read() {
+  timer = undefined;
+  const due = firstWalk() || (owed && sources().some(unread));
+  owed = false;
+  if (due) {
+    reading = true;
+    await refreshIndex().catch(unasked);
+    reading = false;
+  }
+  readSoon();
 }

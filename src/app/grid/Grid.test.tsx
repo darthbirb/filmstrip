@@ -8,6 +8,8 @@ import { withoutGlyphs } from "../../dev/words";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import type { Progress } from "../../ipc/bindings/Progress";
 import { libraryChanged, RELOAD_WINDOW_MS } from "../library";
+import { loadIndex, resetIndex } from "../navigation/index-store";
+import { resetWork, watchWork } from "../navigation/work-store";
 import { getFullScreen, setFullScreen } from "../pane/full-screen";
 import { getPaneItem, showInPane } from "../pane/pane-store";
 import { watchCopies } from "../paste/copy";
@@ -253,6 +255,43 @@ test("a walk under way reads the place again at most once a window, however ofte
   expect(reads.length).toBeLessThan(5);
   for (const [n, at] of reads.entries())
     if (n > 0) expect(at - (reads[n - 1] ?? 0)).toBeGreaterThanOrEqual(RELOAD_WINDOW_MS - 20);
+});
+
+test("a first walk's one report has the place read again and again until the walk ends", async () => {
+  const listed: number[] = [];
+  const walked = { ...QUIET, phase: "walking", walks: 0, walkedSource: 1 } as const;
+  let indexedAt: number | null = null;
+  mockIPC(
+    (cmd) => {
+      if (cmd === "list_sources") {
+        const kept = { rootFolderId: 1, itemCount: 4, rootCount: 4, totalBytes: 0, trashCount: 0 };
+        const named = { id: 1, root: "D:\\New", title: "New", kind: "library", favorite: false };
+        return [{ ...named, ...kept, addedAt: 0, reachable: true, indexedAt }];
+      }
+      // Reported before the grid was there to hear it.
+      if (cmd === "index_progress") return walked;
+      if (/^(favourite_places|destination_keys|folder_children)$/.test(cmd)) return [];
+      if (cmd !== "folder_items") return undefined;
+      listed.push(performance.now());
+      return rows(4);
+    },
+    { shouldMockEvents: true },
+  );
+  await watchWork();
+  await loadIndex();
+  try {
+    await renderGrid("justified");
+    await expect.poll(() => listed.length, { timeout: RELOAD_WINDOW_MS * 4 }).toBe(4);
+    for (const [n, at] of listed.entries())
+      if (n > 0) expect(at - (listed[n - 1] ?? 0)).toBeGreaterThanOrEqual(RELOAD_WINDOW_MS - 20);
+    await emit("job-progress", { ...walked, phase: "idle", walks: 1, walkedSource: null });
+    indexedAt = 1;
+    await pause(RELOAD_WINDOW_MS * 2.5);
+    expect(listed).toHaveLength(5);
+  } finally {
+    resetWork();
+    resetIndex();
+  }
 });
 
 test("a copy landing files reads the place again at most once a window", async () => {

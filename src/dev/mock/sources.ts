@@ -30,12 +30,10 @@ import {
   type Handlers,
   ITEMS,
   invalid,
-  items,
   lastName,
   live,
   parents,
   placeName,
-  recount,
   relocate,
   retireGone,
   SOURCES,
@@ -47,6 +45,7 @@ import {
   under,
 } from "./library";
 import { cancelMoves, moving, state, trashed } from "./state";
+import { startWalk } from "./walk";
 
 let storedPreferences: unknown = null;
 
@@ -107,47 +106,14 @@ function refusalOf(root: string): AddOutcome | null {
   return null;
 }
 
-/** Files a new source's walk finds at a step, some in the source's own folder and some in one below. */
-const WALK_STEP_MS = 700;
-const FOUND = [
-  ["harbour.jpg", "lighthouse.jpg", "tide.mp4"],
-  ["ferry.jpg", "market.jpg"],
-  ["rooftops.jpg", "sunset.jpg", "tram.jpg"],
-];
-
-/** Takes a folder as a source and walks it a step at a time, as the Rust side's queue would. */
+/** Takes a folder as a source and queues its walk, as `register_source` does. */
 function addSource(root: string, kind: SourceKind): AddOutcome {
   const refused = refusalOf(root);
   if (refused) return refused;
   const id = state.nextFolderId++;
   const added: SourceSummary = { ...source(id, root, lastName(root), kind, 0), indexedAt: null };
   SOURCES.push(added);
-  const below = folder(state.nextFolderId++, "2025", 0, 0);
-  const whole = FOUND.flat().length;
-  let read = 0;
-  const step = (at: number) => {
-    const names = FOUND[at];
-    if (!names || !SOURCES.includes(added)) {
-      added.indexedAt = Math.floor(Date.now() / 1000);
-      state.walk = null;
-      state.walks += 1;
-      sendProgress();
-      return;
-    }
-    if (at === 1) attach(below, id);
-    const into = at === 1 ? below.id : id;
-    ITEMS[into] = [...(ITEMS[into] ?? []), ...items(into, names)];
-    recount();
-    read += names.length;
-    state.walk = { sourceId: id, read, left: whole - read };
-    sendProgress();
-    setTimeout(step, WALK_STEP_MS, at + 1);
-  };
-  setTimeout(() => {
-    state.walk = { sourceId: id, read, left: whole };
-    sendProgress();
-    setTimeout(step, WALK_STEP_MS, 0);
-  }, WALK_STEP_MS);
+  startWalk();
   const { title, addedAt, indexedAt } = added;
   return { kind: "added", source: { id, root, title, kind, addedAt, indexedAt } };
 }

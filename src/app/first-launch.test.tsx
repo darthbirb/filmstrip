@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { failCommand } from "../dev/mock";
+import { failCommand, stopWalk } from "../dev/mock";
 import { SOURCES } from "../dev/mock/library";
 import { holding, recording } from "../dev/recording";
 import type { SourceSummary } from "../ipc/bindings/SourceSummary";
@@ -39,6 +39,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   closeSettings();
+  stopWalk();
   has(...EVERY);
   document.documentElement.style.fontSize = "";
 });

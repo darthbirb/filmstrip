@@ -23,7 +23,7 @@ if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
 suppressBrowserMenu();
 await loadPreferences();
 void startIndex();
-void watchFirstWalks();
+watchFirstWalks();
 void watchWork();
 void watchCopies();
 void watchMoves();

@@ -12,6 +12,8 @@ import { commands as search } from "./search";
 import { commands as sources } from "./sources";
 import { commands as tags } from "./tags";
 
+export { stopWalk } from "./walk";
+
 // The dev mock: every area's commands in one map, answered through Tauri's own mocks.
 // DEVELOPMENT.md "Seeing the app".
 

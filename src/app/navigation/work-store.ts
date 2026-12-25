@@ -26,6 +26,12 @@ export function useWork() {
   return useSyncExternalStore(subscribe, () => snapshot);
 }
 
+/** The last report, for what is not drawn. */
+export const getProgress = () => snapshot.progress;
+
+/** Calls back after each report. */
+export const whenReported = subscribe;
+
 /** Tries every failed job again, and reads back what is still failing. */
 export async function retryFailures() {
   await retryFailedJobs().catch(() => 0);

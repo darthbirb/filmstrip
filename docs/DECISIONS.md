@@ -842,10 +842,15 @@ have come, gone or moved: while a walk runs or after one ends, as a copy or a mo
 the queue starts or settles. Those reads wait out a window of a second, so however often the reports
 come, the place is read at most once in it, and navigation counts a copy's or a move's files again
 on a window of its own; an act of the app's own, a copy or a move ending among them, still reads at
-once. Navigation does the same while a source has its first walk and as that walk ends, since its
-folders and counts would otherwise wait for the last thumbnail. A patched tile keeps its place, even
-when the capture date its thumbnail read would sort it elsewhere, until the queue settles and the
-place is read again, so the grid does not reshuffle under the pointer while thumbnails arrive.
+once. A patched tile keeps its place, even when the capture date its thumbnail read would sort it
+elsewhere, until the queue settles and the place is read again, so the grid does not reshuffle under
+the pointer while thumbnails arrive.
+
+**A first walk is read as it goes.** The queue reports a walk as it comes to a source and as it
+ends, and nothing between, since nothing it reports changes, so waiting on reports would show a new
+source as it stood a second in until the walk was over. While a source has its first walk navigation
+and the grid each read again a window after their own last read settled, never two at once, and once
+more as it ends. A walk of a source already read is not followed: little in it is new.
 
 **Every read is numbered, and only the newest answers.** A listing that answers after one asked
 later is dropped, so a slow reply never brings back a file just moved away. A patch asked before
