@@ -1007,8 +1007,7 @@ plain header, having none of these.
 ## The pane
 
 **The picture, a row that opens onto what is known, and a filmstrip**: the arrangement of
-`docs/design/old-drawing.html`, described by the user once three other structures had been
-turned down live on 13 September 2026.
+`docs/design/old-drawing.html`.
 
 - **The header row carries the item's shape and size**, beside the fold button. It is a
   disclosure: opened, the details push down from under it, and whether it is open is a saved
@@ -1016,38 +1015,34 @@ turned down live on 13 September 2026.
 - **The file's name is the last of the details, not a headline.** An item is a real file under
   its own name, so there is one name to show; a heading only assistive technology reads keeps
   the pane findable.
-- **The picture takes the rest**, at its own shape, standing on the panel. It had sat in a
-  recessed well until 16 September 2026; the well was a fixed box, so a picture of another shape
-  showed it as black bars above and below, and a well sized to the picture would be a mount board
-  around someone's photograph. The picture carries the app's one corner and nothing is drawn
-  behind it.
+- **The picture takes the rest**, at its own shape, standing on the panel. A recessed well would be
+  a fixed box, which a picture of another shape shows as black bars above and below, and a well
+  sized to the picture would be a mount board around someone's photograph. The picture carries the
+  app's one corner and nothing is drawn behind it.
 - **The filmstrip runs through the place the item was clicked in**, not whatever the grid shows
   now: the pane keeps what it shows while the user looks elsewhere, and its strip keeps with it.
   Like the grid, it draws only the frames near the scroll, so a folder of thousands costs what a
   folder of ten does.
-- **Its steps float over its ends**, with the panel fading in behind them, as Claude Design drew
-  it on 14 September 2026. Two buttons beside the strip took 88px of a 320px pane and stood on
-  nothing; the fade says the strip runs on, and shows two more frames.
-- **Nothing is drawn with nothing behind it.** The drawing's back arrow and mode switch still
-  wait for history and sets to exist, and PRODUCT.md "The three panels" keeps one mode. The action
-  bar no longer waits.
+- **Its steps float over its ends**, with the panel fading in behind them. Two buttons beside the
+  strip would take 88px of a 320px pane and stand on nothing; the fade says the strip runs on, and
+  shows two more frames.
+- **Nothing is drawn with nothing behind it.** The drawing's back arrow and mode switch still wait
+  for history and sets to exist, and PRODUCT.md "The three panels" keeps one mode.
 
-**The action bar holds what the app can do to the file**, drawn by Claude Design and built on 16
-September 2026: favourite at the left, and reveal, copy and open filling in from the right.
-**What fits is measured, never written down** — each button that does not fit moves into a menu
-under a ⋯ glyph, so the list of what the app can do to a file never depends on the width of the
-window. That menu is on screen always, because Rename lives in it. **Favourite is not yellow:**
-an amber star is an accent this app does not have, so the state is carried by the filled glyph
-and the raised plate, as every other toggle carries it.
+**The action bar holds what the app can do to the file**: favourite at the left, and reveal, copy
+and open filling in from the right. **What fits is measured, never written down** — each button that
+does not fit moves into a menu under a ⋯ glyph, so the list of what the app can do to a file never
+depends on the width of the window. That menu is on screen always, because Rename lives in it.
+**Favourite is not yellow:** an amber star is an accent this app does not have, so the state is
+carried by the filled glyph and the raised plate, as every other toggle carries it.
 
-**Move to… and Delete joined the bar on 24 September 2026.** Move to… is the one worded button, and
-stays beside Favourite at every width: the two change the library. **Delete keeps its place beside
-the ⋯ at every width**, as every bar on the Pane sheet draws it; the sheet's ⋯ at 20rem also lists
-Delete, which would be the one verb in two places at once, so the ⋯ holds only what has left the
-bar. Delete asks nothing, because Undo is the answer to a delete. **When the pane was showing the
-file, it moves on** to the file that takes its tile's place, or the one before when it was the
-last, and to its empty state when none is left; "This File Has Gone" is for a file that went
-outside the app, never for the person's own act.
+**Move to… is the one worded button**, and stays beside Favourite at every width: the two change the
+library. **Delete keeps its place beside the ⋯ at every width**, as every bar on the Pane sheet
+draws it; the sheet's ⋯ at 20rem also lists Delete, which would be the one verb in two places at
+once, so the ⋯ holds only what has left the bar. Delete asks nothing, because Undo is the answer to
+a delete. **When the pane was showing the file, it moves on** to the file that takes its tile's
+place, or the one before when it was the last, and to its empty state when none is left; "This File
+Has Gone" is for a file that went outside the app, never for the person's own act.
 
 **Rename is the Name row, where the name already is.** From the ⋯ or a file's menu it opens the
 details if they are shut and turns that row into a field, the stem selected and the extension in
@@ -1057,89 +1052,85 @@ is renamed behind the person's back and no suffix is invented. **Enter or Escape
 back to what opened the field**, the ⋯, the tile F2 was pressed on, or the Name row itself, so the
 keyboard is where it was; a click away leaves it where the click put it.
 
-**Copy as Path is a row, never a button**, added on 12 October 2026: the bar is drawn with three glyph
-buttons, and a second copy glyph beside the first would be two squares no one could tell apart.
-It lives in the ⋯ with Rename, directly after Copy once Copy has folded in, and in a file's menu
-and a set's directly after Copy, with Copy's glyph, since the sheets draw no glyph for a path. The
-clipboard gets text, the full Windows path, one to a line for a set. The index knows the path, so
-a source that is away keeps the verb.
+**Copy as Path is a row, never a button**: the bar is drawn with three glyph buttons, and a second
+copy glyph beside the first would be two squares no one could tell apart. It lives in the ⋯ with
+Rename, directly after Copy once Copy has folded in, and in a file's menu and a set's directly after
+Copy, with Copy's glyph, since the sheets draw no glyph for a path. The clipboard gets text, the
+full Windows path, one to a line for a set. The index knows the path, so a source that is away keeps
+the verb.
 
-**A file in the Trash has the way back and nothing else**, drawn by Claude Design and built on 25
-September 2026. Its bar holds Restore and Restore to…, worded and from the left, and no ⋯, since
-nothing is left to fold; its menu holds the same two under Full Screen. Favourite, Move to… and
-Rename would change a file that is not in the library, and Show in Explorer, Copy and Open with
-Default App would hand Windows the name the Recycle Bin keeps it under, never the one it was given;
-all of them are absent rather than greyed. Nothing purges: emptying the Trash is under Later. Its
-details say where it came from and when it went, in place of where it is, and the Name row is only
-its name. Restored from the Trash, the pane moves on as it does after a delete.
+**A file in the Trash has the way back and nothing else.** Its bar holds Restore and Restore to…,
+worded and from the left, and no ⋯, since nothing is left to fold; its menu holds the same two under
+Full Screen. Favourite, Move to… and Rename would change a file that is not in the library, and Show
+in Explorer, Copy and Open with Default App would hand Windows the name the Recycle Bin keeps it
+under, never the one it was given; all of them are absent rather than greyed. Nothing purges:
+emptying the Trash is under Later. Its details say where it came from and when it went, in place of
+where it is, and the Name row is only its name. Restored from the Trash, the pane moves on as it
+does after a delete.
 
-**A move takes the pane on as a delete does**, settled on 25 November 2026: Move to…, a drop on a
-row of navigation and a destination key are one act, and each moved the pane's file out of its
-place while the pane stayed on it, the strip running through files with none of them ringed.
-Triage tools advance after a move as after a delete. **It moves on only once the file has left
-its place**, and the place itself is asked again after the move: a search that still finds the
-file, the Sorting Box still holding it, or a file that was already in the folder the rest went to
-keeps the pane on it, since no tile took its place. **A move between drives moves the pane on as
-it starts**, not when its job ends: the file is already on its way, a press per picture would
-otherwise wait out each copy, and the pane jumping seconds later would take the picture from
-under whatever is being looked at by then. So whether it leaves is judged from where it is going:
-out of a folder it does, and out of the Sorting Box unless into a sorting source. A search can
-only be asked once the job lands, since it may find the file by its name or by the folder it
-lived in, so there the pane stays on the file until then and moves on if the search has lost it.
-It has landed once it has left the queue, as "One press, one act" tells it: a job already gone
-when its start is answered has landed then, and the search is asked at once. One the job leaves
-where it was is named by its banner.
+**A move takes the pane on as a delete does**: Move to…, a drop on a row of navigation and a
+destination key are one act, and each moves the pane's file out of its place. A pane that stayed on
+it would have its strip run through files with none of them ringed. Triage tools advance after a
+move as after a delete. **It moves on only once the file has left its place**, and the place itself
+is asked again after the move: a search that still finds the file, the Sorting Box still holding it,
+or a file that was already in the folder the rest went to keeps the pane on it, since no tile took
+its place. **A move between drives moves the pane on as it starts**, not when its job ends: the file
+is already on its way, a press per picture would otherwise wait out each copy, and the pane jumping
+seconds later would take the picture from under whatever is being looked at by then. So whether it
+leaves is judged from where it is going: out of a folder it does, and out of the Sorting Box unless
+into a sorting source. A search can only be asked once the job lands, since it may find the file by
+its name or by the folder it lived in, so there the pane stays on the file until then and moves on
+if the search has lost it. It has landed once it has left the queue, as "One press, one act" tells
+it: a job already gone when its start is answered has landed then, and the search is asked at once.
+One the job leaves where it was is named by its banner.
 
-**The focus stays where the act was taken**, settled on 25 November 2026. Delete and Restore take
-their file's bar with them, which dropped the focus to the page and sent a keyboard or screen
-reader back to the top. The next file's bar gives the same button the focus, so Delete pressed
-again deletes the next, and Move to… and Restore to… are back on their button once the picker
-has done its work; when that bar has no such button, as a file restored inside a search
-shows the library's bar, the strip's frame for the file takes it, or its picture once the strip
-no longer runs through it, as a restored file leaves a search of the Trash. Only a focus that fell
-to the page is taken back: one the act moved on purpose, as the question about a drive with no
-Recycle Bin does, stays where it went. **A pane the act leaves with no file hands the focus to
-the grid**, since the pane has nothing left to hold it: the grid's tile in the tab order, or the
-grid itself once it has no tile, as after the last file of a place or of the Trash. A tile that
-takes it and then leaves with its file, the grid's list arriving after the pane emptied, hands it
-on to the grid the same way. The Trash's and a search's grid take the focus that way only, and
-are still no tab stop of their own.
+**The focus stays where the act was taken.** Delete and Restore take their file's bar with them,
+which would drop the focus to the page and send a keyboard or screen reader back to the top. The
+next file's bar gives the same button the focus, so Delete pressed again deletes the next, and Move
+to… and Restore to… are back on their button once the picker has done its work; when that bar has no
+such button, as a file restored inside a search shows the library's bar, the strip's frame for the
+file takes it, or its picture once the strip no longer runs through it, as a restored file leaves a
+search of the Trash. Only a focus that fell to the page is taken back: one the act moved on purpose,
+as the question about a drive with no Recycle Bin does, stays where it went. **A pane the act leaves
+with no file hands the focus to the grid**, since the pane has nothing left to hold it: the grid's
+tile in the tab order, or the grid itself once it has no tile, as after the last file of a place or
+of the Trash. A tile that takes it and then leaves with its file, the grid's list arriving after the
+pane emptied, hands it on to the grid the same way. The Trash's and a search's grid take the focus
+that way only, and are still no tab stop of their own.
 
-**A video plays on a plate of the app's own**, drawn by Claude Design and built on 12 October
-2026, in place of the controls the window brings with it: play, the track, the time and the mute
-on the one dark glass, over the picture's foot and as wide as the picture. **Its glyphs are one
-size, the scale's `glyph`**: the drawing had the steps and the mute at two sizes the scale does
-not name, and play is told apart by being the one filled and in white, not by a size of its own.
-**What fits is measured, as in the action bar.** The total leaves first, its slash with it,
-because the header row above already reads the same length; then the mute. The elapsed is on
-screen nowhere else, so it never leaves, nor do play and the track, which holds a least width of
-its own. Paused, the plate stays up; playing, it goes a moment after the pointer leaves the
-picture, and comes back for the keyboard.
+**A video plays on a plate of the app's own**, in place of the controls the window brings with it:
+play, the track, the time and the mute on the one dark glass, over the picture's foot and as wide as
+the picture. **Its glyphs are one size, the scale's `glyph`**: the drawing had the steps and the
+mute at two sizes the scale does not name, and play is told apart by being the one filled and in
+white, not by a size of its own. **What fits is measured, as in the action bar.** The total leaves
+first, its slash with it, because the header row above already reads the same length; then the mute.
+The elapsed is on screen nowhere else, so it never leaves, nor do play and the track, which holds a
+least width of its own. Paused, the plate stays up; playing, it goes a moment after the pointer
+leaves the picture, and comes back for the keyboard.
 
-**A frame step is a frame of the file's own rate, never a guess**, built on 29 October 2026. The
-probe records one frame's length from the stream's average rate, else its base rate, and a step
-lands in the middle of the next frame, so float error never shows the one before; it pauses
-first, so a step always leaves the plate still. A nominal 1/30s would step a 24p clip to the
-wrong frame. **On a variable-rate file a step is the average frame**, so it skips some real
-frames and repeats others: the file has one rate to read, and the base rate can be a time base
-rather than anything its frames keep to. A file probed before the rate was read
-keeps a plate without steps rather than being read again. **The speeds are a named four, 0.5× to
-2×, in a list rather than a button that cycles**, since cycling makes going back one a press three
-times; the list ends rather than wraps. The speed holds from video to video but is 1× at each
-launch, because a clip found days later racing at 2× looks broken; volume and mute are saved
-preferences, as the details' fold is. As the plate narrows the speed leaves before the steps,
-being the one control about a preference rather than the clip, and the two steps leave together.
+**A frame step is a frame of the file's own rate, never a guess.** The probe records one frame's
+length from the stream's average rate, else its base rate, and a step lands in the middle of the
+next frame, so float error never shows the one before; it pauses first, so a step always leaves the
+plate still. A nominal 1/30s would step a 24p clip to the wrong frame. **On a variable-rate file a
+step is the average frame**, so it skips some real frames and repeats others: the file has one rate
+to read, and the base rate can be a time base rather than anything its frames keep to. A file probed
+before the rate was read keeps a plate without steps rather than being read again. **The speeds are
+a named four, 0.5× to 2×, in a list rather than a button that cycles**, since cycling makes going
+back one a press three times; the list ends rather than wraps. The speed holds from video to video
+but is 1× at each launch, because a clip found days later racing at 2× looks broken; volume and mute
+are saved preferences, as the details' fold is. As the plate narrows the speed leaves before the
+steps, being the one control about a preference rather than the clip, and the two steps leave
+together.
 
-**Full screen is a state of the pane, not a place you go**, drawn on 15 September 2026 and built
-the day after. The pane takes the frame below the bar and keeps every part it has; the bar stays,
-because native decorations are off and it is the only way left to close or minimise the window.
-**The columns are hidden rather than dropped**, so the pane element survives the trip and its
-picture is never reloaded, and the grid comes back where it was. The control sits at the other end
-of the pane's header from the fold button, since the two do opposite things, as an arrow along the
-edge that moves; in full screen the fold button goes rather than moves, since there is nothing left
-to fold away from. Escape leaves, and leaving puts the pane back in exactly
-the state it was in. Folded or hidden there is no header row to hold a control, so a double-click
-on a tile is the way in; a single click still only shows it.
+**Full screen is a state of the pane, not a place you go.** The pane takes the frame below the bar
+and keeps every part it has; the bar stays, because native decorations are off and it is the only
+way left to close or minimise the window. **The columns are hidden rather than dropped**, so the
+pane element survives the trip and its picture is never reloaded, and the grid comes back where it
+was. The control sits at the other end of the pane's header from the fold button, since the two do
+opposite things, as an arrow along the edge that moves; in full screen the fold button goes rather
+than moves, since there is nothing left to fold away from. Escape leaves, and leaving puts the pane
+back in exactly the state it was in. Folded or hidden there is no header row to hold a control, so a
+double-click on a tile is the way in; a single click still only shows it.
 
 **A picture zooms about the pointer, and holds its zoom as a multiple of fit.** The wheel zooms
 about the point under the pointer from the scale the picture already fits at, a drag pans,
@@ -1152,19 +1143,19 @@ there is no zoom furniture; off fit, one plate states the scale and is the way b
 not zoom: its controls and its track already own the picture.
 
 **Left and Right step through the strip's place wherever the focus is in the pane, and anywhere in
-full screen; Home and End go to its first and last**, settled on 24 November 2026. Every viewer
-steps this way, and the strip alone answering, eight Tab presses from the picture, read as keys that
-did nothing. A field, an open menu or list, a dialog and the video's track keep the keys first, and
-so does a zoomed picture holding the focus: its arrows pan, and back at fit they step again. A step
-taken from anywhere but the strip puts the focus on the new picture, since the bar and the picture
-it was on go with the file; from the strip it stays on the frame. However full screen is entered,
-the focus goes to the picture, so the first press steps. Several files in the pane do not step, as
-the strip only stands on the first of them and a step would put the set down.
+full screen; Home and End go to its first and last.** Every viewer steps this way, and keys only the
+strip answers, eight Tab presses from the picture, read as keys that do nothing. A field, an open
+menu or list, a dialog and the video's track keep the keys first, and so does a zoomed picture
+holding the focus: its arrows pan, and back at fit they step again. A step taken from anywhere but
+the strip puts the focus on the new picture, since the bar and the picture it was on go with the
+file; from the strip it stays on the frame. However full screen is entered, the focus goes to the
+picture, so the first press steps. Several files in the pane do not step, as the strip only stands
+on the first of them and a step would put the set down.
 
-**Nothing stands in while the original loads.** A thumbnail under it showed for a split second
-as a low copy of the picture, first small and then at the picture's size, and only when the
-original was not already cached. An original the window cannot draw is stood in for by its
-thumbnail, at the size the original would fit at, from the shape the index read when it made it.
+**Nothing stands in while the original loads.** A thumbnail under it shows for a split second as a
+low copy of the picture, first small and then at the picture's size, and only when the original is
+not already cached. An original the window cannot draw is stood in for by its thumbnail, at the size
+the original would fit at, from the shape the index read when it made it.
 
 **What the pane knows comes from the file.** Capture dates, a video's length and codec, and a
 rotated recording's true shape are read when the thumbnail is made; "Capture dates" and "Video
@@ -1172,11 +1163,11 @@ and ffmpeg" above say how.
 
 ## Several files in the pane
 
-**Files dragged onto the pane are drawn at one scale**, drawn by Claude Design on Pane › several
-and built on 20 October 2026: one picture made of several, in the same pane and the same mode.
-**"One scale" is one pixel scale**, the figure the zoom plate reads, so a 640-wide clip stands a
-tenth as wide as a 6000-wide photograph beside it. Equal cells are the tiled compare PRD.md drops,
-and one height in justified rows is equal cells by another measure.
+**Files dragged onto the pane are drawn at one scale**, as Pane › several draws them: one picture
+made of several, in the same pane and the same mode. **"One scale" is one pixel scale**, the figure
+the zoom plate reads, so a 640-wide clip stands a tenth as wide as a 6000-wide photograph beside it.
+Equal cells are the tiled compare PRD.md drops, and one height in justified rows is equal cells by
+another measure.
 
 - **The pane tries every split of the files, in the order added, into rows** and keeps the one
   that draws them largest. Scales within a millionth of the largest count as equal, which only
@@ -1190,8 +1181,8 @@ and one height in justified rows is equal cells by another measure.
   always fit. **The room outranks the floor**: a file the floor would push past the area is drawn
   at the most the area holds, in a band the floor's size across its row. The cap cuts back only
   the floor's lift; the set's scale already keeps every file inside the area.
-- **Each file draws its original, never its thumbnail.** A 320px thumbnail swapped for the
-  original as the room grows is the stand-in "The pane" turned down.
+- **Each file draws its original, never its thumbnail.** A 320px thumbnail swapped for the original
+  as the room grows is the stand-in "The pane" turns down.
 - **A drop adds, a click replaces.** Files dragged onto the open pane join the end of what it
   shows, in the order carried, or take its place while it shows nothing; a click anywhere shows
   one alone again. Each file keeps the place it was carried from, which it takes with it when it
@@ -1210,10 +1201,10 @@ and one height in justified rows is equal cells by another measure.
   in 300 late, while 48 fell to 45 in one run and held 57 in another.
   `src/app/pane/set-frame-rate.timing.test.tsx` holds `pane-set` to it, run alone.
 - **Every clip in the set plays while this machine keeps time with them, and the clips added last
-  pause while it does not.** The owner's choice on #175: no fixed count, since one fixed count
-  either holds back a machine with room or slows the picture on one without. Four 4K clips that
-  CI decodes in software ran at about three-quarters of their pace, while the owner's machine held
-  eight at 1080p60. Comparable players set no count either. The pane measures the clips it plays,
+  pause while it does not.** There is no fixed count, since one fixed count either holds back a
+  machine with room or slows the picture on one without. Four 4K clips that CI decodes in software
+  ran at about three-quarters of their pace, while the owner's machine held eight at 1080p60.
+  Comparable players set no count either. The pane measures the clips it plays,
   `src/app/pane/keep-time.ts`, by what the bench counts below. That is the frames each dropped of
   those due, from `getVideoPlaybackQuality`, and its pace, how far its clock moved against the
   window's.
@@ -1225,19 +1216,19 @@ and one height in justified rows is equal cells by another measure.
     spans, is left out of it, because its clock cannot tell a loop from a stall.
   - **A clip whose length is not known yet is measured.** A WebM written as it records, by a
     browser's `MediaRecorder` or a recorder cut off, gives no length: `duration` reads Infinity
-    until the clip's end has loaded, and no clip loops before then. The measure once left those
-    clips out, so a set of them was never paused in its first play through, however far behind.
-    The timing test's recorded clip is one. On a fast enough runner its end loaded in time to be
-    measured; on a slower one, twelve ran at 0.43 to 0.51 of their pace for the whole count, in
-    runs 47265050765, 47266710587, 51048713808 and 51453341157. The recording was not at fault:
-    it showed about 26.5 frames for each second of clip in those runs, as in those that passed.
+    until the clip's end has loaded, and no clip loops before then. A measure that left those clips
+    out would never pause a set of them in its first play through, however far behind. The timing
+    test's recorded clip is one. On a fast enough runner its end loads in time to be measured
+    anyway; on a slower one, with such clips left out, twelve ran at 0.43 to 0.51 of their pace for
+    the whole count, in runs 47265050765, 47266710587, 51048713808 and 51453341157. The recording
+    was not at fault: it showed about 26.5 frames for each second of clip in those runs, as in those
+    that passed.
   - **A fall pauses as many as the measure says cannot hold.** The clips showed a share of the
-    frames due at their pace: their pace times the share not dropped. That budget keeps the
-    playing count times that share, over 0.95, rounded down, and the pane plays that many: at
-    least one fewer than before, never under one. Twelve at 0.3 go to three in one step, not one a
-    span. Clips pause from the end of the play order. The clip with the sound comes first, then the
-    rest in the order added. A paused clip holds on the frame it reached, as clips past the old
-    count held on their first, and nothing is drawn on it.
+    frames due at their pace: their pace times the share not dropped. That budget keeps the playing
+    count times that share, over 0.95, rounded down, and the pane plays that many: at least one
+    fewer than before, never under one. Twelve at 0.3 go to three in one step, not one a span. Clips
+    pause from the end of the play order. The clip with the sound comes first, then the rest in the
+    order added. A paused clip holds on the frame it reached, and nothing is drawn on it.
   - **After a calm spell, ten seconds with no fall, one more resumes**, and so on while there is
     room. **The count that fell waits a minute from the fall** before it is tried again, and twice
     as long each time it falls there again, up to eight minutes. A count that holds through a calm
@@ -1264,17 +1255,16 @@ and one height in justified rows is equal cells by another measure.
     | H.264 4K30    | 8–9  | 6 of 3598   | 0.999–1.000 | 2–3  | 7 of 2197  | 0.947–1.000 |
 
     Here the clips decode in hardware and the WebM in software, as above. The dropped frames and
-    pace are from the second of four runs, and the counts span every run. Here, 4K settled on
-    eight in three runs and nine in the fourth, and 1080p60 held all twelve in every run, where
-    the probe below once saw three of twelve stand still. CI's runner decodes them all in
-    software, and its column spans two of this pull request's Gates runs, 43587317817 and
-    43589646232, dropped frames summed over both. The count a shared runner settles on varies:
-    the first run gave the higher of each range, the second the lower, and every count kept time.
-    4K settled on three, then on two, its middle span at 0.959 though one span fell to 0.947.
-    HEVC is not counted, as below. The measure's numbers are not tokens: they draw nothing, and a
-    test that needs them reads `KEEP`. The timing test holds all twelve 1080p30 clips playing
-    where `mediaCapabilities` reports them decoded in hardware, so a pane that pauses more than
-    it must fails there too.
+    pace are from the second of four runs, and the counts span every run. Here, 4K settled on eight
+    in three runs and nine in the fourth, and 1080p60 held all twelve in every run, where the probe
+    below once saw three of twelve stand still. CI's runner decodes them all in software, and its
+    column spans two Gates runs, 43587317817 and 43589646232, dropped frames summed over both. The
+    count a shared runner settles on varies: the first run gave the higher of each range, the second
+    the lower, and every count kept time. 4K settled on three, then on two, its middle span at 0.959
+    though one span fell to 0.947. HEVC is not counted, as below. The measure's numbers are not
+    tokens: they draw nothing, and a test that needs them reads `KEEP`. The timing test holds all
+    twelve 1080p30 clips playing where `mediaCapabilities` reports them decoded in hardware, so a
+    pane that pauses more than it must fails there too.
   - **The timing test leaves out each loop's restart, as the pane's measure leaves out loops.**
     It reads every playing clip's clock at every frame, and from the frame a clock goes back to
     the frame it moves again, for up to one of the pane's spans, counts neither the clip's time
@@ -1287,35 +1277,33 @@ and one height in justified rows is equal cells by another measure.
     a fail, while the pane, which never judges a span a clip looped in, kept both playing.
   - **It leaves out the frames within one of the pane's spans of a loop, before it or after**,
     dropped and due alike, and prints them apart; the bounds hold on the rest. A loop's restart
-    drops frames as well as holding the clock: across ten Gates runs on 25 and 26 November 2026,
-    the MP4 spans that showed every frame due, so held through no loop, dropped 6 of 36478, and
-    those a loop's hold fell in dropped 236 of 46687. Two clips that loop in different spans put
-    a loop in two of three, so the middle span held one: 4K at two clips is due about 300 frames
-    a span, and its three drops at a restart made 1.02 to 1.06% in runs 45734049941 and
-    45877907463, over the 1% the test then held a span to, with no clip behind. Frames are read
-    at every frame the window draws, so only those near a loop are left out, and a loop just
-    outside the count is placed by the clip's clock. Each clip loops at most once in a count,
-    so at least a second of it stays in every span, and a pane playing too many, which drops
-    throughout, still fails. The test checks that: every clip is longer than the count, the
-    recorded WebM by a second, and a clip whose clock went back twice fails it, since a pane that
-    restarts clips would otherwise hide its own drops as loops. Not every drop is a loop's: a
-    runner's hitch drops in one span now and then, as 18 of 1092 did at 1080p60 in run 45884619678,
-    and pooled over three spans it stays under the bound.
-  - **The test bounds the drops on its own terms, not the measure's.** The counts the bench
-    times are those the pane rests on, and those drop up to about 1%, sometimes over. Holding
-    their middle five-second span under 1%, the pane's own line, made the test a coin flip at the
-    edge: from 14 to 28 November 2026 the step went red in about 10 of 211 attempts on pull
-    requests that never touched the pane, every time on drops and never on pace. 4K30 at two
-    clips dropped 3/192 0/285 3/206 (#313); 1080p60 at six, 9/1473 17/1655 15/1062, steady at the
-    edge (#316); 1080p60 at four, 20/1186 0/1200 40/1159, the worst at 1.7% pooled. A count past
-    the edge drops far more: 1080p60 at five 7.3% on CI, 4K30 at four 13%. So `judge` in
-    `src/dev/set-bench.tsx` sums the frames dropped across the three spans, of those kept, and
-    holds them under 3%: 1.8 times the worst noise seen, 2.4 times under the least overload, and
-    three times the sample of one span, so 4K's few drops at two clips read 6 of 683. Pace stays
-    the middle span's, over 0.95, where it never failed on noise. A steady drop of 1 to 3% passes
-    the test; the pane's measure still pauses clips at 1%. Hysteresis in the measure, resuming
-    only under 0.5%, would let the test keep 1%, but it changes when clips pause, which is the
-    owner's call under #175.
+    drops frames as well as holding the clock: across ten Gates runs on 25 and 26 November 2026, the
+    MP4 spans that showed every frame due, so held through no loop, dropped 6 of 36478, and those a
+    loop's hold fell in dropped 236 of 46687. Two clips that loop in different spans put a loop in
+    two of three, so the middle span held one: 4K at two clips is due about 300 frames a span, and
+    its three drops at a restart made 1.02 to 1.06% in runs 45734049941 and 45877907463, over the
+    pane's 1% for a span, with no clip behind. Frames are read at every frame the window draws, so
+    only those near a loop are left out, and a loop just outside the count is placed by the clip's
+    clock. Each clip loops at most once in a count, so at least a second of it stays in every span,
+    and a pane playing too many, which drops throughout, still fails. The test checks that: every
+    clip is longer than the count, the recorded WebM by a second, and a clip whose clock went back
+    twice fails it, since a pane that restarts clips would otherwise hide its own drops as loops.
+    Not every drop is a loop's: a runner's hitch drops in one span now and then, as 18 of 1092 did
+    at 1080p60 in run 45884619678, and pooled over three spans it stays under the bound.
+  - **The test bounds the drops on its own terms, not the measure's.** The counts the bench times
+    are those the pane rests on, and those drop up to about 1%, sometimes over. Holding their middle
+    five-second span under 1%, the pane's own line, makes the test a coin flip at the edge: held so
+    from 14 to 28 November 2026, the step went red in about 10 of 211 attempts on pull requests that
+    never touched the pane, every time on drops and never on pace. 4K30 at two clips dropped 3/192
+    0/285 3/206; 1080p60 at six, 9/1473 17/1655 15/1062, steady at the edge; 1080p60 at four,
+    20/1186 0/1200 40/1159, the worst at 1.7% pooled. A count past the edge drops far more: 1080p60
+    at five 7.3% on CI, 4K30 at four 13%. So `judge` in `src/dev/set-bench.tsx` sums the frames
+    dropped across the three spans, of those kept, and holds them under 3%: 1.8 times the worst
+    noise seen, 2.4 times under the least overload, and three times the sample of one span, so 4K's
+    few drops at two clips read 6 of 683. Pace stays the middle span's, over 0.95, where it never
+    failed on noise. A steady drop of 1 to 3% passes the test; the pane's measure still pauses clips
+    at 1%. Hysteresis in the measure, resuming only under 0.5%, would let the test keep 1%, but it
+    changes when clips pause, which is the owner's call.
   - **Only the cases that test the pane gate.** The resize case, the recorded WebM and H.264
     1080p30 gate pull requests that touch the pane's paths, and every run of `main`. H.264
     1080p60 and 4K30 settle on one to six clips at CI's software-decode edge, so they measure the
@@ -1327,15 +1315,15 @@ and one height in justified rows is equal cells by another measure.
     seeded machine that keeps time with N clips, for N from 1 to 12, starting from twelve: it
     settles on N within a minute, never plays fewer, and over its second ten minutes falls once at
     most, a try of N + 1 on its longest wait. The machine drops under 1% at N, with a hitch up to
-    1.5% now and then but never two in three spans, and 1 to 1.5% at N + 1. Spans at N that cross
-    1% two times in three are a fall by the rule above, so with every span at N drawn from 0 to
-    1.5% the pane falls from N within seconds and rests on N − 1: holding N there would be a
-    change to the measure, again #175's.
+    1.5% now and then but never two in three spans, and 1 to 1.5% at N + 1. Spans at N that cross 1%
+    two times in three are a fall by the rule above, so with every span at N drawn from 0 to 1.5%
+    the pane falls from N within seconds and rests on N − 1: holding N there would be a change to
+    the measure, again the owner's call.
 
-- **The bounds were set from the test clip's edge.** Counted on 2 November 2026, before the pane
-  measured itself, with the 37ms clip among twelve originals in a 1500 × 900 pane. These were runs
-  of three five-second spans, three to nine runs a count over two or three probes. Each run counted
-  the frames dropped of those due and the pace, how far the clips' own clocks moved against the
+- **The bounds were set from the test clip's edge.** Counted on 2 November 2026, with every clip
+  left playing and the 37ms clip among twelve originals in a 1500 × 900 pane. These were runs of
+  three five-second spans, three to nine runs a count over two or three probes. Each run counted the
+  frames dropped of those due and the pace, how far the clips' own clocks moved against the
   window's. Pace was counted for four to six. Elsewhere it is the frames due a second over the 26.1
   a second, or 26.4 on CI, that clips keeping time showed.
 
@@ -1443,10 +1431,10 @@ and one height in justified rows is equal cells by another measure.
 
 ## A folder in the pane
 
-**A folder can stand where a file stands**, drawn by Claude Design on Pane › folder and built on
-26 October 2026. It is its own thing, not a second mode: the pane keeps its four parts, and only
-what fills them changes, as a video fills them differently from a photograph. There is no switch
-and no way in but Show in Pane; a click on any file leaves it.
+**A folder can stand where a file stands**, as Pane › folder draws it. It is its own thing, not a
+second mode: the pane keeps its four parts, and only what fills them changes, as a video fills them
+differently from a photograph. There is no switch and no way in but Show in Pane; a click on any
+file leaves it.
 
 - **Show in Pane heads every folder's and source's menu**, on its row, its favourite's row, the
   grid's ground and a search's folder card, as Full Screen heads a tile's, since both only look;
@@ -1470,11 +1458,10 @@ and no way in but Show in Pane; a click on any file leaves it.
 
 ## Right-click menus
 
-**A right-click is a shortcut to what the interface already does**, drawn by Claude Design and
-built in part on 23 September 2026. A file's menu is the pane's bar in the bar's order; a folder's
-and a source's hold the verbs the bar cannot reach because it is about a file. The browser's own
-menu was already off everywhere but in a field, so until these a right-click, the menu key and
-Shift+F10 did nothing at all.
+**A right-click is a shortcut to what the interface already does.** A file's menu is the pane's bar
+in the bar's order; a folder's and a source's hold the verbs the bar cannot reach because it is
+about a file. The browser's own menu is off everywhere but in a field, so without these a
+right-click, the menu key and Shift+F10 do nothing at all.
 
 - **A verb that does not exist yet is absent, never greyed.** A greyed row describes a feature at
   the moment it refuses it. A rule only stands
@@ -1553,11 +1540,11 @@ Shift+F10 did nothing at all.
 - **A folder that stayed is the move's banner.** What went before the refusal stays gone and is
   one batch, undone from the foot's line; the banner holds what kept the folder, grouped by where
   each is, and Retry tries the rest again.
-- **A folder's delete that stops part-way has the foot's line and no banner** (#428), on the queue
-  or inside the command: the folder open in another app once its files have gone, or an index that
+- **A folder's delete that stops part-way has the foot's line and no banner**, on the queue or
+  inside the command: the folder open in another app once its files have gone, or an index that
   cannot be read before they all have. The line counts what went, with its Undo, and says why the
-  folder stays: "Moved Trips’ 5 files to the Recycle Bin. Trips stays. It is open in another app."
-  A banner lists what stayed, and here that can be the folder alone, still in the tree, where Delete
+  folder stays: "Moved Trips’ 5 files to the Recycle Bin. Trips stays. It is open in another app." A
+  banner lists what stayed, and here that can be the folder alone, still in the tree, where Delete
   tries again and asks only while it holds a file. A file refused before the stop is counted among
   those that did not go, never listed. A Retry that stops so puts its banner away, its counts no
   longer true. A delete that stops before anything went is an error, "Could not delete Trips.", and
@@ -1575,19 +1562,18 @@ Shift+F10 did nothing at all.
   only its own banner**, and only once its question is answered or its delete has gone through,
   stopped part-way or been queued.
 - **A folder's delete takes only the files it was asked about.** An answer covers the files its
-  question counted (#430), and Retry those the delete before left (#426), since a question or a
-  banner can stand for hours. A folder holding any other file by then has nothing deleted, and its
-  question is asked again with its count and the warning of a drive with no Recycle Bin as they
-  stand then: one added or moved in, one put back from the Trash, one edited or replaced, or one the
-  delete itself refused as changed or on another drive. Every answer is checked so, and nothing goes
-  on without one. A folder holding only the files asked about, or fewer, goes without another
-  question.
+  question counted, and Retry those the delete before left, since a question or a banner can stand
+  for hours. A folder holding any other file by then has nothing deleted, and its question is asked
+  again with its count and the warning of a drive with no Recycle Bin as they stand then: one added
+  or moved in, one put back from the Trash, one edited or replaced, or one the delete itself refused
+  as changed or on another drive. Every answer is checked so, and nothing goes on without one. A
+  folder holding only the files asked about, or fewer, goes without another question.
   - **Each file is known by the marks that tell it from another after a restart**, its uuid, size and
     time in whole seconds and the directory it is in (DECISIONS.md "Background work"), read from the
     disk. By the index's size and time, a file edited and not read again since would be asked about
     without end. Where the drive does not say when a directory was made, it goes by its index alone
     here, which still tells a copy with an index of its own.
-  - **The list carries the drives too** (#433), the folder's own and that of each folder below it. The
+  - **The list carries the drives too**, the folder's own and that of each folder below it. The
     marks cannot stand for them: a directory that is a link has none, which says nothing of its
     drive, and a folder can hold every file in a subfolder on another. Retry goes by the drives the
     delete before went by.
@@ -1637,14 +1623,13 @@ Shift+F10 did nothing at all.
 
 ## Destination keys
 
-**The ten digits move files to the folders used most**, drawn by Claude Design and built on 26
-September 2026, as PRODUCT.md keeps them, with no bar of keys over the grid: the keys need no
-furniture of their own. Letters stay free for the type-to-find the tree and the picker already
-have, and ten is more folders than anyone keeps in their head. **A key names a folder, not a
-path**, so a rename or a move keeps it, and a folder that goes keeps its key, marked gone,
-because the delete that took it can be undone. Binding is a setting, not an act on disk: it is
-not journalled and Ctrl+Z does not unbind. A key bound again moves without a question, and a
-folder holds one key at most. A bound folder's rows carry the key beside the count; the rail,
+**The ten digits move files to the folders used most**, as PRODUCT.md keeps them, with no bar of
+keys over the grid: the keys need no furniture of their own. Letters stay free for the type-to-find
+the tree and the picker already have, and ten is more folders than anyone keeps in their head. **A
+key names a folder, not a path**, so a rename or a move keeps it, and a folder that goes keeps its
+key, marked gone, because the delete that took it can be undone. Binding is a setting, not an act on
+disk: it is not journalled and Ctrl+Z does not unbind. A key bound again moves without a question,
+and a folder holds one key at most. A bound folder's rows carry the key beside the count; the rail,
 which holds no folders, carries none.
 
 **A press is Move to… that folder**, for what is checked, or for the file in the pane when nothing
@@ -1659,39 +1644,38 @@ the Trash, whose only way out is Restore. The top row and the number pad are the
 
 ## One press, one act
 
-**A press that deletes or moves files acts once**, built for #275. The pane moves on only once a
-send lands, so until then a second Delete, a second click on the bar's Delete or a second digit
-found the same file and sent it again; the Trash found it no longer live and the banner said it
-was not deleted, with Retry, though it was. So while a delete or a move is still sending a file,
-another asked for it sends nothing, whichever key, bar or menu asked. That holds for an outright
-delete on a drive with no Recycle Bin once its question is answered, and for a delete on the
-queue or a move between drives until it has left the queue; otherwise a second job would send
-the same files, with its own line and Cancel. It has left once its end is heard, cancelled or
-stopped too, or once the queue's report no longer lists it after listing it, which also covers a
-job that failed or panicked and said nothing. A job already gone when its start is answered lets
-its files go at once, and one whose check then fails lets them go on the next report that does not
-list it, rather than holding them until the window reloads. A report heard while that check is
-still in flight does not count, and an idle queue sends no report until something next changes, so
-such a hold can last until then. A job id, which the queue reuses, is remembered only while its
-job holds files. A worker claims a job a moment before its line starts, so the queue lists a move
-or a delete it has claimed at none settled until its line does. Once its line has ended, the queue
-leaves its id out while the row still runs, which it does a moment longer, and lists the id again
-only on a row waiting its turn: a new job given that id, or the same job tried again. So no report
-leaves out a job still running, or brings back one that has ended at none settled, but for that
-retry: its line ends before its row goes back to waiting, so a report in that moment lets its files
-go, and the next lists it as waiting; the cost is a second job, which the pass-over below keeps
-quiet. A row the worker could not take out of running is logged with its id and stays left out
-until the next launch puts it back to waiting. A held Delete or digit acts on its first press alone, or Windows' repeat would go on
-to the file that took the pane's place. Behind that, a file already in the Trash when a delete
-reaches it is passed over, neither sent nor refused, since the act that sent it already said so,
-with its Undo.
+**A press that deletes or moves files acts once.** The pane moves on only once a send lands, so
+until then a second Delete, a second click on the bar's Delete or a second digit finds the same
+file; sent again, the Trash finds it no longer live and the banner says it was not deleted, with
+Retry, though it was. So while a delete or a move is still sending a file, another asked for it
+sends nothing, whichever key, bar or menu asked. That holds for an outright delete on a drive with
+no Recycle Bin once its question is answered, and for a delete on the queue or a move between drives
+until it has left the queue; otherwise a second job would send the same files, with its own line and
+Cancel. It has left once its end is heard, cancelled or stopped too, or once the queue's report no
+longer lists it after listing it, which also covers a job that failed or panicked and said nothing.
+A job already gone when its start is answered lets its files go at once, and one whose check then
+fails lets them go on the next report that does not list it, rather than holding them until the
+window reloads. A report heard while that check is still in flight does not count, and an idle queue
+sends no report until something next changes, so such a hold can last until then. A job id, which
+the queue reuses, is remembered only while its job holds files. A worker claims a job a moment
+before its line starts, so the queue lists a move or a delete it has claimed at none settled until
+its line does. Once its line has ended, the queue leaves its id out while the row still runs, which
+it does a moment longer, and lists the id again only on a row waiting its turn: a new job given that
+id, or the same job tried again. So no report leaves out a job still running, or brings back one
+that has ended at none settled, but for that retry: its line ends before its row goes back to
+waiting, so a report in that moment lets its files go, and the next lists it as waiting; the cost is
+a second job, which the pass-over below keeps quiet. A row the worker could not take out of running
+is logged with its id and stays left out until the next launch puts it back to waiting. A held
+Delete or digit acts on its first press alone, or Windows' repeat would go on to the file that took
+the pane's place. Behind that, a file already in the Trash when a delete reaches it is passed over,
+neither sent nor refused, since the act that sent it already said so, with its Undo.
 
 ## Search
 
-**The query's text is the whole state of a search**, as Claude Design drew it on 29 September
-2026. Every control that offers a term writes it into the text rather than setting a filter the
-text does not show, so a search reads the same wherever it runs and can always be typed by hand.
-The language is set out in SCHEMA.md "Query language", and keeps to these:
+**The query's text is the whole state of a search.** Every control that offers a term writes it into
+the text rather than setting a filter the text does not show, so a search reads the same wherever it
+runs and can always be typed by hand. The language is set out in SCHEMA.md "Query language", and
+keeps to these:
 
 - **A path starts at a source.** Its first title is a source's, never any top-level folder's, so
   `path:Pictures/Trips` names one place even with several sources, and two sources sharing a
@@ -1721,19 +1705,19 @@ where you are, not a result.
 closes them, and words stay the words typed, so the field is the parse and not a guess at it.
 **Ctrl+F** puts the caret there, as in Explorer and every browser; letters stay free for
 type-to-find and digits are destination keys. **A search starts everywhere, and where you stand is
-offered, never written**: a search is for finding something whose place is not known, and the
-first build, which wrote the folder as the first term, hid what the wide search would have found.
-The place sits dashed at the field's end, one click away, and one Tab once something is typed:
-**an empty field passes Tab on**, so tabbing through the bar moves the focus and writes nothing,
-and the offer shows its Tab key only while Tab would take it. Taken, a folder writes
-`path:`, the Sorting Box `is:sorting` and the Trash `is:trashed`, a chip like any other, so the
-same text still means the same thing wherever it runs and Search Everywhere is only that term
-removed. Tab takes the offer only with no row of the list plated; with one, it picks the row. **Typing moves
-nothing; Enter runs the query**, because a grid that reflows under every letter is a grid nobody
-can look at. A query that does not read runs nothing: the field names the character and the
-results stay as they were. **Escape takes back one thing at a time**: the list, then what did not
-read, then what was typed, which leaves the field holding the query the grid shows, or nothing in
-a place, and gives the focus back to wherever it was before the field took it.
+offered, never written**: a search is for finding something whose place is not known, and writing
+the folder as the first term would hide what the wide search finds. The place sits dashed at the
+field's end, one click away, and one Tab once something is typed: **an empty field passes Tab on**,
+so tabbing through the bar moves the focus and writes nothing, and the offer shows its Tab key only
+while Tab would take it. Taken, a folder writes `path:`, the Sorting Box `is:sorting` and the Trash
+`is:trashed`, a chip like any other, so the same text still means the same thing wherever it runs
+and Search Everywhere is only that term removed. Tab takes the offer only with no row of the list
+plated; with one, it picks the row. **Typing moves nothing; Enter runs the query**, because a grid
+that reflows under every letter is a grid nobody can look at. A query that does not read runs
+nothing: the field names the character and the results stay as they were. **Escape takes back one
+thing at a time**: the list, then what did not read, then what was typed, which leaves the field
+holding the query the grid shows, or nothing in a place, and gives the focus back to wherever it was
+before the field took it.
 
 **The list under the field offers terms for the word the text ends on**, by prefix: the words as
 typed, then folders, tags and labels, eight rows at most:
