@@ -53,6 +53,26 @@
     {
       "includes": ["src/app/**", "src/ui/**"],
       "plugins": ["./lint/no-quiet-catch.grit"]
+    },
+    {
+      "includes": ["src/**", "!src/dev/**", "!src/main.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/dev/mock", "**/dev/mock/**"],
+                    "message": "The dev mock never ships: only src/main.tsx, src/dev/ and tests import it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }
