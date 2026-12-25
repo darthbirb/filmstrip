@@ -85,7 +85,8 @@ middle dot or a dash.
 - **That menu holds what is used often**: Show in Pane, Search in Folder, Show in Explorer; New
   Subfolder, Favourite, Export…; Rename, Move to…, Delete. A source has Remove Source, alone at the
   end, in place of the last two. Select Everything Inside and Assign Key… are not in it; keys are set
-  in Settings.
+  in Settings. Paste, when there is something to paste, Refresh, and a source's Manage Sources are
+  not drawn and stay.
 - **The header above the grid** says "384 files", or "41 here | 36,410 in all" when the folder has
   folders in it.
 
