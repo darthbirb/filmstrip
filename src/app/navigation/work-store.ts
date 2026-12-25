@@ -16,10 +16,14 @@ const listeners = new Set<() => void>();
 
 /** Follows the work from where it already is; the queue reports every change it makes. */
 export async function watchWork() {
-  await report(await indexProgress().catch(unasked));
+  // Listening first: a walk under way is reported once, and that report may come while this asks.
+  let heard = false;
   await listen<Progress>("job-progress", (event) => {
+    heard = true;
     void report(event.payload);
   }).catch(unasked);
+  const now = await indexProgress().catch(unasked);
+  if (!heard) await report(now);
 }
 
 export function useWork() {

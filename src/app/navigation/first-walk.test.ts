@@ -8,7 +8,7 @@ import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import { RELOAD_WINDOW_MS } from "../library";
 import { resetFirstWalk, watchFirstWalks } from "./first-walk";
 import { loadIndex, resetIndex } from "./index-store";
-import { resetWork, watchWork } from "./work-store";
+import { getProgress, resetWork, watchWork } from "./work-store";
 
 // The queue reports a walk once as it reads each source and once as it ends, never in between.
 
@@ -90,6 +90,22 @@ test("a walk's one report that comes before its source is listed is still follow
     expect(reads()).toBe(1);
     await windows(2.2);
     expect(reads()).toBe(3);
+  });
+});
+
+test("a walk's one report that comes as the app asks how the work stands is still followed", async () => {
+  await counting([NEW], async (reads) => {
+    await holding("index_progress", async (held) => {
+      const watching = watchWork();
+      await expect.poll(() => held.length).toBe(1);
+      resetWork();
+      await walking(NEW.id);
+      await held[0]?.answer(IDLE);
+      await watching;
+    });
+    expect(getProgress()?.walkedSource).toBe(NEW.id);
+    await windows(2.3);
+    expect(reads()).toBe(2);
   });
 });
 

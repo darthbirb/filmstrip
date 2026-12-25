@@ -294,6 +294,27 @@ test("a first walk's one report has the place read again and again until the wal
   expect(listed).toHaveLength(5);
 });
 
+test("a listing slower than a window lands before the next is asked for", async () => {
+  const answers: ((rows: ItemRow[]) => void)[] = [];
+  mockIPC(
+    (cmd) =>
+      cmd === "folder_items"
+        ? new Promise<ItemRow[]>((resolve) => answers.push(resolve))
+        : undefined,
+    { shouldMockEvents: true },
+  );
+  await renderGrid("justified");
+  await expect.poll(() => answers.length).toBe(1);
+  for (let done = 1; done <= 5; done++) {
+    await emit("job-progress", { ...QUIET, phase: "walking", completed: done });
+    await pause(RELOAD_WINDOW_MS / 2);
+  }
+  expect(answers).toHaveLength(1);
+  answers[0]?.(rows(3));
+  await expect.poll(() => tiles().length).toBe(3);
+  await expect.poll(() => answers.length, { timeout: RELOAD_WINDOW_MS * 2 }).toBe(2);
+});
+
 test("a first walk that ends while the place is first read has it read once more", async () => {
   const answers: ((rows: ItemRow[]) => void)[] = [];
   const end = await walkingNew(() => new Promise<ItemRow[]>((resolve) => answers.push(resolve)));

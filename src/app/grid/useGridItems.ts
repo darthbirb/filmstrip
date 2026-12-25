@@ -46,6 +46,7 @@ export function useGridItems(place: Place | null) {
     const pending = new Map<number, { at: number; patch: Patch }>();
     let listed = new Set<number>();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let again = false;
 
     const load = () => {
       clearTimeout(timer);
@@ -61,13 +62,15 @@ export function useGridItems(place: Place | null) {
         pending.clear();
         setItems(patched(rows, later));
         // The queue says nothing while it walks a source, so the next read follows this one.
-        if (firstWalk()) soon();
+        if (again || firstWalk()) soon();
       };
       placeItems(place, sort).then(land, () => land([]));
     };
 
+    // A listing on its way is waited for, so a slow one is never overtaken before it can land.
     const soon = () => {
-      if (timer === undefined) timer = setTimeout(load, RELOAD_WINDOW_MS);
+      again = newestListing > landedListing;
+      if (!again && timer === undefined) timer = setTimeout(load, RELOAD_WINDOW_MS);
     };
 
     const refresh = (made: number[]) => {
