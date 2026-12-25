@@ -46,8 +46,8 @@ export function useUnshown(item: ItemDetail) {
   else if (load.path !== item.path) setLoad(begun(load.attempt));
 
   const fail = () => {
-    setLoad({ ...load, failed: true });
-    if (!stale && !away) void readAgain();
+    setLoad({ ...load, away: load.away || away, failed: true });
+    if (!stale) void readAgain();
   };
   return { unshown: load.failed && !stale, offline, attempt: load.attempt, fail };
 }
@@ -56,8 +56,8 @@ let reading = false;
 let again = false;
 
 /**
- * Reads the index again, since nothing else notices a drive unplugged. Failures that arrive
- * during a read share the one after it.
+ * Reads the index again, since nothing else notices a drive unplugged or back. Failures that
+ * arrive during a read share the one after it.
  */
 async function readAgain() {
   again = true;

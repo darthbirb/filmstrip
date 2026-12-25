@@ -350,6 +350,18 @@ test("on a drive that is away a file says whose drive it is, and is tried again 
   );
 });
 
+/** How many times the index has been read. */
+const reads = (calls: [string, unknown][]) =>
+  calls.filter(([cmd]) => cmd === "list_sources").length;
+
+/** Once every read asked for has been answered, that nothing asks for another. */
+async function settles(calls: [string, unknown][], count: number) {
+  await expect.poll(() => reads(calls)).toBe(count);
+  await loadIndex();
+  await loadIndex();
+  expect(reads(calls)).toBe(count + 2);
+}
+
 /** The mock's sources, with the drive Pictures is on as the test says it is now. */
 async function drives() {
   const sources = await listSources();
@@ -421,7 +433,7 @@ test("a clip asked for while its drive was away is loaded afresh once the drive 
   undoServe = serveFiles({ "felucca.mp4": url });
   const { drive, answer } = await drives();
   await recording(
-    async () => {
+    async (calls) => {
       drive.there = false;
       await loadIndex();
       showInPane(named("felucca.mp4").id, CAIRO);
@@ -436,6 +448,14 @@ test("a clip asked for while its drive was away is loaded afresh once the drive 
       await expect.poll(() => document.querySelector("aside video") === old).toBe(false);
       await expect.element(playback).toBeVisible();
       expect(plate()).toBeNull();
+      // Two reads are the test's own: a failure of the file as it was asks for nothing.
+      expect(reads(calls)).toBe(2);
+
+      // The fresh load's own failure is one the window cannot decode, on a drive that is there.
+      document.querySelector("aside video")?.dispatchEvent(new Event("error"));
+      await expect.poll(words).toBe("Can’t Play Here .mp4 Open with Default App");
+      await settles(calls, 3);
+      expect(plate()).not.toBeNull();
     },
     (cmd) => (cmd === "list_sources" ? answer() : undefined),
   );
@@ -445,7 +465,7 @@ test("a drive unplugged since the index was read is noticed by the file that fai
   undoServe = serveFiles({ "pyramid.jpg": BROKEN });
   const { drive, answer } = await drives();
   await recording(
-    async () => {
+    async (calls) => {
       await loadIndex();
       drive.there = false;
       showInPane(named("pyramid.jpg").id, CAIRO);
@@ -453,6 +473,8 @@ test("a drive unplugged since the index was read is noticed by the file that fai
       await expect.element(page.getByText("Pictures is offline", { exact: true })).toBeVisible();
       expect(plate()).toBeNull();
       expect(opener()).toBeNull();
+      // One read is the test's own, and one the failure's.
+      await settles(calls, 2);
 
       undoServe();
       undoServe = () => {};
@@ -462,6 +484,130 @@ test("a drive unplugged since the index was read is noticed by the file that fai
       await expect.poll(() => getComputedStyle(picture.element()).opacity).toBe("1");
       // Its still carries the same name, and stands only under the plate.
       expect(plate()).toBeNull();
+      expect(reads(calls)).toBe(5);
+    },
+    (cmd) => (cmd === "list_sources" ? answer() : undefined),
+  );
+});
+
+test("a file on a drive that stays away asks once, and settles as offline", async () => {
+  undoServe = serveFiles({ "pyramid.jpg": BROKEN });
+  const { drive, answer } = await drives();
+  drive.there = false;
+  await loadIndex();
+  await recording(
+    async (calls) => {
+      await loadIndex();
+      showInPane(named("pyramid.jpg").id, CAIRO);
+      await render(<Harness width={400} />);
+      const offline = page.getByText("Pictures is offline", { exact: true });
+      await expect.element(offline).toBeVisible();
+      const said = offline.element();
+      await settles(calls, 2);
+      expect(offline.element()).toBe(said);
+      expect(plate()).toBeNull();
+    },
+    (cmd) => (cmd === "list_sources" ? answer() : undefined),
+  );
+});
+
+test("a file the window cannot decode says so once its drive is back, though the index had it away", async () => {
+  undoServe = serveFiles({ "pyramid.jpg": BROKEN });
+  const { drive, answer } = await drives();
+  await loadIndex();
+  await recording(
+    async (calls) => {
+      drive.there = false;
+      showInPane(named("pyramid.jpg").id, CAIRO);
+      await render(<Harness width={400} />);
+      const offline = page.getByText("Pictures is offline", { exact: true });
+      await expect.element(offline).toBeVisible();
+      expect(reads(calls)).toBe(1);
+
+      // Plugged in again, which nothing has noticed when the next file is clicked.
+      drive.there = true;
+      showInPane(named("felucca.mp4").id, CAIRO);
+      await expect.poll(words).toBe("Can’t Play Here .mp4 Open with Default App");
+      expect(offline.elements()).toHaveLength(0);
+      const said = plate();
+      // Its failure finds the drive back, and the try after that asks once more.
+      await settles(calls, 3);
+      expect(plate()).toBe(said);
+    },
+    (cmd) => (cmd === "list_sources" ? answer() : undefined),
+  );
+});
+
+test("a file that can be shown is, on a drive the index still has away, and asks for nothing", async () => {
+  const { drive, answer } = await drives();
+  await recording(
+    async (calls) => {
+      drive.there = false;
+      await loadIndex();
+      drive.there = true;
+      showInPane(named("pyramid.jpg").id, CAIRO);
+      await render(<Harness width={400} />);
+      const picture = page.getByRole("img", { name: "pyramid.jpg" });
+      await expect.poll(() => getComputedStyle(picture.element()).opacity).toBe("1");
+      await settles(calls, 1);
+      expect(plate()).toBeNull();
+    },
+    (cmd) => (cmd === "list_sources" ? answer() : undefined),
+  );
+});
+
+test("a drive back and gone again before the file is tried afresh leaves it offline", async ({
+  task,
+}) => {
+  const url = await inTime(task, "the recorded test clip", clip(160, 90, 400));
+  undoServe = serveFiles({ "felucca.mp4": url });
+  const { drive, answer } = await drives();
+  await recording(
+    async (calls) => {
+      drive.there = false;
+      await loadIndex();
+      showInPane(named("felucca.mp4").id, CAIRO);
+      await render(<Harness width={400} />);
+      await expect.element(page.getByRole("toolbar", { name: "Playback" })).toBeVisible();
+      const old = document.querySelector("aside video") as HTMLVideoElement;
+      drive.there = true;
+      await loadIndex();
+      drive.there = false;
+      old.dispatchEvent(new Event("error"));
+      await expect.poll(() => document.querySelector("aside video") === old).toBe(false);
+      document.querySelector("aside video")?.dispatchEvent(new Event("error"));
+      await expect.element(page.getByText("Pictures is offline", { exact: true })).toBeVisible();
+      await settles(calls, 3);
+      expect(plate()).toBeNull();
+    },
+    (cmd) => (cmd === "list_sources" ? answer() : undefined),
+  );
+});
+
+test("a drive that goes while a file loads is offline, and the file is tried again once it is back", async ({
+  task,
+}) => {
+  const url = await inTime(task, "the recorded test clip", clip(160, 90, 400));
+  undoServe = serveFiles({ "felucca.mp4": url });
+  const { drive, answer } = await drives();
+  await recording(
+    async (calls) => {
+      await loadIndex();
+      showInPane(named("felucca.mp4").id, CAIRO);
+      await render(<Harness width={400} />);
+      const playback = page.getByRole("toolbar", { name: "Playback" });
+      await expect.element(playback).toBeVisible();
+      drive.there = false;
+      await loadIndex();
+      document.querySelector("aside video")?.dispatchEvent(new Event("error"));
+      await expect.element(page.getByText("Pictures is offline", { exact: true })).toBeVisible();
+      await settles(calls, 3);
+
+      drive.there = true;
+      await loadIndex();
+      await expect.element(playback).toBeVisible();
+      expect(plate()).toBeNull();
+      expect(reads(calls)).toBe(6);
     },
     (cmd) => (cmd === "list_sources" ? answer() : undefined),
   );
@@ -560,6 +706,33 @@ test("in a set several failing on a drive that went say so on each, and share th
       expect(asked()).toBe(3);
     },
     (cmd) => (cmd === "list_sources" ? first.promise.then(answer) : undefined),
+  );
+});
+
+test("in a set files that cannot be decoded say so once their drive is back, and settle", async () => {
+  undoServe = serveFiles({ "pyramid.jpg": BROKEN, "sphinx.jpg": BROKEN });
+  const { drive, answer } = await drives();
+  const names = ["sphinx.jpg", "felucca.mp4", "pyramid.jpg"];
+  await recording(
+    async (calls) => {
+      drive.there = false;
+      await loadIndex();
+      drive.there = true;
+      const before = reads(calls);
+      await renderSet(names.map(named), 900, 700);
+      for (const name of names) {
+        const file = page.getByRole("button", { name, exact: true });
+        await expect.poll(() => file.element().getAttribute("aria-description")).toMatch(/^Can’t/);
+      }
+      // Each file fails twice, and no failure asks for more than one read.
+      await loadIndex();
+      await loadIndex();
+      const asked = reads(calls);
+      expect(asked - before - 2).toBeLessThanOrEqual(2 * names.length);
+      await loadIndex();
+      expect(reads(calls)).toBe(asked + 1);
+    },
+    (cmd) => (cmd === "list_sources" ? answer() : undefined),
   );
 });
 
