@@ -216,12 +216,13 @@ source; the reasoning goes in DECISIONS.md, and the comment names the section.
 
 `check:docs` enforces both, and CI runs it. It checks pointers in `src`, `src-tauri/src`,
 `tests` and `scripts`; in every doc in the map, `CLAUDE.md`, `README.md` and `docs/design/*.md`;
-in `src-tauri/clippy.toml`, `.cargo/config.toml`, `.gitignore`, `playwright.config.ts`,
-`vite.config.ts` and `vitest.config.ts`; and in `.github/`, `.githooks/`, `.claude/agents/` and
-the project's own skills in `.claude/skills/`, not the vendored `design-taste` and
-`web-design-guidelines`. Comment length it checks in the four source folders only. It also holds
-DESIGN.md's front matter to `src/styles/app.css`: every colour, radius, spacing and text token of
-the base look, at the same value, and every component reference pointing at a real token.
+in `src-tauri/Cargo.toml`, `src-tauri/clippy.toml`, `.cargo/config.toml`, `.gitignore`,
+`playwright.config.ts`, `vite.config.ts` and `vitest.config.ts`; and in `.github/`, `.githooks/`,
+`.claude/agents/` and the project's own skills in `.claude/skills/`, not the vendored
+`design-taste` and `web-design-guidelines`. Comment length it checks in the four source folders
+only. It also holds DESIGN.md's front matter to `src/styles/app.css`: every colour, radius, spacing
+and text token of the base look, at the same value, and every component reference pointing at a
+real token.
 Last, it holds `biome.json`'s `$schema` to the Biome version `package.json` pins, so a bump that
 moves Biome stays red until the schema follows: `npx biome migrate --write` rewrites it.
 

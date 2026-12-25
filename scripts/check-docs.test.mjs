@@ -47,6 +47,7 @@ const LOCATIONS = [
   ".claude/agents/reviewer.md",
   ".claude/skills/deliver/SKILL.md",
   ".claude/skills/deliver/reference.md",
+  "src-tauri/Cargo.toml",
   "src-tauri/clippy.toml",
   ".cargo/config.toml",
   ".gitignore",

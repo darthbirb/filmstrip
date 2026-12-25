@@ -32,6 +32,7 @@ export const PROSE_DIRS = [
 export const PROSE = [
   "CLAUDE.md",
   "README.md",
+  "src-tauri/Cargo.toml",
   "src-tauri/clippy.toml",
   ".cargo/config.toml",
   ".gitignore",
