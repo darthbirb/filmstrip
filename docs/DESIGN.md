@@ -540,6 +540,7 @@ names an action. All three ship inside the app and are never fetched.
 | `ui` | 13 on 20 | The working size: a control's label, a fact's value, a setting, prose. |
 | `small` | 12 on 16 | A count, a chip, a video's length. |
 | `eyebrow` | 11 on 16, semibold, spaced, capitals | A panel's caption, a fact's term, a group of settings, a menu's heading, the in-pane plate. |
+| `key` | 11 on 11, Plex Mono for a key | A destination key's digit; the key at the end of a menu's row. |
 | `wordmark` | 14 on 20, extra bold, tight | The name beside the mark in the bar. |
 | `glyph-small`, `glyph`, `icon` | 12, 15 and 18 | The maximise square, the in-pane eye, a dropdown's caret. Caption glyphs, chevrons, a strip step, a menu option, every glyph on the video plate. A control's or a row's glyph. |
 | `glyph-large` | 32 | The glyph that stands in an empty pane or an empty place. |
@@ -580,7 +581,7 @@ pyramid.jpg, 2 MB?"), never "for good"; Delete Permanently on a button. **Recycl
 never "the bin", and a file emptied from it elsewhere is "Emptied from the Recycle Bin outside
 Filmstrip". Delete's line says where the file went: "Moved sphinx.jpg to the Recycle Bin."
 **Remove Key** takes a destination key off a folder, in its menu as in Settings › Keys. The tags
-screen's keys are **label keys** ("214 tags · 4 label keys", Rename Label Key…), so "key" alone is
+screen's keys are **label keys** ("214 tags · 4 label keys", Rename Label Key), so "key" alone is
 always a destination key. A paste and a drop that ask which sorting source both ask
 **Copy 3 Files Into**. A path written out is joined with " › ". Where Windows has a name, it is
 Windows': **Restore Down**, **Copy as Path**, and the system pickers titled **Add Source** and
@@ -588,6 +589,34 @@ Windows': **Restore Down**, **Copy as Path**, and the system pickers titled **Ad
 message box, titled **Filmstrip Could Not Start**: what failed, then the reason's sentence.
 Apostrophes are typographic, "Filmstrip’s", and a row's line that reads as a sentence opens with a
 capital: "Backing up…".
+
+A line or a question says what happens to the files, never to a part of the app: "Moved 3 of 5
+files to Cairo. 2 stayed in Trips.", not that the other two are in the banner. Two facts are two
+sentences, never one with a middle dot in it: "Lisbon could not be deleted. Its 214 files are in
+Inbox." A question that takes something away names all of it: Remove Source says "The folder and its
+files stay on disk. What you added to them in Filmstrip is lost: tags, labels, notes, statuses,
+favourites, covers and destination keys.", a folder on a drive with no bin says "USB Drive (E:) has
+no Recycle Bin. Its 214 files, 3.1 GB, will be deleted permanently. Undo cannot bring them back.",
+and a backup's question ends "…favourites and destination keys go back to then, and Undo forgets
+what came after." A question that has several answers asks: "Lisbon holds 214 files. Where should
+they go?", over **Move Without Asking Next Time**. A tag comes off as it went on, "Removed felucca
+from 12 files.", and Undo says "felucca is back on 12 files." An offline source at the foot is
+"Archive is offline. Its 6,120 files were last indexed on 3 Oct." An export names its files by
+**Keep Names** or **Folder and Date**, and a taken name is "Trips.zip is already in Exports. Choose
+another name." A rename in place has no ellipsis: Rename Tag, Rename Label Key, Rename Value. The
+band's pencil is **Choose Cover** while the first picture stands in and **Change Cover** once one is
+chosen, since each says what the click does.
+
+A label may be contracted, **Can’t Play Here**; a sentence is not: "A name cannot contain “:”."
+**Can’t Show Here** is a picture's. With no sources the grid says **No Sources Yet**, "Add a folder
+of pictures and videos to start. Your files stay where they are, on this computer." A move into a
+folder made on the way is one line, "Created Khan in Trips and moved 3 files to it.", and one Undo,
+"3 files are back in Cairo. Khan is gone from Trips."
+
+A key is written as Windows menus write it: Esc, Delete, F2, Ctrl+Shift+C. It ends a menu's row in
+`key` `fg-dim`, and ends a tooltip after a middle dot, "Undo · Ctrl+Z". It is shown only where
+pressing it does what the row does, there and then: a folder's Delete has none, because the Delete
+key acts on the files in the grid, and Paste has Ctrl+V only in the ground's menu.
 
 What the person counts is files: the foot, Sources, a place that is offline, every act and every
 question say "files" for the same thing. "Item" is a word of the code and these docs; the person

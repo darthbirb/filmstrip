@@ -18,24 +18,37 @@ the red focus ring, the white in-pane mark.
 Always update the existing sheets in place. A new drawing belongs on the sheet its subject
 already lives on, never in a file of its own.
 
-## Faint text and the Sorting Box's + · DEFECT
+## Plainer words · DRAWN
 
-The sheets still draw text in `fg-faint`, which is under 3:1: the count's slash (and
-`on-plate-faint` on the plate, a token the app no longer has), Move to…'s current folder and its
-"current", the note box's "Ctrl+Enter saves · Escape abandons", and placeholders. The app sets
-each in `fg-dim`, and on the plate the slash in `on-plate-dim`, as DESIGN.md "Colors" says. The
-sheets also draw the Sorting Box's + as a button on its row, inside the tree's one tab stop; the
-app has Add Sorting Source… beside Add Source… in Settings › Sources and as the empty Sorting
-Box's one move, with the row's menu and its grid's ground repeating it after Paste, as
-DECISIONS.md "Places, not queries" says. Redraw both, and take `on-plate-faint` off the token sheet.
+#243. The strings the sheets carried wrong. Each is redrawn where it stood, and DESIGN.md "Words"
+and Components › Words hold the names. Two reasons name an old string and change with the build:
+DECISIONS.md "Right-click menus" and "Exporting a zip". The Remove Source question goes first.
 
-## The grid's ground in Components › Right-click · DEFECT
+## Keys where the act is · DRAWN
 
-Components › Right-click, under "Where there is no menu, nothing opens", still says the grid's
-bare ground offers no menu of its own, while Artboards › Bringing files in draws the place's menu
-on it, with Paste, and the app builds that. The artboard wins: take the grid's bare ground out of
-that sentence, and draw the ground's menu there beside the rows' as the place's own, under its
-name.
+#227. Drawn in Components › Keys, and on every menu and tooltip in the sheets: which rows have a
+key and which have none, how a key is spelled, and where it sits.
+
+## The header in a narrow window · DRAWN
+
+#228. Drawn in Artboards › The header, narrowing, at 1280, 1024, 800 and 640, and at 640 × 480 at
+200%: what goes first, the … menu of the folders above, and the Details button after the name.
+
+## The first launch · DRAWN
+
+#233. Drawn in Artboards › Sources, first, and in Components › Empty places: the grid with no
+sources, its two ways in, the picker open, a folder refused, and the first source being indexed.
+A first source that is a sorting source opens the Sorting Box, which the app does not do yet.
+
+## A file that cannot be shown · DRAWN
+
+#232. Drawn in Pane › A file that cannot be shown: the plate and its button, alone, in a set, in
+and in a narrow pane, for a video and for a picture.
+
+## A new folder while moving · DRAWN
+
+#235. Drawn in Pane › A new folder from the picker: the row, the name in the tree, a name taken, a
+name Windows does not take, a refusal, and the lines after it, after Undo and after Redo.
 
 ## Scrubbing a video's tile · DRAWN
 
