@@ -6,14 +6,12 @@ import { Frame } from "./frame/Frame";
 import { Dragging, PaneDropRing } from "./grid/drag";
 import { FolderBand } from "./grid/FolderBand";
 import { Grid } from "./grid/Grid";
+import { GridHeader } from "./grid/GridHeader";
 import { DEFAULT_LAYOUT } from "./grid/layout";
 import { Notices } from "./grid/Notices";
 import { SelectionBar } from "./grid/SelectionBar";
-import { SortOrder } from "./grid/SortOrder";
-import { TileSize } from "./grid/TileSize";
 import { useDestinationKeys, useFileKeys } from "./keys";
 import { addFolder } from "./navigation/add-source";
-import { Breadcrumb } from "./navigation/Breadcrumb";
 import { DeleteQuestion } from "./navigation/delete-folder";
 import { Foot } from "./navigation/Foot";
 import { Navigation } from "./navigation/Navigation";
@@ -70,13 +68,7 @@ export function App() {
           navFoot={<Foot />}
           navRail={<Rail />}
           navRailFoot={<Foot rail />}
-          location={
-            <>
-              <Breadcrumb />
-              <SortOrder />
-              <TileSize />
-            </>
-          }
+          location={<GridHeader />}
           band={<FolderBand />}
           notices={
             <>

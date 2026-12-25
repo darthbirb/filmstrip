@@ -9,6 +9,7 @@ export const GLYPHS = {
   chevronLeft: { icon: "caret-left", code: 0xe138 },
   chevronRight: { icon: "caret-right", code: 0xe13a },
   chevronDown: { icon: "caret-down", code: 0xe136 },
+  chevronUp: { icon: "caret-up", code: 0xe13c },
   folder: { icon: "folder", code: 0xe24a },
   folderOpen: { icon: "folder-open", code: 0xe256 },
   goInto: { icon: "arrow-right", code: 0xe06c },

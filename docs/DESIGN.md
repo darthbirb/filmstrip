@@ -117,6 +117,8 @@ spacing:
   grip-width: 0.125rem
   bar-field: 1.75rem
   bar-search: 36rem
+  bar-search-min: 5rem
+  header-name-min: 4.5rem
   row: 2.125rem
   row-inset: 0.5rem
   row-gap: 0.1875rem
@@ -654,7 +656,8 @@ measured, never a breakpoint. DECISIONS.md "The interface size" has the reasonin
 
 - **The bar** is `caption` tall. **Every column's header row** is `toolbar` tall, so their rules
   meet in one line. A folded panel leaves a `rail` that is as wide as a header is tall.
-- **Between columns**, a `splitter`-wide gap of ground holds a small grip.
+- **Between columns**, a `splitter`-wide gap of ground holds a small grip. Beside a folded panel the
+  gap closes, and the grip lies on the rail's inner edge.
 - **Controls** are `control` tall, and no other control height exists. **Navigation rows** are
   `row` tall, inset from the panel edge by `row-inset`, `row-gap` apart; a level of nesting is one
   `indent` and nothing else.
@@ -698,7 +701,8 @@ toward the rest surface.
   from where it sits. Filled names a thing, outlined names an action; the pane's panel glyph is
   the navigation's, mirrored.
 - **Wordmark.** The mark and the name in `wordmark`, in `fg`, falling to `fg-dim` while another
-  window has focus.
+  window has focus. Neither shrinks: the search field narrows first, to `bar-search-min`, and in a
+  bar narrower than `--container-bar-name` the name goes whole and the mark stays.
 - **Caption buttons.** Windows' own proportions, glyphs in `fg-mid`, one step lighter under the
   pointer; close turns `danger`. The gear for Settings sits before them at their width and stays
   `raised-hi` while Settings is open. While another window has focus they fall to `fg-faint`.
@@ -718,7 +722,8 @@ toward the rest surface.
   does while its question is open.
 - **Glyph button.** A `control` square on `raised` with a `line-control` ring. Disabled, it sinks
   to `inset` on a `line` ring, its glyph `fg-faint`. The one that destroys or forgets takes the
-  button's `danger` colours.
+  button's `danger` colours. Beside a title it is the small one, as Details is: a `chip` square at
+  the `nested` corner, its glyph `glyph-small`.
 - **Tree row.** Chevron, glyph, name and count, and nothing to press: what a row can do is on
   its menu, the Sorting Box's Add Sorting Source… included. At rest the name is `fg-mid`; under
   the pointer a `wash`; selected, a `plate` with `on-plate` ink. An offline source is `fg-dim`
@@ -833,6 +838,8 @@ toward the rest surface.
 - **Results header.** The grid's header for a search: the back glyph button, then the query's
   terms read-only, words in `ui` `fg` and every other term its chip, the count after them in
   `small` `fg-dim`, and Search Everywhere as a raised button while the query holds a scope.
+  Narrowing, it follows the header's order: its count goes before its terms are cut, and after
+  everything else Search Everywhere keeps only a search glyph.
 - **Folder card.** A folder a search found: `card` wide on `panel` at the `control` corner in a
   `line` hairline, `line-strong` and `inset` under the pointer. Its cover is `card-cover` by
   `card-cover-height` at the `badge` corner; beside it the name in `row` semibold with its count
@@ -854,13 +861,27 @@ toward the rest surface.
 - **Checkbox.** A `badge` square at the `badge` corner on `raised` in a `line-control` ring,
   filled with `plate` and a check in `on-plate` when ticked; its sentence beside it in `fg-mid`,
   `fg` under the pointer or ticked. The ring the keyboard sees is on the square.
-- **Breadcrumb.** A folder's header is a disclosure: a chevron in the tree's `chevron` square, the
-  folders above as quiet `row` steps back, the folder as the `title`, then its two counts in words,
-  "3 here · 9 in all", in `small` tabular `fg-dim`. The whole header opens the band, a `wash` under
-  the pointer and `raised` while open; only the steps back are buttons of their own. While its
-  source is away the counts become `offline` in `--font-mono` `key`, the title `fg-mid` and the
-  steps `fg-dim`. The Sorting Box and the Trash keep a plain header with no chevron: the title,
-  then what waits or what the Trash holds and its size.
+- **Breadcrumb.** The folders above as quiet `row` steps back, the folder as the `title`, Details,
+  then its two counts in words, "3 here · 9 in all", in `small` tabular `fg-dim`. Details is the
+  small glyph button, its caret down while the band is closed and up while it is open. The whole
+  header opens the band too, a `wash` under the pointer and `raised` while open, except on the
+  steps back. While its source is away the counts become `offline` in `--font-mono` `key`, the
+  title `fg-mid` and the steps `fg-dim`. The Sorting Box and the Trash keep a plain header with no
+  Details: the title, then what waits or what the Trash holds and its size.
+- **The header, narrowing.** What the grid's header has no room for goes in one order, measured and
+  never at a breakpoint, and comes back in the other:
+  1. the tile size's word;
+  2. the folders above, into a … step, from the source down, the one just above last;
+  3. "· 9 in all";
+  4. the sort's word;
+  5. the folder's own count, or `offline`;
+  6. the end of the name, down to `header-name-min`, the whole of it then its tooltip;
+  7. the separator after … and both dropdowns' carets, which leaves two glyph buttons;
+  8. Reverse, which becomes the act at the foot of the sort's menu, its hint what a click gives,
+     and half of each gap between the controls. While Random is the key, Shuffle is there alone.
+
+  The … step is a quiet `chip` square, `raised-hi` while open, its tooltip "Folders Above". Its menu
+  holds the folders that folded and no others, the source first, each with its filled glyph.
 - **Folder band.** Under a folder's header on its `panel`, pushed down: a `band-cover` picture at
   the `control` corner beside the folder's Facts, Path, Status, Labels, Tags and Note. Path is the
   source's directory then each folder down, each a way there, the folder itself in `fg`. Status
@@ -875,15 +896,15 @@ toward the rest surface.
   The chosen option wears the `plate`. The keyboard opens it with the arrows and Esc puts it
   away. One act among the choices follows them after a `line` rule, its glyph in `fg-dim` and a
   hint at its end in `key` `fg-dim`, as Clear Cover follows the cover picker's pictures. The tile
-  size is one, with the grid glyph before its step; in a grid header narrower than
-  `--container-header-roomy` it keeps the glyph and drops the word.
+  size is one, with the grid glyph before its step. A menu with no room above or below its button
+  slides along the window's edge, and one taller than the window scrolls.
 - **Sort order.** In the grid's header of a folder, the Sorting Box and a search, before the tile
   size: a dropdown naming the key, Date Taken, Date Added, Size, Length or Random, its glyph the
   direction, `sort-descending`, `sort-ascending` or `shuffle`, and its tooltip saying it in words,
   "Sort · Date Taken, Newest First". Beside it Reverse, a glyph button holding `arrows-down-up`
   whose tooltip names what a click gives, "Reverse · Oldest First"; while Random is the key it is
-  disabled in place, "Reverse · Not for Random", and Shuffle, "a new order", follows the keys in the menu. Narrower than
-  `--container-header-narrow` the dropdown keeps its glyph alone too. The Trash has none.
+  disabled in place, "Reverse · Not for Random", and Shuffle, "a new order", follows the keys in the menu. The
+  Trash has none.
 - **Tile.** The picture cropped to a `control`-cornered cell, over the hatch until its thumbnail
   exists. A `line-strong` ring under the pointer. The tile the pane shows carries an `in-pane`
   ring drawn inside its edge and an *In Pane* plate with an eye, which never wraps and drops its

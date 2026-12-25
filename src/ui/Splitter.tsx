@@ -12,6 +12,8 @@ type Props = {
   onChange: (rem: number) => void;
   /** True while a width is being chosen, so the panel follows exactly rather than animating. */
   onSizing?: (sizing: boolean) => void;
+  /** Laid over the edge of a folded panel's rail, whose ground it shows. */
+  over?: boolean;
 };
 
 // Arrow keys move a splitter by this many rem; with Shift, by the larger step.
@@ -19,7 +21,17 @@ const STEP = 1;
 const LARGE_STEP = 4;
 
 /** A draggable edge between two panels: pointer, arrow keys, Home and End, double-click to reset. */
-export function Splitter({ label, value, min, max, initial, panel, onChange, onSizing }: Props) {
+export function Splitter({
+  label,
+  value,
+  min,
+  max,
+  initial,
+  panel,
+  onChange,
+  onSizing,
+  over = false,
+}: Props) {
   const drag = useRef<{ x: number; value: number } | null>(null);
   const toward = panel === "before" ? 1 : -1;
   const set = (rem: number) => onChange(Math.min(max, Math.max(min, rem)));
@@ -65,7 +77,7 @@ export function Splitter({ label, value, min, max, initial, panel, onChange, onS
       }}
       onKeyUp={() => onSizing?.(false)}
       onBlur={() => onSizing?.(false)}
-      className="focus-ring-inset group flex w-splitter shrink-0 cursor-col-resize touch-none items-center justify-center bg-ground"
+      className={`focus-ring-inset group flex w-splitter shrink-0 cursor-col-resize touch-none items-center justify-center ${over ? "" : "bg-ground"}`}
     >
       <span className="h-grip w-grip-width rounded-full bg-line-control transition-colors duration-(--motion-quick) group-hover:bg-fg-dim group-active:bg-fg-mid motion-reduce:transition-none" />
     </div>

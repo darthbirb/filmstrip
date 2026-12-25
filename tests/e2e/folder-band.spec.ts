@@ -16,7 +16,7 @@ test("a folder's band opens from its header, keeps a status, a tag and a cover, 
   await tree.getByRole("treeitem", { name: "Cairo 3 of 3" }).click();
 
   const grid = page.getByRole("main");
-  await expect(grid.getByText("3 here · 3 in all")).toBeVisible();
+  await expect(grid.getByText("3 here · 3 in all").first()).toBeVisible();
   await grid.getByRole("button", { name: "Details" }).click();
   await expect(grid.getByText("Path", { exact: true })).toBeVisible();
 

@@ -2,18 +2,12 @@ import { type CSSProperties, type KeyboardEvent, useId, useRef, useState } from 
 
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
-import { keepEscape } from "./Menu";
+import { IN_WINDOW, keepEscape } from "./Menu";
 
 type Option<T extends string> = { value: T; label: string; glyph?: GlyphName };
 
 /** The one act among the choices, after a rule at the menu's foot, as Clear Cover follows pictures. */
 type Act = { label: string; hint: string; glyph: GlyphName; onSelect: () => void };
-
-// Below each width the header can give, the button keeps its glyph and drops its word.
-const WORDS = {
-  roomy: "@max-header-roomy:sr-only",
-  narrow: "@max-header-narrow:sr-only",
-} as const;
 
 type Props<T extends string> = {
   /** What is being chosen; the button reads as this and then the choice made. */
@@ -28,8 +22,11 @@ type Props<T extends string> = {
   /** The tooltip, where the label alone does not say it. */
   title?: string;
   act?: Act;
-  /** In the grid's header, which of its widths the word gives way at. */
-  words?: keyof typeof WORDS;
+  /**
+   * In the grid's header, what it shows beside its glyph, and the name its measured copy goes by.
+   * Without its caret it is a glyph button.
+   */
+  shows?: { word: boolean; caret: boolean; piece: string };
   /**
    * On a video's plate: the choice alone as a figure, `in-pane` while `active`, with the menu
    * opening upward, its right edge on the plate's.
@@ -37,9 +34,12 @@ type Props<T extends string> = {
   plate?: { active: boolean };
 };
 
+const RAISED =
+  "focus-ring shrink-0 rounded-control bg-raised inset-ring inset-ring-line-control transition-colors duration-(--motion-quick) hover:bg-raised-hi hover:inset-ring-line-control-hi active:bg-inset aria-expanded:bg-raised-hi aria-expanded:inset-ring-line-control-hi motion-reduce:transition-none";
+
 const TRIGGER = {
-  control:
-    "focus-ring flex h-control min-w-0 shrink-0 items-center gap-2 whitespace-nowrap rounded-control bg-raised pr-1.5 pl-2.5 text-fg text-ui inset-ring inset-ring-line-control transition-colors duration-(--motion-quick) hover:bg-raised-hi hover:inset-ring-line-control-hi active:bg-inset aria-expanded:bg-raised-hi aria-expanded:inset-ring-line-control-hi motion-reduce:transition-none",
+  control: `${RAISED} flex h-control min-w-0 items-center whitespace-nowrap pr-1.5 pl-2.5 text-fg text-ui`,
+  glyph: `${RAISED} grid size-control place-items-center text-fg-mid hover:text-fg aria-expanded:text-fg`,
   plate:
     "focus-ring flex h-full shrink-0 items-center whitespace-nowrap rounded-badge tabular-nums transition-colors duration-(--motion-quick) motion-reduce:transition-none",
 };
@@ -54,7 +54,7 @@ export function Dropdown<T extends string>({
   align = "start",
   title,
   act,
-  words,
+  shows,
   plate,
 }: Props<T>) {
   const id = useId();
@@ -115,13 +115,21 @@ export function Dropdown<T extends string>({
         className={
           plate
             ? `${TRIGGER.plate} ${plate.active ? "text-in-pane" : "text-fg-mid hover:text-fg"}`
-            : TRIGGER.control
+            : TRIGGER[shows?.caret === false ? "glyph" : "control"]
         }
+        data-piece={shows?.piece}
       >
         <span className="sr-only">{label}: </span>
         {glyph && <Glyph name={glyph} className="text-glyph" />}
-        <span className={`truncate ${words ? WORDS[words] : ""}`}>{chosen?.label}</span>
-        {!plate && <Glyph name="chevronDown" className="text-fg-dim text-glyph-small" />}
+        <span
+          data-piece={shows && `${shows.piece}Word`}
+          className={shows?.word === false ? "sr-only" : `truncate ${glyph ? "pl-2" : ""}`}
+        >
+          {chosen?.label}
+        </span>
+        {!plate && shows?.caret !== false && (
+          <Glyph name="chevronDown" className="ml-2 text-fg-dim text-glyph-small" />
+        )}
       </button>
       <div
         ref={menu}
@@ -146,10 +154,10 @@ export function Dropdown<T extends string>({
                 [align === "end" ? "right" : "left"]:
                   align === "end" ? "anchor(right)" : "anchor(left)",
                 minWidth: "anchor-size(width)",
-                positionTryFallbacks: "flip-block",
+                positionTryFallbacks: IN_WINDOW,
               }) as CSSProperties
         }
-        className={`inset-auto m-0 flex-col rounded-control border-0 bg-raised p-1 text-fg shadow-overlay inset-ring inset-ring-line-control-hi open:flex ${plate ? "-mr-tile-gap mb-1" : "mt-1"}`}
+        className={`inset-auto m-0 max-h-dvh flex-col rounded-control border-0 bg-raised p-1 text-fg shadow-overlay inset-ring inset-ring-line-control-hi open:flex ${plate ? "-mr-tile-gap mb-1" : "mt-1"}`}
       >
         <div
           id={listId}

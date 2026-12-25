@@ -2,6 +2,7 @@ import { type RefObject, useEffect } from "react";
 
 import { Dropdown } from "../../ui/Dropdown";
 import { getPreferences, updatePreferences, usePreferences } from "../preferences";
+import { type HeaderFit, WHOLE } from "./header-fit";
 
 // The four sizes a tile can be, each a token in app.css. DECISIONS.md "The grid".
 const STEPS = [
@@ -68,7 +69,7 @@ export function useTileWheel(element: RefObject<HTMLElement | null>) {
 }
 
 /** How big the tiles are: a row's height before it is fitted, or a square cell's side. */
-export function TileSize() {
+export function TileSize({ fit = WHOLE }: { fit?: HeaderFit }) {
   const { tile } = usePreferences();
   return (
     <Dropdown
@@ -78,7 +79,7 @@ export function TileSize() {
       options={STEPS}
       value={tileStep(tile)}
       onChange={(step) => updatePreferences({ tile: rem(step) })}
-      words="roomy"
+      shows={{ word: fit.tileWord, caret: fit.carets, piece: "tile" }}
     />
   );
 }

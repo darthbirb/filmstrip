@@ -41,3 +41,15 @@ export function tooltip(label: string | undefined, ask?: AskKey) {
   };
   return { title: label, onPointerEnter: asked, onPointerMove: asked, onFocus: asked };
 }
+
+/** The whole of a line that ends in an ellipsis, as its tooltip only while it is cut. */
+export function wholeWhenCut(whole: string) {
+  return {
+    onPointerEnter: ({ currentTarget }: SyntheticEvent<HTMLElement>) => {
+      if (currentTarget.scrollWidth > currentTarget.clientWidth) currentTarget.title = whole;
+      else currentTarget.removeAttribute("title");
+    },
+    onPointerLeave: ({ currentTarget }: SyntheticEvent<HTMLElement>) =>
+      currentTarget.removeAttribute("title"),
+  };
+}

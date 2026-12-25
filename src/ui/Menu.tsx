@@ -50,7 +50,11 @@ export type HeadedMenu = { heading?: string; groups: MenuGroups };
 
 // The list's own shape, whichever way it was opened. DESIGN.md "Components".
 export const SURFACE =
-  "inset-auto m-0 w-menu flex-col gap-px rounded-control border-0 bg-panel p-1 text-fg shadow-overlay inset-ring inset-ring-line-control open:flex";
+  "inset-auto m-0 max-h-dvh w-menu flex-col gap-px rounded-control border-0 bg-panel p-1 text-fg shadow-overlay inset-ring inset-ring-line-control open:flex";
+
+/** Where a menu hung from a button goes instead when it would leave the window there. */
+export const IN_WINDOW =
+  "flip-block, flip-inline, flip-block flip-inline, --slide, --slide flip-inline";
 
 const ROW =
   "focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left text-ui";
@@ -172,10 +176,19 @@ type Props = {
   groups: MenuGroups | (() => MenuGroups);
   /** The trigger's edge the menu lines up with. */
   align?: "start" | "end";
+  /** Quiet stands among a line's words, a chip high, with no ground until the pointer is on it. */
+  tone?: keyof typeof TRIGGER;
+};
+
+const TRIGGER = {
+  raised:
+    "size-control rounded-control bg-raised text-icon inset-ring inset-ring-line-control hover:bg-raised-hi hover:inset-ring-line-control-hi active:bg-inset",
+  quiet:
+    "size-chip rounded-nested text-glyph hover:bg-wash has-[+:popover-open]:bg-raised-hi has-[+:popover-open]:text-fg",
 };
 
 /** A menu of actions, where a dropdown offers a choice: nothing here is selected. DESIGN.md "Components". */
-export function Menu({ label, glyph, groups, align = "end" }: Props) {
+export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: Props) {
   const id = useId();
   // The menu sits in the top layer, so nothing clips it; anchor positioning ties it to the button.
   const anchor = `--menu-${id.replace(/[^\w-]/g, "")}`;
@@ -205,7 +218,7 @@ export function Menu({ label, glyph, groups, align = "end" }: Props) {
           if (!menu.current?.matches(":popover-open")) menu.current?.showPopover();
         }}
         style={{ anchorName: anchor } as CSSProperties}
-        className="focus-ring grid size-control shrink-0 place-items-center rounded-control bg-raised text-fg-mid text-icon inset-ring inset-ring-line-control transition-colors duration-(--motion-quick) hover:bg-raised-hi hover:text-fg hover:inset-ring-line-control-hi active:bg-inset motion-reduce:transition-none"
+        className={`focus-ring grid shrink-0 place-items-center text-fg-mid transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none ${TRIGGER[tone]}`}
       >
         <Glyph name={glyph} />
       </button>
@@ -228,7 +241,7 @@ export function Menu({ label, glyph, groups, align = "end" }: Props) {
             top: "anchor(bottom)",
             [align === "end" ? "right" : "left"]:
               align === "end" ? "anchor(right)" : "anchor(left)",
-            positionTryFallbacks: "flip-block",
+            positionTryFallbacks: IN_WINDOW,
           } as CSSProperties
         }
         className={`mt-1 ${SURFACE}`}

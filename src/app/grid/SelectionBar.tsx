@@ -1,17 +1,11 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { Files, formatBytes } from "../../lib/format";
 import { Button } from "../../ui/Button";
 import { DismissButton } from "../../ui/DismissButton";
 import { Menu, type MenuAction } from "../../ui/Menu";
 import { PushDown } from "../../ui/PushDown";
+import { type Drawn, useShed } from "../../ui/shed";
 import { escapeKey } from "../escape";
 import { exportChecked } from "../export/export";
 import { failed } from "../failure";
@@ -301,8 +295,12 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
     shortcut: "Ctrl+A",
     onSelect: () => checkAll(),
   };
-  const labels = pieces.map((piece) => piece.action?.label ?? piece.id).join("\n") + rows.length;
-  const shed = useShed(bar, copy, sheds, labels);
+  const shed = useShed({
+    row: bar,
+    copy,
+    steps: sheds.length,
+    needs: (taken, drawn) => barNeeds(sheds, taken, drawn),
+  });
   const gone = new Set(sheds.slice(0, shed));
   // The rule stands before Delete, so it goes with it.
   if (gone.has("delete")) gone.add("rule");
@@ -370,7 +368,9 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
         <span data-piece="more" className="contents">
           <Menu label="More" glyph="more" groups={[]} />
         </span>
-        <DismissButton label="Clear Selection" onClick={() => undefined} />
+        <span data-piece="clear" className="contents">
+          <DismissButton label="Clear Selection" onClick={() => undefined} />
+        </span>
       </div>
       {line(false)}
       {shed > 0 && <Menu label="More" glyph="more" groups={folded} />}
@@ -383,67 +383,18 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
   );
 }
 
-/** How many of `sheds` have no room, in their order, measured against the bar's own width. */
-function useShed(
-  bar: RefObject<HTMLElement | null>,
-  copy: RefObject<HTMLElement | null>,
-  sheds: readonly string[],
-  labels: string,
-) {
-  const [shed, setShed] = useState(0);
-  const order = sheds.join(" ");
-
-  useLayoutEffect(() => {
-    const element = bar.current;
-    const drawn = copy.current;
-    // Measured again whenever the words change, since the words are what take the room.
-    if (!element || !drawn || labels === "") return;
-    const leaving = order.split(" ");
-    const measure = () => {
-      const style = getComputedStyle(element);
-      const gap = Number.parseFloat(style.columnGap) || 0;
-      const room =
-        element.clientWidth -
-        (Number.parseFloat(style.paddingLeft) || 0) -
-        (Number.parseFloat(style.paddingRight) || 0);
-      if (room <= 0) return;
-      const width = new Map<string, number>();
-      for (const piece of drawn.querySelectorAll<HTMLElement>("[data-piece]")) {
-        // A `contents` wrapper has no box of its own; its button does.
-        const box = piece.classList.contains("contents") ? piece.firstElementChild : piece;
-        width.set(piece.dataset.piece ?? "", box?.getBoundingClientRect().width ?? 0);
-      }
-      const clear = drawn.lastElementChild?.getBoundingClientRect().width ?? 0;
-      const needs = (n: number) => {
-        const gone = new Set(leaving.slice(0, n));
-        if (gone.has("delete")) gone.add("rule");
-        // The size sits inside the count's box, so it comes off the count rather than standing alone.
-        let sum =
-          clear +
-          (width.get("count") ?? 0) -
-          (gone.has("size") ? (width.get("size") ?? 0) + gap : 0);
-        let boxes = 2;
-        for (const [piece, w] of width) {
-          if (piece === "count" || piece === "size" || piece === "more" || gone.has(piece))
-            continue;
-          sum += w;
-          boxes += 1;
-        }
-        if (n > 0) {
-          sum += width.get("more") ?? 0;
-          boxes += 1;
-        }
-        return sum + gap * (boxes - 1);
-      };
-      let n = 0;
-      while (n < leaving.length && needs(n) > room) n += 1;
-      setShed(n);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [bar, copy, order, labels]);
-
-  return shed;
+/** How wide the bar is without the first `taken` of `sheds`, which wait behind More. */
+function barNeeds(sheds: readonly string[], taken: number, { widths, gap }: Drawn) {
+  const gone = new Set(sheds.slice(0, taken));
+  if (gone.has("delete")) gone.add("rule");
+  if (taken === 0) gone.add("more");
+  // The size sits inside the count's box, so it comes off the count rather than standing alone.
+  let sum = gone.has("size") ? -((widths.get("size") ?? 0) + gap) : 0;
+  let boxes = 0;
+  for (const [piece, width] of widths) {
+    if (piece === "size" || gone.has(piece)) continue;
+    sum += width;
+    boxes += 1;
+  }
+  return sum + gap * (boxes - 1);
 }

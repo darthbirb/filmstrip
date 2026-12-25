@@ -28,15 +28,6 @@ One is a change of layout and not of words: a folder's "set 14 Jun 2025" moves f
 to after Status, in the band and in the pane, since it is the date the status was set and beside
 Favourite it read as the favourite's.
 
-## The header in a narrow window · DRAWN
-
-#228. Drawn in Artboards › The header, narrowing, at 1280, 1024, 800 and 640, and at 640 × 480 at
-200%: what goes first, the … menu of the folders above, and the Details button after the name. It
-adds two sizes, both on the token sheet: `header-name-min`, 4.5rem, the shortest the header cuts a
-folder's name, and `bar-search-min`, 5rem, the narrowest the window bar's search field gets. DESIGN.md
-"Components", Breadcrumb, still describes the header as built, with its chevron before the path: it
-changes with the build.
-
 ## The first launch · DRAWN
 
 #233. Drawn in Artboards › Sources, first, and in Components › Standing in for something: the grid

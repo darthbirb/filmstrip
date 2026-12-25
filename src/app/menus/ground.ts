@@ -49,5 +49,5 @@ export function groundMenu(place: Place, at: Point) {
 
 /** The header naming the place, which a sheet asked for from the ground hangs under. */
 export function placeHeader() {
-  return document.querySelector<HTMLElement>('button[aria-label="Details"]');
+  return document.querySelector<HTMLElement>("[data-place-header]:not([inert] *)");
 }
