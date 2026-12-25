@@ -2471,10 +2471,9 @@ one way such a file can go.
 
 ## Settings
 
-**A dialog over the window**, drawn by Claude Design and built on 14 September 2026. The frame is
-three columns and stays three; a preference set once a month should not cost the grid a surface,
-and Escape or a click outside leaves nothing behind. It is the only thing over the window, and
-the only use of the scrim.
+**A dialog over the window.** The frame is three columns and stays three; a preference set once a
+month should not cost the grid a surface, and Escape or a click outside leaves nothing behind. It is
+the only thing over the window, and the only use of the scrim.
 
 **A preference belongs there only when there is nowhere on screen to set it.** Today that is the
 interface size, the grid's layout, and where a deleted folder's files go without asking. That
@@ -2504,10 +2503,9 @@ a splitter does. A dialog that can be cancelled implies a draft, and there is no
 
 ## The tags screen
 
-**The vocabulary is a section of Settings, Library › Tags, after Destination Keys**, as
-Artboards › Tags draws it and built on 13 October 2026. It is tended now and then, not while
-looking, so it does not take a place in navigation: everything navigation shows is somewhere on
-disk, and a list of words is not.
+**The vocabulary is a section of Settings, Library › Tags, after Destination Keys**, as Artboards ›
+Tags draws it. It is tended now and then, not while looking, so it does not take a place in
+navigation: everything navigation shows is somewhere on disk, and a list of words is not.
 
 - **The counts are what a search finds.** Files is every live file carrying the term, its own or
   from a folder; Folders is every live folder holding it itself. Both come from the index, so a
@@ -2581,11 +2579,11 @@ build back.
 
 ## Review tiers
 
-Every pull request used to get the same treatment: built and reviewed at the session's top model
-and effort, and tested by one serial Windows job of 13 to 18 minutes, from a one-word tooltip to
-a move across drives. Over 28 merged pull requests, 71% failed their first review, and each
-failure re-ran a full review and a full CI; a docs change of eight lines took two of each. The
-two timing suites took 8.4 of CI's 13.3 minutes on changes that could not move them. And the
+One treatment for every pull request, built and reviewed at the session's top model and effort and
+tested by one serial Windows job of 13 to 18 minutes, spends on a one-word tooltip what it spends on
+a move across drives. Over 28 merged pull requests handled that way, 71% failed their first review,
+and each failure re-ran a full review and a full CI; a docs change of eight lines took two of each.
+The two timing suites took 8.4 of CI's 13.3 minutes on changes that could not move them. And the
 queue fed itself: nearly every ready issue was a follow-up filed from an earlier review.
 
 **The blast radius sets the tier, not the size.** What breaks if the change is wrong is a
@@ -2595,11 +2593,11 @@ one-line string edits in `src-tauri/src/fs/` were. A script decides the tier, no
 same diff always lands in the same tier, and labels only raise it. The script and its path lists
 are a deep path themselves, so loosening them gets the strictest review.
 
-**The model steps down only where nothing touches Rust.** `docs` and `light` run on Sonnet,
-which Anthropic measured matching Opus on defect search for about a third less; every Rust change
-keeps the session's model, and the user's files, migrations and the machinery keep it at higher
-effort than before. Haiku reviews nothing: it is for mechanical work, and the measured drop in
-pass rate is the kind a review exists to catch.
+**The model steps down only where nothing touches Rust.** `docs` and `light` run on Sonnet, which
+Anthropic measured matching Opus on defect search for about a third less; every Rust change keeps
+the session's model, and the user's files, migrations and the machinery keep it at higher effort.
+Haiku reviews nothing: it is for mechanical work, and the measured drop in pass rate is the kind a
+review exists to catch.
 
 **Escalation is the fail-safe.** A cheaper reviewer that finds it is looking at file safety or
 the machinery stops and hands the pull request up, rather than judging it. Re-running only what
@@ -2607,15 +2605,15 @@ fails at a higher setting is cheap when the failure signal is reliable, and a re
 "this is not mine to judge" is that signal. The shadow reviews measure the rest: until ten
 `light` pull requests have had a `deep` review beside their own, the cheaper tier is on trial.
 
-**A fix round is reviewed as a delta.** It reviews what changed since the failed review against
-that review's findings, and in full only when the fix wandered beyond them. Most fix rounds are a
-few lines; re-reading the whole change each time cost as much as the first review.
+**A fix round is reviewed as a delta.** It reviews what changed since the failed review against that
+review's findings, and in full only when the fix wandered beyond them. Most fix rounds are a few
+lines; re-reading the whole change each time costs as much as the first review.
 
 **Follow-ups are capped at their worth.** Nits fold into a fix round when there is one and are
-otherwise grouped or dropped; one review files at most one issue of small edits, and an issue of
-its own only for a finding bigger than that. A review of a follow-up files only what blocks. A
-reviewer asked for findings always finds some, and filing each one made the queue its own
-largest source of work.
+otherwise grouped or dropped; one review files at most one issue of small edits, and an issue of its
+own only for a finding bigger than that. A review of a follow-up files only what blocks. A reviewer
+asked for findings always finds some, and filing each one makes the queue its own largest source of
+work.
 
 **CI runs what the paths need, behind one required check.** A workflow skipped by a path filter
 leaves its required check pending, and a skipped job reads as passed. So the jobs are gated by an
@@ -2624,15 +2622,15 @@ and judges every job itself. A path no rule names runs everything, and `main` al
 job, so a break that crosses areas without crossing paths is caught on its push run, before the
 Nightly is built from it.
 
-**Every pull request builds the production frontend.** Only the release used to, so a bundler
-update in one of Dependabot's grouped pull requests, which the gates alone review, could break
-that build or let the dev mock into it and still reach `main`. `check:bundle` runs the release's
-own build command, then looks in what it built for text only the mock carries. It runs in `docs`,
-which no path rule skips, because the paths cannot say what changes the bundle: Tailwind looks for
-class names in every text file Git does not ignore, and one written in a docs page can fail the
-build. It runs again in `frontend`, since the bundler's native code differs by platform and the
-release is built on Windows. Each takes seconds in a job that has already installed, so it has no
-job of its own.
+**Every pull request builds the production frontend.** If only the release did, a bundler update in
+one of Dependabot's grouped pull requests, which the gates alone review, could break that build or
+let the dev mock into it and still reach `main`. `check:bundle` runs the release's own build
+command, then looks in what it built for text only the mock carries. It runs in `docs`, which no
+path rule skips, because the paths cannot say what changes the bundle: Tailwind looks for class
+names in every text file Git does not ignore, and one written in a docs page can fail the build. It
+runs again in `frontend`, since the bundler's native code differs by platform and the release is
+built on Windows. Each takes seconds in a job that has already installed, so it has no job of its
+own.
 
 **The Rust release profile is not built on a pull request.** In December 2026 the Nightly took
 5m49s to build it with only the app's own code to compile, and 9m32s after a change to
@@ -2641,13 +2639,13 @@ fails the next Nightly instead: the last one stays up, and GitHub mails the owne
 
 ## Hold and Dependabot on pull_request
 
-The Hold workflow and the Dependabot workflow ran on `pull_request_target`, for the default
-branch's copy of the workflow and a token that could write. GitHub now blocks that event on
-public repositories unless an Actions event policy allows it, and from 4 December 2026 every run
-of both failed before it started. Allowing it again would be a repository setting, kept outside
-the code, for an event GitHub is steering everyone off. Both run on `pull_request` instead, which
-asks nothing of the repository's settings. Four things differ, and none matters to how pull
-requests reach this repository:
+The Hold workflow and the Dependabot workflow run on `pull_request`, not on `pull_request_target`,
+which would give them the default branch's copy of the workflow and a token that can write. GitHub
+blocks that event on public repositories unless an Actions event policy allows it: from 4 December
+2026 every run of the two on it failed before it started. Allowing it would be a repository setting,
+kept outside the code, for an event GitHub is steering everyone off, where `pull_request` asks
+nothing of the repository's settings. Four things differ, and none matters to how pull requests
+reach this repository:
 
 - **The pull request's own copy of the workflow runs**, from its merge commit, so a branch that
   edits `hold.yml` runs its edit, at the pull request's next event and before any review. That
@@ -2670,9 +2668,10 @@ requests reach this repository:
 
 ## Dependency updates wait
 
-Dependabot proposed any release more than three days old at its next weekly run. Two majors arrived
-that did not compile here, `windows-sys` 0.101 and `walkdir` 3.0, the second a rewrite eleven days
-old, and each was read, commented on and held for the owner, for a version nothing here needed.
+By default Dependabot proposes any release more than three days old at its next weekly run. That
+brings majors that do not compile here, as `windows-sys` 0.101 and `walkdir` 3.0 did, the second a
+rewrite eleven days old, and each is read, commented on and held for the owner, for a version
+nothing here needs.
 
 - **A cooldown: 7 days for any release, 30 for a major.** A bad release is usually found, and
   yanked or patched, in its first days, by projects that take it first. Dependabot's own default is
@@ -2682,10 +2681,10 @@ old, and each was read, commented on and held for the owner, for a version nothi
   crates back from the npm packages they must match.
 - **Security updates never wait.** Dependabot opens them from advisories, outside the schedule, the
   cooldown and these groups.
-- **Weekly, with minors and patches in one pull request**, stays: it merges itself on green, and a
-  small group that goes red is quicker to read than a month of releases in one. GitHub Actions'
-  minors and patches are grouped as well, but every bump of one is still reviewed, since an action
-  runs with the workflow's token.
+- **Weekly, with minors and patches in one pull request**: it merges itself on green, and a small
+  group that goes red is quicker to read than a month of releases in one. GitHub Actions' minors and
+  patches are grouped as well, but every bump of one is still reviewed, since an action runs with
+  the workflow's token.
 - **A major that does not fit is skipped, not held.** Where it breaks the build and lining the code
   up fixes it, that is done. Where the break asks for more, the pull request is closed. So is one
   that adds another copy of a crate Tauri still brings in, as `windows-sys` did, even if it builds.
@@ -2696,23 +2695,23 @@ old, and each was read, commented on and held for the owner, for a version nothi
 ## The Title check
 
 A pull request's title becomes its squash commit's subject on `main` and a line in the release
-notes, so it is the project's most public text. Titles had drifted into the voice of these docs:
-house words, several outcomes joined by "and", references to other pull requests, and a median
-of 64 characters against a cap of 72 that GitHub's ` (#123)` pushed past.
+notes, so it is the project's most public text. Unchecked, titles drift into the voice of these
+docs: house words, several outcomes joined by "and", references to other pull requests, and a median
+of 64 characters against a cap of 72 that GitHub's ` (#123)` pushes past.
 
 **One script holds the form.** `.githooks/commit-msg` is both the local hook and what the Title
-check runs, so the two cannot drift; each used to carry its own copy of the pattern. It checks
-only what a pattern can: types, a fixed list of scopes, case, the full stop, spacing, issue
-numbers, a few verbs that report rather than instruct, and length. Whether a title is one change
-in plain words is the reviewer's to judge; a pattern for that would refuse good titles.
+check runs, so the two cannot drift, as two copies of the pattern would. It checks only what a
+pattern can: types, a fixed list of scopes, case, the full stop, spacing, issue numbers, a few verbs
+that report rather than instruct, and length. Whether a title is one change in plain words is the
+reviewer's to judge; a pattern for that would refuse good titles.
 
 **64 characters, counted as characters.** With GitHub's ` (#1234)` the subject stays within 72,
 where GitHub's lists cut it. The script counts UTF-8 characters with `tr` and `wc`, since
 `${#subject}` counts bytes in dash, Ubuntu's `sh`, and in the C locale.
 
-**Its own workflow, run on edits.** A title edited without a push used to keep its old result.
-Running `ci.yml` on `edited` would cancel the Gates in progress on every edit to a description,
-so Title runs alone, keyed per pull request, and an edit reruns nothing else.
+**Its own workflow, run on edits.** Without that, a title edited without a push keeps its old
+result. Running `ci.yml` on `edited` would cancel the Gates in progress on every edit to a
+description, so Title runs alone, keyed per pull request, and an edit reruns nothing else.
 
 **The base branch's copy of the script.** A pull request that changes the rule is held to the
 rule it replaces until it lands. The workflow itself is the pull request's own copy, as for any
@@ -2723,9 +2722,9 @@ outside the list, and when the owner edits one of its pull requests the actor is
 
 ## The mark
 
-The mark is a filmstrip: an opaque dark body, and five colour frames parted by dark gaps, each
-with one sprocket hole centred above it and one below. Picked on 13 September 2026 over four
-frames, and over frames run together.
+The mark is a filmstrip: an opaque dark body, and five colour frames parted by dark gaps, each with
+one sprocket hole centred above it and one below. Picked over four frames, and over frames run
+together.
 
 **Its colours are literal and stay literal** — no token, no `currentColor`. An identity that
 changes with a theme is not an identity. `src/assets/mark.svg` is the only source, and every
@@ -2743,9 +2742,9 @@ measured, never enumerated:** no hand-written pixel breakpoints. A control that 
 collapses because it did not fit, not because the window crossed a number somebody wrote down
 once and never re-measured.
 
-**Tailwind's own palette, radii, text sizes and shadows are cleared**, set on 13 September
-2026, so a class from them does nothing and a stray number cannot slip in through a familiar
-name. Contrast is measured by a test rather than trusted.
+**Tailwind's own palette, radii, text sizes and shadows are cleared**, so a class from them does
+nothing and a stray number cannot slip in through a familiar name. Contrast is measured by a test
+rather than trusted.
 
 ## The design file
 
@@ -2764,18 +2763,17 @@ states, its tokens. Nothing is described ahead of the feature that uses it.
 
 ## The look
 
-**Drawn in Claude Design and built from its files**, since 14 September 2026, after the look
-taken from an earlier drawing was turned down. The sheets live in `docs/design/` and the
-repository is their source of truth: a design pass draws the backlog in them directly and
-commits them, with no hand-off in between. The earlier drawing stays beside them as
-`old-drawing.html`.
+**Drawn in Claude Design and built from its files.** The sheets live in `docs/design/` and the
+repository is their source of truth: a design pass draws the backlog in them directly and commits
+them, with no hand-off in between. An earlier drawing, whose look was turned down, stays beside them
+as `old-drawing.html`.
 
 **What it holds:** warm near-neutral surfaces a step apart; warm grey ink in four weights; **no
 accent**, since the pictures are the colour; controls one height on a hairline ring, with one
 corner; a hatch where a picture is still to come. **Two marks, told apart by shape rather than
-hue:** the item the pane shows carries a white ring drawn inside its tile and a white plate with
-an eye; keyboard focus is a red ring outside, the same red as close. One white ring used to mean
-both, and both can be on screen at once.
+hue:** the item the pane shows carries a white ring drawn inside its tile and a white plate with an
+eye; keyboard focus is a red ring outside, the same red as close. One white ring cannot mean both,
+since both can be on screen at once.
 
 **Where the build departs from the drawings:**
 
