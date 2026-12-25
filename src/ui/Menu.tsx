@@ -50,7 +50,7 @@ export type HeadedMenu = { heading?: string; groups: MenuGroups };
 
 // The list's own shape, whichever way it was opened. DESIGN.md "Components".
 export const SURFACE =
-  "inset-auto m-0 max-h-dvh w-menu flex-col gap-px rounded-control border-0 bg-panel p-1 text-fg shadow-overlay inset-ring inset-ring-line-control open:flex";
+  "inset-auto m-0 w-menu flex-col gap-px rounded-control border-0 bg-panel p-1 text-fg shadow-overlay inset-ring inset-ring-line-control open:flex";
 
 /** Where a menu hung from a button goes instead when it would leave the window there. */
 export const IN_WINDOW =
@@ -244,7 +244,7 @@ export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: P
             positionTryFallbacks: IN_WINDOW,
           } as CSSProperties
         }
-        className={`mt-1 ${SURFACE}`}
+        className={`mt-1 max-h-dvh ${SURFACE}`}
       >
         <MenuList
           menu={menu}
@@ -335,7 +335,7 @@ export function ContextMenu({ label, heading, groups, anchor, onClose }: Context
       }}
       onKeyDown={keepEscape}
       style={at ? { position: "fixed", ...at } : { position: "fixed", visibility: "hidden" }}
-      className={SURFACE}
+      className={`max-h-dvh ${SURFACE}`}
     >
       <MenuList menu={menu} heading={heading} groups={groups} onChoose={choose} />
     </div>

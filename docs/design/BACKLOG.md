@@ -18,6 +18,13 @@ the red focus ring, the white in-pane mark.
 Always update the existing sheets in place. A new drawing belongs on the sheet its subject
 already lives on, never in a file of its own.
 
+## The narrowing header's two sentences · DEFECT
+
+Artboards › The header, narrowing disagrees with what is built in two places. The name in the window
+bar goes under 24.25rem, not 24rem, where the bar still ran 3px over. A search's header does not keep
+its drawn shape: its count goes before its terms are cut, and Search Everywhere ends as a search
+glyph. DESIGN.md "Components" has both.
+
 ## Plainer words · DRAWN
 
 #243. The strings the sheets carried wrong. Each is redrawn where it stood, and DESIGN.md "Words"
