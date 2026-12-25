@@ -617,9 +617,21 @@ on this computer." A move into a folder made on the way is one line, "Created Kh
 moved 3 files to it.", and one Undo, "3 files are back in Cairo. Khan is gone from Trips."
 
 A key is written as Windows menus write it: Esc, Delete, F2, Ctrl+Shift+C. It ends a menu's row in
-`key` `fg-dim`, and ends a tooltip after a middle dot, "Undo · Ctrl+Z". It is shown only where
-pressing it does what the row does, there and then: a folder's Delete has none, because the Delete
-key acts on the files in the grid, and Paste has Ctrl+V only in the ground's menu.
+`key` `fg-dim`, and ends a tooltip after a middle dot, "Undo · Ctrl+Z". **It is shown only where
+pressing it does what the row or the button does, to the same thing**, asked each time the menu
+opens or the tooltip shows, since a wrong Delete costs files. Delete, Ctrl+C and Ctrl+Shift+C act on
+what is checked, or on the pane's one file when nothing is. So Delete, Copy and Copy as Path have
+theirs on the set's menu and bar, and on one file's menu, the pane's bar and its ⋯ only while that
+file is what the key would act on: a tile right-clicked while others are checked, or while the pane
+shows another file, has none. F2 renames the tile or the row that has the focus, so it is on a
+tile's menu, a tree row's and a row's in Settings › Tags, and not on the ground's, the pane's
+picture's, a strip frame's or the pane's ⋯. Ctrl+V pastes into the place being shown, so it is on
+the ground's Paste and not on a tree row's. A folder's Delete has none, because the Delete key acts
+on files. Back to Cairo has Esc while nothing is checked, since Esc clears the checks first. A
+video's plate has its keys while the focus is on the video or in the plate, Space on Play only while
+no other button there has the focus, and the mute of a clip among several has none. The search
+field's offer has Tab once something is typed, while no row of the list is plated. A field that has
+the focus keeps its own keys, and takes none off what is shown elsewhere.
 
 What the person counts is files: the foot, Sources, a place that is offline, every act and every
 question say "files" for the same thing. "Item" is a word of the code and these docs; the person
@@ -799,8 +811,9 @@ toward the rest surface.
   focused: the glass, the terms as chips, then the words in `ui` `fg`. Arriving by Ctrl+F draws the
   focus ring; a click does not. While focused with no scope, where you stand is offered at its end:
   a `badge`-tall plate at the `badge` corner edged in dashed `line-strong`, its place's outlined
-  glyph and "in Cairo" in `small` `fg-dim`, then a key cap, `eyebrow` "Tab" on `panel` at the
-  `badge` corner in a `line-control` ring; under the pointer it lifts to `panel` with `fg` ink.
+  glyph and "in Cairo" in `small` `fg-dim`, then, only while Tab would take it, a key cap,
+  `eyebrow` "Tab" on `panel` at the `badge` corner in a `line-control` ring; under the pointer it
+  lifts to `panel` with `fg` ink.
   A query that does not read turns the ring `danger`, underlines the character in `danger`, and
   hangs one sentence below it on `panel` in a `line-danger` ring with the warning glyph.
 - **Suggestion list.** Under the search field while a word is being typed, at the field's width:
@@ -850,15 +863,15 @@ toward the rest surface.
 - **Folder band.** Under a folder's header on its `panel`, pushed down: a `band-cover` picture at
   the `control` corner beside the folder's Facts, Path, Status, Labels, Tags and Note. Path is the
   source's directory then each folder down, each a way there, the folder itself in `fg`. Status
-  is a chip-sized Segmented, then Favourite as a chip button, then when it was set in `key`
-  `fg-dim`. The cover is the chosen one, a *Cover* plate on it, or the first picture standing
+  is a chip-sized Segmented, then when it was set in `key` `fg-dim`, then Favourite as a chip
+  button. The cover is the chosen one, a *Cover* plate on it, or the first picture standing
   in; a frame on a `line` ring holds no-picture in `line-control-hi` for a folder with nothing at
   or below it, or the unplugged glyph in `fg-faint` while the drive is away, when the path is
   text followed by when it was last indexed in `--font-mono` `key`. It is capped at half the
   grid's height and scrolls past that.
 - **Dropdown.** One named choice: a `control`-tall button on `raised` naming what it is on, a
   caret after it, opening a menu of every choice beneath it on `raised` with the overlay shadow.
-  The chosen option wears the `plate`. The keyboard opens it with the arrows and Escape puts it
+  The chosen option wears the `plate`. The keyboard opens it with the arrows and Esc puts it
   away. One act among the choices follows them after a `line` rule, its glyph in `fg-dim` and a
   hint at its end in `key` `fg-dim`, as Clear Cover follows the cover picker's pictures. The tile
   size is one, with the grid glyph before its step; in a grid header narrower than
@@ -1040,8 +1053,8 @@ toward the rest surface.
   on the selection bar a `tile-gap` above it, or against More while Export… waits there, and off a
   folder's row a `tile-gap` under it, flipping above when there is no room, left edges met either
   way. Its head counts the files in `eyebrow` capitals ("Export 5 Files", or "Trips · 1,240 Files"
-  for a branch); then Keep Names | From Folders as a segmented pair across the sheet, the first
-  file as it will be in the zip under it, its folders in `small` `fg-dim` and its name in
+  for a branch); then Keep Names | Folder and Date as a segmented pair across the sheet, the
+  first file as it will be in the zip under it, its folders in `small` `fg-dim` and its name in
   `fg-mid`; a `line` rule; the zip's row, the zip glyph, its name, and its folder in `small`
   `fg-dim`, the whole path in the tooltip; for files on a drive that is away, the unplugged glyph
   in `fg-faint` and the count skipped in `small` `fg-dim`; a rule; then Export, focused, and a
@@ -1080,7 +1093,7 @@ toward the rest surface.
   row's rename glyph comes after it, and a click anywhere in it opens it. Opened, it is a box on
   `ground` at the `nested` corner in a `line-control` ring, three lines tall to begin with and
   growing as it fills, `fg-hi` text with a sentence-case placeholder, and under it "Ctrl+Enter
-  saves · Escape abandons" in `key` `fg-dim` before Cancel and Save. A note that was not saved
+  saves · Esc abandons" in `key` `fg-dim` before Cancel and Save. A note that was not saved
   comes back open holding what was written, its ring `line-danger`, "Not saved." and why in `key`
   `danger` where the keys were.
 - **Settings.** A dialog over the `scrim`: a header with its `title` and a close button; a rail of
@@ -1102,7 +1115,7 @@ toward the rest surface.
 - **Filter field.** Narrows the list under it as you type: `bar-field` tall on `ground` at the
   `nested` corner in a `line-control` ring, `line-strong` while it has the focus, the search glyph
   before it in `fg-dim` and "3 of 228" at its end in `small` tabular figures once something is
-  typed. Escape empties it before it leaves anything.
+  typed. Esc empties it before it leaves anything.
 - **Term table.** The tags screen's list, in the settings' `inset` group: a heading row in
   `eyebrow` capitals over a `line` rule, each heading a button that sorts, the one it is on in
   `fg-mid` with its direction's glyph; then rows `row` tall, each the chip, the files and the
@@ -1132,11 +1145,11 @@ toward the rest surface.
   files, which stay there; when what it forgets cannot be read, it says any source added since is
   forgotten and its files stay in the bin, with no names or count, and while it restores the answers give way to the walk's line and bar inside the same
   ring, and Settings holds still: the rail's sections and its filter field are disabled, those
-  not shown in `fg-dim`, and Escape and the close wait. The list scrolls inside the group, and No Backups Yet takes its place when there are none.
+  not shown in `fg-dim`, and Esc and the close wait. The list scrolls inside the group, and No Backups Yet takes its place when there are none.
 - **Row question.** A question on the row it is about, in the source row's remove shape: the row
   and the question inside one `line-danger` ring, the `warning` glyph in `danger` at `icon` and the
   question in `ui` `fg-mid` with the terms it names in `fg`, over its answers at the question's
-  indent, the one that acts first and Cancel, which has the focus. Escape puts the row back.
+  indent, the one that acts first and Cancel, which has the focus. Esc puts the row back.
 - **Band.** What could not be done, at the foot of the panel it was asked from: a sentence, the
   folder's path under it in `--font-mono` or why in `small` `fg-dim`, and a dismiss, on a
   `danger-wash` ground, as when the Recycle Bin would not take a file Delete sent it. A way to go
@@ -1214,7 +1227,7 @@ toward the rest surface.
   whose `control` square stays empty so its kind and remove keep the column of the rows above.
   Remove asks on the row: a `line-danger` ring, the glyph becomes the warning, the kind and the
   buttons give up their space, and the path gives way to what removing forgets, over **Remove
-  source** and **Cancel**. The name and the count stay, and Escape puts the row back. A source
+  source** and **Cancel**. The name and the count stay, and Esc puts the row back. A source
   with files in the Trash adds that they stay in the Recycle Bin, out of the app, their count in
   `fg`; Remove source sends nothing, so the row simply goes, with no bar, band or line.
 - **Push-down.** A box arriving under the row above it: it grows from no height, lifts the

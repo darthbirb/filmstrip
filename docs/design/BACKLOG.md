@@ -24,15 +24,32 @@ already lives on, never in a file of its own.
 and Components › Words hold the names. Two reasons name an old string and change with the build:
 DECISIONS.md "Right-click menus" and "Exporting a zip". The Remove Source question goes first.
 
+One is a change of layout and not of words: a folder's "set 14 Jun 2025" moves from after Favourite
+to after Status, in the band and in the pane, since it is the date the status was set and beside
+Favourite it read as the favourite's.
+
 ## Keys where the act is · DRAWN
 
 #227. Drawn in Components › Keys, and on every menu and tooltip in the sheets: which rows have a
 key and which have none, how a key is spelled, and where it sits.
 
+A key is shown only while pressing it would do what the row or the button does, to the same thing,
+asked each time the menu opens or the tooltip shows; DESIGN.md "Words" has the rule. So a file's
+Delete, Copy and Copy as Path, and the pane's tooltips for them, have theirs only while that file is
+what `chosenFiles` in `src/app/keys.ts` would return, and Components › Keys draws the tile
+right-clicked while others are checked, which has none of the three. F2 is on a tile's menu and a
+tree row's, and off the ground's, the picture's, a strip frame's and the pane's ⋯, though a tile, the
+picture and a frame share one `itemMenu`. Back to Cairo loses Esc while anything is checked. The
+video plate has its keys only with the focus on the video or in it, and a clip among several has
+none. The search field's offer hides its Tab while a row of the list is plated, which the app does
+not do yet.
+
 ## The header in a narrow window · DRAWN
 
 #228. Drawn in Artboards › The header, narrowing, at 1280, 1024, 800 and 640, and at 640 × 480 at
-200%: what goes first, the … menu of the folders above, and the Details button after the name.
+200%: what goes first, the … menu of the folders above, and the Details button after the name. It
+adds two sizes, both on the token sheet: `header-name-min`, 4.5rem, the shortest the header cuts a
+folder's name, and `bar-search-min`, 5rem, the narrowest the window bar's search field gets.
 
 ## The first launch · DRAWN
 
@@ -40,11 +57,12 @@ key and which have none, how a key is spelled, and where it sits.
 with no sources, its two ways in, the picker open, a folder refused, and the first source being
 indexed. Two things the app does not do yet: a first source that is a sorting source opens the
 Sorting Box, and the Sorting Box and the Trash stand quiet in navigation before there is any
-source.
+source. It adds one size, on the token sheet: `first-way`, 14rem, the width of each of the two ways
+in.
 
 ## A file that cannot be shown · DRAWN
 
-#232. Drawn in Pane › A file that cannot be shown: the plate and its button, alone, in a set, in
+#232. Drawn in Pane › A file that cannot be shown: the plate and its button, alone, in a set
 and in a narrow pane, for a video and for a picture.
 
 ## A new folder while moving · DRAWN
