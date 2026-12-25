@@ -2,11 +2,12 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
+import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import { openItem } from "../../ipc/commands";
 import { Glyph } from "../../ui/Glyph";
 import { useShed } from "../../ui/shed";
-import { failed } from "../failure";
-import { useIndex } from "../navigation/index-store";
+import { failed, unasked } from "../failure";
+import { refreshIndex, useIndex } from "../navigation/index-store";
 import { openFailed } from "../undo/lines";
 import { leadHeader } from "./header-extension";
 import { STAND_IN_SHAPE } from "./zoom";
@@ -17,19 +18,61 @@ const OPEN = "Open with Default App";
 const PLATE =
   "flex h-control items-center gap-tile-gap whitespace-nowrap rounded-control bg-veil text-small";
 
+type Load = { file: string; path: string; away: boolean; attempt: number; failed: boolean };
+
 /**
- * Whether the window failed to show this file as it is now: written over, renamed, or its drive
- * back, it is tried again. DECISIONS.md "The pane".
+ * Whether the window failed to show this file as it is now. What fails is the file as its load
+ * began: `attempt` is the element's key, and moves on when the file or its drive has since.
+ * DECISIONS.md "The pane".
  */
 export function useUnshown(item: ItemDetail) {
   const source = useIndex().sources?.find((one) => one.id === item.sourceId);
-  const away = source && !source.reachable ? source : null;
-  const file = [item.path, item.sizeBytes, item.mtime, away === null].join("\n");
-  const [unshown, setUnshown] = useState<string | null>(null);
-  return { unshown: unshown === file, away, fail: () => setUnshown(file) };
+  const offline = source && !source.reachable ? source : null;
+  const away = offline !== null;
+  const file = [item.path, item.sizeBytes, item.mtime].join("\n");
+  const begun = (attempt: number): Load => ({
+    file,
+    path: item.path,
+    away,
+    attempt,
+    failed: false,
+  });
+  const [load, setLoad] = useState(() => begun(0));
+  const stale = load.file !== file || (load.away && !away);
+
+  if (load.failed && stale) setLoad(begun(load.attempt + 1));
+  else if (load.failed && away && !load.away) setLoad({ ...load, away });
+  // A new path is a new address, which the element loads by itself.
+  else if (load.path !== item.path) setLoad(begun(load.attempt));
+
+  const fail = () => {
+    setLoad({ ...load, failed: true });
+    if (!stale && !away) void readAgain();
+  };
+  return { unshown: load.failed && !stale, offline, attempt: load.attempt, fail };
 }
 
-export function message(item: ItemDetail) {
+let reading = false;
+let again = false;
+
+/**
+ * Reads the index again, since nothing else notices a drive unplugged. Failures that arrive
+ * during a read share the one after it.
+ */
+async function readAgain() {
+  again = true;
+  if (reading) return;
+  reading = true;
+  while (again) {
+    again = false;
+    await refreshIndex().catch(unasked);
+  }
+  reading = false;
+}
+
+/** Why a file is not shown, in the words of its plate. */
+export function unshownMessage(item: ItemDetail, offline: SourceSummary | null) {
+  if (offline) return `${offline.title} is offline`;
   return item.kind === "video" ? "Can’t Play Here" : "Can’t Show Here";
 }
 
@@ -110,7 +153,7 @@ function UnshownPlate({ item }: { item: ItemDetail }) {
 
   useLayoutEffect(() => (leaves ? leadHeader(item.id) : undefined), [leaves, item.id]);
 
-  const said = <span className="text-in-pane">{message(item)}</span>;
+  const said = <span className="text-in-pane">{unshownMessage(item, null)}</span>;
   const extended = (
     <span data-piece="extension" className="font-mono text-fg-mid text-key">
       {extension}
@@ -170,7 +213,7 @@ function Face({ piece, children }: { piece: "words" | "glyph"; children: ReactNo
  * The same plate on one file of a set: the words alone, clear of the × above them. Where they do
  * not fit there is no plate, and a file with no thumbnail has its extension instead.
  */
-export function UnshownInSet({ item, away }: { item: ItemDetail; away: boolean }) {
+export function UnshownInSet({ item, message }: { item: ItemDetail; message: string }) {
   const row = useRef<HTMLSpanElement>(null);
   const plate = useRef<HTMLSpanElement>(null);
   const [fits, setFits] = useState(false);
@@ -196,11 +239,10 @@ export function UnshownInSet({ item, away }: { item: ItemDetail; away: boolean }
     return () => observer.disconnect();
   }, []);
 
-  const plated = fits && !away;
   return (
     <>
       <Still item={item} />
-      {!plated && !item.thumb && (
+      {!fits && !item.thumb && (
         <span className="absolute inset-0 grid place-items-center text-fg-dim text-small">
           {item.ext.toUpperCase()}
         </span>
@@ -213,9 +255,9 @@ export function UnshownInSet({ item, away }: { item: ItemDetail; away: boolean }
         <span
           ref={plate}
           data-plate="unshown"
-          className={`${PLATE} mt-auto min-w-max shrink-0 px-2.5 text-in-pane ${plated ? "" : "invisible"}`}
+          className={`${PLATE} mt-auto min-w-max shrink-0 px-2.5 text-in-pane ${fits ? "" : "invisible"}`}
         >
-          {message(item)}
+          {message}
         </span>
       </span>
     </>

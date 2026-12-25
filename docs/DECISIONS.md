@@ -1177,9 +1177,11 @@ size the original would fit at, from the shape the index read when it made it.
 **A file the window cannot show says so where a video's controls would be.** A still alone reads as
 a clip that has not started, and a message in its middle would cover the one thing the pane can show
 of it. The plate gives no reason: the window decodes what Windows gives it, so naming a codec would
-be a guess. **What failed is the file as it was**, its path, size and date and whether its drive was
-there, so one written over, renamed or back on its drive is tried again, and one only read again is
-not. A file in the Trash is not offered to another app, as its menu offers nothing but the way back.
+be a guess. **What failed is the file as its load began**, its path, size and date and whether its
+drive was there, so one written over, renamed or back on its drive is tried again, even when the
+old load fails only afterwards, and one only read again is not. **A failure reads the index again**,
+since nothing watches the drives and one unplugged would otherwise read as a file that cannot be
+shown; it reads once for each failure, and several during a read share the next. A file in the Trash is not offered to another app, as its menu offers nothing but the way back.
 
 **What the pane knows comes from the file.** Capture dates, a video's length and codec, and a
 rotated recording's true shape are read when the thumbnail is made; "Capture dates" and "Video

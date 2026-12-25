@@ -1050,7 +1050,7 @@ toward the rest surface.
   and it is the same in full screen. In the Trash it has no button. In a set it is the message
   alone, and a file with no room for that under its × has no plate, only its extension on the
   hatch when it has no thumbnail. A file whose drive is away has the empty state in the picture's
-  place, Archive is offline.
+  place, Archive is offline; in a set those words are its plate's message.
 - **Zoom.** Nothing on the picture at fit. Off fit, a plate a `tile-inset` inside the media area's
   bottom-left states the scale, and is the way back: under the pointer the figure becomes the `fit`
   glyph and **Fit**. The media area clips the picture at its `control` corner at every scale. The

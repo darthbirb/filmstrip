@@ -23,7 +23,7 @@ import { useKeepTime } from "./keep-time";
 import { leavePane, paneFileOrigin, showInPane } from "./pane-store";
 import { focusNextPicture } from "./picture-focus";
 import { arrange, type Least, layOutSet, type Placed } from "./set-layout";
-import { message, UnshownInSet, useUnshown } from "./Unshown";
+import { UnshownInSet, unshownMessage, useUnshown } from "./Unshown";
 import type { Size } from "./zoom";
 
 const NONE: Size = { width: 0, height: 0 };
@@ -195,7 +195,8 @@ function SetFile(props: FileProps) {
     props;
   const { onKeyDown, onContextMenu, onOwn } = props;
   const [shown, setShown] = useState(false);
-  const { unshown, away, fail } = useUnshown(item);
+  const { unshown, offline, attempt, fail } = useUnshown(item);
+  const message = unshown ? unshownMessage(item, offline) : undefined;
   const tab = stop ? 0 : -1;
 
   return (
@@ -206,7 +207,7 @@ function SetFile(props: FileProps) {
       <button
         type="button"
         aria-label={item.diskName}
-        aria-description={unshown && !away ? message(item) : undefined}
+        aria-description={message}
         title={item.diskName}
         data-file={item.id}
         tabIndex={tab}
@@ -217,12 +218,20 @@ function SetFile(props: FileProps) {
         className="focus-ring relative block shrink-0 rounded-control"
         style={{ width: placed.drawn.width, height: placed.drawn.height }}
       >
-        {unshown ? (
-          <UnshownInSet item={item} away={away !== null} />
+        {message ? (
+          <UnshownInSet item={item} message={message} />
         ) : item.kind === "video" ? (
-          <SetClip item={item} voiced={voiced} playing={playing} onOwn={onOwn} onError={fail} />
+          <SetClip
+            key={attempt}
+            item={item}
+            voiced={voiced}
+            playing={playing}
+            onOwn={onOwn}
+            onError={fail}
+          />
         ) : item.kind === "image" ? (
           <img
+            key={attempt}
             className={`block size-full rounded-control ${shown ? "" : "opacity-0"}`}
             src={convertFileSrc(item.path)}
             alt={item.diskName}

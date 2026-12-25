@@ -7,7 +7,7 @@ import { useContextMenu } from "../../ui/Menu";
 import { itemMenu } from "../menus/item-menu";
 import { useFullScreen } from "./full-screen";
 import { holdPicture, reachPicture } from "./picture-focus";
-import { Unshown, useUnshown } from "./Unshown";
+import { Unshown, unshownMessage, useUnshown } from "./Unshown";
 import { useZoom, ZoomPlate } from "./useZoom";
 import { Video } from "./VideoPlate";
 import { type Size, STAND_IN_SHAPE } from "./zoom";
@@ -24,7 +24,7 @@ const PICTURE = "max-h-full max-w-full rounded-control";
 /** The item itself: a picture once its original is in, a video over its poster, or what stands in for either. */
 export function Media({ item, fill = false }: Props) {
   const [shown, setShown] = useState(false);
-  const { unshown, away, fail } = useUnshown(item);
+  const { unshown, offline, attempt, fail } = useUnshown(item);
   const area = useRef<HTMLDivElement>(null);
   // Only the pane's picture zooms, and only once the original is in: a thumbnail has no pixels to spare.
   const [own, setOwn] = useState<Size | null>(null);
@@ -53,14 +53,15 @@ export function Media({ item, fill = false }: Props) {
 
   let body: ReactNode;
   if (unshown) {
-    body = away ? (
-      <EmptyState glyph="unplugged" title={`${away.title} is offline`} />
+    body = offline ? (
+      <EmptyState glyph="unplugged" title={unshownMessage(item, offline)} />
     ) : (
       <Unshown item={item} area={area} />
     );
   } else if (item.kind === "video") {
     body = (
       <Video
+        key={attempt}
         className={PICTURE}
         style={{ aspectRatio: aspect(item) }}
         src={convertFileSrc(item.path)}
@@ -74,6 +75,7 @@ export function Media({ item, fill = false }: Props) {
     body = (
       // Nothing stands in while it loads, so it never flashes low. DECISIONS.md "The pane".
       <img
+        key={attempt}
         className={`${zoom.zoomed ? "max-w-none rounded-control" : PICTURE} ${shown ? "" : "opacity-0"}`}
         style={zoom.style}
         src={convertFileSrc(item.path)}
