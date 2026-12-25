@@ -2279,7 +2279,7 @@ app, as Explorer's bin can do that.
 ## Sending to the Recycle Bin
 
 **`fs::recycle::send` hands a file to the shell's Recycle Bin and never lets it be destroyed**, and
-is the only way the app puts a file there. A file on a drive with no Recycle Bin never goes through
+is the only way a Delete puts a file there. A file on a drive with no Recycle Bin never goes through
 it: Delete asks, then deletes it outright (DECISIONS.md "A drive with no Recycle Bin"). The Recycle
 Bin cannot take every file: a drive with none, such as a removable one or a network share, the bin
 turned off, or a file over its quota. There the shell deletes it outright, and asking it not to
