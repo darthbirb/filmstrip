@@ -3,9 +3,9 @@ import { useSyncExternalStore } from "react";
 import type { Refusal } from "../../ipc/bindings/Refusal";
 import type { SourceKind } from "../../ipc/bindings/SourceKind";
 import { addSource, pickFolder } from "../../ipc/commands";
-import { sayFailed, unasked } from "../failure";
+import { sayFailed } from "../failure";
 import { dirName } from "../undo/lines";
-import { loadIndex } from "./index-store";
+import { openIndex } from "./index-store";
 import { setRefused } from "./refusal-store";
 
 /** One sentence per refusal. Three name the source in the way, because that is what decides what to do next. */
@@ -73,5 +73,5 @@ async function pickAndAdd(kind: SourceKind) {
     return;
   }
   setRefused(null);
-  await loadIndex().catch(unasked);
+  await openIndex();
 }

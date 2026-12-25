@@ -6,6 +6,7 @@ import { failCommand, stopWalk } from "../dev/mock";
 import { SOURCES } from "../dev/mock/library";
 import { holding, recording } from "../dev/recording";
 import type { SourceSummary } from "../ipc/bindings/SourceSummary";
+import type { Stayed } from "../ipc/bindings/Stayed";
 import { App } from "./App";
 import { addFolder } from "./navigation/add-source";
 import { getNews, setNews } from "./navigation/foot-slot";
@@ -14,6 +15,7 @@ import { getPaneFolder, getPaneItem, showFolderInPane, showInPane } from "./pane
 import { getPlace, type Place, setPlace } from "./place";
 import { getPreferences, updatePreferences } from "./preferences";
 import { closeSettings, openSettings } from "./settings/settings-store";
+import { showReport } from "./undo/report-store";
 
 // The whole window against the dev mock, its sources put back after each test.
 const EVERY = [...SOURCES];
@@ -345,6 +347,69 @@ test("a folder refused, a picker or an add that fails: said at the foot, and the
   setNews({ kind: "refused", refused: { why: "appFolder", clash: null, path: "D:\\Filmstrip" } });
   await addFirst(add, "D:\\Holiday");
   await expect.poll(getNews).toBeNull();
+});
+
+test("a source added whose list then cannot be read says so with Retry, not that there are none", async () => {
+  const { screen, title, add } = await launch();
+  await picking("D:\\Holiday", async () => {
+    failCommand("list_sources", { kind: "busy" });
+    try {
+      await add.click();
+      await expect.element(screen.getByText("Could Not Open the Index")).toBeVisible();
+      await expect.element(title).not.toBeInTheDocument();
+    } finally {
+      failCommand("list_sources", null);
+    }
+  });
+  await screen.getByRole("button", { name: "Retry" }).click();
+  await expect.poll(at).toBe("Holiday");
+  await expect.element(screen.getByText("Could Not Open the Index")).not.toBeInTheDocument();
+});
+
+test("with other sources listed, a failed read after an add leaves them as they were", async () => {
+  has(PICTURES);
+  const { screen, nav } = await launch();
+  await picking("D:\\Holiday", async () => {
+    failCommand("list_sources", { kind: "busy" });
+    try {
+      await nav.getByRole("button", { name: "Add Source…" }).click();
+      await expect.poll(() => SOURCES.length).toBe(2);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } finally {
+      failCommand("list_sources", null);
+    }
+  });
+  await expect.element(nav.getByRole("treeitem", { name: /^Pictures/ })).toBeVisible();
+  await expect.element(screen.getByText("Could Not Open the Index")).not.toBeInTheDocument();
+});
+
+test("Show in Trash, left from before the last source went, is no longer offered", async () => {
+  has(PICTURES);
+  const { screen, title, nav } = await launch();
+  const row: Stayed = {
+    kind: "file",
+    id: 1,
+    name: "a.jpg",
+    reason: { kind: "busy" },
+    at: { kind: "trash" },
+  };
+  setNews({ kind: "skipped", line: "Skipped 1 file.", first: 1 });
+  showReport({ sentence: "1 file stayed in the Trash.", rows: [row] });
+  try {
+    const inFoot = nav.getByRole("button", { name: "Show in Trash" });
+    const inBanner = screen.getByRole("button", { name: "Show a.jpg in Trash" });
+    await expect.element(inFoot.first()).toBeVisible();
+    await expect.element(inBanner).toBeVisible();
+    has();
+    await loadIndex();
+    await expect.element(title).toBeVisible();
+    await expect.element(inFoot).not.toBeInTheDocument();
+    await expect.element(inBanner).not.toBeInTheDocument();
+    // What happened is still said.
+    await expect.element(nav.getByText("Skipped 1 file.").first()).toBeVisible();
+  } finally {
+    showReport(null);
+  }
 });
 
 test("removing the last source in Settings comes back to it, and one of two does not", async () => {

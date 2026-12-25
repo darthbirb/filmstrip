@@ -162,12 +162,16 @@ export async function startIndex() {
   }).catch(unasked);
 }
 
-/** Loads what is indexed, or keeps why it could not, for navigation to say with Retry. */
+/**
+ * Loads what is indexed, or, with nothing shown to fall back on, keeps why it could not, for
+ * navigation to say with Retry. A list with no sources in it is nothing: one may just have been added.
+ */
 export async function openIndex() {
   try {
     await loadIndex();
   } catch (error) {
-    if (snapshot.sources === null) publish({ ...snapshot, unopened: whyFailed(error) });
+    if (!snapshot.sources?.length)
+      publish({ ...snapshot, sources: null, unopened: whyFailed(error) });
   }
 }
 
