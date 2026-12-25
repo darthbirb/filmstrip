@@ -1,5 +1,5 @@
-//! Connections and migrations. **All SQL lives under this module** — callers
-//! use functions, never queries.
+//! Connections, migrations and the app's queries, which callers reach as functions. Three queries
+//! live outside it, one each in `fs::export`, `fs::walk` and `jobs::enqueue`; tests write their own.
 
 pub mod backup;
 pub mod details;

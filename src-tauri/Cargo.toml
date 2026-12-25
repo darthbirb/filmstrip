@@ -16,10 +16,10 @@ name = "filmstrip_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7", features = [] }
+tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
-tauri = { version = "2.12", features = ["protocol-asset"] }
+tauri = { version = "2.13", features = ["protocol-asset"] }
 rusqlite = { version = "0.44", features = ["bundled", "backup", "collation"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
