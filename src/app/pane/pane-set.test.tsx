@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { inTime } from "../../dev/in-time";
 import { clip, serveFiles } from "../../dev/media";
 import { recording } from "../../dev/recording";
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
@@ -394,12 +395,14 @@ test("a file deleted leaves the set, and the rest stay", async () => {
   await expect.poll(getPaneSet).toEqual([id("sphinx.jpg"), id("felucca.mp4")]);
 });
 
-test("the clip given the sound plays at the saved volume, and the saved mute stays as it was", async () => {
+test("the clip given the sound plays at the saved volume, and the saved mute stays as it was", async ({
+  task,
+}) => {
   updatePreferences({ volume: 0.2, muted: true });
   const sorting = await folderItems(2);
   const other = sorting.find((row) => row.diskName === "clip.mp4");
   if (!other) throw new Error("the mock has no clip.mp4");
-  const url = await clip(320, 180, 600);
+  const url = await inTime(task, "the recorded test clip", clip(320, 180, 600));
   undoServe = serveFiles({ "felucca.mp4": url, "clip.mp4": url });
   showInPane(id("felucca.mp4"), CAIRO);
   addToPane([other.id, id("pyramid.jpg")], { kind: "sorting" });
@@ -421,11 +424,13 @@ test("the clip given the sound plays at the saved volume, and the saved mute sta
   updatePreferences({ volume: 1, muted: false });
 });
 
-test("videos loop muted, and unmuting one takes the sound from the one that had it", async () => {
+test("videos loop muted, and unmuting one takes the sound from the one that had it", async ({
+  task,
+}) => {
   const sorting = await folderItems(2);
   const other = sorting.find((row) => row.diskName === "clip.mp4");
   if (!other) throw new Error("the mock has no clip.mp4");
-  const url = await clip(320, 180, 600);
+  const url = await inTime(task, "the recorded test clip", clip(320, 180, 600));
   undoServe = serveFiles({ "felucca.mp4": url, "clip.mp4": url });
   showInPane(id("felucca.mp4"), CAIRO);
   addToPane([other.id, id("pyramid.jpg")], { kind: "sorting" });
@@ -477,7 +482,7 @@ function machine(videos: () => HTMLVideoElement[], room: () => number) {
 
 test("on a machine falling behind, the clips added last pause, and resume when there is room", {
   timeout: 90_000,
-}, async () => {
+}, async ({ task }) => {
   const felucca = await itemDetail(id("felucca.mp4"));
   if (!felucca) throw new Error("the mock has no felucca.mp4");
   const clips = [1, 2, 3, 4, 5].map(
@@ -492,7 +497,7 @@ test("on a machine falling behind, the clips added last pause, and resume when t
       path: `D:\\Pictures\\Cairo\\clip-${n}.webm`,
     }),
   );
-  const url = await clip(320, 180, 6000);
+  const url = await inTime(task, "the recorded test clip", clip(320, 180, 6000));
   undoServe = serveFiles(Object.fromEntries(clips.map((one) => [one.diskName, url])));
   await render(
     <div style={{ display: "flex", width: 640, height: 480 }}>
