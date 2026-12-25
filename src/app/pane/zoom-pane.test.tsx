@@ -3,6 +3,8 @@ import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { inTime } from "../../dev/in-time";
+import { clip, serveFiles } from "../../dev/media";
 import { folderItems, itemDetail } from "../../ipc/commands";
 import { Pane } from "./Pane";
 import { PaneDetailProvider } from "./pane-detail";
@@ -188,12 +190,14 @@ test("an original that cannot be drawn is stood in for by its thumbnail, at the 
   try {
     showInPane(item.id);
     const screen = await render(<Harness />);
-    await expect.poll(() => screen.container.querySelector("img[alt='']")).not.toBeNull();
-    const thumb = screen.container.querySelector("img[alt='']") as HTMLImageElement;
+    const still = () =>
+      screen.container.querySelector<HTMLImageElement>("figure img[src^='data:']");
+    await expect.poll(still).not.toBeNull();
+    const thumb = still() as HTMLImageElement;
     await expect.poll(() => thumb.complete && thumb.naturalWidth).toBeGreaterThan(0);
     // The mock's thumbnail is 320px long, smaller than the area, as a real one is.
     expect(Math.max(thumb.naturalWidth, thumb.naturalHeight)).toBe(320);
-    const area = thumb.parentElement as HTMLElement;
+    const area = thumb.closest("figure")?.firstElementChild as HTMLElement;
     const own = { width: detail.width, height: detail.height };
     const fit = fitScale({ width: area.clientWidth, height: area.clientHeight }, own);
     await expect.poll(() => thumb.getBoundingClientRect().width).toBeCloseTo(own.width * fit, 0);
@@ -203,9 +207,16 @@ test("an original that cannot be drawn is stood in for by its thumbnail, at the 
   }
 });
 
-test("a video does not zoom", async () => {
-  showInPane((await inCairo("felucca.mp4")).id);
-  const screen = await render(<Harness />);
-  await expect.element(screen.container.querySelector("video") as HTMLVideoElement).toBeVisible();
-  expect(screen.getByRole("group", { name: "Zoom" }).elements()).toHaveLength(0);
+test("a video does not zoom", async ({ task }) => {
+  const url = await inTime(task, "the recorded test clip", clip(160, 90, 400));
+  const undo = serveFiles({ "felucca.mp4": url });
+  try {
+    showInPane((await inCairo("felucca.mp4")).id);
+    const screen = await render(<Harness />);
+    await expect.element(screen.getByRole("toolbar", { name: "Playback" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Zoom" }).elements()).toHaveLength(0);
+  } finally {
+    undo();
+    URL.revokeObjectURL(url);
+  }
 });

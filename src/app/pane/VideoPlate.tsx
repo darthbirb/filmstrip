@@ -91,26 +91,15 @@ type VideoProps = {
   frameUs: number | null;
   className: string;
   style: CSSProperties;
-  /** The window could not play it: the poster stays, and there is nothing to control. */
-  failed: boolean;
   onError: () => void;
 };
 
 /** A video in the pane, its plate over its own foot, as wide as the picture rather than the pane. */
-export function Video({
-  src,
-  poster,
-  durationMs,
-  frameUs,
-  className,
-  style,
-  failed,
-  onError,
-}: VideoProps) {
+export function Video({ src, poster, durationMs, frameUs, className, style, onError }: VideoProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const box = useBox(video);
   const near = useNear();
-  const controlled = video && box && !failed;
+  const controlled = video && box;
 
   return (
     <>
@@ -122,7 +111,7 @@ export function Video({
         src={src}
         poster={poster}
         preload="metadata"
-        tabIndex={failed ? undefined : 0}
+        tabIndex={0}
         onError={onError}
       />
       {controlled && (

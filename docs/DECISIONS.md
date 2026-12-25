@@ -1174,6 +1174,17 @@ as a low copy of the picture, first small and then at the picture's size, and on
 is not already cached. An original the window cannot draw is stood in for by its thumbnail, at the
 size the original would fit at, from the shape the index read when it made it.
 
+**A file the window cannot show says so where a video's controls would be.** A still alone reads as
+a clip that has not started, and a message in its middle would cover the one thing the pane can show
+of it. The plate gives no reason: the window decodes what Windows gives it, so naming a codec would
+be a guess. **What failed is the file as its load began**, its path, size and date and whether its
+drive was there, so one written over, renamed or back on its drive is tried again, even when the
+old load fails only afterwards, and one only read again is not. **A failure reads the index again**,
+since nothing watches the drives: one unplugged would otherwise read as a file that cannot be
+shown, and one plugged in again as still offline. Each failure asks once, and several during a read
+share the next, so it settles: only a changed file or a drive that came back is tried again. A file
+in the Trash is not offered to another app, as its menu offers nothing but the way back.
+
 **What the pane knows comes from the file.** Capture dates, a video's length and codec, and a
 rotated recording's true shape are read when the thumbnail is made; "Capture dates" and "Video
 and ffmpeg" above say how.

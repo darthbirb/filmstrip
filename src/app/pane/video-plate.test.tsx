@@ -476,7 +476,6 @@ test("with the speed list open, Escape closes it before a volume the pointer rai
 });
 
 function Stage({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
   return (
     <>
       <div
@@ -490,8 +489,7 @@ function Stage({ src }: { src: string }) {
           frameUs={33_333}
           className="max-h-full w-full max-w-full"
           style={{ aspectRatio: 16 / 9 }}
-          failed={failed}
-          onError={() => setFailed(true)}
+          onError={() => {}}
         />
       </div>
       <p>Elsewhere</p>

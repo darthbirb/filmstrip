@@ -1038,6 +1038,19 @@ toward the rest surface.
   left would squeeze the track below its least, measured, never at a width written down. Paused,
   the plate is always up; playing, it is up while the pointer is on the picture, for `--linger`
   after it leaves, and while the keyboard's focus is in it.
+- **Unshown plate.** A file the window cannot show stands as its thumbnail, at the size the file
+  would fit at, or as the hatch in its shape, 4:3 where that is not known. Across its foot, where a
+  video's controls would be, is the video plate's glass: **Can’t Play Here**, or **Can’t Show Here**
+  for a picture, in `small` `in-pane`, the extension in `key` `--font-mono` `fg-mid`, and at the end
+  **Open with Default App**, a `chip`-tall button at the `badge` corner in `fg-mid`, `fg` under the
+  pointer, its focus ring inside. **As the plate narrows the button's words go first**, to the
+  `openExternal` glyph with the words as its tooltip, **then the extension**, which begins the
+  header's figures instead; the message and the glyph never leave, and over a picture narrower than
+  they are the plate runs past its edges. Measured, never at a width written down. It never fades,
+  and it is the same in full screen. In the Trash it has no button. In a set it is the message
+  alone, and a file with no room for that under its × has no plate, only its extension on the
+  hatch when it has no thumbnail. A file whose drive is away has the empty state in the picture's
+  place, Archive is offline; in a set those words are its plate's message.
 - **Zoom.** Nothing on the picture at fit. Off fit, a plate a `tile-inset` inside the media area's
   bottom-left states the scale, and is the way back: under the pointer the figure becomes the `fit`
   glyph and **Fit**. The media area clips the picture at its `control` corner at every scale. The

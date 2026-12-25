@@ -23,6 +23,7 @@ import { useKeepTime } from "./keep-time";
 import { leavePane, paneFileOrigin, showInPane } from "./pane-store";
 import { focusNextPicture } from "./picture-focus";
 import { arrange, type Least, layOutSet, type Placed } from "./set-layout";
+import { UnshownInSet, unshownMessage, useUnshown } from "./Unshown";
 import type { Size } from "./zoom";
 
 const NONE: Size = { width: 0, height: 0 };
@@ -193,10 +194,89 @@ function SetFile(props: FileProps) {
   const { item, placed, left, top, stop, voiced, playing, onShow, onRemove, onVoice, onFocus } =
     props;
   const { onKeyDown, onContextMenu, onOwn } = props;
-  const [state, setState] = useState<"loading" | "shown" | "failed">("loading");
-  const video = useRef<HTMLVideoElement>(null);
-  const thumb = item.thumb ? convertFileSrc(item.thumb) : undefined;
+  const [shown, setShown] = useState(false);
+  const { unshown, offline, attempt, fail } = useUnshown(item);
+  const message = unshown ? unshownMessage(item, offline) : undefined;
   const tab = stop ? 0 : -1;
+
+  return (
+    <div
+      className="group/file absolute flex items-center justify-center"
+      style={{ left, top, width: placed.box.width, height: placed.box.height }}
+    >
+      <button
+        type="button"
+        aria-label={item.diskName}
+        aria-description={message}
+        title={item.diskName}
+        data-file={item.id}
+        tabIndex={tab}
+        onClick={onShow}
+        onFocus={onFocus}
+        onKeyDown={onKeyDown}
+        onContextMenu={onContextMenu}
+        className="focus-ring relative block shrink-0 rounded-control"
+        style={{ width: placed.drawn.width, height: placed.drawn.height }}
+      >
+        {message ? (
+          <UnshownInSet item={item} message={message} />
+        ) : item.kind === "video" ? (
+          <SetClip
+            key={attempt}
+            item={item}
+            voiced={voiced}
+            playing={playing}
+            onOwn={onOwn}
+            onError={fail}
+          />
+        ) : item.kind === "image" ? (
+          <img
+            key={attempt}
+            className={`block size-full rounded-control ${shown ? "" : "opacity-0"}`}
+            src={convertFileSrc(item.path)}
+            alt={item.diskName}
+            decoding="async"
+            draggable={false}
+            onLoad={(event) => {
+              const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
+              if (width && height) onOwn({ width, height });
+              setShown(true);
+            }}
+            onError={() => {
+              setShown(false);
+              fail();
+            }}
+          />
+        ) : (
+          <StandIn ext={item.ext} />
+        )}
+      </button>
+      <BadgeButton
+        glyph="close"
+        label="Remove from Pane"
+        tabIndex={tab}
+        onClick={onRemove}
+        className="absolute top-tile-inset right-tile-inset opacity-0 focus-visible:opacity-100 group-hover/file:opacity-100 group-has-focus-visible/file:opacity-100"
+      />
+      {item.kind === "video" && !unshown && (
+        <BadgeButton
+          glyph={voiced ? "sound" : "muted"}
+          label={voiced ? "Mute" : "Unmute"}
+          pressed={!voiced}
+          tabIndex={tab}
+          onClick={onVoice}
+          className="absolute bottom-tile-inset left-tile-inset"
+        />
+      )}
+    </div>
+  );
+}
+
+type ClipProps = Pick<FileProps, "item" | "voiced" | "playing" | "onOwn"> & { onError: () => void };
+
+/** A clip of the set, looping while it is one of those that play. */
+function SetClip({ item, voiced, playing, onOwn, onError }: ClipProps) {
+  const video = useRef<HTMLVideoElement>(null);
   const { volume = 1 } = usePreferences();
 
   useEffect(() => {
@@ -215,88 +295,21 @@ function SetFile(props: FileProps) {
   }, [playing]);
 
   return (
-    <div
-      className="group/file absolute flex items-center justify-center"
-      style={{ left, top, width: placed.box.width, height: placed.box.height }}
-    >
-      <button
-        type="button"
-        aria-label={item.diskName}
-        title={item.diskName}
-        data-file={item.id}
-        tabIndex={tab}
-        onClick={onShow}
-        onFocus={onFocus}
-        onKeyDown={onKeyDown}
-        onContextMenu={onContextMenu}
-        className="focus-ring relative block shrink-0 rounded-control"
-        style={{ width: placed.drawn.width, height: placed.drawn.height }}
-      >
-        {state === "failed" && !thumb ? (
-          <StandIn ext={item.ext} />
-        ) : item.kind === "video" ? (
-          <video
-            ref={video}
-            className="block size-full rounded-control object-cover"
-            src={convertFileSrc(item.path)}
-            poster={thumb}
-            preload="auto"
-            loop
-            muted
-            playsInline
-            onLoadedMetadata={(event) => {
-              const { videoWidth: width, videoHeight: height } = event.currentTarget;
-              if (width && height) onOwn({ width, height });
-              setState("shown");
-            }}
-            onError={() => setState("failed")}
-          />
-        ) : item.kind === "image" ? (
-          <>
-            {thumb && state === "failed" && (
-              <img
-                className="absolute inset-0 size-full rounded-control object-contain"
-                src={thumb}
-                alt=""
-                draggable={false}
-              />
-            )}
-            <img
-              className={`block size-full rounded-control ${state === "shown" ? "" : "opacity-0"}`}
-              src={convertFileSrc(item.path)}
-              alt={item.diskName}
-              decoding="async"
-              draggable={false}
-              onLoad={(event) => {
-                const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
-                if (width && height) onOwn({ width, height });
-                setState("shown");
-              }}
-              onError={() => setState("failed")}
-            />
-          </>
-        ) : (
-          <StandIn ext={item.ext} />
-        )}
-      </button>
-      <BadgeButton
-        glyph="close"
-        label="Remove from Pane"
-        tabIndex={tab}
-        onClick={onRemove}
-        className="absolute top-tile-inset right-tile-inset opacity-0 focus-visible:opacity-100 group-hover/file:opacity-100 group-has-focus-visible/file:opacity-100"
-      />
-      {item.kind === "video" && state !== "failed" && (
-        <BadgeButton
-          glyph={voiced ? "sound" : "muted"}
-          label={voiced ? "Mute" : "Unmute"}
-          pressed={!voiced}
-          tabIndex={tab}
-          onClick={onVoice}
-          className="absolute bottom-tile-inset left-tile-inset"
-        />
-      )}
-    </div>
+    <video
+      ref={video}
+      className="block size-full rounded-control object-cover"
+      src={convertFileSrc(item.path)}
+      poster={item.thumb ? convertFileSrc(item.thumb) : undefined}
+      preload="auto"
+      loop
+      muted
+      playsInline
+      onLoadedMetadata={(event) => {
+        const { videoWidth: width, videoHeight: height } = event.currentTarget;
+        if (width && height) onOwn({ width, height });
+      }}
+      onError={onError}
+    />
   );
 }
 
