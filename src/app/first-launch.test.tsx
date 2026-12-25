@@ -10,7 +10,7 @@ import { App } from "./App";
 import { addFolder } from "./navigation/add-source";
 import { getNews, setNews } from "./navigation/foot-slot";
 import { loadIndex, openIndex, resetIndex } from "./navigation/index-store";
-import { showInPane } from "./pane/pane-store";
+import { getPaneFolder, getPaneItem, showFolderInPane, showInPane } from "./pane/pane-store";
 import { getPlace, type Place, setPlace } from "./place";
 import { getPreferences, updatePreferences } from "./preferences";
 import { closeSettings, openSettings } from "./settings/settings-store";
@@ -468,6 +468,17 @@ test("an add under way when the window closes over it leaves the ways in usable"
   });
   const { add } = await launch();
   await expect.element(add).toBeEnabled();
+});
+
+test("the last source gone takes what the pane showed, a file or a folder", async () => {
+  for (const show of [() => showInPane(1), () => showFolderInPane(4, PICTURES.id)]) {
+    has(PICTURES);
+    await loadIndex();
+    show();
+    has();
+    await loadIndex();
+    expect([getPaneItem(), getPaneFolder()]).toEqual([null, null]);
+  }
 });
 
 /** Every place there is to be standing in as the last source goes. */
