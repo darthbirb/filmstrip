@@ -144,6 +144,11 @@ Three ways, cheapest first.
 - **Component tests** run in Vitest's browser mode over `src/**/*.test.tsx`, on Edge under
   Windows and Chromium elsewhere, in the `en-GB` locale (`tests/browser.ts`). **Never jsdom** —
   see DECISIONS.md "Testing in a real browser, never jsdom".
+- **A component test names what it waits for.** Vitest's own polls and clicks give up just before
+  the test's timeout and say what they were waiting for. Anything else that may never come, a
+  recorded clip for one, is awaited through `inTime` (`src/dev/in-time.ts`), which does the same.
+  Awaited bare, it fails the test with no reason given, and the test's body runs on: what it
+  draws when the wait ends lands in the next test.
 - **End-to-end tests** run in Playwright over `tests/e2e`, against the dev server on 1422.
   **They reach it at `127.0.0.1`, never `localhost`.** `localhost` names two loopback addresses
   and Vite listens on only one of them, so any connection Edge opens to the other is refused and

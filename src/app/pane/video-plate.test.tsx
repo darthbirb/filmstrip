@@ -1,8 +1,10 @@
 import { type ReactNode, useState } from "react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { inTime, type Timed } from "../../dev/in-time";
+import { clip } from "../../dev/media";
 import { checkAll, clearChecked, getSelection, useSelectionKeys } from "../grid/selection";
 import { getPreferences, updatePreferences } from "../preferences";
 import { getFullScreen, setFullScreen, useEscapeLeavesFullScreen } from "./full-screen";
@@ -21,7 +23,8 @@ beforeEach(() => {
   clearChecked();
 });
 afterEach(() => {
-  for (const clip of clips) URL.revokeObjectURL(clip);
+  vi.restoreAllMocks();
+  for (const url of clips) URL.revokeObjectURL(url);
   clips = [];
 });
 
@@ -472,59 +475,6 @@ test("with the speed list open, Escape closes it before a volume the pointer rai
   await expect.element(level).not.toBeInTheDocument();
 });
 
-/** A short clip the browser can play, drawn here rather than kept as a file. */
-async function recordClip() {
-  // Under load the recorder can stop before the encoder has written a frame, leaving a header alone.
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const clip = URL.createObjectURL(await record());
-    if (await opens(clip)) {
-      clips.push(clip);
-      return clip;
-    }
-    URL.revokeObjectURL(clip);
-  }
-  throw new Error("the browser recorded no clip it could open");
-}
-
-function opens(clip: string) {
-  const probe = document.createElement("video");
-  return new Promise<boolean>((resolve) => {
-    probe.onloadeddata = () => resolve(true);
-    probe.onerror = () => resolve(false);
-    probe.preload = "auto";
-    probe.src = clip;
-  }).finally(() => {
-    probe.removeAttribute("src");
-    probe.load();
-  });
-}
-
-async function record() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 160;
-  canvas.height = 90;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("no 2d canvas");
-  const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: "video/webm" });
-  const chunks: Blob[] = [];
-  recorder.ondataavailable = (event) => chunks.push(event.data);
-  const stopped = new Promise((resolve) => {
-    recorder.onstop = resolve;
-  });
-  let frame = 0;
-  const draw = setInterval(() => {
-    frame += 1;
-    context.fillStyle = `hsl(${(frame * 24) % 360} 50% 50%)`;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-  }, 33);
-  recorder.start();
-  await new Promise((resolve) => setTimeout(resolve, 800));
-  recorder.stop();
-  await stopped;
-  clearInterval(draw);
-  return new Blob(chunks, { type: "video/webm" });
-}
-
 function Stage({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
   return (
@@ -549,10 +499,37 @@ function Stage({ src }: { src: string }) {
   );
 }
 
-test("on the picture, the plate sits across its foot, and while it plays it goes when the pointer does", async () => {
-  await page.viewport(1000, 700);
-  const clip = await recordClip();
-  const screen = await render(<Stage src={clip} />);
+async function renderStage(task: Timed) {
+  await inTime(task, "the window at its size", page.viewport(1000, 700));
+  const src = await inTime(task, "the recorded test clip", clip(160, 90, 800));
+  clips.push(src);
+  return render(<Stage src={src} />);
+}
+
+test("a clip that comes after its test's time is not drawn", async () => {
+  const held: (() => void)[] = [];
+  const stop = MediaRecorder.prototype.stop;
+  const hold = vi.spyOn(MediaRecorder.prototype, "stop").mockImplementation(function (
+    this: MediaRecorder,
+  ) {
+    held.push(() => stop.call(this));
+  });
+  const made = vi.spyOn(URL, "createObjectURL");
+  const task = { timeout: 1_500, result: { startTime: Date.now() } };
+  await expect(renderStage(task)).rejects.toThrow("the recorded test clip never came");
+
+  await expect.poll(() => held.length).toBe(1);
+  hold.mockRestore();
+  held[0]?.();
+  await expect.poll(() => made.mock.results.length).toBe(1);
+  clips.push(made.mock.results[0]?.value);
+  await expect.element(page.getByRole("toolbar", { name: "Playback" })).not.toBeInTheDocument();
+});
+
+test("on the picture, the plate sits across its foot, and while it plays it goes when the pointer does", async ({
+  task,
+}) => {
+  const screen = await renderStage(task);
   const video = document.querySelector("video") as HTMLVideoElement;
   expect(video.controls).toBe(false);
   const plate = screen.getByRole("toolbar", { name: "Playback" });
@@ -596,10 +573,10 @@ test("on the picture, the plate sits across its foot, and while it plays it goes
   video.pause();
 });
 
-test("the video takes the focus from a press on the picture, and its keys answer there", async () => {
-  await page.viewport(1000, 700);
-  const clip = await recordClip();
-  const screen = await render(<Stage src={clip} />);
+test("the video takes the focus from a press on the picture, and its keys answer there", async ({
+  task,
+}) => {
+  const screen = await renderStage(task);
   const video = document.querySelector("video") as HTMLVideoElement;
   await expect.element(screen.getByRole("toolbar", { name: "Playback" })).toBeVisible();
   video.loop = true;
