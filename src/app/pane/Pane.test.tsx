@@ -5,6 +5,8 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { inSight } from "../../dev/in-sight";
+import { inTime } from "../../dev/in-time";
+import { clip, serveFiles } from "../../dev/media";
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import type { Progress } from "../../ipc/bindings/Progress";
@@ -179,32 +181,27 @@ test("the folders the picture sits in each lead there", async () => {
   await expect.element(screen.getByRole("button", { name: "hotel.jpg" })).toBeVisible();
 });
 
-test("a video plays in the pane over its poster, and the header says how long it runs", async () => {
-  const felucca = await inCairo("felucca.mp4");
-  showInPane(felucca.id);
-  const screen = await render(<Harness />);
-  const pane = screen.getByRole("complementary", { name: "Pane" });
+test("a video plays in the pane over its poster, and the header says how long it runs", async ({
+  task,
+}) => {
+  const url = await inTime(task, "the recorded test clip", clip(160, 90, 400));
+  const undo = serveFiles({ "felucca.mp4": url });
+  try {
+    const felucca = await inCairo("felucca.mp4");
+    showInPane(felucca.id);
+    const screen = await render(<Harness />);
+    const pane = screen.getByRole("complementary", { name: "Pane" });
 
-  await expect.element(pane.getByRole("button", { name: /0:12/ })).toBeVisible();
-  const video = document.querySelector("aside video") as HTMLVideoElement;
-  // Played on a plate of the app's own, never the furniture the window brings with it.
-  expect(video.controls).toBe(false);
-  expect(video.poster).toMatch(/^data:image\/svg/);
-});
-
-test("a clip the window cannot play names its format, and nothing else", async () => {
-  const felucca = await inCairo("felucca.mp4");
-  showInPane(felucca.id);
-  const screen = await render(<Harness grid={false} />);
-  await expect.element(screen.getByRole("button", { name: /0:12/ })).toBeVisible();
-  const video = document.querySelector("aside video") as HTMLVideoElement;
-  video.dispatchEvent(new Event("error"));
-
-  const caption = screen.getByText(".mp4");
-  await expect.element(caption).toBeVisible();
-  expect(caption.element().tagName).toBe("FIGCAPTION");
-  expect(screen.getByRole("toolbar", { name: "Playback" }).elements()).toHaveLength(0);
-  expect(getComputedStyle(caption.element()).fontFamily).toMatch(/^"?IBM Plex Mono/);
+    await expect.element(pane.getByRole("button", { name: /0:12/ })).toBeVisible();
+    await expect.element(pane.getByRole("toolbar", { name: "Playback" })).toBeVisible();
+    const video = document.querySelector("aside video") as HTMLVideoElement;
+    // Played on a plate of the app's own, never the furniture the window brings with it.
+    expect(video.controls).toBe(false);
+    expect(video.poster).toMatch(/^data:image\/svg/);
+  } finally {
+    undo();
+    URL.revokeObjectURL(url);
+  }
 });
 
 test("a picture stands on the panel, with no bars left around it", async () => {

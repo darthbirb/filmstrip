@@ -14,6 +14,7 @@ import { Details } from "./Details";
 import { DETAILS_ID, DetailsToggle } from "./DetailsToggle";
 import { FolderPane, FolderPaneHeader } from "./FolderPane";
 import { setFullScreen, useFullScreen } from "./full-screen";
+import { useHeaderExtension } from "./header-extension";
 import { Media } from "./Media";
 import { PaneSet } from "./PaneSet";
 import { usePaneDetail, usePaneFolderDetail, usePaneSetDetail } from "./pane-detail";
@@ -31,6 +32,7 @@ export function PaneHeader() {
   const several = usePaneSetDetail();
   const folder = usePaneFolderDetail();
   const full = useFullScreen();
+  const led = useHeaderExtension();
   const open = usePreferences().details ?? false;
   const into = (
     <GlyphButton
@@ -56,7 +58,9 @@ export function PaneHeader() {
   if (shown.status !== "ready") return null;
   return (
     <DetailsToggle into={into}>
-      <span className="min-w-0 flex-1 truncate">{open ? "Details" : summary(shown.item)}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {open ? "Details" : summary(shown.item, led === shown.item.id)}
+      </span>
     </DetailsToggle>
   );
 }
@@ -119,9 +123,13 @@ function setSummary(count: number, items: readonly ItemDetail[] | null) {
   return `${Files(count)} · ${formatBytes(items.reduce((sum, item) => sum + item.sizeBytes, 0))}`;
 }
 
-/** Shape, length and size: what the header row says before the details are opened. */
-function summary(item: ItemDetail) {
+/**
+ * Shape, length and size: what the header row says before the details are opened, after the
+ * extension of a file whose plate has no room for it.
+ */
+function summary(item: ItemDetail, led: boolean) {
   return [
+    led ? `.${item.ext}` : null,
     item.width !== null && item.height !== null ? formatDimensions(item.width, item.height) : null,
     item.durationMs !== null ? formatDuration(item.durationMs) : null,
     formatBytes(item.sizeBytes),

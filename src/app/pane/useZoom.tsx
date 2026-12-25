@@ -127,7 +127,6 @@ export function useZoom(area: RefObject<HTMLElement | null>, image: Size | null,
     ? { position: "absolute", left: at.left, top: at.top, width: at.width, height: at.height }
     : undefined;
   const cursor = room ? (dragging ? "cursor-grabbing" : "cursor-grab") : "";
-  const fitted = placement(null, fit, own, size);
 
   return {
     zoomed,
@@ -136,8 +135,6 @@ export function useZoom(area: RefObject<HTMLElement | null>, image: Size | null,
     cursor,
     percent: Math.round(scaleOf(view, fit) * 100),
     fit: () => setView(null),
-    /** The box the picture fills at fit, once its size and the area's are known. */
-    fitted: known && size.width ? { width: fitted.width, height: fitted.height } : undefined,
   };
 }
 

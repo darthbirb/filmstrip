@@ -44,11 +44,6 @@ Sorting Box, and the Sorting Box and the Trash stand quiet in navigation before 
 source. It adds one size, on the token sheet: `first-way`, 14rem, the width of each of the two ways
 in.
 
-## A file that cannot be shown · DRAWN
-
-#232. Drawn in Pane › A file that cannot be shown: the plate and its button, alone, in a set
-and in a narrow pane, for a video and for a picture.
-
 ## A new folder while moving · DRAWN
 
 #235. Drawn in Pane › A new folder from the picker: the row, the name in the tree, a name taken, a
