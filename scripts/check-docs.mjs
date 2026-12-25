@@ -29,7 +29,16 @@ export const PROSE_DIRS = [
   [".claude/skills", (file) => !VENDORED.some((v) => file.startsWith(`${v}/`))],
   ["docs/design", (file) => file.endsWith(".md")],
 ];
-const PROSE = ["CLAUDE.md", "README.md", "src-tauri/clippy.toml"];
+export const PROSE = [
+  "CLAUDE.md",
+  "README.md",
+  "src-tauri/clippy.toml",
+  ".cargo/config.toml",
+  ".gitignore",
+  "playwright.config.ts",
+  "vite.config.ts",
+  "vitest.config.ts",
+];
 
 const pointerPattern = (docs) =>
   new RegExp(

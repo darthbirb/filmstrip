@@ -193,6 +193,6 @@ schedule, the owner, as it mails a failed push run to the owner who merged. The 
 builds the Nightly only from a commit a run has passed on; otherwise it keeps the last one and
 says so in its summary, and the next day's runs try again. So a Release run by hand builds only
 once the Gates have passed on `main`'s latest commit: wait for that commit's push run to finish
-green first. To test `main` sooner, run CI by hand from the Actions tab. `perf.yml` runs the
-frame-rate cases no gate runs at 02:47, between the two, and the Nightly never waits on it
+green first. To test `main` sooner, run CI by hand from the Actions tab. `perf.yml` runs every
+frame-rate case, gated or not, at 02:47, between the two, and the Nightly never waits on it
 (DEVELOPMENT.md "Tests"). Why a schedule: DECISIONS.md "Testing main on a schedule".

@@ -25,20 +25,23 @@ label. Labels only raise it.
 1. **Resume first.** `git fetch --prune origin`. An open pull request that is neither a draft nor
    `needs-human` comes before new work: the owner's; one of Dependabot's whose head branch has no
    `/patch-and-minor-` (a major, or any GitHub Actions bump); or a grouped one of Dependabot's
-   whose head has a failing Review or none. Route it by its head commit:
+   whose head has a failing Review or none, or failed Gates. Route it by its head commit:
    - the latest review on that commit ends in `<!-- review: fail -->`: step 5;
    - it ends in `<!-- review: escalate -->`: label the pull request `tier:deep`, then step 4;
    - the head carries the reviewer's Review = success: step 6;
+   - it is a grouped one of Dependabot's with failed Gates: step 5, as a fix round for the red
+     check; with no verdict to address yet, the review after it is a full one;
    - otherwise (no review of that commit, or only the Hold workflow's failure): step 4.
 
    Shadow reviews, ending in `<!-- review: shadow-pass -->` or `<!-- review: shadow-fail -->`,
    are never the latest review for routing.
 
    A Dependabot major is checked against its release notes and the gates. A break that lining
-   the code up fixes is a fix round. One that asks for more, or adds another copy of a crate Tauri
-   still brings in, is closed with one comment saying so, unless it fixes a security advisory:
-   then label it `needs-human`. Closing skips the release only for a lone update; in a group,
-   comment `@dependabot ignore <name> minor version` for the one that breaks.
+   the code up fixes is a fix round. A major whose break asks for more, or one that adds another
+   copy of a crate Tauri still brings in, even if it builds, is closed with one comment saying so,
+   unless it fixes a security advisory: then label it `needs-human`. Closing skips the release only
+   for a lone update; in a group, comment `@dependabot ignore <name> minor version` for the one
+   that breaks.
    DECISIONS.md "Dependency updates wait".
 
    Then each open issue labelled `in-progress` and none of `blocked` or `needs-human`, judged by

@@ -21,7 +21,7 @@ for the owner. Progress lives in issues and pull requests, never only in a conve
 - `npx --yes pnpm@12.4.1 tauri dev` — the real app in its own window
 - `npx --yes pnpm@12.4.1 lint | check | check:docs | check:bundle | test | test:timing |
   test:e2e | test:scripts` — the frontend gates; `check:bundle` builds the production frontend and
-  fails on the dev mock in it, `test:timing` runs the frame-rate tests alone, one file at a time,
+  fails on the dev mock in it, `test:timing` runs the gated frame-rate tests, one file at a time,
   and `test:scripts` tests `scripts/` in Node
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` and
   `cargo test -- --ignored --test-threads=1 ::timing::`, each with

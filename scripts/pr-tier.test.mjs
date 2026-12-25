@@ -205,6 +205,7 @@ describe("jobsOf", () => {
       "src/app/pane/PaneSet.tsx",
       "src/dev/set-bench.tsx",
       "src/dev/media.ts",
+      "src/dev/test-setup.ts",
       "src/styles/app.css",
       "tests/footage.ts",
       "tests/browser.ts",
@@ -216,7 +217,7 @@ describe("jobsOf", () => {
 
   it("needs frontend-timing for every path DEVELOPMENT.md lists for it", () => {
     const docs = readFileSync(join(import.meta.dirname, "../docs/DEVELOPMENT.md"), "utf8");
-    const list = docs.match(/changes what they run on:([\s\S]+?)A slowdown from anywhere else/);
+    const list = docs.match(/what runs them:([\s\S]+?)A slowdown from/);
     assert.ok(list, 'the list in DEVELOPMENT.md "Tests"');
     const paths = [...list[1].matchAll(/`([^`]+)`/g)].map(([, path]) => path);
     assert.ok(paths.length >= 10, paths.join(", "));

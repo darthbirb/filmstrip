@@ -110,12 +110,13 @@ Three ways, cheapest first.
   after. By hand, in a headed browser on the dev server, the console runs
   `(await import("/src/dev/set-bench.tsx")).benchSet(24, { motion: "resize" })`.
   **The resize case, the recorded WebM and H.264 1080p30 gate.** CI's `frontend-timing` job runs
-  them on every run of `main`, and on a pull request only when it changes what they run on:
-  `src/app/pane/`, `src/dev/set-bench.tsx`, `src/dev/media.ts`, `src/dev/frame-rate.ts`,
-  `src/styles/`, `tests/footage.ts`, `tests/browser.ts`, `vitest.config.ts`,
-  `vitest.timing.config.ts`, the ffmpeg scripts, `package.json`, `pnpm-lock.yaml`,
-  `pnpm-workspace.yaml`, `.npmrc`, `vite.config.ts` and `.nvmrc`. A slowdown from anywhere else
-  shows on `main`'s run. **H.264 1080p60, 4K30 and both HEVC cases are scheduled**, in
+  them on every run of `main`, and on a pull request only when it changes the pane, the bench or
+  what runs them: `src/app/pane/`, `src/dev/set-bench.tsx`, `src/dev/media.ts`,
+  `src/dev/frame-rate.ts`, `src/dev/test-setup.ts`, `src/styles/`, `tests/footage.ts`,
+  `tests/browser.ts`, `vitest.config.ts`, `vitest.timing.config.ts`, the ffmpeg scripts,
+  `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `vite.config.ts` and
+  `.nvmrc`, or a path that needs every job (WORKFLOW.md "Review tiers"). A slowdown from anywhere
+  else shows on `main`'s run. **H.264 1080p60, 4K30 and both HEVC cases are scheduled**, in
   `phone-footage.perf.test.tsx`, which `test` and `test:timing` leave out and `test:perf` runs
   (`vitest.perf.config.ts`): at the runner's software-decode edge, they measure its decoder more
   than the pane. `.github/workflows/perf.yml` runs `test:perf` and `test:timing` at 02:47 UTC
@@ -124,12 +125,14 @@ Three ways, cheapest first.
   is not part of Gates or the Nightly's gate, and GitHub mails its failure to the owner. A pull
   request that changes how the pane plays clips dispatches it on its branch before it merges:
   `gh workflow run perf.yml --ref <branch>`.
-  **Every case is judged by `judge` in `set-bench.tsx`**: frames dropped across the three spans,
-  of those kept, under 3%; the middle span's pace over 0.95; no clip looping twice; a clip
-  playing, and frames due in every span. That bound is the test's, not the pane's own measure:
-  DECISIONS.md "Several files in the pane". The check that all twelve 1080p30 clips play runs
-  only where they decode in hardware, which CI's runner does not. Each case prints its counts,
-  passing or not. **A red required timing step is root-caused like any other test, never rerun
+  **Every case that plays clips is judged by `judge` in `set-bench.tsx`**: frames dropped across
+  the three spans, of those kept, under 3%; the middle span's pace over 0.95; no clip looping
+  twice; a clip playing, and frames due in every span. That bound is the test's, not the pane's
+  own measure: DECISIONS.md "Several files in the pane". The resize case plays none, so it holds
+  the window to over 90% of the display's frame rate, with under 10% of its frames late. The
+  check that all twelve 1080p30 clips play runs only where they decode in hardware, which CI's
+  runner does not. Each case prints its counts, passing or not.
+  **A red required timing step is root-caused like any other test, never rerun
   until it goes green**; only `perf.yml` confirms a failure, once, because what it measures is
   the runner as much as the code.
 - **A test that needs ffmpeg is `#[ignore]`d**, so a plain `cargo test` needs nothing
@@ -212,12 +215,13 @@ is never edited once shipped, SCHEMA.md "Migrations", so its pointer could not f
 source; the reasoning goes in DECISIONS.md, and the comment names the section.
 
 `check:docs` enforces both, and CI runs it. It checks pointers in `src`, `src-tauri/src`,
-`tests` and `scripts`; in every doc in the map, `CLAUDE.md`, `README.md`, `docs/design/*.md` and
-`src-tauri/clippy.toml`; and in `.github/`, `.githooks/`, `.claude/agents/` and the project's own
-skills in `.claude/skills/`, not the vendored `design-taste` and `web-design-guidelines`. Comment
-length it checks in the four source folders only. It also holds DESIGN.md's front matter to
-`src/styles/app.css`: every colour, radius, spacing and text token of the base look, at the same
-value, and every component reference pointing at a real token.
+`tests` and `scripts`; in every doc in the map, `CLAUDE.md`, `README.md` and `docs/design/*.md`;
+in `src-tauri/clippy.toml`, `.cargo/config.toml`, `.gitignore`, `playwright.config.ts`,
+`vite.config.ts` and `vitest.config.ts`; and in `.github/`, `.githooks/`, `.claude/agents/` and
+the project's own skills in `.claude/skills/`, not the vendored `design-taste` and
+`web-design-guidelines`. Comment length it checks in the four source folders only. It also holds
+DESIGN.md's front matter to `src/styles/app.css`: every colour, radius, spacing and text token of
+the base look, at the same value, and every component reference pointing at a real token.
 Last, it holds `biome.json`'s `$schema` to the Biome version `package.json` pins, so a bump that
 moves Biome stays red until the schema follows: `npx biome migrate --write` rewrites it.
 

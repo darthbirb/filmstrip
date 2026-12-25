@@ -16,7 +16,8 @@ description: Conventions for driving a Filmstrip pull request to merged — CI, 
   Review = failure as the label goes on, the reviewer sets no status on it, and the queue arms no
   merge and takes off one already armed. Never remove the label yourself.
 - **Dependabot:** for its grouped npm and cargo updates, the Dependabot workflow marks each
-  head Dependabot pushed reviewed and arms the merge, so they merge on green by themselves. A lone
+  head Dependabot pushed reviewed and arms the merge, so they merge on green by themselves; one
+  whose Gates fail gets a fix round from the queue, then a review. A lone
   update or any GitHub Actions bump goes through the queue like any pull request: the reviewer
   reviews it. A major the queue skill's step 1 says to skip is closed with one comment, or held
   with `needs-human` when it fixes a security advisory.
