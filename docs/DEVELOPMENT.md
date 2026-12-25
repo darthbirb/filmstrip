@@ -26,7 +26,7 @@ version through `npx`:
 | `npx --yes pnpm@12.4.1 test:e2e` | end-to-end tests |
 | `npx --yes pnpm@12.4.1 check:docs` | doc pointers resolve, comments stay short |
 | `npx --yes pnpm@12.4.1 check:bundle` | the production build of the frontend, as the release makes it, and no dev mock in it |
-| `npx --yes pnpm@12.4.1 test:scripts` | tests of the scripts in `scripts/` and of the workflows' triggers and build steps, in Node |
+| `npx --yes pnpm@12.4.1 test:scripts` | tests of the scripts in `scripts/`, the stylesheet the build makes, the lint rule on the dev mock, and the workflows' triggers and build steps, in Node |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Rust format |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | Rust lint |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Rust tests; also writes `src/ipc/bindings` |
@@ -64,7 +64,8 @@ Three ways, cheapest first.
    own `mockIPC` and `mockWindows` when `__TAURI_INTERNALS__` is absent and the build is a dev
    build. It answers every command from a small library typed by the Rust bindings — good
    enough for layout, states and copy. It is dev-only: `check:bundle`, which CI runs on every
-   pull request, builds the production bundle and fails if the mock's own error text is in it.
+   pull request, builds the production bundle and fails if the mock's own error text is in it, and
+   `lint` refuses an import of any part of it outside `src/main.tsx`, `src/dev/` and tests.
    Each area's commands live in their own file, merged in `index.ts`; `state.ts` holds what more
    than one file sets, `library.ts` the fixtures, and `controls.ts` the URL toggles and the
    controls tests import.
