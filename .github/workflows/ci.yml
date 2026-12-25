@@ -105,7 +105,7 @@ jobs:
       - name: Typecheck
         run: npx --yes pnpm@12.4.1 check
 
-      # Every run, since Tailwind reads the docs and the Rust too: DECISIONS.md "Review tiers".
+      # Every run, since a cargo update builds it in no other job: DECISIONS.md "Review tiers".
       - name: Production build, without the dev mock
         run: npx --yes pnpm@12.4.1 check:bundle
 

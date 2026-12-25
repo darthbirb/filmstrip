@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
-import { after, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
+
+import { build } from "vite";
 
 import { BUILT, checkBundle, MARKER, MOCK } from "./check-bundle.mjs";
+import { filesIn } from "./check-docs.mjs";
 
 const REPO = join(import.meta.dirname, "..");
 const DIRS = [];
@@ -18,15 +21,17 @@ const BUNDLE = {
   [`${BUILT}/assets/index-a1.js`]: 'document.title="Filmstrip";',
 };
 
-function check(files) {
+function folderOf(files) {
   const root = mkdtempSync(join(tmpdir(), "check-bundle-"));
   DIRS.push(root);
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), text);
   }
-  return checkBundle(root);
+  return root;
 }
+
+const check = (files) => checkBundle(folderOf(files));
 
 describe("check:bundle", () => {
   it("passes a bundle without the dev mock", () => {
@@ -73,5 +78,47 @@ describe("check:bundle", () => {
       `${beforeBuildCommand} && node scripts/check-bundle.mjs`,
     );
     assert.equal(posix.join("src-tauri", frontendDist), BUILT);
+  });
+});
+
+describe("the app as Vite builds it, the dev mock let in", () => {
+  let root;
+  before(async () => {
+    root = folderOf({ [MOCK]: readFileSync(join(REPO, MOCK), "utf8") });
+    await build({
+      root: REPO,
+      logLevel: "error",
+      define: { "import.meta.env.DEV": "true" },
+      build: { outDir: join(root, BUILT), emptyOutDir: true },
+    });
+  });
+
+  it("fails check:bundle, so a minified mock still says the text", () => {
+    const { failures } = checkBundle(root);
+    assert.equal(failures.length, 1, failures.join("\n"));
+    assert.match(failures[0], /\.js {2}carries the dev mock/);
+  });
+
+  it("styles every class src/ names, and not one that only this file names", () => {
+    const read = (from, dir, ext) =>
+      filesIn(from, dir)
+        .filter((file) => file.endsWith(ext))
+        .map((file) => readFileSync(join(from, file), "utf8"))
+        .join("\n");
+    const classes = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[1]);
+    const styled = new Set(
+      classes(read(root, BUILT, ".css"), /\.((?:\\.|[\w-])+)/g).map((name) =>
+        name.replaceAll("\\", ""),
+      ),
+    );
+    const named = classes(read(REPO, "src", ".tsx"), /className="([^"]+)"/g).flatMap((list) =>
+      list.split(/\s+/),
+    );
+    assert.ok(named.length > 0);
+    assert.deepEqual(
+      named.filter((name) => !styled.has(name)),
+      [],
+    );
+    assert.ok(!styled.has("w-[440.5px]"), "Tailwind read this file");
   });
 });

@@ -15,7 +15,9 @@ for the components this app needs.
 **Base UI** for primitives — stable 1.x, written by the authors of Radix, and shadcn's default
 since July 2026. Its components are copied in and styled onto our own tokens, never themed
 from a vendor's defaults. **Tailwind v4** carries the token layer, with `@theme` and container
-queries in the core. **Biome** lints and formats, one binary instead of a toolchain, and its
+queries in the core. It looks for class names in `src/` alone: by default it reads every text file
+Git does not ignore, so a word in the docs that reads as a class would ship a rule nothing uses, or
+fail the build. **Biome** lints and formats, one binary instead of a toolchain, and its
 GritQL plugins can express project-specific rules later. **Vitest** for component tests,
 **Playwright** for end-to-end.
 
@@ -2667,11 +2669,9 @@ Nightly is built from it.
 update in one of Dependabot's grouped pull requests, which the gates alone review, could break
 that build or let the dev mock into it and still reach `main`. `check:bundle` runs the release's
 own build command, then looks in what it built for text only the mock carries. It runs in `docs`,
-which no path rule skips, because the paths cannot say what changes the bundle: Tailwind looks for
-class names in every text file Git does not ignore, and one written in a docs page can fail the
-build. It runs again in `frontend`, since the bundler's native code differs by platform and the
-release is built on Windows. Each takes seconds in a job that has already installed, so it has no
-job of its own.
+which no path rule skips, because a cargo update runs no other job that builds the frontend. It runs
+again in `frontend`, since the bundler's native code differs by platform and the release is built on
+Windows. Each takes seconds in a job that has already installed, so it has no job of its own.
 
 **The Rust release profile is not built on a pull request.** In December 2026 the Nightly took
 5m49s to build it with only the app's own code to compile, and 9m32s after a change to
