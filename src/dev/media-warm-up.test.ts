@@ -4,7 +4,7 @@ import { inTime } from "./in-time";
 import { clip } from "./media";
 
 // Alone in its file: it needs a page that has recorded nothing.
-test("a warm-up that fails is forgotten, and the next clip starts the encoder again", async ({
+test("a warm-up that fails is stopped and forgotten, and the next clip starts another", async ({
   task,
 }) => {
   const starts = vi.spyOn(MediaRecorder.prototype, "start");
@@ -16,6 +16,9 @@ test("a warm-up that fails is forgotten, and the next clip starts the encoder ag
     waiting.map((one) => expect(one).rejects.toThrow("the encoder wrote no frame in 30 seconds")),
   );
   expect(starts).toHaveBeenCalledTimes(1);
+  const failed = starts.mock.contexts[0] as MediaRecorder;
+  expect(failed.state).toBe("inactive");
+  expect(failed.stream.getTracks().map((track) => track.readyState)).toEqual(["ended"]);
 
   URL.revokeObjectURL(await inTime(task, "the recorded test clip", clip(320, 180, 100)));
   expect(starts.mock.calls.length - again.mock.calls.length).toBe(3);
