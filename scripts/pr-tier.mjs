@@ -36,9 +36,9 @@ const DEPENDENCY = /^([+-])\s*"?(@?[\w./-]+)"?\s*[:=]\s*(\{|"[\^~=]?\d)/;
 const NODE = ["frontend", "frontend-timing", "worktree-script"];
 const PAGE = ["frontend", "frontend-timing"];
 const FFMPEG = /^scripts\/(fetch|check)-ffmpeg(\.test)?\.ps1$/;
-// What the frame-rate tests run on, beside ffmpeg and the install. DEVELOPMENT.md "Tests".
+// The pane, the bench and what runs them, beside ffmpeg and the install. DEVELOPMENT.md "Tests".
 const PANE =
-  /^src\/app\/pane\/|^src\/dev\/(set-bench|media)\.tsx?$|^src\/styles\/|^tests\/(footage|browser)\.ts$|^vitest\.config\.ts$/;
+  /^src\/app\/pane\/|^src\/dev\/(set-bench|media|test-setup)\.tsx?$|^src\/styles\/|^tests\/(footage|browser)\.ts$|^vitest\.config\.ts$/;
 const JOB_RULES = [
   [/^docs\/|^[^/]+\.md$|^LICENSE$/, []],
   [/^\.github\/(ISSUE_TEMPLATE\/|pull_request_template\.md$|labels\.json$)/, []],

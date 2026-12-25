@@ -1232,8 +1232,8 @@ and one height in justified rows is equal cells by another measure.
     clips' pace is under 0.95 or they dropped 1% of their frames, the bounds the edge counts below
     set. Two behind of the last three is a fall, so one hitch never is. The timing test's own bound
     on dropped frames is looser, below. The first span after any change is not measured, since a
-    clip starting up is slow on any machine. A clip that looped in a span, or that runs under two spans, is left out of it,
-    because its clock cannot tell a loop from a stall.
+    clip starting up is slow on any machine. A clip that looped in a span, or that runs under two
+    spans, is left out of it, because its clock cannot tell a loop from a stall.
   - **A clip whose length is not known yet is measured.** A WebM written as it records, by a
     browser's `MediaRecorder` or a recorder cut off, gives no length: `duration` reads Infinity
     until the clip's end has loaded, and no clip loops before then. The measure once left those
@@ -1306,12 +1306,12 @@ and one height in justified rows is equal cells by another measure.
     45877907463, over the 1% the test then held a span to, with no clip behind. Frames are read
     at every frame the window draws, so only those near a loop are left out, and a loop just
     outside the count is placed by the clip's clock. Each clip loops at most once in a count,
-    so at least a second of it stays in every span, and a pane playing too many, which drops throughout, still fails. The
-    test checks that: every clip is longer than the count, the recorded WebM by a second, and a
-    clip whose clock went back twice fails it, since a pane that restarts clips would otherwise
-    hide its own drops as loops. Not every drop is a loop's: a runner's hitch drops in one span
-    now and then, as 18 of 1092 did at 1080p60 in run 45884619678, and pooled over three spans
-    it stays under the bound.
+    so at least a second of it stays in every span, and a pane playing too many, which drops
+    throughout, still fails. The test checks that: every clip is longer than the count, the
+    recorded WebM by a second, and a clip whose clock went back twice fails it, since a pane that
+    restarts clips would otherwise hide its own drops as loops. Not every drop is a loop's: a
+    runner's hitch drops in one span now and then, as 18 of 1092 did at 1080p60 in run 45884619678,
+    and pooled over three spans it stays under the bound.
   - **The test bounds the drops on its own terms, not the measure's.** The counts the bench
     times are those the pane rests on, and those drop up to about 1%, sometimes over. Holding
     their middle five-second span under 1%, the pane's own line, made the test a coin flip at the
@@ -1372,9 +1372,9 @@ and one height in justified rows is equal cells by another measure.
   none in the rest. Four dropped in 3 of its 27 spans, 15 of 520 at most, while five above them
   dropped none in six runs, and six dropped in every span of every run. So a count is judged
   across spans, never by one: the test pools the drops of three spans and takes the middle one's
-  pace, and one hitch on a shared runner fails neither. **The dropped share alone does not see six:**
-  its middle span dropped 0.84%, under the bound of one in a hundred, with the clips at 0.90. So
-  pace is bounded too, at 0.95, halfway between 0.998, the slowest that held, and 0.902, the
+  pace, and one hitch on a shared runner fails neither. **The dropped share alone does not see
+  six:** its middle span dropped 0.84%, under the bound of one in a hundred, with the clips at 0.90.
+  So pace is bounded too, at 0.95, halfway between 0.998, the slowest that held, and 0.902, the
   fastest that fell. No span is near the line: six's 30 spans here were due 694 to 719 frames,
   0.885 to 0.917 of what clips keeping time show, and four's lowest was 0.98.
 - **Phone clips keep time where they decode in hardware, and 4K falls behind in software.**
@@ -2614,7 +2614,7 @@ it failed. A personal access token would fix both, but no long-lived secret is k
 daily scheduled run has none of these problems: it covers a merge made any way, its failure
 mails the owner, and run two hours before the Nightly it settles whether that commit is fit to
 build. The cost is up to a day between a merge and its test, which Dependabot's weekly updates
-can bear. `perf.yml`, the frame-rate cases no gate runs, keeps its own schedule between CI's and
+can bear. `perf.yml`, which runs every frame-rate case, keeps its own schedule between CI's and
 the Nightly's, and the Nightly reads only CI's runs, so a slow day on the runner never holds a
 build back.
 
@@ -2680,7 +2680,7 @@ fails the next Nightly instead: the last one stays up, and GitHub mails the owne
 
 ## Hold and Dependabot on pull_request
 
-The Hold workflow and the Dependabot workflow ran on `pull_request_target`, for the base
+The Hold workflow and the Dependabot workflow ran on `pull_request_target`, for the default
 branch's copy of the workflow and a token that could write. GitHub now blocks that event on
 public repositories unless an Actions event policy allows it, and from 4 December 2026 every run
 of both failed before it started. Allowing it again would be a repository setting, kept outside
@@ -2689,10 +2689,11 @@ asks nothing of the repository's settings. Four things differ, and none matters 
 requests reach this repository:
 
 - **The pull request's own copy of the workflow runs**, from its merge commit, so a branch that
-  edits `hold.yml` runs its edit. That opens nothing new: a branch in this repository could
-  already add a workflow that sets a status, which is why Review is only as trustworthy as the
-  accounts and workflows that can set it (WORKFLOW.md "Review"), and an edit to a workflow is
-  reviewed at `deep`. Neither workflow checks out or runs anything else from the pull request.
+  edits `hold.yml` runs its edit, at the pull request's next event and before any review. That
+  opens nothing new: a branch in this repository could already add a workflow that sets a status,
+  which is why Review is only as trustworthy as the accounts and workflows that can set it
+  (WORKFLOW.md "Review"). The `deep` review an edit gets guards only what reaches `main`. Neither
+  workflow checks out or runs anything else from the pull request.
 - **A fork's pull request gets a read-only token**, so Hold cannot mark one and its run fails
   where the owner sees it. Pull requests here come from branches in the repository and from
   Dependabot.
@@ -2701,8 +2702,10 @@ requests reach this repository:
   for Dependabot runs on `pull_request` with write access. So the Dependabot workflow still sets
   Review and arms the merge.
 - **A pull request with a merge conflict starts no `pull_request` run.** Labelled `needs-human`
-  while it conflicts, it is held by the push that resolves the conflict, through `synchronize`;
-  until then it cannot merge anyway.
+  while it conflicts, it cannot merge until the conflict clears. A push that resolves it runs
+  Hold, through `synchronize`. A conflict that clears because `main` moved starts no run, so the
+  head keeps the Review it had: what holds it then is the queue, which takes off an armed merge
+  when it labels.
 
 ## Dependency updates wait
 
@@ -2722,12 +2725,12 @@ old, and each was read, commented on and held for the owner, for a version nothi
   small group that goes red is quicker to read than a month of releases in one. GitHub Actions'
   minors and patches are grouped as well, but every bump of one is still reviewed, since an action
   runs with the workflow's token.
-- **A major that breaks the build is skipped, not held.** Where lining the code up fixes it, that is
-  done. Where it asks for more, or adds another copy of a crate Tauri still brings in, as
-  `windows-sys` did, and fixes no advisory, the pull request is closed. Dependabot then skips that
-  release, and a later one is judged afresh. In a group, closing skips nothing, so majors stay out
-  of the groups. Majors are not ignored outright in `dependabot.yml`, since most have landed with
-  little or no change.
+- **A major that does not fit is skipped, not held.** Where it breaks the build and lining the code
+  up fixes it, that is done. Where the break asks for more, the pull request is closed. So is one
+  that adds another copy of a crate Tauri still brings in, as `windows-sys` did, even if it builds.
+  Neither is closed when it fixes an advisory. Dependabot skips a closed release, and a later one
+  is judged afresh. In a group, closing skips nothing, so majors stay out of the groups. Majors
+  are not ignored outright in `dependabot.yml`, since most have landed with little or no change.
 
 ## The Title check
 
@@ -2752,7 +2755,7 @@ so Title runs alone, keyed per pull request, and an edit reruns nothing else.
 
 **The base branch's copy of the script.** A pull request that changes the rule is held to the
 rule it replaces until it lands. The workflow itself is the pull request's own copy, as for any
-`pull_request` workflow, and an edit to it is reviewed at `deep`.
+`pull_request` workflow, so an edit to it runs before its `deep` review.
 
 **Dependabot is skipped by author, not actor.** Its titles run past 64 characters and use scopes
 outside the list, and when the owner edits one of its pull requests the actor is the owner.

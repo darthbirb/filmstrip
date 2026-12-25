@@ -14,9 +14,11 @@ A pull request a person wrote is held to the same bar as an agent's. These parts
   goes in `docs/DESIGN.md`.
 - **"Review"**: the `reviewer` agent posts its findings on the pull request, and a push is reviewed
   again. The queue picks up only the owner's pull requests and Dependabot's by itself, so the owner
-  starts the review of any other. A pull request labelled `needs-human` waits for the owner: the
-  reviewer never passes it while the label is on. The Hold workflow cannot mark one from a fork, so
-  one that had already passed still merges unless its auto-merge is turned off too:
+  starts the review of any other. The reviewer reads a fork's change but runs none of its code
+  unless the owner allows it: its gates are CI's, and a failed review waits for the author's push.
+  A pull request labelled `needs-human` waits for the owner: the reviewer never passes it while the
+  label is on. The Hold workflow cannot mark one from a fork, so one that had already passed still
+  merges unless its auto-merge is turned off too:
   DECISIONS.md "Hold and Dependabot on pull_request".
 - **"Review tiers"**: what it touches sets how deep the review goes and which CI jobs run, and
   its title is checked. The builder's model, effort and gates are for agents; a person runs every
@@ -193,6 +195,6 @@ schedule, the owner, as it mails a failed push run to the owner who merged. The 
 builds the Nightly only from a commit a run has passed on; otherwise it keeps the last one and
 says so in its summary, and the next day's runs try again. So a Release run by hand builds only
 once the Gates have passed on `main`'s latest commit: wait for that commit's push run to finish
-green first. To test `main` sooner, run CI by hand from the Actions tab. `perf.yml` runs the
-frame-rate cases no gate runs at 02:47, between the two, and the Nightly never waits on it
+green first. To test `main` sooner, run CI by hand from the Actions tab. `perf.yml` runs every
+frame-rate case, gated or not, at 02:47, between the two, and the Nightly never waits on it
 (DEVELOPMENT.md "Tests"). Why a schedule: DECISIONS.md "Testing main on a schedule".

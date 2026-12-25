@@ -4,8 +4,8 @@ name: Dependabot
 # pushed Reviewed and arms a squash, held by main's ruleset until Gates pass. Its other pull
 # requests go through the queue. CONTRIBUTING.md "Pull requests".
 on:
-  # Dependabot's runs get a read-only token unless permissions below raise it; nothing from the
-  # pull request but this file is checked out or run.
+  # The pull request's own copy of this file runs; nothing else from it is checked out or run.
+  # Dependabot's runs get a read-only token unless permissions below raise it.
   # DECISIONS.md "Hold and Dependabot on pull_request".
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]

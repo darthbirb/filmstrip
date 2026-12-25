@@ -69,7 +69,8 @@ for the gates.
 ## 7. Address a review
 
 Asked to address the latest review on a pull request, the latest ending in
-`<!-- review: fail -->` (never a shadow review or an escalation): check out its branch, fix
+`<!-- review: fail -->` (never a shadow review or an escalation): check out its branch (a fork's
+only as AGENTS.md "Rules" allows), fix
 every blocking and should-fix finding and fold in the nits that are plainly right, each fix with
 the test that fails without it; run the gates of the pull request's tier (§5), push, and return
 the head commit. Out-of-scope findings stay out: the queue files them. A finding you judge wrong is

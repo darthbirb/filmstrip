@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 
-import { checkDesignTokens, checkPointers, DOCS, PROSE_DIRS, SOURCE } from "./check-docs.mjs";
+import {
+  checkDesignTokens,
+  checkPointers,
+  DOCS,
+  PROSE,
+  PROSE_DIRS,
+  SOURCE,
+} from "./check-docs.mjs";
 
 const DIRS = [];
 after(() => {
@@ -18,9 +25,7 @@ function fixture(files, docs = DOCS) {
     mkdirSync(join(root, dir), { recursive: true });
   }
   const all = {
-    "CLAUDE.md": "",
-    "README.md": "",
-    "src-tauri/clippy.toml": "",
+    ...Object.fromEntries(PROSE.map((path) => [path, ""])),
     ...Object.fromEntries(Object.values(docs).map((path) => [path, "# Doc\n\n## Live\n"])),
     ...files,
   };
@@ -42,7 +47,13 @@ const LOCATIONS = [
   ".claude/agents/reviewer.md",
   ".claude/skills/deliver/SKILL.md",
   ".claude/skills/deliver/reference.md",
+  "src-tauri/Cargo.toml",
   "src-tauri/clippy.toml",
+  ".cargo/config.toml",
+  ".gitignore",
+  "playwright.config.ts",
+  "vite.config.ts",
+  "vitest.config.ts",
 ];
 
 const FORMS = {
