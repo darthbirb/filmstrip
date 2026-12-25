@@ -1504,6 +1504,11 @@ right-click, the menu key and Shift+F10 would do nothing at all.
 - **Opening a menu changes nothing.** The pane keeps what it shows until a verb in the menu says
   otherwise, and Full Screen on a tile is that verb. While the pane is in full screen every file's
   menu, a filmstrip frame's included, leads with the way out.
+- **A row's key comes from the code that answers the key.** `fileKey`, `escapeKey` and `pasteKey`
+  ask the functions the key handlers act by, as the menu opens or the tooltip shows, so a key drawn
+  is a key that would act there. A second list of when each key applies would drift, and a wrong
+  Delete costs files. Tooltips ask the same way. The key is no part of the row's name, which stays
+  its label; `aria-keyshortcuts` tells it to a screen reader.
 - **The keyboard's menu hangs off the ring.** The menu key and Shift+F10 reach the page as a
   context menu event with no button, placed at the element's centre, so the element is the anchor
   instead: left edges met, the ring's 2px and its 2px gap, then a tile-gap. It flips above when the

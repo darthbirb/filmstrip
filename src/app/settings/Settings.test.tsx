@@ -333,3 +333,17 @@ test("Sources sits under Library, and its caption is its name", async () => {
   expect(rail.indexOf("Library")).toBeGreaterThan(rail.indexOf("Appearance"));
   expect(rail.indexOf("Sources")).toBeGreaterThan(rail.indexOf("Library"));
 });
+
+test("the close button names Esc, and not while a question on a row has it", async () => {
+  await page.viewport(1100, 700);
+  const section = await onSources([]);
+  const close = page.getByRole("button", { name: "Close Settings", exact: true });
+  await close.hover();
+  await expect.element(close).toHaveAttribute("title", "Close Settings · Esc");
+
+  await section.getByRole("button", { name: "Remove Pictures" }).click();
+  await expect.element(section.getByRole("button", { name: "Remove Source" })).toBeVisible();
+  await expect.poll(() => document.activeElement?.closest("[data-question]")).not.toBeNull();
+  await close.hover();
+  await expect.element(close).toHaveAttribute("title", "Close Settings");
+});

@@ -241,6 +241,7 @@ function Asking({ source, onCancel }: { source: SourceSummary; onCancel: () => v
 
   return (
     <fieldset
+      data-question
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();

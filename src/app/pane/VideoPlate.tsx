@@ -14,10 +14,12 @@ import { formatDuration, formatElapsed } from "../../lib/format";
 import { Dropdown } from "../../ui/Dropdown";
 import { Glyph } from "../../ui/Glyph";
 import type { GlyphName } from "../../ui/glyphs";
-import { autoPopoverOpen } from "../../ui/Menu";
+import { type AskKey, type Key, tooltip } from "../../ui/tooltip";
 import { unasked } from "../failure";
+import { whileFree } from "../key-free";
 import { getPreferences, updatePreferences, usePreferences } from "../preferences";
 import { SPEEDS, type Speed, setSpeed, speedLabel, stepSpeed, useSpeed } from "./speed";
+import { holdVolume } from "./volume-column";
 
 const EVENTS = [
   "play",
@@ -243,22 +245,32 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
     else playback.seek((now + by + 0.5) * frame);
   };
 
+  const presses: Record<string, () => void> = {
+    ",": () => step(-1),
+    ".": () => step(1),
+    "<": () => stepSpeed(-1),
+    ">": () => stepSpeed(1),
+    m: mute,
+  };
+  /** What a key does with the focus here: nothing off the video and its plate, and Space is a button's own. */
+  const pressFrom = (key: string, focus: Element | null) => {
+    if (focus !== video && !plate.current?.contains(focus)) return undefined;
+    if (key === " ") return focus?.closest("button") ? undefined : toggle;
+    return presses[key];
+  };
   const onKeys = (event: KeyboardEvent | globalThis.KeyboardEvent) => {
     if (event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    const presses: Record<string, () => void> = {
-      ",": () => step(-1),
-      ".": () => step(1),
-      "<": () => stepSpeed(-1),
-      ">": () => stepSpeed(1),
-      m: mute,
-    };
-    const press = presses[key];
-    if (press) press();
-    else if (key === " " && !(event.target as Element).closest("button")) toggle();
-    else return;
+    const press = pressFrom(key, event.target as Element);
+    if (!press) return;
+    press();
     event.preventDefault();
   };
+  const shows = (key: Key) =>
+    whileFree(() => (pressFrom(key.toLowerCase(), document.activeElement) ? key : null));
+  const showsSpace = whileFree((play) =>
+    document.activeElement === play || pressFrom(" ", document.activeElement) ? "Space" : null,
+  );
   const keys = useRef(onKeys);
   keys.current = onKeys;
   useEffect(() => {
@@ -332,6 +344,7 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
         glyph={playback.paused ? "play" : "pause"}
         label={playback.paused ? "Play" : "Pause"}
         filled
+        shortcut={showsSpace}
         onClick={toggle}
       />
       {frame !== null && shed < 2 && (
@@ -340,6 +353,7 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
             glyph="frameBack"
             label="Previous Frame"
             keys=","
+            shortcut={shows(",")}
             disabled={atFrame <= 0}
             onClick={() => step(-1)}
           />
@@ -347,6 +361,7 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
             glyph="frameForward"
             label="Next Frame"
             keys="."
+            shortcut={shows(".")}
             disabled={atFrame >= lastFrame}
             onClick={() => step(1)}
           />
@@ -389,7 +404,7 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
         <span data-time="elapsed">{elapsed}</span>
         {shed < 3 && <span data-time="total"> / {total}</span>}
       </span>
-      {shed < 4 && <Volume volume={volume} muted={muted} onMute={mute} />}
+      {shed < 4 && <Volume volume={volume} muted={muted} shortcut={shows("M")} onMute={mute} />}
       {shed < 1 && (
         <Dropdown
           label="Speed"
@@ -403,25 +418,10 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
   );
 }
 
-let closeVolume: (() => void) | null = null;
-
-// Added at load, so it runs before the capture listeners effects add: selection's and search's
-// act on Escape too, and a listener added as the column opens would come after them.
-window.addEventListener(
-  "keydown",
-  (event) => {
-    if (event.key !== "Escape" || !closeVolume || autoPopoverOpen()) return;
-    event.preventDefault();
-    event.stopPropagation();
-    closeVolume();
-  },
-  true,
-);
-
-type VolumeProps = { volume: number; muted: boolean; onMute: () => void };
+type VolumeProps = { volume: number; muted: boolean; shortcut: AskKey; onMute: () => void };
 
 /** The mute, with the level rising over it under the pointer or the focus; setting it unmutes. */
-function Volume({ volume, muted, onMute }: VolumeProps) {
+function Volume({ volume, muted, shortcut, onMute }: VolumeProps) {
   const holder = useRef<HTMLSpanElement>(null);
   const [pointer, setPointer] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -431,13 +431,11 @@ function Volume({ volume, muted, onMute }: VolumeProps) {
 
   useEffect(() => {
     if (!open) return;
-    closeVolume = () => {
+    holdVolume(() => {
       setDismissed(true);
       setHeld(false);
-    };
-    return () => {
-      closeVolume = null;
-    };
+    });
+    return () => holdVolume(null);
   }, [open]);
 
   useEffect(() => {
@@ -491,6 +489,7 @@ function Volume({ volume, muted, onMute }: VolumeProps) {
         label={muted ? "Unmute" : "Mute"}
         pressed={muted}
         keys="M"
+        shortcut={shortcut}
         onClick={onMute}
       />
       {open && (
@@ -556,6 +555,8 @@ type GlyphProps = {
   /** At the end of what it does: drawn faint, and a press does nothing. */
   disabled?: boolean;
   keys?: string;
+  /** The key its tooltip names. */
+  shortcut: AskKey;
 };
 
 /** A bare glyph on the plate, as tall as the plate; full ink when it is the one doing something. */
@@ -567,6 +568,7 @@ function PlateGlyph({
   pressed,
   disabled,
   keys,
+  shortcut,
 }: GlyphProps) {
   return (
     <button
@@ -575,7 +577,7 @@ function PlateGlyph({
       aria-pressed={pressed}
       aria-disabled={disabled || undefined}
       aria-keyshortcuts={keys}
-      title={label}
+      {...tooltip(label, shortcut)}
       onClick={disabled ? undefined : onClick}
       className={`focus-ring flex h-full shrink-0 items-center rounded-badge text-glyph transition-colors duration-(--motion-quick) motion-reduce:transition-none ${filled ? "text-in-pane" : disabled ? "text-fg-faint" : "text-fg-mid hover:text-fg aria-pressed:text-in-pane"}`}
     >

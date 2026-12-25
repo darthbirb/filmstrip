@@ -1,6 +1,7 @@
-import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { Glyph } from "./Glyph";
+import { takeKeys } from "./taken-keys";
 
 /** A measured value as a chip: a shape, a length, a size. Quiet for what only names a kind. */
 export function Stat({ children, quiet = false }: { children: ReactNode; quiet?: boolean }) {
@@ -60,11 +61,7 @@ export function Chip({
     type: "button" as const,
     onClick: (event: MouseEvent) => onSearch(event.ctrlKey || event.metaKey),
   };
-  const removeKey = (event: KeyboardEvent) => {
-    if (!onRemove || (event.key !== "Delete" && event.key !== "Backspace")) return;
-    event.preventDefault();
-    onRemove();
-  };
+  const removeKeys = onRemove && takeKeys(["Delete", "Backspace"], onRemove);
   const cross = onRemove && (
     <button
       type="button"
@@ -89,7 +86,7 @@ export function Chip({
           data-removable
           title={title}
           aria-description={description}
-          onKeyDown={removeKey}
+          {...removeKeys}
           className="flex cursor-default items-center bg-well px-2 text-fg-dim outline-none hover:text-fg"
         >
           {tagKey}
@@ -100,7 +97,7 @@ export function Chip({
             title="Change Value"
             aria-label={`Change ${tagKey}: ${value}`}
             onClick={onEdit}
-            onKeyDown={removeKey}
+            {...removeKeys}
             className="min-w-0 cursor-default truncate outline-none"
           >
             {value}
@@ -142,7 +139,7 @@ export function Chip({
           data-removable
           title={title}
           aria-description={description}
-          onKeyDown={removeKey}
+          {...removeKeys}
           className="flex h-full min-w-0 cursor-default items-center rounded-full pr-2.5 pl-2.5 outline-none group-hover:pr-0.5 group-has-focus-visible:pr-0.5"
         >
           <span className="truncate">{value}</span>

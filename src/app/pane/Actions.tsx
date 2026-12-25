@@ -8,6 +8,8 @@ import type { GlyphName } from "../../ui/glyphs";
 import { Menu } from "../../ui/Menu";
 import { failed } from "../failure";
 import { setFavourite, useFavourite } from "../favourites";
+import { whileFree } from "../key-free";
+import { type FileKey, fileKey } from "../keys";
 import { copyFiles } from "../paste/clipboard";
 import { copiedFailed, openFailed, pathsFailed, shownFailed } from "../undo/lines";
 import { answerOnBar, keepFocusThrough } from "./act-focus";
@@ -16,7 +18,15 @@ import { openMovePicker } from "./move-picker";
 import { startRename } from "./rename";
 import { restoreFiles } from "./restore";
 
-type Action = { id: string; label: string; glyph: GlyphName; menuOnly?: boolean; run: () => void };
+type Action = {
+  id: string;
+  label: string;
+  glyph: GlyphName;
+  menuOnly?: boolean;
+  /** The key that acts as it does, while this file is what the keys act on. */
+  keyed?: FileKey;
+  run: () => void;
+};
 
 /** What the app can do to the file the pane is showing. DECISIONS.md "The pane". */
 export function Actions({ item }: { item: ItemDetail }) {
@@ -80,6 +90,7 @@ function InLibrary({ item }: { item: ItemDetail }) {
       id: "copy",
       label: "Copy",
       glyph: "copy",
+      keyed: "copy",
       run: () => void copyFiles([item.id]).catch(failed(copiedFailed(item.diskName))),
     },
     {
@@ -87,6 +98,7 @@ function InLibrary({ item }: { item: ItemDetail }) {
       label: "Copy as Path",
       glyph: "copy",
       menuOnly: true,
+      keyed: "copyPath",
       run: () => void copyItemPaths([item.id]).catch(failed(pathsFailed(item.diskName))),
     },
     {
@@ -97,6 +109,7 @@ function InLibrary({ item }: { item: ItemDetail }) {
     },
   ];
 
+  const keyOf = (keyed?: FileKey) => (keyed ? fileKey(keyed, [item.id]) : null);
   const buttons = actions.filter((action) => !action.menuOnly);
   const fits = useFitting(bar, kept, buttons.length);
   const shown = buttons.slice(0, fits);
@@ -142,6 +155,7 @@ function InLibrary({ item }: { item: ItemDetail }) {
             key={action.id}
             glyph={action.glyph}
             label={action.label}
+            shortcut={whileFree(() => keyOf(action.keyed))}
             onClick={action.run}
           />
         ))}
@@ -149,6 +163,7 @@ function InLibrary({ item }: { item: ItemDetail }) {
         <GlyphButton
           glyph="trash"
           label="Delete"
+          shortcut={whileFree(() => keyOf("delete"))}
           danger
           onClick={() => keepFocusThrough("Delete", deleteFiles([item.id]))}
         />
@@ -156,12 +171,13 @@ function InLibrary({ item }: { item: ItemDetail }) {
         <Menu
           label="More"
           glyph="more"
-          groups={[
+          groups={() => [
             [
               ...folded.map((action) => ({
                 id: action.id,
                 label: action.label,
                 glyph: action.glyph,
+                shortcut: keyOf(action.keyed),
                 onSelect: action.run,
               })),
               {

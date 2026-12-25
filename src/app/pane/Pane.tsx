@@ -5,6 +5,8 @@ import { Files, formatBytes, formatDimensions, formatDuration } from "../../lib/
 import { EmptyState } from "../../ui/EmptyState";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { PushDown } from "../../ui/PushDown";
+import { escapeKey } from "../escape";
+import { whileFree } from "../key-free";
 import { usePreferences } from "../preferences";
 import { Actions } from "./Actions";
 import { answerOnEmpty } from "./act-focus";
@@ -35,6 +37,7 @@ export function PaneHeader() {
       glyph={full ? "leaveFullScreen" : "fullScreen"}
       label={full ? "Exit Full Screen" : "Full Screen"}
       pressed={full}
+      shortcut={whileFree(() => escapeKey("fullScreen"))}
       onClick={() => setFullScreen(!full)}
     />
   );

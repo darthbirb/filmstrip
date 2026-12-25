@@ -303,7 +303,12 @@ export function Tags() {
             </>
           )}
         </div>
-        {line && undoNews(line, () => setNews(null))}
+        {line &&
+          undoNews(
+            line,
+            () => setNews(null),
+            () => root.current?.contains(document.activeElement) ?? false,
+          )}
         {menu && (
           <ContextMenu
             label={menu.label}

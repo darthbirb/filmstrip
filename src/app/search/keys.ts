@@ -1,10 +1,7 @@
 import { useEffect } from "react";
 
-import { dragging } from "../grid/drag";
-import { getSelection } from "../grid/selection";
+import { escapeCloses } from "../escape";
 import { keyIsFree } from "../key-free";
-import { getFullScreen } from "../pane/full-screen";
-import { getPlace } from "../place";
 import { focusSearch } from "./SearchField";
 import { goBack } from "./search";
 
@@ -25,8 +22,7 @@ export function useSearchKeys() {
         return;
       }
       if (event.key !== "Escape" || !keyIsFree(event)) return;
-      if (getPlace()?.kind !== "search") return;
-      if (getFullScreen() || dragging() || getSelection().ids.length > 0) return;
+      if (escapeCloses() !== "search") return;
       event.preventDefault();
       goBack();
     };

@@ -7,6 +7,7 @@ import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import type { GlyphName } from "../../ui/glyphs";
 import { DEFAULT_LAYOUT, type LayoutMode } from "../grid/layout";
+import { whileFree } from "../key-free";
 import { setNews, useNews } from "../navigation/foot-slot";
 import { SCALES, updatePreferences, usePreferences } from "../preferences";
 import { Backups } from "./Backups";
@@ -196,6 +197,7 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
         <GlyphButton
           glyph="close"
           label="Close Settings"
+          shortcut={whileFree(() => (settingsHeld() ? null : "Esc"))}
           onClick={() => {
             if (!settingsHeld()) onClose();
           }}

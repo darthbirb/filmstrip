@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { failCommand } from "../../dev/mock";
 import { recording } from "../../dev/recording";
-import { withoutGlyphs } from "../../dev/words";
+import { rowKeys, withoutGlyphs } from "../../dev/words";
 import { folderItems, trashItems, undoLast } from "../../ipc/commands";
 import { formatBytes } from "../../lib/format";
 import { setFavourites } from "../favourites";
@@ -212,12 +212,27 @@ test("at the grid's narrowest the count, Move to… and × stay, and the rest wa
   expect(shown).toEqual(["Move to…", "More", "Clear Selection"]);
 
   await userEvent.click(bar().getByRole("button", { name: "More" }).last());
-  const rows = page.getByRole("menuitem").elements().map(words);
-  expect(rows).toEqual(["Select All", "Favourite", "Tag…", "Copy", "Export…", "Delete 3 Files"]);
+  expect(menuRows()).toEqual([
+    "Select All",
+    "Favourite",
+    "Tag…",
+    "Copy",
+    "Export…",
+    "Delete 3 Files",
+  ]);
+  expect(rowKeys(page.getByRole("menu").element())).toEqual({
+    "Select All": "Ctrl+A",
+    Copy: "Ctrl+C",
+    "Delete 3 Files": "Delete",
+  });
 });
 
 const tile = (name: string) => page.getByRole("button", { name, exact: true });
-const menuRows = () => page.getByRole("menuitem").elements().map(words);
+const menuRows = () =>
+  page
+    .getByRole("menuitem")
+    .elements()
+    .map((row) => row.querySelector(".truncate")?.textContent);
 
 test("right-clicking a checked tile opens the set's menu, counted, with the verbs a set has", async () => {
   await renderGrid();

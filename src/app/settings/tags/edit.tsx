@@ -200,7 +200,13 @@ export function EditRow(props: Props) {
           ? undefined
           : moreFor(row, props.moreLabel, [
               [
-                { id: "rename", label: props.renameLabel, glyph: "rename", onSelect: rename },
+                {
+                  id: "rename",
+                  label: props.renameLabel,
+                  glyph: "rename",
+                  shortcut: now ? null : "F2",
+                  onSelect: rename,
+                },
                 {
                   id: "merge",
                   label: "Merge Into…",
@@ -214,6 +220,7 @@ export function EditRow(props: Props) {
                   label: `Delete ${noun}`,
                   glyph: "trash",
                   tone: "danger",
+                  shortcut: now ? null : "Delete",
                   onSelect: remove,
                 },
               ],

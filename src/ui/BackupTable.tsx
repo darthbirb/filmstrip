@@ -50,6 +50,7 @@ export function BackupRow({ when, how, size, action, going, asking, onKeyDown }:
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the keys a row answers arrive from its button and its question, which the keyboard reaches.
     <div
+      data-question={asking ? "" : undefined}
       onKeyDown={onKeyDown}
       className={`not-first:border-line not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
     >

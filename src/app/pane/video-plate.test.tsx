@@ -610,3 +610,26 @@ test("the video takes the focus from a press on the picture, and its keys answer
   await userEvent.keyboard("m");
   expect(video.muted).toBe(true);
 });
+
+test("the plate's tooltips name their keys only while the video or the plate has the focus", async () => {
+  const { screen, plate } = await renderPlate(480, FRAME);
+  const video = document.querySelector("video") as HTMLVideoElement;
+  video.tabIndex = -1;
+  const names = ["Play", "Next Frame", "Mute"];
+  const tips = async () => {
+    const said: (string | null)[] = [];
+    for (const name of names) {
+      const button = screen.getByRole("button", { name, exact: true });
+      await userEvent.unhover(button);
+      await userEvent.hover(button);
+      said.push(button.element().getAttribute("title"));
+    }
+    return said;
+  };
+  (document.activeElement as HTMLElement | null)?.blur();
+  expect(await tips()).toEqual(names);
+  video.focus();
+  expect(await tips()).toEqual(["Play · Space", "Next Frame · .", "Mute · M"]);
+  plate.querySelector<HTMLElement>("button[aria-label='Next Frame']")?.focus();
+  expect(await tips()).toEqual(["Play", "Next Frame · .", "Mute · M"]);
+});

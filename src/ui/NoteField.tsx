@@ -179,7 +179,7 @@ function Box({ note, of, why, focus, onDone }: BoxProps) {
             {why}
           </span>
         ) : (
-          <span className="flex-1 text-fg-dim text-key">Ctrl+Enter saves · Escape abandons</span>
+          <span className="flex-1 text-fg-dim text-key">Ctrl+Enter saves · Esc abandons</span>
         )}
         <ChipButton look="secondary" onClick={() => finish(false)}>
           Cancel

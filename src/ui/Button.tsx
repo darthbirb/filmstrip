@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode, Ref } from "react";
 
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
+import { type AskKey, tooltip } from "./tooltip";
 
 type Props = {
   /** The label, which never wraps: too little room ends it in an ellipsis instead. */
@@ -19,6 +20,8 @@ type Props = {
   disabled?: boolean;
   /** A tooltip, for a button whose key is worth knowing. */
   title?: string;
+  /** The key that tooltip names after its words. */
+  shortcut?: AskKey;
   /** The click, whose button a picker opened from it anchors to. */
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   ref?: Ref<HTMLButtonElement>;
@@ -54,6 +57,7 @@ export function Button({
   expanded,
   disabled = false,
   title,
+  shortcut,
   onClick,
   ref,
 }: Props) {
@@ -61,7 +65,7 @@ export function Button({
     <button
       ref={ref}
       type="button"
-      title={title}
+      {...tooltip(title, shortcut)}
       aria-expanded={expanded}
       disabled={disabled}
       onClick={onClick}

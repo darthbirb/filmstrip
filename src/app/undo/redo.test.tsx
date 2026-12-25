@@ -53,6 +53,7 @@ test("the line after an undo offers Redo, which moves the files again and offers
   await moveAndUndo();
   await expect.element(screen.getByText("2 files are back in Trips.")).toBeVisible();
   const again = screen.getByRole("button", { name: "Redo", exact: true });
+  await again.hover();
   await expect.element(again).toHaveAttribute("title", "Redo · Ctrl+Y");
 
   await again.click();
@@ -139,7 +140,7 @@ test("folded, a failed redo keeps the rail's Redo and its sentence comes out bes
   try {
     await redo();
     await expect.element(screen.getByText(failure)).toBeVisible();
-    const again = screen.getByRole("button", { name: "Redo · Ctrl+Y", exact: true });
+    const again = screen.getByRole("button", { name: "Redo", exact: true });
     await expect.element(again).toBeVisible();
     expect(again.element().getAttribute("aria-description")).toBe(failure);
   } finally {

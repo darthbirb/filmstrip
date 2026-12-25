@@ -5,7 +5,7 @@ import { render } from "vitest-browser-react";
 import { failRedo, failUndo } from "../../dev/mock";
 import { UNUSED } from "../../dev/mock/library";
 import { type Held, holding, recording, theMock } from "../../dev/recording";
-import { withoutGlyphs } from "../../dev/words";
+import { rowKeys, withoutGlyphs } from "../../dev/words";
 import {
   addItemTag,
   listTags,
@@ -325,6 +325,14 @@ test("from the keyboard F2 renames and Delete asks, and Ctrl+Z in the section ta
   await opened();
   await expect.element(more("egypt")).toBeVisible();
   more("egypt").element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("menu")).toBeVisible();
+  expect(rowKeys(page.getByRole("menu").element())).toEqual({
+    "Rename…": "F2",
+    "Delete Tag": "Delete",
+  });
+  await userEvent.keyboard("{Escape}");
+  await expect.element(more("egypt")).toHaveFocus();
   await userEvent.keyboard("{F2}");
   await expect.element(page.getByRole("textbox", { name: "Rename egypt" })).toHaveFocus();
   await userEvent.keyboard("{Escape}");
@@ -1113,4 +1121,21 @@ test("a merge question whose target goes leaves the focus in a field moved to si
   (more("egypt").element() as HTMLElement).focus();
   await userEvent.keyboard("{F2}");
   await expect.element(page.getByRole("textbox", { name: "Rename egypt" })).toHaveFocus();
+});
+
+test("the line's Undo names Ctrl+Z only while the focus is in the section, where the key is heard", async () => {
+  await opened();
+  await expect.element(more("egypt")).toBeVisible();
+  more("winter").element().focus();
+  await userEvent.keyboard("{Delete}");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect.element(undo).toBeVisible();
+  await expect.poll(() => document.activeElement?.closest("section")).not.toBeNull();
+  await userEvent.hover(undo);
+  await expect.element(undo).toHaveAttribute("title", "Undo · Ctrl+Z");
+
+  await userEvent.unhover(undo);
+  page.getByRole("button", { name: "Close Settings" }).element().focus();
+  await userEvent.hover(undo);
+  await expect.element(undo).toHaveAttribute("title", "Undo");
 });

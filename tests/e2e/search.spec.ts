@@ -51,7 +51,7 @@ test("a search typed in a folder stands in its results, opens one, widens, acts 
   await page.keyboard.press("Control+z");
   await expect(grid.getByRole("button", { name: "sphinx.jpg" })).toBeVisible();
 
-  await grid.getByRole("button", { name: "Back to Trips · Escape" }).click();
+  await grid.getByRole("button", { name: "Back to Trips", exact: true }).click();
   await expect(grid.getByRole("button", { name: "hotel.jpg" })).toBeVisible();
   await expect(page.getByText("Search", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);

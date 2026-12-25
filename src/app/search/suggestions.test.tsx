@@ -149,3 +149,14 @@ test("a typed key narrows the list to its kind", async () => {
   await type("tag:d");
   expect(rows()).toEqual(["dawnTag", "duskTag"]);
 });
+
+test("the offer names Tab only while Tab would take it, not while a row is plated", async () => {
+  await type("ca");
+  const offer = page.getByRole("button", { name: "Search Only in Trips", exact: true });
+  const said = () => [offer.element().getAttribute("title"), offer.element().textContent];
+  expect(said()).toEqual(["Search Only in Trips · Tab", expect.stringMatching(/Tab$/)]);
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.poll(said).toEqual(["Search Only in Trips", expect.stringMatching(/in Trips$/)]);
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.poll(said).toEqual(["Search Only in Trips · Tab", expect.stringMatching(/Tab$/)]);
+});
