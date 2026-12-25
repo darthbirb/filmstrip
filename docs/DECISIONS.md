@@ -137,19 +137,19 @@ moves the directory and records the move in one step.
 
 ## Names as NTFS compares them
 
-A directory cannot hold two names NTFS calls one, and a walk pairs what it finds on disk with
-the rows it has by name, so folder titles and file names are matched as NTFS matches them.
-SQLite's `NOCASE` folds ASCII only: `Ägypten` renamed to `ägypten` in Explorer read as one
-folder gone and another arrived, and its files came back as new items without their tags.
+A directory cannot hold two names NTFS calls one, and a walk pairs what it finds on disk with the
+rows it has by name, so folder titles and file names are matched as NTFS matches them. SQLite's
+`NOCASE` folds ASCII only: under it, `Ägypten` renamed to `ägypten` in Explorer reads as one folder
+gone and another arrived, and its files come back as new items without their tags.
 
 The comparison is `NAME_FOLD`, a collation the app registers on every connection
-(`db::compare_names`). It maps each UTF-16 unit through a fixed table in source
-(`db::upcase`), taken once from Windows' own `RtlUpcaseUnicodeChar`. Only pairs that NTFS
-refused to hold side by side in one directory were kept, and a test proves it again for every
-pair. Unicode's own case mappings fold far more than NTFS does: `kız` and `kiz`, `5µm` and
-`5μm`, `ιος` and `ΙΟΣ` sit side by side on disk. A fold that called them one name would have a
-walk take one file for the other, and that loses identity. So the table errs toward folding
-less: a pair it misses only brings the old gap back for that character.
+(`db::compare_names`). It maps each UTF-16 unit through a fixed table in source (`db::upcase`),
+taken once from Windows' own `RtlUpcaseUnicodeChar`. Only pairs that NTFS refused to hold side by
+side in one directory were kept, and a test proves it again for every pair. Unicode's own case
+mappings fold far more than NTFS does: `kız` and `kiz`, `5µm` and `5μm`, `ιος` and `ΙΟΣ` sit side by
+side on disk. A fold that called them one name would have a walk take one file for the other, and
+that loses identity. So the table errs toward folding less: a pair it misses only leaves `NOCASE`'s
+gap open for that character.
 
 The table is the Windows 7-era upcase. It holds the pairs Unicode 5.1 added and none from later
 versions, which says Windows has kept it unchanged since, so every volume formatted from Windows
@@ -192,16 +192,16 @@ the hidden or system attribute, as `System Volume Information` at a drive's root
 never reads them and a paste never copies them. A source's own root is always read, since a
 drive's root carries both attributes.
 
-**Verbs go on while it walks** (#249). The walk takes the disk's turn a directory at a time
-(DECISIONS.md "Undo"), so between two of its turns a verb can move a file into a directory it
-has already read, or rename one it has yet to reach. Each directory is found again by its folder
-as its turn comes, so a folder renamed or moved meanwhile is read where it now is, and one deleted
+**Verbs go on while it walks.** The walk takes the disk's turn a directory at a time
+(DECISIONS.md "Undo"), so between two of its turns a verb can move a file into a directory it has
+already read, or rename one it has yet to reach. Each directory is found again by its folder as its
+turn comes, so a folder renamed or moved meanwhile is read where it now is, and one deleted
 meanwhile is passed over. An item the walk did not find is retired only if, under the walk's last
 turn, its file is not where the index has it, or is somewhere the walk would not read: hidden, or
 under a hidden directory. A file a verb moved behind the walk keeps its row, and one Explorer
-deleted still goes. That costs a look at each directory holding an item not found, and at each
-such item only where the directory would still be read; on an unchanged library it is none. A
-folder already read that a verb moves ahead of the walk is not read twice.
+deleted still goes. That costs a look at each directory holding an item not found, and at each such
+item only where the directory would still be read; on an unchanged library it is none. A folder
+already read that a verb moves ahead of the walk is not read twice.
 
 A file whose size and modification time match its row is not opened again. That is the common
 case, and what keeps walking an unchanged library cheap.
@@ -243,17 +243,17 @@ changed, so a queue that empties within a tick still says so. Each event also co
 finished and names the items whose thumbnails were made since the last, so what shows them can
 tell a new thumbnail from a changed place. The grid's half is in "The grid".
 
-**Work in progress shows at the foot of the panel doing it**, drawn on 15 September 2026 and built
-the day after: the walk's line grows above a baseline of what the library holds, and the baseline
-never moves, so nothing in the tree shifts as the line comes and goes. Its bar is pewter rather
-than red, because progress states a fact rather than raising an alarm. **What could not be read
-goes above the grid instead**, where it stays in the way until it is dealt with: a banner on a
-danger hairline, never a fill, that counts the failures, offers to try them again, and opens its
-list in place rather than in a dialog. Neither is a dialog, and both leave when they are done.
-Each row is the file's path from inside its source, as Explorer writes it, so two files of one
-name in different folders read apart, with a way to go and look at it; a failed walk of a source's
-own folder goes by the source's name. Copies, moves, deletes and exports count themselves on their
-own lines, so they are left out of the list as they are out of its count.
+**Work in progress shows at the foot of the panel doing it**: the walk's line grows above a baseline
+of what the library holds, and the baseline never moves, so nothing in the tree shifts as the line
+comes and goes. Its bar is pewter rather than red, because progress states a fact rather than
+raising an alarm. **What could not be read goes above the grid instead**, where it stays in the way
+until it is dealt with: a banner on a danger hairline, never a fill, that counts the failures,
+offers to try them again, and opens its list in place rather than in a dialog. Neither is a dialog,
+and both leave when they are done. Each row is the file's path from inside its source, as Explorer
+writes it, so two files of one name in different folders read apart, with a way to go and look at
+it; a failed walk of a source's own folder goes by the source's name. Copies, moves, deletes and
+exports count themselves on their own lines, so they are left out of the list as they are out of its
+count.
 
 **Cancel reaches a job from the moment a worker claims it.** A worker claims a job a moment before
 it reads it and begins its line, and the foot can still show its line with Cancel then; a Cancel
@@ -266,16 +266,16 @@ goes with whatever ends the claim, the line or the claim itself, and the claim l
 row leaves running: the queue gives a finished job's id to the next job, and a mark or a claim left
 behind would be that job's.
 
-**A delete of more than ten files is a job** (#252), as a move between drives is: Delete on a
-selection, Delete Permanently on files on a drive with no bin (#300), Delete Folder whose files go
-to the Recycle Bin or outright, and every Empty Trash. The shell takes tens of milliseconds a file,
-so a card's worth sent inside the command held the window and every other verb with no progress and
-no Cancel. Ten or fewer go at once, inside the command and in one turn of the disk, as before. A
-folder whose files go to a sorting source still moves them inside the command, as a folder's move
-does, so a folder's delete on the queue has no way to name a sorting source. Each has a line at
-the foot, "Deleting 1,204 files…", "Deleting 1,204 files permanently…", "Deleting Lisbon…" or
-"Emptying the Trash…", and ends as the command's delete did: the Line and Undo for what went, the
-banner for what stayed, and for a permanent delete the line with no Undo, naming what would not go.
+**A delete of more than ten files is a job**, as a move between drives is: Delete on a selection,
+Delete Permanently on files on a drive with no bin, Delete Folder whose files go to the Recycle Bin
+or outright, and every Empty Trash. The shell takes tens of milliseconds a file, so a card's worth
+sent inside the command would hold the window and every other verb with no progress and no Cancel.
+Ten or fewer go at once, inside the command and in one turn of the disk. A folder whose files go to
+a sorting source still moves them inside the command, as a folder's move does, so a folder's delete
+on the queue has no way to name a sorting source. Each has a line at the foot, "Deleting 1,204
+files…", "Deleting 1,204 files permanently…", "Deleting Lisbon…" or "Emptying the Trash…", and ends
+as the command's delete does: the Line and Undo for what went, the banner for what stayed, and for a
+permanent delete the line with no Undo, naming what would not go.
 
 - **Files go one to a turn of the disk**, each in the Recycle Bin, gone from a drive with no bin,
   or where it was, so a walk or another verb waits for one file, never the selection, and Cancel
@@ -295,14 +295,14 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   rather than failing and, after a second time, leaving the rest undone: a delete's carry only
   feeds its Line, which then counts less than went, and an undo's or a redo's costs what its
   bullet says.
-- **A selection's delete counts what had gone, and takes only the files it was asked about**
-  (#357), whether they go to the Recycle Bin (#434) or for good. A file no longer in the library when
-  its turn comes, deleted by the run a crash killed or gone some other way, is counted, and the line
-  says so: "Permanently deleted 8 of 12 files. 4 were no longer in the library." So is one whose row
-  is live but whose file is not there while its source's folder is, as a crash between deleting a
-  file and retiring its row leaves it; its row retires, as the next walk would have it. With the
-  source away nothing says a file has gone, so it is refused as ever, and one in the Trash is passed
-  over, counted neither way, since it can still come back.
+- **A selection's delete counts what had gone, and takes only the files it was asked about**,
+  whether they go to the Recycle Bin or for good. A file no longer in the library when its turn
+  comes, deleted by the run a crash killed or gone some other way, is counted, and the line says so:
+  "Permanently deleted 8 of 12 files. 4 were no longer in the library." So is one whose row is live
+  but whose file is not there while its source's folder is, as a crash between deleting a file and
+  retiring its row leaves it; its row retires, as the next walk would have it. With the source away
+  nothing says a file has gone, so it is refused as ever, and one in the Trash is passed over,
+  counted neither way, since it can still come back.
   - **What went to the bin is counted from the journal**, whichever run sent it, by the rows Undo
     then takes back, so the two agree. A file is looked for before its send, never after a refusal,
     since one the shell took without saying where is no longer there either: that one stays in the
@@ -329,8 +329,8 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **A row of another uuid is never touched**, at any turn, restart or not: the file asked about
     is gone, and is counted so. The check costs nothing, and an id can be given again in one
     session.
-  - **The drive counts at every turn too** (#433), since a computer can wake with another card of the
-    same camera in the slot. The job records the serial of the drive each directory is on, as the
+  - **The drive counts at every turn too**, since a computer can wake with another card of the same
+    camera in the slot. The job records the serial of the drive each directory is on, as the
     question read it or, with none asked, as the job was queued, and a file on a drive that reads as
     none of them stays. The foot says why under its line, "Another drive is there now.", and the
     banner, for a folder or for files sent to the bin, in its Reason column. Such a file is never
@@ -367,16 +367,17 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     too, until Delete is chosen again. In one session a file edited while the job waits goes as
     asked, and so does one put in its place on the same drive: an app saving over a file changes its
     size and time as well.
-  - **So does the directory each file was in** (#427). A copy put in a folder's place, a backup moved
-    there or a backup stick at the same letter, has files of the same names, sizes and times, which
-    the index takes for the old ones. So the job also records the directory of each file, known as
-    a folder's delete knows one, below, and once a launch has passed a file goes only from that
+  - **So does the directory each file was in.** A copy put in a folder's place, a backup moved there
+    or a backup stick at the same letter, has files of the same names, sizes and times, which the
+    index takes for the old ones. So the job also records the directory of each file, known as a
+    folder's delete knows one, below, and once a launch has passed a file goes only from that
     directory. A folder the app renamed or moved on its drive is still the same one; a file moved to
     another folder stays, as changed since it was asked about, even when the selection had files
     there too. So do the files directly in a folder whose directory is a junction, as a source's top
     folder can be, which is no directory of its own to record. Each directory is looked up once as
     the job is queued. In a job going on after a launch a file's own is looked up again at its turn,
-    never remembered from the turn before, since a stick can be changed for another part-way through.
+    never remembered from the turn before, since a stick can be changed for another part-way
+    through.
   - **A launch goes over what is left before anything walks**: a file the index no longer holds is
     counted there and never looked for again.
   - **A job an earlier build stored keeps the narrower guard**: what it did not record, the rows or
@@ -392,21 +393,21 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **Ten or fewer record nothing**: they go as Delete is chosen, with only the wait for the disk's
     turn between the two. So do an undo and a redo that send files to the bin. They go by the
     journal, which marks a file the index forgot, so an id given again is never sent for it.
-- **A folder's delete takes only the folder it was asked about** (#424), whether its files go to the
-  Recycle Bin or for good. It used to list the folder's files as each run started, so one going on
-  at a launch took whatever had been added while the app was closed.
-  - **The job keeps the folder as it was queued**: when its row was made, each file's uuid, size
-    and time, as a selection's delete keeps them, and the identity on disk of its directory and each
+- **A folder's delete takes only the folder it was asked about**, whether its files go to the
+  Recycle Bin or for good. Listing the folder's files as each run starts would have one going on at
+  a launch take whatever had been added while the app was closed.
+  - **The job keeps the folder as it was queued**: when its row was made, each file's uuid, size and
+    time, as a selection's delete keeps them, and the identity on disk of its directory and each
     below it. The list of files never grows. One added after Delete was chosen, by whatever way,
-    keeps the folder and is named, as one that arrives while the job runs always was.
+    keeps the folder and is named, as one that arrives while the job runs is.
   - **Each file goes by the rules above**, as a selection's does: another uuid is never touched, the
     drive counts at every turn, and size and time once a launch has passed. One restored from the
     Trash after an earlier run sent it stays too, and keeps the folder.
-  - **The drive is looked at by path where no handle deletes** (#433): just before a file is sent to
-    the Recycle Bin, whose Undo brings back one another card slipped in under, and at the start of
-    the folder's own turn, which takes only empty directories and Windows' litter.
-  - **Its drives are read before its answer is checked**, inside the command as on the queue (#434),
-    so a card put in between the two is one the delete leaves.
+  - **The drive is looked at by path where no handle deletes**: just before a file is sent to the
+    Recycle Bin, whose Undo brings back one another card slipped in under, and at the start of the
+    folder's own turn, which takes only empty directories and Windows' litter.
+  - **Its drives are read before its answer is checked**, inside the command as on the queue, so a
+    card put in between the two is one the delete leaves.
   - **The folder's row must be the one asked about**, at every turn: live, and made when it was. A
     walk never revives a folder's row, so a new folder of the same name has another id, but
     SQLite can give a forgotten row's id again. The job then stops and says so.
@@ -417,13 +418,13 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
     changed since it was asked about or, on another stick, because another drive is there now; and
     the folder goes only while each directory in it is one recorded, which keeps a new subfolder with
     nothing in it. In one session an empty subfolder made meanwhile goes with the folder, as ever.
-  - **A directory is known by its drive's serial, its index there and when it was made** (#427). On
-    NTFS the index is a directory's own until it is deleted, through any rename or move on the
-    drive, so a folder the app moved or renamed between the runs is still deleted. On FAT32, and
-    exFAT is taken to be the same, the index is the place of its entry in its parent: a move to
-    another folder changes it, as a longer name can, and what is left of such a folder stays. One
-    moved to another drive is a copy there, so what is left of it stays too, as does a file moved
-    into a subfolder made since.
+  - **A directory is known by its drive's serial, its index there and when it was made.** On NTFS
+    the index is a directory's own until it is deleted, through any rename or move on the drive, so
+    a folder the app moved or renamed between the runs is still deleted. On FAT32, and exFAT is
+    taken to be the same, the index is the place of its entry in its parent: a move to another
+    folder changes it, as a longer name can, and what is left of such a folder stays. One moved to
+    another drive is a copy there, so what is left of it stays too, as does a file moved into a
+    subfolder made since.
   - **The time is what tells a copy that got the old one's index**, as one put where the old
     directory was can on FAT: a directory has the time it was itself made, whatever its files keep.
     Windows gives a file put at a name just given up the time of the one before, but no directory.
@@ -459,12 +460,12 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   whose row could not leave the Trash as it stopped is left for the next look in the bin, never
   counted twice. One still waiting when the index is restored is taken off the queue, since what
   it counted describes the index before.
-- **An undo that moves files back between drives is a job too** (#299), as the move was, since
-  it copied a card's worth back inside the command, holding every other verb for the whole batch
-  with no line and no Cancel. It is decided as a move is, by the drive or share each path names:
-  an act with any file going back to another drive goes on the queue whole, and anything else is
-  undone inside the command as before. Its line is the move's, "Moving back to Trips…" with Cancel
-  Undo on its dismiss, or "Moving 1,204 files back…" when they came from more than one place.
+- **An undo that moves files back between drives is a job too**, as the move was, since copying a
+  card's worth back inside the command would hold every other verb for the whole batch with no line
+  and no Cancel. It is decided as a move is, by the drive or share each path names: an act with any
+  file going back to another drive goes on the queue whole, and anything else is undone inside the
+  command. Its line is the move's, "Moving back to Trips…" with Cancel Undo on its dismiss, or
+  "Moving 1,204 files back…" when they came from more than one place.
   - **Rows go one to a turn of the disk**, in any undo's order, each file back or where the move put
     it, so Cancel finishes the file in hand and the rest stays in the journal for the next Ctrl+Z.
     Cancelled, the Line counts what came back against the act, with Redo for it; nothing back,
@@ -484,15 +485,15 @@ banner for what stayed, and for a permanent delete the line with no Undo, naming
   - **It takes its undo number as it is asked**, never as its first file comes back, and keeps it
     across a restart, so an older act undone while it waits, or between its runs, is redone
     first, and its own rows are one redo however many runs it took.
-- **A redo that moves files between drives again is a job too** (#354), the same way and for the
-  same reason, decided by the same drives: a redo copied the act's files again inside the command,
-  and the line after an undo on the queue offers Redo for exactly such an act. Its line is the
-  move's, "Moving to Lisbon…" with Cancel Redo on its dismiss. Rows go in any redo's order, one to a
-  turn; cancelled, the Line counts what went against what the redo held, with Undo for it, and the
-  rest is still Ctrl+Y's. Its act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over
-  what it has carried out. A newer act stops it as it stops a redo inside the command, and its end
-  says so. Its files are going until it ends, and cancelled, waiting or running, it clears the parts
-  a crash left of them, and of a folder in the act, in the folders they were going to.
+- **A redo that moves files between drives again is a job too**, the same way and for the same
+  reason, decided by the same drives: a redo copies the act's files again, and the line after an
+  undo on the queue offers Redo for exactly such an act. Its line is the move's, "Moving to Lisbon…"
+  with Cancel Redo on its dismiss. Rows go in any redo's order, one to a turn; cancelled, the Line
+  counts what went against what the redo held, with Undo for it, and the rest is still Ctrl+Y's. Its
+  act is no act while it runs: Ctrl+Y passes over it and Ctrl+Z over what it has carried out. A
+  newer act stops it as it stops a redo inside the command, and its end says so. Its files are going
+  until it ends, and cancelled, waiting or running, it clears the parts a crash left of them, and of
+  a folder in the act, in the folders they were going to.
   - **It counts what went from the journal**, against what the act held as it was asked, so a run
     a crash killed is counted with the next. Its job carries only the files it let go, gone from
     the bin or bound for a drive with none, whose rows the journal no longer holds: a carry that
@@ -544,10 +545,10 @@ read there is nothing else for navigation to show, and an empty panel reads as a
 
 ## A launch that fails says why
 
-**A launch that fails says so in a native message box before the app exits.** The release build
-has no console, so a failure before the window opens was a double-click that did nothing, every
-time. Everything before the window is `start` in `lib.rs`; a failure there is shown by
-`launch::refuse` through the dialog plugin, titled Filmstrip Could Not Start, and the app exits
+**A launch that fails says so in a native message box before the app exits.** The release build has
+no console, so without the box a failure before the window opens is a double-click that does
+nothing, every time. Everything before the window is `start` in `lib.rs`; a failure there is shown
+by `launch::refuse` through the dialog plugin, titled Filmstrip Could Not Start, and the app exits
 once it is closed. The box says what failed, "Filmstrip could not open its index." or "Filmstrip
 could not start.", then the reason's sentence. The window never opened, so the backend words it
 (`launch::said`), in the sentences `reasonSentence` gives the reasons a launch can meet, and what
@@ -639,40 +640,38 @@ since one that exists is never queued again.
 Native decorations are off, so the app draws its own chrome. WebView2's own zoom stays off:
 the app scales itself, as "The interface size" describes.
 
-**The bar is Windows' own caption strip**, picked from three candidates on 12 September 2026:
-36px tall — Windows draws 32, raised to seat the search field — the mark and the name at the left, and minimise, maximise and close at 46px wide in
-Windows' own glyphs, close turning red under the pointer. The title and the glyphs dim while
-another window has focus. The candidates it beat were a 48px header and a strip that receded
-over the content until the pointer reached the top.
+**The bar is Windows' own caption strip**: 36px tall — Windows draws 32, raised to seat the search
+field — the mark and the name at the left, and minimise, maximise and close at 46px wide in Windows'
+own glyphs, close turning red under the pointer. The title and the glyphs dim while another window
+has focus. The candidates it beat were a 48px header and a strip that receded over the content until
+the pointer reached the top.
 
-**Search lives in the bar**, as VS Code's command centre does, chosen with the frame on
-12 September 2026. It is centred on the window, not on the gap between the title and the
-buttons, and it narrows before anything else has to give. Everything else the app shows sits in
-the frame below.
+**Search lives in the bar**, as VS Code's command centre does. It is centred on the window, not on
+the gap between the title and the buttons, and it narrows before anything else has to give.
+Everything else the app shows sits in the frame below.
 
-**The gear for Settings sits in the bar**, before the caption buttons and at their width, as
-Claude Design drew it on 14 September 2026: Settings belongs to the window rather than to any one
-column, the same reason search is there.
+**The gear for Settings sits in the bar**, before the caption buttons and at their width: Settings
+belongs to the window rather than to any one column, the same reason search is there.
 
 Drawing our own buttons costs two things a native title bar has: the snap-layout panel on
 hovering maximise, and the system menu on right-clicking the bar.
 
-**Nothing selects and nothing offers the browser's menu, except a field.** A drag across the
-window highlighted words in blue and a right-click offered to print or copy a link to a highlight —
-both said, plainly, that this was a web page. So `body` does not select, and the page's own menu is
+**Nothing selects and nothing offers the browser's menu, except a field.** A drag across the window
+that highlights words in blue and a right-click that offers to print or copy a link to a highlight
+both say, plainly, that this is a web page. So `body` does not select, and the page's own menu is
 turned off everywhere but in a field, where cut, copy, paste and the spell-checker live and the app
-does not reimplement them. A field keeps its own text whatever it sits in. The pane's details do
-not select either: the drawing names fields as the only exception, and copying a file is the bar's.
+does not reimplement them. A field keeps its own text whatever it sits in. The pane's details do not
+select either: the drawing names fields as the only exception, and copying a file is the bar's.
 
 **The 640×480 minimum holds**: the bar, the grid's header and the Settings dialog fit it at
 200%, as the tests measure. Whether a smaller window would also hold is not yet measured.
 
 ## The frame
 
-**Three docked columns — navigation, the grid, the pane — each with a header row of its own**,
-picked from three candidates on 12 September 2026. The grid's header holds the location; the
-side panels' hold the buttons that hide them. The candidates it beat were one toolbar across the
-window with header-less panels beneath, and a pane floating over the grid's edge.
+**Three docked columns — navigation, the grid, the pane — each with a header row of its own.** The
+grid's header holds the location; the side panels' hold the buttons that hide them. The candidates
+it beat were one toolbar across the window with header-less panels beneath, and a pane floating over
+the grid's edge.
 
 **Widths are the user's, in rem.** A splitter between two columns drags, answers to the arrow
 keys and resets on double-click, and rem keeps a chosen width in proportion when the text size
@@ -697,12 +696,12 @@ and a count are all free to be cut, and say so by truncating.
 pane nobody can see does nothing: it docks where it fits, and opens over the grid where it does
 not.
 
-**A side panel is one box, not three.** Docked, folded to a rail, laid over the grid and filling
-the window are four widths of the same element, with its rows and its rail two layers cross-fading
-inside it. They were three separate trees until 17 September 2026, so every change between them was
-a swap rather than a move: React rebuilt the pane on the way into full screen, which reloaded the
-picture behind its thumbnail and started a playing video again from zero. The box keeps its place
-in the row while it grows, so the grid never reflows under its own fade.
+**A side panel is one box, not three.** Docked, folded to a rail, laid over the grid and filling the
+window are four widths of the same element, with its rows and its rail two layers cross-fading
+inside it. With a separate tree for each, every change between them is a swap rather than a move:
+React rebuilds the pane on the way into full screen, which reloads the picture behind its thumbnail
+and starts a playing video again from zero. The box keeps its place in the row while it grows, so
+the grid never reflows under its own fade.
 
 ## The interface size
 
@@ -715,34 +714,33 @@ text size and display scaling, which reach the WebView on their own.
 ambiguous. The app's own is the one that is remembered.
 
 **Five named steps: 80, 100, 125, 150 and 200%**, chosen in Settings as well as stepped with the
-keys, since 14 September 2026. People pick a size and leave it, and a finer range would offer a
-precision nothing uses. A size saved under the older eight steps lands on the nearest of the five.
+keys. People pick a size and leave it, and a finer range would offer a precision nothing uses. A
+size saved under the older eight steps lands on the nearest of the five.
 
 ## Navigation
 
-**One tree, as Explorer's navigation pane is**, picked from three candidates on 13 September
-2026: the Sorting Box, with the number of files waiting in it, and each library source, its
-folders opening in place beneath it. The candidates it beat were a list of places with the chosen
-source's folders in a second tree beneath, and a list that showed one level at a time.
+**One tree, as Explorer's navigation pane is**: the Sorting Box, with the number of files waiting in
+it, and each library source, its folders opening in place beneath it. The candidates it beat were a
+list of places with the chosen source's folders in a second tree beneath, and a list that showed one
+level at a time.
 
-**The Sorting Box and the Trash sit together at the top, above a rule**, as Claude Design drew
-them on 14 September 2026. They are the app's own two places: they never move and never nest, and
-nobody looking for one should have to read past a tree to find it. **Nesting is indentation
-alone**, one step a level; a guide line per level competed with the panel's edge for the little
-structure the chrome has, and the chevrons already say which rows have children.
+**The Sorting Box and the Trash sit together at the top, above a rule.** They are the app's own two
+places: they never move and never nest, and nobody looking for one should have to read past a tree
+to find it. **Nesting is indentation alone**, one step a level; a guide line per level competes with
+the panel's edge for the little structure the chrome has, and the chevrons already say which rows
+have children.
 
-**A row's count is a pill**, drawn on 15 September 2026 and built the day after. A bare number at
-the end of a row runs into the title beside it, where a plate ends the row and groups itself.
-**It reads a place's own files, then everything at or below it, always both**, as `3/9`, `3/3`
-and `0/0`; redrawn on 30 September 2026 after a library of nine files read as five, three of them
-loose in the source and one in a folder folded shut, and again on 1 October when one figure where
-the two agreed read as ambiguous, since a lone `3` could be either number. The own figure comes
+**A row's count is a pill.** A bare number at the end of a row runs into the title beside it, where
+a plate ends the row and groups itself. **It reads a place's own files, then everything at or below
+it, always both**, as `3/9`, `3/3` and `0/0`. With one figure a row, a library of nine files can
+read as five, three of them loose in the source and one in a folder folded shut; and one figure only
+where the two agree is ambiguous, since a lone `3` could be either number. The own figure comes
 first because it is what a click shows; the second is what folding hides, so a row reads the same
-folded or open, and a folder of folders reads `0/9`. Every row has its pill, a source's and an
-empty folder's included, so the column has no gaps to explain; the Sorting Box and the Trash read
-`3/3` the same way. Two exceptions: an offline source shows only its word, since the app cannot
-stand behind a count while the drive is away, and the folded rail's badges keep one figure,
-because two do not fit a glyph's corner and neither place has subfolders.
+folded or open, and a folder of folders reads `0/9`. Every row has its pill, a source's and an empty
+folder's included, so the column has no gaps to explain; the Sorting Box and the Trash read `3/3`
+the same way. Two exceptions: an offline source shows only its word, since the app cannot stand
+behind a count while the drive is away, and the folded rail's badges keep one figure, because two do
+not fit a glyph's corner and neither place has subfolders.
 
 **Choosing a row goes there; only its chevron, Right or a double-click opens it.** The tree is
 one tab stop and follows the ARIA tree pattern: the arrow keys move and open, Enter goes. A
@@ -750,66 +748,62 @@ source that cannot be read is muted and marked offline but keeps its folders, si
 empties it — see "A walk only judges what it read". Which folders are open is not yet kept
 between sessions.
 
-**Favourite places are a group of their own**, between the app's two places and the sources, a
-rule either side, drawn by Claude Design and built on 25 September 2026, so a favourite is one
-press away however deep it sits. Each row is a filled star, the place's name and the folder it is
-in, since the tree around it is not there to say which Cairo; a source has no parent, and one
-that is away is muted and says so. They are in name order. **Choosing one plates both of
-its rows**: both are where you are standing, and the second says where the favourite lives, but
-the tree does not open to show it. A favourite moved keeps its star; one deleted leaves the group,
-and undoing the delete brings it back, since a retired folder keeps its flag. With none, there is
-no group and no rule.
+**Favourite places are a group of their own**, between the app's two places and the sources, a rule
+either side, so a favourite is one press away however deep it sits. Each row is a filled star, the
+place's name and the folder it is in, since the tree around it is not there to say which Cairo; a
+source has no parent, and one that is away is muted and says so. They are in name order. **Choosing
+one plates both of its rows**: both are where you are standing, and the second says where the
+favourite lives, but the tree does not open to show it. A favourite moved keeps its star; one
+deleted leaves the group, and undoing the delete brings it back, since a retired folder keeps its
+flag. With none, there is no group and no rule.
 
-**Folded, navigation keeps the app's own two places**, drawn on 15 September 2026 and built the
-day after. A rail holding nothing but its unfold button makes folding a trap for anyone who folded
-to see more pictures, so the Sorting Box and the Trash stay as squares of glyph, each wearing its
-count on the glyph's corner where a row would wear a pill. **Folders do not come with them**: an
-arbitrary slice of a tree in a rail as wide as a header is tall would be a worse tree, not a
-shorter one. A third square lays the whole tree over the grid instead, closing on a pick or on
-Escape; the header's button is still the one that docks the panel for good. Favourite places stay in the tree's panel too: the rail holds only the two.
+**Folded, navigation keeps the app's own two places.** A rail holding nothing but its unfold button
+makes folding a trap for anyone who folded to see more pictures, so the Sorting Box and the Trash
+stay as squares of glyph, each wearing its count on the glyph's corner where a row would wear a
+pill. **Folders do not come with them**: an arbitrary slice of a tree in a rail as wide as a header
+is tall would be a worse tree, not a shorter one. A third square lays the whole tree over the grid
+instead, closing on a pick or on Escape; the header's button is still the one that docks the panel
+for good. Favourite places stay in the tree's panel too: the rail holds only the two.
 
 **Where you are shows as a breadcrumb** in the grid's header, and every step above the last goes
 back to that folder.
 
-**The foot says what the library holds and what it weighs**, drawn on 12 October 2026 and built
-the day after: `41,236 files · 312 GB`. A count says how many, not how much, and a library of
-videos and one of phone pictures read the same; the size is what tells someone their drive is
-filling. The source count it used to carry moved into the totals a click on it opens, by kind,
-since pictures and videos differ in size by orders of magnitude: a question asked while looking,
-not a setting, so it is a click from the figure it breaks down rather than a page of Settings.
-**In All is the library's sources only**: what waits in the Sorting Box is not in the library
-yet, and the Trash is on its way out, so each has its own row. Files the walk keeps that are
-neither picture nor video get a row of their own only when there are any, so the kinds always
-add up. All of it is one grouped query over the index, read again with the tree, so every figure
-moves when a move, a delete, a restore or a walk lands. **A source that is away is counted from
-the index**, as its folders are listed from it, and the totals name it and say when it was last
-read; the Sorting Box's header names a sorting source that is away, while its row keeps both
-figures, since only one of several sources is gone. At the panel's least the line gives up whole
-parts, "files" and then the size, and never a figure cut part-way.
+**The foot says what the library holds and what it weighs**: `41,236 files · 312 GB`. A count says
+how many, not how much, and a library of videos and one of phone pictures read the same; the size is
+what tells someone their drive is filling. The source count is in the totals a click on it opens, by
+kind, since pictures and videos differ in size by orders of magnitude: a question asked while
+looking, not a setting, so it is a click from the figure it breaks down rather than a page of
+Settings. **In All is the library's sources only**: what waits in the Sorting Box is not in the
+library yet, and the Trash is on its way out, so each has its own row. Files the walk keeps that are
+neither picture nor video get a row of their own only when there are any, so the kinds always add
+up. All of it is one grouped query over the index, read again with the tree, so every figure moves
+when a move, a delete, a restore or a walk lands. **A source that is away is counted from the
+index**, as its folders are listed from it, and the totals name it and say when it was last read;
+the Sorting Box's header names a sorting source that is away, while its row keeps both figures,
+since only one of several sources is gone. At the panel's least the line gives up whole parts,
+"files" and then the size, and never a figure cut part-way.
 
 ## The grid
 
-**Two layouts, and the user chooses**, decided on 13 September 2026 after comparing both live:
-justified rows, where every picture keeps its shape and each row runs edge to edge, and uniform
-squares, cropped to fill. Rows are the default. **The choice lives in Settings**, since 14
-September 2026: it is made once and left alone, and the grid's header has the place's name to
+**Two layouts, and the user chooses**: justified rows, where every picture keeps its shape and each
+row runs edge to edge, and uniform squares, cropped to fill. Rows are the default. **The choice
+lives in Settings**: it is made once and left alone, and the grid's header has the place's name to
 hold first.
 
-**The tile size stays in the header**, the one view preference people change while looking, as
-one button naming the step it is on: Small, Medium, Large or Extra large, 8, 11, 15 and 20rem. A
-named step says where the size is without a click, which two nudge buttons and a slider never
-did. A size saved before the steps existed lands on the nearest. **Ctrl+wheel over the grid steps
-it too**, as Explorer, Photos and XnView do, a notch a step and a touchpad's small turns gathered
-into one; Ctrl+= and Ctrl+- stay with the interface size, as a browser's do.
+**The tile size stays in the header**, the one view preference people change while looking, as one
+button naming the step it is on: Small, Medium, Large or Extra large, 8, 11, 15 and 20rem. A named
+step says where the size is without a click, which two nudge buttons and a slider do not. A size
+saved before the steps existed lands on the nearest. **Ctrl+wheel over the grid steps it too**, as
+Explorer, Photos and XnView do, a notch a step and a touchpad's small turns gathered into one;
+Ctrl+= and Ctrl+- stay with the interface size, as a browser's do.
 
-**A video's tile writes its length** in the corner opposite the in-pane plate, decided on 14
-September 2026, so a clip and a photograph no longer draw the same cell, after a filled play
-glyph, as the component sheet draws it. **The pointer across it scrubs it**: the tile's width is
-the clip's length, a line along its foot says where, and the length plate drops its glyph to
-read the time under the pointer instead. Its frames are asked for only while the pointer is on
-it. A video without them draws the line dashed and says *No Preview* opposite the length, unless
-the in-pane plate holds that corner or the tile is too narrow for both. Nothing else is written
-on a tile.
+**A video's tile writes its length** in the corner opposite the in-pane plate, so a clip and a
+photograph do not draw the same cell, after a filled play glyph, as the component sheet draws it.
+**The pointer across it scrubs it**: the tile's width is the clip's length, a line along its foot
+says where, and the length plate drops its glyph to read the time under the pointer instead. Its
+frames are asked for only while the pointer is on it. A video without them draws the line dashed and
+says *No Preview* opposite the length, unless the in-pane plate holds that corner or the tile is too
+narrow for both. Nothing else is written on a tile.
 
 **Only the rows near the view are drawn**, a screen's height above and below, so a folder of
 thousands scrolls like one of ten. The layout is computed off the main thread, and every grid on
@@ -823,17 +817,17 @@ thumbnail job has read its size.
 photograph shapes at the tile size, as the component sheet draws them, never a spinner over the
 grid. A place read again because background work moved on keeps its tiles meanwhile.
 
-**Background work patches tiles rather than reading the place again**, since 24 November 2026: a
-place of 40,000 files read on every half-second report spent the window reading rows it already had.
-Each report names the items whose thumbnails or scrub frames were made since the last, and the grid
-reads only those and lays what changed over their tiles. A report reads the whole place again only
-when files may have come, gone or moved: while a walk runs or after one ends, as a copy or a move
-goes on, and when the queue starts or settles. Those reads wait out a window of a second, so however
-often the reports come, the place is read at most once in it, and navigation counts a copy's or a
-move's files again on a window of its own; an act of the app's own, a copy or a move ending among
-them, still reads at once. A patched tile keeps its place, even when the capture date its thumbnail
-read would sort it elsewhere, until the queue settles and the place is read again, so the grid does
-not reshuffle under the pointer while thumbnails arrive.
+**Background work patches tiles rather than reading the place again**: a place of 40,000 files read
+on every half-second report would spend the window reading rows it already has. Each report names
+the items whose thumbnails or scrub frames were made since the last, and the grid reads only those
+and lays what changed over their tiles. A report reads the whole place again only when files may
+have come, gone or moved: while a walk runs or after one ends, as a copy or a move goes on, and when
+the queue starts or settles. Those reads wait out a window of a second, so however often the reports
+come, the place is read at most once in it, and navigation counts a copy's or a move's files again
+on a window of its own; an act of the app's own, a copy or a move ending among them, still reads at
+once. A patched tile keeps its place, even when the capture date its thumbnail read would sort it
+elsewhere, until the queue settles and the place is read again, so the grid does not reshuffle under
+the pointer while thumbnails arrive.
 
 **Every read is numbered, and only the newest answers.** A listing that answers after one asked
 later is dropped, so a slow reply never brings back a file just moved away. A patch asked before
@@ -844,27 +838,25 @@ over that listing when it lands.
 `item.scrubbed`, set by the job that makes each and checked against the cache by every walk, for
 videos too while ffmpeg is missing, so listing a place does not look for 40,000 files twice over.
 
-**Empty is several different facts, and each says its own**, drawn on 15 September 2026 and built
-the day after. A cleared Sorting Box, an emptied Trash, a folder holding only folders, a folder
-holding nothing and a source that cannot be reached are five situations, and only the fourth is
-really "no pictures here". They keep one shape so they do not read as five designs, and each
-names the folder or source it is talking about. **Only a folder of folders and the Sorting Box
-offer an action**: the first lists its folders as buttons, because going into one is the obvious
-next move and the counts are already known, and an empty Sorting Box offers Add Sorting Source…,
-the one way it fills, as "Places, not queries" says; a button that only restates the situation is
-worse than no button. A place whose folders are not known yet says nothing at all rather than
-guessing at "empty", and an unreachable source says what it last held — see "A walk only judges what
-it read".
+**Empty is several different facts, and each says its own.** A cleared Sorting Box, an emptied
+Trash, a folder holding only folders, a folder holding nothing and a source that cannot be reached
+are five situations, and only the fourth is really "no pictures here". They keep one shape so they
+do not read as five designs, and each names the folder or source it is talking about. **Only a
+folder of folders and the Sorting Box offer an action**: the first lists its folders as buttons,
+because going into one is the obvious next move and the counts are already known, and an empty
+Sorting Box offers Add Sorting Source…, the one way it fills, as "Places, not queries" says; a
+button that only restates the situation is worse than no button. A place whose folders are not known
+yet says nothing at all rather than guessing at "empty", and an unreachable source says what it last
+held — see "A walk only judges what it read".
 
-**Checking files is a gesture of its own**, drawn by Claude Design and built on 25 September
-2026. A click shows a picture and never checks it; the box on the tile checks it, and so do Ctrl
-and Shift with a click, as in Explorer, but a modified click never changes what the pane shows,
-so Ctrl+clicking through twenty pictures does not flash twenty through the pane. Shift takes the
-range from the last box checked in the grid's order and replaces the set, Ctrl+Shift adds it, and
-with nothing checked the range starts at the file in the pane. **A selection belongs to the place
-it was made in**: going elsewhere clears it, a folder renamed or moved under you keeps it, and a
-file that leaves the grid leaves the set, while one that arrives, by a walk or an undo, is never
-checked.
+**Checking files is a gesture of its own.** A click shows a picture and never checks it; the box on
+the tile checks it, and so do Ctrl and Shift with a click, as in Explorer, but a modified click
+never changes what the pane shows, so Ctrl+clicking through twenty pictures does not flash twenty
+through the pane. Shift takes the range from the last box checked in the grid's order and replaces
+the set, Ctrl+Shift adds it, and with nothing checked the range starts at the file in the pane. **A
+selection belongs to the place it was made in**: going elsewhere clears it, a folder renamed or
+moved under you keeps it, and a file that leaves the grid leaves the set, while one that arrives, by
+a walk or an undo, is never checked.
 
 **What a set can do is a bar along the grid's foot**, a row of the grid's own column rather than
 a tray over the pictures, since nothing in this app stands on a photograph but a tile's two marks.
@@ -878,14 +870,14 @@ a move or a delete could not carry stays checked**, so the bar counts what the b
 the next act takes exactly them, and after a delete the pane shows the tile after the last one
 gone.
 
-**Select Everything Inside checks a folder's whole branch**, built on 12 October 2026 from a
-folder's menu and a source's. It opens the folder and checks every file at or below it, in the
-place's order; the grid goes on listing the folder's own files, checked, and the bar counts the
-rest with them, so its count is what Move to…, Delete and the others take. Listing the branch in
-the grid instead would be a view no sheet draws. The branch is read again whenever the library
-or the grid's list changes, so a file that leaves it leaves the set; Select All and Ctrl+A add
-the grid's files and keep the branch, and going elsewhere clears it, as it clears any set. A
-drive that is away keeps the row, since checking reads only the index.
+**Select Everything Inside checks a folder's whole branch**, from a folder's menu and a source's. It
+opens the folder and checks every file at or below it, in the place's order; the grid goes on
+listing the folder's own files, checked, and the bar counts the rest with them, so its count is what
+Move to…, Delete and the others take. Listing the branch in the grid instead would be a view no
+sheet draws. The branch is read again whenever the library or the grid's list changes, so a file
+that leaves it leaves the set; Select All and Ctrl+A add the grid's files and keep the branch, and
+going elsewhere clears it, as it clears any set. A drive that is away keeps the row, since checking
+reads only the index.
 
 **The grid is one tab stop, and the keyboard reaches all of it.** Tab lands on the tile in the
 pane, or the first; the arrows move the ring and nothing else, up and down keeping the column as
@@ -902,38 +894,37 @@ checked. The cell holds the tile and its box, a real checkbox named Select and t
 as the acts say Select. A multi-select listbox would tell a tile the same way, but its option
 cannot hold a checkbox, and the box is the pointer's way to check a file.
 
-**A tile dragged onto a row in navigation is Move to… that row**, drawn by Claude Design and built
-on 26 September 2026, since the tree is always on screen: the same act, the same line after it and
-the same banner when part of it stays. A checked tile carries the whole set and any other carries
-itself alone, leaving the set as it was; a press that moves less than a tile-gap is a click. **The
-ghost says what letting go will do before you let go**: the top picture with the rest stacked
-behind it and the count, then the act over a row that takes it, lifted inside a pewter ring, or the
-reason after the red prohibit over one that will not, which stays as it was under Windows' no-drop
-pointer. Every folder, source and favourite row takes a drop, except the files' own folder, the
-Trash, a drive that is away and the Sorting Box when it is more than one folder. It is a drag the
-app draws itself, not the browser's, because only its own ghost can change its words on the way.
-Held on a closed row for `--hold` the row opens, the tree scrolls near its edges, and Escape puts
-the ghost away and moves nothing, keeping the set. The Trash's files are not dragged: Restore is
-their one way out.
+**A tile dragged onto a row in navigation is Move to… that row**, since the tree is always on
+screen: the same act, the same line after it and the same banner when part of it stays. A checked
+tile carries the whole set and any other carries itself alone, leaving the set as it was; a press
+that moves less than a tile-gap is a click. **The ghost says what letting go will do before you let
+go**: the top picture with the rest stacked behind it and the count, then the act over a row that
+takes it, lifted inside a pewter ring, or the reason after the red prohibit over one that will not,
+which stays as it was under Windows' no-drop pointer. Every folder, source and favourite row takes a
+drop, except the files' own folder, the Trash, a drive that is away and the Sorting Box when it is
+more than one folder. It is a drag the app draws itself, not the browser's, because only its own
+ghost can change its words on the way. Held on a closed row for `--hold` the row opens, the tree
+scrolls near its edges, and Escape puts the ghost away and moves nothing, keeping the set. The
+Trash's files are not dragged: Restore is their one way out.
 
-**The Trash is a place like any folder, with two differences**, drawn by Claude Design and built
-on 25 September 2026. It runs newest first under a heading for each day something went, Today and
-Yesterday and then the date, and a day starts a row of its own; the minute is in the pane's
-Deleted row. **Each tile says where it came from**, in one line under the tile rather than on it,
-because in the Trash that is what a person needs before putting it back: the folder's name only,
-its whole path in the tooltip and the pane, and "gone" when that folder no longer stands, so a
-refused Restore is not the first they hear of it. The line ellipsises and the tile never grows to
-fit it. The Trash counts itself on its row, its rail square and its header, with its size there.
+**The Trash is a place like any folder, with two differences.** It runs newest first under a heading
+for each day something went, Today and Yesterday and then the date, and a day starts a row of its
+own; the minute is in the pane's Deleted row. **Each tile says where it came from**, in one line
+under the tile rather than on it, because in the Trash that is what a person needs before putting it
+back: the folder's name only, its whole path in the tooltip and the pane, and "gone" when that
+folder no longer stands, so a refused Restore is not the first they hear of it. The line ellipsises
+and the tile never grows to fit it. The Trash counts itself on its row, its rail square and its
+header, with its size there.
 
 ## Sorting a place
 
-**A folder, the Sorting Box and a search each run in an order chosen in the grid's header**,
-drawn on Artboards › Sorting a place and built on 13 October 2026: Date Taken, Date Added, Size,
-Length or Random, newest, largest or longest first until reversed. Date Taken is the default
-everywhere and reads when a file was taken or else when it was modified, as `year:` does, so a
-screenshot sits among the photographs of its day. **The order is made in SQL**, never on the
-frontend, so the grid, the filmstrip and the pane moving on after a delete all read one list in
-one order; a folder of 40,000 reorders well inside a second.
+**A folder, the Sorting Box and a search each run in an order chosen in the grid's header**, as
+Artboards › Sorting a place draws it: Date Taken, Date Added, Size, Length or Random, newest,
+largest or longest first until reversed. Date Taken is the default everywhere and reads when a file
+was taken or else when it was modified, as `year:` does, so a screenshot sits among the photographs
+of its day. **The order is made in SQL**, never on the frontend, so the grid, the filmstrip and the
+pane moving on after a delete all read one list in one order; a folder of 40,000 reorders well
+inside a second.
 
 **A tie falls to the id, run the same way as the key**, so a reversed order is the first read
 backwards. **Length puts whatever has no length last either way**: reversing turns the videos
@@ -983,32 +974,30 @@ plain header, having none of these.
   since a label is a fact about a place. What a file inherits is its folder's, and comes off
   there, so it shows sunk with no ×. Its own come first in the order they were added, then each
   folder's from the source down, that folder's name first.
-- **A tag may be several words**, such as `new york`, as the owner decided on 12 October 2026. A
-  place is often named in two, and splitting it would leave `new` and `york`, each true of far
-  more than New York. It is kept folded, lowercase with one space between its words however it
-  was typed, so `New  York` is the tag `new york`; a search folds what it reads the same way, and
-  the chip's `tag:"new york"` finds what carries it.
+- **A tag may be several words**, such as `new york`. A place is often named in two, and splitting
+  it would leave `new` and `york`, each true of far more than New York. It is kept folded, lowercase
+  with one space between its words however it was typed, so `New  York` is the tag `new york`; a
+  search folds what it reads the same way, and the chip's `tag:"new york"` finds what carries it.
 - **A label is one fact with two parts**, so Add Label… closes once it is added, where Add Tag…
   stays open. A folder holds one value per key: a label answers a question, where or which trip,
   and a folder with two answers answers twice. A key it has is refused where it is typed and its
   value is changed with a click on it instead; one from above names the folder it comes from.
-- **A key is given once down a branch**, as the owner decided on 12 October 2026: a folder may
-  not override a key it inherits. So that the order they were added in no longer matters, a
-  folder is also refused a key while a folder below it holds one, and the line names that folder,
-  the nearest first, where it can be taken off. `tags::set_folder_label` refuses both as the band
-  does; a folder changing the value of a key it already holds is not refused. `add_folder_tag`
-  takes no key, so has none to refuse. A deleted folder below refuses nothing: holding the live
-  tree to a label in the Trash would leave a key nobody can see blocking the one being given.
+- **A key is given once down a branch**: a folder may not override a key it inherits. So that the
+  order they were added in does not matter, a folder is also refused a key while a folder below it
+  holds one, and the line names that folder, the nearest first, where it can be taken off.
+  `tags::set_folder_label` refuses both as the band does; a folder changing the value of a key it
+  already holds is not refused. `add_folder_tag` takes no key, so has none to refuse. A deleted
+  folder below refuses nothing: holding the live tree to a label in the Trash would leave a key
+  nobody can see blocking the one being given.
 - **Where two values of a key do meet, the nearest wins.** Moving a labelled folder under
   another can still bring the two together, as can undoing the delete of a folder below that held
   the key while one above took it, and neither is refused for it: Cairo moved under Trips keeps
   `location: cairo` for its files while the rest of Trips' carry Egypt, and Cairo's band shows
   only its own. Resolving it where an item's tags are built holds however the folders arrived
   there. Taking Cairo's off lets Trips' reach its files.
-- **Libraries indexed before the nearest value won are not rebuilt**, as the owner decided on
-  12 October 2026: Filmstrip had not been used on a real library yet, so no migration rewrites
-  `item_effective_tag`. A file that still carried both values would lose one the next time its
-  folder, or one above it, had a tag or label changed.
+- **Libraries indexed before the nearest value won are not rebuilt**: none of them was a real
+  library, so no migration rewrites `item_effective_tag`. A file that still carried both values
+  would lose one the next time its folder, or one above it, had a tag or label changed.
 - **The header's counts are the tree's, in words**: its own files here, then everything at or
   below it, the same two figures a pill shows. An offline source says `offline` instead.
 - **A folder that holds anything always has a picture.** Its chosen cover while that file is live
