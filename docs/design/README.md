@@ -10,7 +10,7 @@ nothing in `src/` imports from it.
 | --- | --- |
 | `window.html` | the main window, working: point, press, use the keyboard, change the theme. `?theme=dark`, `light` or `black`; `?states` shows every state of a button |
 | `surfaces.html` | every other surface, standing still. `?theme=`, and `?part=1` to `5` for one group |
-| `window.css`, `surfaces.css` | the values both draw with |
+| `window.css` | the values both draw with; `surfaces.css` adds what only the other surfaces need |
 | `parts.js`, `window.js`, `surfaces.js`, `photos.js` | what draws them; the pictures are made up by code |
 
 **The sheets before it**, rendered by `support.js`, still hold how each surface behaves, its states

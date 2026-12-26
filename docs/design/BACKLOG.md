@@ -12,14 +12,13 @@ are drawn before anything else and nothing is built from a sheet that carries on
 from an incomplete drawing is built twice.
 
 "The old drawing" is `old-drawing.html` in this folder. Where an entry borrows from it,
-take its structure and behaviour, and fit its values to the current token sheet: Plex, Phosphor,
-the red focus ring, the white in-pane mark.
+take its structure and behaviour, and draw it in the new look.
 
 **The new look** (`LOOK.md`) replaces the colours, type and shapes every sheet below was drawn in.
 An entry's behaviour, states and words still stand; it is built in the new look.
 
-Always update the existing sheets in place. A new drawing belongs on the sheet its subject
-already lives on, never in a file of its own.
+A new drawing goes in `surfaces.js`, beside what it belongs with, and takes its values from
+`window.css`. The older sheets are not redrawn.
 
 ## The narrowing header's two sentences · DEFECT
 

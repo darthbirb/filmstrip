@@ -15,10 +15,12 @@ issue says so.
 - **Dark** is the default: dark grey surfaces, so black lines show on them. **Light** and **Black**,
   a near-black one, are choices beside it, and **System** follows Windows, dark meaning Dark.
 - **The greys are neutral**, never tinted.
-- **Lines are black in every theme.** Never white, never grey. Black alone also has a grey hairline
-  between rows, where a black one would not show.
+- **Outlines, shadows and the edges of panels are black in every theme.** Never white, never grey. A
+  quieter line parts the rows of a menu, a table or Settings: grey in Light and Black, near-black in
+  Dark.
 - **What lies over a picture is the same in every theme**: a video's length and controls, the star's
-  plate, the box before it is ticked. Full screen is black in every theme.
+  plate, the box before it is ticked. Full screen's ground is black in every theme, and its
+  bars take the theme's colours.
 
 ## What is raised
 
@@ -34,16 +36,17 @@ issue says so.
 
 | Colour | Means |
 | --- | --- |
-| Green | adds something: a source, a folder, a new tag |
+| Green | adds something: a source, a folder, a new tag; and the tick beside what has been done |
 | Yellow | a favourite |
 | Purple | a tag |
 | Blue | moves or restores files, marks the ticked ones, and shows where the keyboard is |
 | Orange | the picture the pane shows, and how far a video has played |
-| Red | deletes, or removes for good |
+| Red | deletes, or removes for good; and what failed or was refused |
 
 - **Everything else is grey.** The open folder, a chosen setting and a chosen option are a lighter
   grey (darker in Light) in bolder type, with no colour.
-- **A colour never stands for two things**, and there is no accent colour.
+- **A colour never decorates**, and there is no accent colour. A new use of one fits its row above.
+- **The pill that adds a tag or a label** stays grey, with a dashed outline, among the pills it adds.
 - **On a button the colour fills it**, under near-black words. In a menu it colours the icon alone,
   in Light a darker shade that reads on white.
 - **A mark on a picture is a colour**, never white or black. The picture in the pane has an orange
@@ -65,6 +68,7 @@ a thing: a folder, a source, a star that is on.
 | A row | 14, 650; 800 when it is the open one |
 | A button | 13 on 20, 700 |
 | Other words | 13 on 20, 550 to 650 |
+| An empty place's heading | 17, 800; 24 on 32 at first launch |
 | Counts, details | 12 to 12.5, 600 to 650 |
 
 **Between two figures stands a short faint upright line**, as in "384 files | 2.9 GB", never a
@@ -82,7 +86,8 @@ middle dot or a dash.
 - **A folder's menu opens with what it holds**: its name, then "3 folders | 41 files", then
   "36,410 files in all | 277 GB". A folder with none inside says "384 files | 2.9 GB". A source is
   marked Source, and an offline one says the figures are from when it was last seen.
-- **That menu holds what is used often**: Show in Pane, Search in Folder, Show in Explorer; New
+- **That menu holds what is used often**: Show in Pane, Search in Folder (Search in Source
+  on a source), Show in Explorer; New
   Subfolder, Favourite, Export…; Rename, Move to…, Delete. A source has Remove Source, alone at the
   end, in place of the last two. Select Everything Inside and Assign Key… are not in it; keys are set
   in Settings. Paste, when there is something to paste, Refresh, and a source's Manage Sources are
@@ -101,7 +106,8 @@ middle dot or a dash.
 
 - What changes eases into place: a ring grows in when a picture is ticked or shown, the eye and the
   star grow in with it, a chosen option's ground slides across, a theme cross-fades.
-- The durations are the app's own: 120ms, 180ms and 220ms, all on `--ease-out`.
+- The durations are the app's own: 120ms, 180ms and 220ms, on `--ease-out`. The tick, the eye and the
+  star alone grow a little past their size and settle, on `--pop` in `window.css`.
 - The strip glides to the picture after a click and jumps for the keyboard. The grid never animates
   its layout.
 - Under reduced motion everything changes at once.
