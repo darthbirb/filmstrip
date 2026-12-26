@@ -7,6 +7,7 @@ import { GlyphButton } from "../../ui/GlyphButton";
 import { PushDown } from "../../ui/PushDown";
 import { escapeKey } from "../escape";
 import { whileFree } from "../key-free";
+import { useIndex } from "../navigation/index-store";
 import { usePreferences } from "../preferences";
 import { Actions } from "./Actions";
 import { answerOnEmpty } from "./act-focus";
@@ -109,7 +110,10 @@ export function Pane() {
 }
 
 function Empty({ gone }: { gone: { path: string | null } | null }) {
+  const { sources } = useIndex();
   useLayoutEffect(answerOnEmpty, []);
+  // With no sources there is nothing to choose, so the pane is as bare as its header.
+  if (sources?.length === 0) return null;
   return gone ? (
     <EmptyState glyph="image" title="This File Has Gone" path={gone.path ?? undefined} />
   ) : (

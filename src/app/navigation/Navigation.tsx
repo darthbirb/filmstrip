@@ -60,7 +60,8 @@ import {
   folderRowId,
   freshTitle,
   libraries,
-  NoSources,
+  NoLibrary,
+  QUIET_ROWS,
   rowFolder,
   SORTING_ID,
   selectedRowId,
@@ -111,7 +112,21 @@ export function Navigation() {
   }, []);
 
   if (!sources) return unopened && <Unopened why={unopened} onRetry={() => void openIndex()} />;
-  if (sources.length === 0) return <NoSources onAdd={() => void addFolder("library")} />;
+  if (sources.length === 0) {
+    return (
+      <>
+        <Tree
+          label="Places"
+          rows={QUIET_ROWS}
+          selectedId={null}
+          onSelect={() => undefined}
+          onExpand={() => undefined}
+          onCollapse={() => undefined}
+        />
+        <NoLibrary />
+      </>
+    );
+  }
 
   const rows: TreeRow[] = [sortingRow(sources), trashRow(totals?.trash)];
   drawn.current = rows;
@@ -520,6 +535,7 @@ export function Navigation() {
             : null
         }
       />
+      {libraries(sources).length === 0 && <NoLibrary />}
     </>
   );
 }

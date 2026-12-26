@@ -1,4 +1,12 @@
-import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { CountPill, countLabel } from "./Count";
 import { Glyph } from "./Glyph";
@@ -30,6 +38,8 @@ export type TreeRow = {
   separated?: boolean;
   /** Where you are too, as a favourite's row is beside its own: plated, as the selected row is. */
   here?: boolean;
+  /** Named, with nothing to open yet: quiet, no wash, no tab stop, no menu. */
+  disabled?: boolean;
 };
 
 type Props = {
@@ -76,8 +86,9 @@ export function Tree({
   const [focusId, setFocusId] = useState<string | null>(null);
   const context = useContextMenu();
   const elements = useRef(new Map<string, HTMLElement>());
-  const has = (id: string | null) => id !== null && rows.some((row) => row.id === id);
-  const tabStop = has(focusId) ? focusId : has(selectedId) ? selectedId : (rows[0]?.id ?? null);
+  const open = rows.filter((row) => !row.disabled);
+  const has = (id: string | null) => id !== null && open.some((row) => row.id === id);
+  const tabStop = has(focusId) ? focusId : has(selectedId) ? selectedId : (open[0]?.id ?? null);
 
   const focus = (id: string | undefined) => {
     if (id === undefined) return;
@@ -145,10 +156,12 @@ export function Tree({
             ? "bg-wash text-fg inset-ring-2 inset-ring-plate"
             : selected
               ? "bg-plate text-on-plate hover-wash"
-              : `${row.muted ? "text-fg-dim" : "text-fg-mid"} hover:bg-wash hover:text-fg`;
+              : row.disabled
+                ? "text-fg-dim"
+                : `${row.muted ? "text-fg-dim" : "text-fg-mid"} hover:bg-wash hover:text-fg`;
         const quiet = selected ? "text-on-plate" : "text-fg-dim";
-        const ink =
-          row.id === accepting ? "text-fg" : row.muted && !selected ? "text-fg-faint" : quiet;
+        const faint = (row.muted || row.disabled) && !selected;
+        const ink = row.id === accepting ? "text-fg" : faint ? "text-fg-faint" : quiet;
         return (
           <Fragment key={row.id}>
             {row.separated && (
@@ -175,8 +188,10 @@ export function Tree({
               aria-expanded={row.expandable ? Boolean(row.expanded) : undefined}
               aria-selected={row.id === selectedId}
               aria-current={row.here ? "location" : undefined}
-              tabIndex={row.id === tabStop ? 0 : -1}
+              aria-disabled={row.disabled}
+              tabIndex={row.disabled ? undefined : row.id === tabStop ? 0 : -1}
               onClick={(event) => {
+                if (row.disabled) return;
                 setFocusId(row.id);
                 const onChevron = (event.target as Element).closest("[data-chevron]");
                 if (onChevron && row.expandable) toggle(row);
@@ -187,7 +202,7 @@ export function Tree({
               }}
               onKeyDown={(event) => onKeyDown(event, index)}
               onContextMenu={(event) => {
-                if (!menuFor) return;
+                if (!menuFor || row.disabled) return;
                 const focused = document.activeElement === event.currentTarget;
                 const { heading, groups } = menuFor(row.id, focused);
                 context.open(event, row.label, groups, heading);
@@ -269,6 +284,17 @@ export function Tree({
         );
       })}
       {context.menu}
+    </div>
+  );
+}
+
+/** Words under a tree where rows of a kind it has none of will be, below the rule they come under. */
+export function TreeNote({ children }: { children: ReactNode }) {
+  return (
+    // Over the tree's own foot, so the rule lies where the first of those rows will have it.
+    <div className="-mt-2 flex flex-col gap-row-gap pt-row-gap pb-2">
+      <span aria-hidden="true" className="mx-row-inset my-1.5 h-px shrink-0 bg-line" />
+      <p className="mx-row-inset my-0 px-2 py-1 text-fg-dim text-small">{children}</p>
     </div>
   );
 }

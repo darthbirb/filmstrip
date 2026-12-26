@@ -8,6 +8,8 @@ import { withoutGlyphs } from "../../dev/words";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import type { Progress } from "../../ipc/bindings/Progress";
 import { libraryChanged, RELOAD_WINDOW_MS } from "../library";
+import { loadIndex, resetIndex } from "../navigation/index-store";
+import { resetWork, watchWork } from "../navigation/work-store";
 import { getFullScreen, setFullScreen } from "../pane/full-screen";
 import { getPaneItem, showInPane } from "../pane/pane-store";
 import { watchCopies } from "../paste/copy";
@@ -80,6 +82,8 @@ beforeEach(() => {
 
 afterEach(() => {
   updatePreferences({ tile: undefined });
+  resetWork();
+  resetIndex();
 });
 
 test("justified rows run edge to edge and keep each picture's shape", async () => {
@@ -253,6 +257,75 @@ test("a walk under way reads the place again at most once a window, however ofte
   expect(reads.length).toBeLessThan(5);
   for (const [n, at] of reads.entries())
     if (n > 0) expect(at - (reads[n - 1] ?? 0)).toBeGreaterThanOrEqual(RELOAD_WINDOW_MS - 20);
+});
+
+/** A source under its first walk, reported before the grid was there to hear it. */
+async function walkingNew(list: () => unknown) {
+  const walked: Progress = { ...QUIET, phase: "walking", walks: 0, walkedSource: 1 };
+  const NEW = { id: 1, root: "D:\\New", title: "New", kind: "library", favorite: false };
+  const held = { rootFolderId: 1, itemCount: 4, rootCount: 4, totalBytes: 0, trashCount: 0 };
+  mockIPC(
+    (cmd) => {
+      if (cmd === "list_sources")
+        return [{ ...NEW, ...held, addedAt: 0, reachable: true, indexedAt: null }];
+      if (cmd === "index_progress") return walked;
+      if (/^(favourite_places|destination_keys|folder_children)$/.test(cmd)) return [];
+      return cmd === "folder_items" ? list() : undefined;
+    },
+    { shouldMockEvents: true },
+  );
+  await watchWork();
+  await loadIndex();
+  await renderGrid("justified");
+  return () => emit("job-progress", { ...walked, phase: "idle", walks: 1, walkedSource: null });
+}
+
+test("a first walk's one report has the place read again and again until the walk ends", async () => {
+  const listed: number[] = [];
+  const end = await walkingNew(() => {
+    listed.push(performance.now());
+    return rows(4);
+  });
+  await expect.poll(() => listed.length, { timeout: RELOAD_WINDOW_MS * 4 }).toBe(4);
+  for (const [n, at] of listed.entries())
+    if (n > 0) expect(at - (listed[n - 1] ?? 0)).toBeGreaterThanOrEqual(RELOAD_WINDOW_MS - 20);
+  await end();
+  await pause(RELOAD_WINDOW_MS * 2.5);
+  expect(listed).toHaveLength(5);
+});
+
+test("a listing slower than a window lands before the next is asked for", async () => {
+  const answers: ((rows: ItemRow[]) => void)[] = [];
+  mockIPC(
+    (cmd) =>
+      cmd === "folder_items"
+        ? new Promise<ItemRow[]>((resolve) => answers.push(resolve))
+        : undefined,
+    { shouldMockEvents: true },
+  );
+  await renderGrid("justified");
+  await expect.poll(() => answers.length).toBe(1);
+  for (let done = 1; done <= 5; done++) {
+    await emit("job-progress", { ...QUIET, phase: "walking", completed: done });
+    await pause(RELOAD_WINDOW_MS / 2);
+  }
+  expect(answers).toHaveLength(1);
+  answers[0]?.(rows(3));
+  await expect.poll(() => tiles().length).toBe(3);
+  await expect.poll(() => answers.length, { timeout: RELOAD_WINDOW_MS * 2 }).toBe(2);
+});
+
+test("a first walk that ends while the place is first read has it read once more", async () => {
+  const answers: ((rows: ItemRow[]) => void)[] = [];
+  const end = await walkingNew(() => new Promise<ItemRow[]>((resolve) => answers.push(resolve)));
+  await expect.poll(() => answers.length).toBe(1);
+  await end();
+  answers[0]?.(rows(2));
+  await expect.poll(() => answers.length, { timeout: RELOAD_WINDOW_MS * 2 }).toBe(2);
+  answers[1]?.(rows(4));
+  await expect.poll(() => tiles().length).toBe(4);
+  await pause(RELOAD_WINDOW_MS * 1.5);
+  expect(answers).toHaveLength(2);
 });
 
 test("a copy landing files reads the place again at most once a window", async () => {

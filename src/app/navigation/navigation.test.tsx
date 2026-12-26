@@ -223,14 +223,18 @@ test("a refused folder says so and changes nothing, and a second refusal replace
 });
 
 // This one replaces the dev mock, so it stays last.
-test("with no sources at all, the doorway stands where the tree will", async () => {
+test("with no sources at all, the app's own places stand quiet over where the folders will be", async () => {
   mockIPC((command) => (command === "list_sources" ? [] : undefined), { shouldMockEvents: true });
   resetIndex();
   await loadIndex();
   const screen = await render(<Navigation />);
 
-  await expect.element(screen.getByText("No Sources Yet")).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: /Add Source/ })).toBeVisible();
-  // A glyph, the title and the button: no line explaining what adding does.
-  expect(screen.container.querySelectorAll("p")).toHaveLength(1);
+  await expect.element(screen.getByText("The folders you add are listed here.")).toBeVisible();
+  const rows = screen.getByRole("treeitem").elements();
+  expect(rows.map((row) => [row.getAttribute("aria-label"), row.ariaDisabled])).toEqual([
+    ["Sorting Box", "true"],
+    ["Trash", "true"],
+  ]);
+  // The grid has the ways in, and navigation does not repeat them.
+  expect(screen.getByRole("button").elements()).toHaveLength(0);
 });

@@ -35,15 +35,6 @@ One is a change of layout and not of words: a folder's "set 14 Jun 2025" moves f
 to after Status, in the band and in the pane, since it is the date the status was set and beside
 Favourite it read as the favourite's.
 
-## The first launch · DRAWN
-
-#233. Drawn in Artboards › Sources, first, and in Components › Standing in for something: the grid
-with no sources, its two ways in, the picker open, a folder refused, and the first source being
-indexed. Two things the app does not do yet: a first source that is a sorting source opens the
-Sorting Box, and the Sorting Box and the Trash stand quiet in navigation before there is any
-source. It adds one size, on the token sheet: `first-way`, 14rem, the width of each of the two ways
-in.
-
 ## A new folder while moving · DRAWN
 
 #235. Drawn in Pane › A new folder from the picker: the row, the name in the tree, a name taken, a

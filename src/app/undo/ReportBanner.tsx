@@ -5,6 +5,7 @@ import { revealFolder, revealHeld, revealItem, revealPath } from "../../ipc/comm
 import { Banner, LIST_HEADING, LIST_ROW, listRow } from "../../ui/Banner";
 import { Glyph } from "../../ui/Glyph";
 import { failed } from "../failure";
+import { useIndex } from "../navigation/index-store";
 import { openMovePicker } from "../pane/move-picker";
 import { showInPane } from "../pane/pane-store";
 import { setPlace } from "../place";
@@ -115,8 +116,11 @@ export function ShowInExplorer({ name, onClick }: { name: string; onClick: () =>
 /**
  * A file still in the Trash, which Explorer would show under a name never given it: its own place
  * in navigation shows it instead, or, after a refused Restore, the picker offers another folder.
+ * With no sources there is neither place to go to.
  */
 function InTrash({ row, offers }: { row: Stayed; offers: "show" | "restoreTo" }) {
+  const { sources } = useIndex();
+  if (sources?.length === 0) return <span />;
   if (offers === "restoreTo") {
     return (
       <button

@@ -234,6 +234,7 @@ function offlineNote(source: SourceSummary): TallyNote {
 
 /** The slot's one piece of news: a refusal, or what an act or an undo did. DECISIONS.md "Undo". */
 function News({ news, rail }: { news: FootNews; rail: boolean }) {
+  const { sources } = useIndex();
   const dismiss = () => setNews(null);
   if (news.kind === "refused") {
     const { why, clash, path } = news.refused;
@@ -254,7 +255,8 @@ function News({ news, rail }: { news: FootNews; rail: boolean }) {
       <Band
         sentence={news.line}
         action={
-          first !== null && (
+          first !== null &&
+          sources?.length !== 0 && (
             <Button glyph="trash" onClick={() => showInTrash(first)}>
               Show in Trash
             </Button>

@@ -39,6 +39,7 @@ import { scopeTo } from "../search/search";
 import { saidPath } from "../sorting-box";
 import { pressTile } from "./drag";
 import { EmptyPlace } from "./EmptyPlace";
+import { FirstLaunch } from "./FirstLaunch";
 import { rowOf, step } from "./keys";
 import { type LayoutMode, rowAt } from "./layout";
 import { inTrash } from "./place-items";
@@ -65,7 +66,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
   const { tile } = usePreferences();
   const scroller = useRef<HTMLDivElement>(null);
   const view = useViewport(scroller);
-  useTileWheel(scroller);
+  useTileWheel(scroller, place !== null);
   const gap = view.gap;
   const rowHeight = tileSize(tile) * view.rem;
   // The Trash runs newest first under a heading per day, each tile saying where it came from.
@@ -259,7 +260,9 @@ export function Grid({ mode }: { mode: LayoutMode }) {
       onContextMenu={onGround}
       className={`focus-ring-inset h-full overflow-auto ${lit ? "rounded-control inset-ring-2 inset-ring-plate" : ""}`}
     >
-      {reading ? (
+      {place === null && sources?.length === 0 ? (
+        <FirstLaunch />
+      ) : reading ? (
         <Reading
           width={view.width}
           height={view.height}

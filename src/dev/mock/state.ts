@@ -36,6 +36,13 @@ export const state = {
   redoFailing: false,
   redoStopsAfter: null as number | null,
   redoStays: 0,
+  /** The source the walk is reading, while one runs, and how many walks have ended. */
+  walkedSource: null as number | null,
+  walks: 0,
+  /** Thumbnails still to make, how many jobs are done, and what was made since the last report. */
+  thumbsLeft: 0,
+  completed: 0,
+  thumbed: [] as number[],
 };
 
 /** Trashed files emptied from the bin outside the app, which an undo still finds gone. */

@@ -5,6 +5,7 @@ import { App } from "./app/App";
 import { suppressBrowserMenu } from "./app/browser-menu";
 import { watchDeletes } from "./app/deleted";
 import { watchExports } from "./app/export/export";
+import { watchFirstWalks } from "./app/navigation/first-walk";
 import { startIndex } from "./app/navigation/index-store";
 import { settleTrash, watchTrashOpening } from "./app/navigation/look-in-bin";
 import { watchWork } from "./app/navigation/work-store";
@@ -22,6 +23,7 @@ if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
 suppressBrowserMenu();
 await loadPreferences();
 void startIndex();
+watchFirstWalks();
 void watchWork();
 void watchCopies();
 void watchMoves();

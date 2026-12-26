@@ -62,12 +62,17 @@ as one surface — not one directory, and not a view over the index.
 Sorting Source…, and nothing is asked once the picker closes, because the answer was the doorway.
 Asking afterwards would mean a dialog after the picker's dialog, and asking someone to choose
 between two words before they have seen either behave; Settings › Sources is where a kind is
-corrected instead. Add Source… is navigation's Library caption and the empty library's one move.
-Add Sorting Source… stands on screen beside Add Source… in Settings › Sources and as the empty
-Sorting Box's one move, and the Sorting Box's row menu and its grid's ground repeat it as a
-shortcut, as a right-click repeats what the interface already does. It is never a button on the
-row: a control inside a tree row is a second tab stop in a tree that is one, and a screen reader
-names it in the row's name or not at all.
+corrected instead. Add Source… is navigation's Library caption. The two stand side by side in
+Settings › Sources and in the grid of a library with no sources, where each says what its kind is
+for. Add Sorting Source… is also the empty Sorting Box's one move, and the Sorting Box's row menu
+and its grid's ground repeat it as a shortcut, as a right-click repeats what the interface already
+does. It is never a button on the row: a control inside a tree row is a second tab stop in a tree
+that is one, and a screen reader names it in the row's name or not at all.
+
+**With no sources there is nowhere to be.** The Sorting Box and the Trash stand quiet, and the last
+source removed leaves whatever place was open, a search included. The first one added opens, wherever
+the window was: a library source its own folder, a sorting source the Sorting Box, where its files
+are. Until the sources have been read nothing says there are none, and an offline source is a source.
 
 **A refused folder is an answer, not an error.** Four folders are turned away — the same one twice,
 one inside a source, one holding a source, and the app's own — and each says so in a band at the
@@ -841,6 +846,12 @@ once. A patched tile keeps its place, even when the capture date its thumbnail r
 elsewhere, until the queue settles and the place is read again, so the grid does not reshuffle under
 the pointer while thumbnails arrive.
 
+**A first walk is read as it goes.** The queue reports a walk as it comes to a source and as it
+ends, and nothing between, since nothing it reports changes, so waiting on reports would show a new
+source as it stood a second in until the walk was over. While a source has its first walk navigation
+and the grid each read again a window after their own last read settled, never two at once, and once
+more as it ends. A walk of a source already read is not followed: little in it is new.
+
 **Every read is numbered, and only the newest answers.** A listing that answers after one asked
 later is dropped, so a slow reply never brings back a file just moved away. A patch asked before
 the last listing that landed is dropped too; one asked after a listing still on its way is laid
@@ -851,15 +862,17 @@ over that listing when it lands.
 videos too while ffmpeg is missing, so listing a place does not look for 40,000 files twice over.
 
 **Empty is several different facts, and each says its own.** A cleared Sorting Box, an emptied
-Trash, a folder holding only folders, a folder holding nothing and a source that cannot be reached
-are five situations, and only the fourth is really "no pictures here". They keep one shape so they
-do not read as five designs, and each names the folder or source it is talking about. **Only a
-folder of folders and the Sorting Box offer an action**: the first lists its folders as buttons,
-because going into one is the obvious next move and the counts are already known, and an empty
-Sorting Box offers Add Sorting Source…, the one way it fills, as "Places, not queries" says; a
-button that only restates the situation is worse than no button. A place whose folders are not known
-yet says nothing at all rather than guessing at "empty", and an unreachable source says what it last
-held — see "A walk only judges what it read".
+Trash, a folder holding only folders, a folder holding nothing, a source that cannot be reached and
+a library with no sources are six situations, and only the fourth is really "no pictures here". They
+keep one shape so they do not read as six designs, and each names the folder or source it is talking
+about. **Only a folder of folders, the Sorting Box and a library with no sources offer an action**:
+a folder of folders lists them as buttons, because going into one is the obvious next move and the
+counts are already known; an empty Sorting Box offers Add Sorting Source…, the one way it fills, as
+"Places, not queries" says; and a library with no sources offers its two ways in. A button that only
+restates the situation is worse than no button. A place whose folders are not known yet says nothing
+at all rather than guessing at "empty", and so does one with none found yet in a source no walk has
+read; once there are folders they are listed, since they are there to go into. An unreachable source
+says what it last held — see "A walk only judges what it read".
 
 **Checking files is a gesture of its own.** A click shows a picture and never checks it; the box on
 the tile checks it, and so do Ctrl and Shift with a click, as in Explorer, but a modified click

@@ -7,6 +7,8 @@ import type { Progress } from "../../ipc/bindings/Progress";
 import { itemsDetail } from "../../ipc/commands";
 import { unasked } from "../failure";
 import { RELOAD_WINDOW_MS, whenLibraryChanges } from "../library";
+import { firstWalk } from "../navigation/first-walk";
+import { getProgress } from "../navigation/work-store";
 import { type Place, placeKey } from "../place";
 import { placeItems } from "./place-items";
 import { useSort } from "./sort";
@@ -44,6 +46,7 @@ export function useGridItems(place: Place | null) {
     const pending = new Map<number, { at: number; patch: Patch }>();
     let listed = new Set<number>();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let again = false;
 
     const load = () => {
       clearTimeout(timer);
@@ -58,12 +61,16 @@ export function useGridItems(place: Place | null) {
         for (const [id, held] of pending) if (held.at > at) later.set(id, held.patch);
         pending.clear();
         setItems(patched(rows, later));
+        // The queue says nothing while it walks a source, so the next read follows this one.
+        if (again || firstWalk()) soon();
       };
       placeItems(place, sort).then(land, () => land([]));
     };
 
+    // A listing on its way is waited for, so a slow one is never overtaken before it can land.
     const soon = () => {
-      if (timer === undefined) timer = setTimeout(load, RELOAD_WINDOW_MS);
+      again = newestListing > landedListing;
+      if (!again && timer === undefined) timer = setTimeout(load, RELOAD_WINDOW_MS);
     };
 
     const refresh = (made: number[]) => {
@@ -83,7 +90,7 @@ export function useGridItems(place: Place | null) {
       );
     };
 
-    let before: Progress | null = null;
+    let before = getProgress();
     load();
     const unlisten = listen<Progress | null>("job-progress", ({ payload }) => {
       const thumbed = payload?.thumbed ?? [];
