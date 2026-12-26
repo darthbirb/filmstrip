@@ -268,7 +268,7 @@ export function SearchField() {
     <div
       ref={frame}
       style={{ anchorName: anchor } as CSSProperties}
-      className={`relative flex h-full min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-nested pr-1 pl-2.5 inset-ring ${ring} bg-ground ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap) outline-solid" : ""} ${resting ? "justify-center" : ""}`}
+      className={`relative flex h-full min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-nested pr-1 pl-2.5 inset-ring bg-ground transition-colors duration-(--motion-quick) motion-reduce:transition-none ${ring} ${focused ? "" : "hover:bg-wash"} ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap) outline-solid" : ""} ${resting ? "justify-center" : ""}`}
       onMouseDown={(event) => {
         setRinged(false);
         if (event.target !== input.current) {

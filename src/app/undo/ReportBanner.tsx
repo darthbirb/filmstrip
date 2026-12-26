@@ -64,7 +64,7 @@ function reveal(row: Stayed) {
 }
 
 const GO =
-  "focus-ring grid size-control place-items-center justify-self-end rounded-control text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none";
+  "focus-ring grid size-control place-items-center justify-self-end rounded-control text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg motion-reduce:transition-none";
 
 function Row({ row, inTrash }: { row: Stayed; inTrash: "show" | "restoreTo" }) {
   // Explorer has nothing to show for a file gone from disk, the bin, the index or away, or one

@@ -77,7 +77,7 @@ export function FilesToggle({
 export const listRow = (end: "control" | "figureControl") =>
   `grid ${end === "control" ? "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_var(--spacing-control)]" : "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_3.5rem_var(--spacing-control)]"} items-center gap-3.5 px-3`;
 
-/** The capitals over a list's columns. */
+/** The headings over a list's columns. */
 export const LIST_HEADING = "h-7 text-eyebrow text-fg-dim";
 
 /** One row of a list. */

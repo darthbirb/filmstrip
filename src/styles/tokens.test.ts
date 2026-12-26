@@ -86,10 +86,13 @@ const MARKS: Record<string, readonly string[]> = {
   "move-ink": SURFACES,
 };
 
+/** Light's orange is under this on its own surfaces, and rests on more than the ring. DESIGN.md "Colors". */
+const MARKS_ON_DARK: Record<string, readonly string[]> = { "in-pane": SURFACES };
+
 for (const theme of THEMES) {
   for (const [kind, table, least] of [
     ["words", WORDS, 4.5],
-    ["marks", MARKS, 3],
+    ["marks", theme === "light" ? MARKS : { ...MARKS, ...MARKS_ON_DARK }, 3],
   ] as const) {
     test(`${theme}: ${kind} reach ${least}:1 on every ground they stand on`, () => {
       root.dataset.theme = theme;

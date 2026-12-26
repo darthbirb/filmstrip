@@ -547,8 +547,8 @@ Nothing sets the attribute yet. The greys are neutral in all three, never tinted
 | `panel` | The bar, navigation, the pane, the grid's header row, the filmstrip, Settings' rail, a banner; a group of settings, an inherited chip, a tile still being read. |
 | `card` | What opens over the window: a menu, a picker, a dropdown's list, a sheet, Settings, what is dragged. |
 | `raised`, `raised-hi` | A control at rest, and under the pointer, open or on. |
-| `wash` | A row or a quiet control under the pointer, or while what it opened is open. |
-| `chosen` | The place, the option and the setting that is on, in `fg`; and a menu's, a list's or a picker's row under the pointer. |
+| `wash` | A row or a quiet control under the pointer, or while what it opened is open. It is opaque, so a control that stands on one takes `chosen` instead. |
+| `chosen` | The place, the option and the setting that is on, in `fg`; a menu's, a list's or a picker's row under the pointer; and a control under the pointer where its row or header is on a `wash`. |
 | `hatch`, `hatch-alt` | The stand-in for a picture whose thumbnail is not made yet. |
 | `line` | A control's outline and a panel's edge. Black, or all but, in every theme. |
 | `rule` | The quieter line between the rows and groups of a menu, a table or Settings, and round what cannot be pressed. |
@@ -586,8 +586,9 @@ on every surface it stands on and fails under 4.5:1 for words and 3:1 for a mark
 meaning; `src/ui/ink.test.tsx` holds a hint, a placeholder, a count's slash and a row that cannot
 be picked to 4.5:1 where each is drawn. **`fg-dim` falls short on `raised-hi` and `chosen`**, so
 `ground-lit` and `ground-chosen`, the classes that lay them, make it `fg-mid` for what is inside.
-`in-pane` is under 3:1 on Light's own surfaces: its ring is drawn on the picture, and the plate with
-its eye says the same without the ring.
+`in-pane` reaches 3:1 on every surface in Dark and Black and on none in Light, where the ring is never
+alone in saying it: a tile has the plate with its eye, and a frame in the strip, which has no plate,
+is the one at full strength while the rest sit back at `--strip-rest`.
 
 ## Typography
 
@@ -842,15 +843,16 @@ toward the rest surface.
   follows in `small` `fg-dim`, a line each, after the `unplugged` glyph in `fg-faint`.
 - **Notice.** A banner above the grid on `panel` at the `control` corner, holding a glyph, a line,
   its actions and a dismiss. What needs a decision takes a `line-danger` hairline and a `danger-ink`
-  glyph, never a fill; what is only worth knowing takes the ordinary `line` ring. Its list
-  opens in place beneath it rather than in a dialog: `eyebrow` headings over rows `control` tall,
-  each row the name, why, and at its end a quiet way to go and look. What the walk could not read
-  is a row per file: its path from inside its source, its Reason and its Attempts. What an act or
-  an undo could not finish is grouped under a heading per place it is still in, "Reason" said over
-  the first; a file emptied from the Recycle Bin outside the app is under Gone from the Recycle
-  Bin, last, and one the index forgot under Gone from the folder or source it was last in, neither
-  with a way to look, and Retry stays only while a row of neither kind could succeed. Its toggle is
-  Show Files and Hide Files, or Show All and Hide All once a folder is among the rows.
+  glyph, never a fill; what is only worth knowing takes the ordinary `line` ring. Its list opens in
+  place beneath it rather than in a dialog: `eyebrow` headings over rows `control` tall, each row
+  the name, why, and at its end a quiet way to go and look, `chosen` under the pointer since its row
+  is then on the `wash`. What the walk could not read is a row per file: its path from inside its
+  source, its Reason and its Attempts. What an act or an undo could not finish is grouped under a
+  heading per place it is still in, "Reason" said over the first; a file emptied from the Recycle
+  Bin outside the app is under Gone from the Recycle Bin, last, and one the index forgot under Gone
+  from the folder or source it was last in, neither with a way to look, and Retry stays only while a
+  row of neither kind could succeed. Its toggle is Show Files and Hide Files, or Show All and Hide
+  All once a folder is among the rows.
 - **Question.** The notice's shape, asking: the `danger-ink` glyph, the question and × to answer
   none on one line; under the question its answers as buttons, the one that destroys last in the
   button's `danger` colours; under them, where an answer can be kept, a checkbox. The answers hold
@@ -879,21 +881,21 @@ toward the rest surface.
 - **Place button.** A folder as a button that picks another: `bar-field` tall at the `nested` corner
   on `raised` in a `line` ring, the filled folder in `fg-dim`, the name in bold `ui` `fg`, the
   folder it is in after it in `small` `fg-dim` as Move to… says it, and a caret at its end. With
-  nothing chosen it has no ground and reads Choose Folder… in `fg-dim` with the Move to… glyph; for
-  a folder that has gone it is `danger-ink` in a `line-danger` ring with the dashed folder. A
-  destination key's row in Settings is the key chip, this, the count right-aligned in a `count`
-  column, and a dismiss.
+  nothing chosen it has no ground until the pointer brings a `wash`, and reads Choose Folder… in
+  `fg-dim` with the Move to… glyph; for a folder that has gone it is `danger-ink` in a `line-danger`
+  ring with the dashed folder, its words `fg` under the pointer. A destination key's row in Settings
+  is the key chip, this, the count right-aligned in a `count` column, and a dismiss.
 - **Search field.** The bar's field, `bar-field` tall at the `nested` corner. At rest it is the
-  glass and the word Search centred in `fg-dim`, on `ground` in a `line` ring; with the
-  caret in it, or a query held, it is left-aligned, on `ground` in a `line-strong` ring while
-  focused: the glass, the terms as chips, then the words in `ui` `fg`. Arriving by Ctrl+F draws the
-  focus ring; a click does not. While focused with no scope, where you stand is offered at its end:
-  a `badge`-tall plate at the `badge` corner edged in dashed `line-strong`, its place's outlined
-  glyph and "in Cairo" in `small` `fg-dim`, then, only while Tab would take it, a key cap,
-  `eyebrow` "Tab" on `panel` at the `badge` corner in a `line` ring; under the pointer it
-  lifts to `panel` with `fg` ink.
-  A query that does not read turns the ring `danger-ink`, underlines the character in it, and
-  hangs one sentence below it on `card` in a `line-danger` ring with the warning glyph.
+  glass and the word Search centred in `fg-dim`, on `ground` in a `line` ring, a `wash` under the
+  pointer until it has the caret; with the caret in it, or a query held, it is left-aligned, on
+  `ground` in a `line-strong` ring while focused: the glass, the terms as chips, then the words in
+  `ui` `fg`. Arriving by Ctrl+F draws the focus ring; a click does not. While focused with no scope,
+  where you stand is offered at its end: a `badge`-tall plate at the `badge` corner edged in dashed
+  `line-strong`, its place's outlined glyph and "in Cairo" in `small` `fg-dim`, then, only while Tab
+  would take it, a key cap, `eyebrow` "Tab" on `panel` at the `badge` corner in a `line` ring; under
+  the pointer it lifts to `panel` with `fg` ink. A query that does not read turns the ring
+  `danger-ink`, underlines the character in it, and hangs one sentence below it on `card` in a
+  `line-danger` ring with the warning glyph.
 - **Suggestion list.** Under the search field while a word is being typed, at the field's width:
   the menu's surface, `card` at the `control` corner in a `line` ring with the overlay
   shadow, and rows `control` tall at the `nested` corner. A row is its kind's glyph in `fg-dim`
@@ -935,10 +937,10 @@ toward the rest surface.
 - **Breadcrumb.** The folders above as quiet `row` steps back, the folder as the `title`, Details,
   then its two counts in words, "3 here · 9 in all", in `small` tabular `fg-dim`. Details is the
   small glyph button, its caret down while the band is closed and up while it is open. The whole
-  header opens the band too, a `wash` under the pointer and while open, except on the
-  steps back. While its source is away the counts become `offline` in `key`, the
-  title `fg-mid` and the steps `fg-dim`. The Sorting Box and the Trash keep a plain header with no
-  Details: the title, then what waits or what the Trash holds and its size.
+  header opens the band too, a `wash` under the pointer and while open, except on the steps back,
+  which are `chosen` under the pointer. While its source is away the counts become `offline` in
+  `key`, the title `fg-mid` and the steps `fg-dim`. The Sorting Box and the Trash keep a plain
+  header with no Details: the title, then what waits or what the Trash holds and its size.
 - **The header, narrowing.** What the grid's header has no room for goes in one order, measured and
   never at a breakpoint, and comes back in the other:
   1. the tile size's word;
@@ -951,8 +953,9 @@ toward the rest surface.
   8. Reverse, which becomes the act at the foot of the sort's menu, its hint what a click gives,
      and half of each gap between the controls. While Random is the key, Shuffle is there alone.
 
-  The … step is a quiet `chip` square, `raised-hi` while open, its tooltip "Folders Above". Its menu
-  holds the folders that folded and no others, the source first, each with its filled glyph.
+  The … step is a quiet `chip` square, `chosen` under the pointer and while open, its tooltip
+  "Folders Above". Its menu holds the folders that folded and no others, the source first, each with
+  its filled glyph.
 - **Folder band.** Under a folder's header on its `panel`, pushed down: a `band-cover` picture at
   the `control` corner beside the folder's Facts, Path, Status, Labels, Tags and Note. Path is the
   source's directory then each folder down, each a way there, the folder itself in `fg`. Status
@@ -1141,17 +1144,16 @@ toward the rest surface.
   `fg` ink, in a `line-strong` ring, and its tooltip says what a click writes; an inherited one's
   says where it comes from instead.
 - **Tag field.** Add Tag… is an outline chip at the end of the Tags row, a folder's band's and a
-  file's details' alike; it becomes the field in
-  the chip's own shape, a pill on `ground` in a `line` ring, `fg` text with "tag" for its
-  placeholder. The library's tags are offered under it in the menu's shape, the most carried
-  first, each with "on 4 files" in `key` `fg-dim`, the lit one on `chosen`, and a last row "New
-  tag “…”" for exactly what was typed. They flip above the field when there is no room below, and
-  end at its right edge when there is none to the right. A value the folder or file already carries turns the ring
-  `line-danger`, outlines the chip it repeats in `line-strong`, and says whose it is underneath in
-  `key` `danger-ink`, scrolled into view as it appears when the field sits at the foot of a short
-  scroller. Its own tags, never a folder's name or what it inherits, show an × under the
-  pointer or the keyboard, a `chip-remove` circle that takes a `wash`. A file's Labels row has no
-  field: a file takes tags only.
+  file's details' alike; it becomes the field in the chip's own shape, a pill on `ground` in a
+  `line` ring, `fg` text with "tag" for its placeholder. The library's tags are offered under it in
+  the menu's shape, the most carried first, each with "on 4 files" in `key` `fg-dim`, the lit one on
+  `chosen`, and a last row "New tag “…”" for exactly what was typed. They flip above the field when
+  there is no room below, and end at its right edge when there is none to the right. A value the
+  folder or file already carries turns the ring `line-danger`, outlines the chip it repeats in
+  `line-strong`, and says whose it is underneath in `key` `danger-ink`, scrolled into view as it
+  appears when the field sits at the foot of a short scroller. Its own tags, never a folder's name
+  or what it inherits, show an × under the pointer or the keyboard, a `chip-remove` circle that
+  turns `raised` under the pointer. A file's Labels row has no field: a file takes tags only.
 - **Tag sheet.** Tag… on the selection bar opens it over the grid in the menu's surface and width,
   against the button a `tile-gap` above it, left edges met, or against More while Tag… waits there,
   following it as Tag… leaves for More or comes back. The count heads it in `heading`, then the tag
@@ -1174,10 +1176,10 @@ toward the rest surface.
 - **Set chip.** A tag across a set of files: the chip's own shape with "3 of 5" after the name in
   `key` `fg-dim` tabular figures when only some of the set carry it, and nothing when all do. It
   never searches. The set's own lift as the details' chips do and show a + before the × under the
-  pointer or the keyboard, `chip-remove` circles taking a `wash`: + adds it to the rest, × takes
-  it off every file that holds it. What a folder gives sits sunk with neither. A chip gathered
-  under From N Folders takes a keyboard stop, and its tooltip, on focus as under the pointer,
-  names the folders it comes from in `small` on `card`.
+  pointer or the keyboard, `chip-remove` circles that turn `raised` under the pointer: + adds it to
+  the rest, × takes it off every file that holds it. What a folder gives sits sunk with neither. A
+  chip gathered under From N Folders takes a keyboard stop, and its tooltip, on focus as under the
+  pointer, names the folders it comes from in `small` on `card`.
 - **Label field.** Add Label… is an outline chip at the nested corner; it becomes a label in its own
   two halves, the key on `ground` and the value on `raised` in one `line` ring, "key" and "value"
   for placeholders, each offered what the library has in the tag field's list with "on 2 folders"
@@ -1227,16 +1229,16 @@ toward the rest surface.
   `nested` corner in a `line` ring, `line-strong` while it has the focus, the search glyph
   before it in `fg-dim` and "3 of 228" at its end in `small` tabular figures once something is
   typed. Esc empties it before it leaves anything.
-- **Term table.** The tags screen's list, in the settings' `panel` group: a heading row in
-  `eyebrow` over a `rule`, each heading a button that sorts, the one it is on in
-  `fg-mid` with its direction's glyph; then rows `row` tall, each the chip, the files and the
-  folders right-aligned in `count` columns in `small` `fg-mid` tabular figures, a zero in
-  `fg-dim`, and a `bar-field` square for ⋯. ⋯ stands at rest in `fg-dim`; under the pointer the
-  row takes the `wash`, and while its menu is open ⋯ is `raised-hi` and the menu opens a tile-gap
-  under it, right edges met. A folder's name is the sunk name chip, "name of Cairo" after it in
-  `small` `fg-dim`, and has no ⋯; a tag nothing carries says "unused". A label's key is the key
-  half alone, on `ground` at the `nested` corner, behind the tree's chevron and "3 values"; its
-  values sit under it at the tree's `indent` as split chips.
+- **Term table.** The tags screen's list, in the settings' `panel` group: a heading row in `eyebrow`
+  over a `rule`, each heading a button that sorts, the one it is on in `fg-mid` with its direction's
+  glyph; then rows `row` tall, each the chip, the files and the folders right-aligned in `count`
+  columns in `small` `fg-mid` tabular figures, a zero in `fg-dim`, and a `bar-field` square for ⋯. ⋯
+  stands at rest in `fg-dim`; under the pointer the row takes the `wash`, and ⋯ is `chosen` under
+  the pointer and while its menu is open, and the menu opens a tile-gap under it, right edges met. A
+  folder's name is the sunk name chip, "name of Cairo" after it in `small` `fg-dim`, and has no ⋯; a
+  tag nothing carries says "unused". A label's key is the key half alone, on `ground` at the
+  `nested` corner, behind the tree's chevron and "3 values"; its values sit under it at the tree's
+  `indent` as split chips.
 - **Term field.** A chip becomes the field that renames it, in its own shape on `ground`, its
   text selected; for Merge Into… it comes after the chip and an arrow, empty, with
   what the library has offered under it in the tag field's list, less what it cannot take. What

@@ -42,16 +42,14 @@ export function RailButton({
           ? "text-fg-faint"
           : `transition-colors duration-(--motion-quick) motion-reduce:transition-none ${
               selected
-                ? "ground-chosen font-extrabold text-fg"
+                ? "ground-chosen text-fg"
                 : "text-fg-mid hover:bg-wash hover:text-fg aria-pressed:bg-wash aria-pressed:text-fg"
             }`
       }`}
     >
       <Glyph name={glyph} filled={filled} />
       {count !== undefined && (
-        <span
-          className={`-top-1 -right-1 absolute flex h-mark-badge min-w-mark-badge items-center justify-center rounded-mark-badge px-1 text-micro tabular-nums ring-2 ring-panel bg-fg-mid text-panel`}
-        >
+        <span className="-top-1 -right-1 absolute flex h-mark-badge min-w-mark-badge items-center justify-center rounded-mark-badge bg-fg-mid px-1 text-micro text-panel tabular-nums ring-2 ring-panel">
           {formatCount(count)}
         </span>
       )}

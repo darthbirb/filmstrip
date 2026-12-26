@@ -7,7 +7,7 @@ const COLUMNS =
   "grid grid-cols-[minmax(0,1fr)_var(--spacing-count)_var(--spacing-row-action)] items-center gap-x-4";
 
 /**
- * Backups in the settings' `inset` group under their headings, the list scrolling inside it so the
+ * Backups in the settings' `panel` group under their headings, the list scrolling inside it so the
  * dialog never grows. DESIGN.md "Components".
  */
 export function BackupGroup({ label, children }: { label: string; children: ReactNode }) {

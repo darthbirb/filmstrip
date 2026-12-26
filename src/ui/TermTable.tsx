@@ -34,7 +34,7 @@ type GroupProps = {
 };
 
 /**
- * Terms in the settings' `inset` group under headings that sort it, each count in a column of its
+ * Terms in the settings' `panel` group under headings that sort it, each count in a column of its
  * own so the figures line up from row to row. DESIGN.md "Components".
  */
 export function TermGroup({ label, heading, sort, onSort, children }: GroupProps) {
@@ -129,7 +129,7 @@ type MoreProps = {
   ref?: Ref<HTMLButtonElement>;
 };
 
-/** A row's ⋯: there at rest in `fg-dim`, before the pointer is, and `raised-hi` while it is open. */
+/** A row's ⋯: there at rest in `fg-dim`, before the pointer is, and `chosen` under it or while it is open. */
 export function MoreButton({ label, open, onOpen, ref }: MoreProps) {
   return (
     <button
@@ -141,7 +141,7 @@ export function MoreButton({ label, open, onOpen, ref }: MoreProps) {
       aria-expanded={open}
       data-open={open || undefined}
       onClick={onOpen}
-      className="focus-ring grid size-bar-field place-items-center rounded-nested text-fg-dim text-icon transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg aria-expanded:ground-lit aria-expanded:text-fg motion-reduce:transition-none"
+      className="focus-ring grid size-bar-field place-items-center rounded-nested text-fg-dim text-icon transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg aria-expanded:ground-chosen aria-expanded:text-fg motion-reduce:transition-none"
     >
       <Glyph name="more" />
     </button>

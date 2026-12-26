@@ -32,7 +32,7 @@ type Props = {
   onEcho: (tagId: number | null) => void;
 };
 
-// The two halves a label is drawn in, as fields: the key sunk, the value on the ground.
+// The two halves a label is drawn in, as fields: the key sunk, the value raised.
 const HALVES =
   "m-0 inline-flex h-chip max-w-full overflow-hidden rounded-nested border-0 p-0 text-small inset-ring inset-ring-line focus-ring-within";
 const HALF =

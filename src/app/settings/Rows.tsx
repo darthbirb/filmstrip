@@ -7,7 +7,7 @@ export function Caption({ children }: { children: ReactNode }) {
   return <h3 className="m-0 pl-0.5 text-eyebrow text-fg-dim">{children}</h3>;
 }
 
-/** Settings as rows in an `inset` group, each a label and its control. DESIGN.md "Components". */
+/** Settings as rows in a `panel` group, each a label and its control. DESIGN.md "Components". */
 export function Rows({ rows }: { rows: readonly Row[] }) {
   return (
     <div className="flex flex-col rounded-control bg-panel inset-ring inset-ring-line">

@@ -125,7 +125,7 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
             >
               <button
                 type="button"
-                className={`focus-ring flex h-control items-center whitespace-nowrap rounded-nested px-1.5 text-row transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none ${offline ? "text-fg-dim" : "text-fg-mid"}`}
+                className={`focus-ring flex h-control items-center whitespace-nowrap rounded-nested px-1.5 text-row transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg motion-reduce:transition-none ${offline ? "text-fg-dim" : "text-fg-mid"}`}
                 onClick={() => goTo(fit.folded + index)}
               >
                 {crumb.title}

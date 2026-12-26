@@ -2841,7 +2841,8 @@ favourite, purple a tag, blue moves files, ticks them and shows where the keyboa
 picture the pane shows, and red deletes or says what failed. Once a colour means something, using it
 for decoration makes it mean less, so there is no accent, and the place, the option and the setting
 that is on are a lighter grey in bolder type. A colour is never alone in saying a thing: the
-favourite's star is also filled, the pane's picture has an eye, a ticked one has a tick.
+favourite's star is also filled, a ticked picture has a tick, and the one the pane shows has an eye on
+its tile and, in the strip, stands at full strength while the others sit back.
 
 **Red is not where the keyboard is.** The focus ring was the red of what deletes, so a field that had
 the focus looked like one holding an error. It is blue, on its own token, and `focus-ring.test.tsx`

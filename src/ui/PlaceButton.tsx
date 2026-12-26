@@ -20,9 +20,9 @@ type Props = {
  */
 export function PlaceButton({ label, detail, empty = false, broken = false, onClick }: Props) {
   const tone = empty
-    ? "text-fg-dim inset-ring-line hover:bg-raised hover:text-fg"
+    ? "text-fg-dim inset-ring-line hover:bg-wash hover:text-fg"
     : broken
-      ? "bg-raised text-danger-ink inset-ring-line-danger hover:bg-wash"
+      ? "bg-raised text-danger-ink inset-ring-line-danger hover:ground-lit hover:text-fg"
       : "bg-raised text-fg inset-ring-line hover:ground-lit";
   return (
     <button
@@ -36,7 +36,7 @@ export function PlaceButton({ label, detail, empty = false, broken = false, onCl
         <Glyph
           name={broken ? "folderGone" : "folder"}
           filled
-          className={`text-glyph ${broken ? "" : "text-fg-dim"}`}
+          className={`text-glyph ${broken ? "text-danger-ink" : "text-fg-dim"}`}
         />
       )}
       <span className={empty ? "truncate" : "shrink truncate"}>{label}</span>

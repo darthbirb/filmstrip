@@ -182,7 +182,7 @@ const TRIGGER = {
   raised:
     "size-control rounded-control bg-raised text-icon inset-ring inset-ring-line hover:ground-lit active:bg-ground",
   quiet:
-    "size-chip rounded-nested text-glyph hover:bg-wash has-[+:popover-open]:ground-lit has-[+:popover-open]:text-fg",
+    "size-chip rounded-nested text-glyph hover:ground-chosen has-[+:popover-open]:ground-chosen has-[+:popover-open]:text-fg",
 };
 
 /** A menu of actions, where a dropdown offers a choice: nothing here is selected. DESIGN.md "Components". */
