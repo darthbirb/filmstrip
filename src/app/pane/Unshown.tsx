@@ -16,7 +16,7 @@ const OPEN = "Open with Default App";
 
 // A video's own plate at rest. DESIGN.md "Shapes".
 const PLATE =
-  "flex h-control items-center gap-tile-gap whitespace-nowrap rounded-control bg-veil text-small";
+  "flex h-control items-center gap-tile-gap whitespace-nowrap rounded-control glass font-bold text-small";
 
 type Load = { file: string; path: string; away: boolean; attempt: number; failed: boolean };
 
@@ -153,9 +153,9 @@ function UnshownPlate({ item }: { item: ItemDetail }) {
 
   useLayoutEffect(() => (leaves ? leadHeader(item.id) : undefined), [leaves, item.id]);
 
-  const said = <span className="text-in-pane">{unshownMessage(item, null)}</span>;
+  const said = <span className="text-on-veil">{unshownMessage(item, null)}</span>;
   const extended = (
-    <span data-piece="extension" className="font-mono text-fg-mid text-key">
+    <span data-piece="extension" className="text-key text-on-veil-mid">
       {extension}
     </span>
   );
@@ -190,7 +190,7 @@ function UnshownPlate({ item }: { item: ItemDetail }) {
             aria-label={OPEN}
             title={OPEN}
             onClick={() => void openItem(item.id).catch(failed(openFailed(item.diskName)))}
-            className={`focus-ring-inset ml-auto flex h-chip items-center rounded-badge text-fg-mid transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none ${shed === 0 ? "px-1.5" : "px-1"}`}
+            className={`focus-ring-inset ml-auto flex h-chip items-center rounded-badge text-on-veil-mid transition-colors duration-(--motion-quick) hover:text-on-veil motion-reduce:transition-none ${shed === 0 ? "px-1.5" : "px-1"}`}
           >
             {shed === 0 ? OPEN : <Glyph name="openExternal" className="text-glyph" />}
           </button>
@@ -255,7 +255,7 @@ export function UnshownInSet({ item, message }: { item: ItemDetail; message: str
         <span
           ref={plate}
           data-plate="unshown"
-          className={`${PLATE} mt-auto min-w-max shrink-0 px-2.5 text-in-pane ${fits ? "" : "invisible"}`}
+          className={`${PLATE} mt-auto min-w-max shrink-0 px-2.5 text-on-veil ${fits ? "" : "invisible"}`}
         >
           {message}
         </span>

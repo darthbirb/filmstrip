@@ -9,8 +9,8 @@ import { Segmented } from "../../ui/Segmented";
 import { getPreferences } from "../preferences";
 import { openSheet, type Sheet, skippedNote, startSheet, useSheet } from "./export";
 
-const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim uppercase";
-const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-line";
+const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-fg text-heading";
+const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-rule";
 const NAMINGS = [
   { value: "keep", label: "Keep Names" },
   { value: "folders", label: "From Folders" },

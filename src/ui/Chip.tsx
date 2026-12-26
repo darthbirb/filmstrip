@@ -41,8 +41,8 @@ const SEARCHING = "cursor-default focus-ring hover:ring-1 hover:ring-line-strong
 /** A tag pill's ground and ring: its own raised, an inherited one sunk, either outlined when echoed. */
 export const pillGround = (inherited: boolean, echoed: boolean) =>
   inherited
-    ? `bg-inset ${echoed ? "text-fg-mid inset-ring-line-strong" : "text-fg-dim inset-ring-line"}`
-    : `bg-raised text-fg ${echoed ? "inset-ring-line-strong" : "inset-ring-line-control-hi"}`;
+    ? `bg-panel ${echoed ? "text-fg-mid inset-ring-line-strong" : "text-fg-dim inset-ring-line"}`
+    : `bg-raised text-fg ${echoed ? "inset-ring-line-strong" : "inset-ring-line"}`;
 
 /** A tag is a pill; a label is a split chip, its key sunk. Inherited ones sit quieter than an item's own. */
 export function Chip({
@@ -69,7 +69,7 @@ export function Chip({
       title="Remove"
       aria-label={`Remove ${tagKey ? `${tagKey}: ` : ""}${value}`}
       onClick={onRemove}
-      className="hidden size-chip-remove shrink-0 place-items-center rounded-full text-fg-mid text-glyph-small hover:bg-wash hover:text-fg group-hover:grid group-has-focus-visible:grid"
+      className="hidden size-chip-remove shrink-0 place-items-center rounded-full text-fg-mid text-glyph-small hover:bg-raised hover:text-fg group-hover:grid group-has-focus-visible:grid"
     >
       <Glyph name="close" />
     </button>
@@ -87,11 +87,11 @@ export function Chip({
           title={title}
           aria-description={description}
           {...removeKeys}
-          className="flex cursor-default items-center bg-well px-2 text-fg-dim outline-none hover:text-fg"
+          className="flex cursor-default items-center bg-ground px-2 text-fg-dim outline-none hover:text-fg"
         >
           {tagKey}
         </button>
-        <span className="flex min-w-0 items-center gap-0.5 bg-raised pr-2 pl-2 text-fg group-hover:bg-raised-hi group-hover:pr-1 group-has-focus-visible:pr-1">
+        <span className="flex min-w-0 items-center gap-0.5 bg-raised pr-2 pl-2 text-fg group-hover:ground-lit group-hover:pr-1 group-has-focus-visible:pr-1">
           <button
             type="button"
             title="Change Value"
@@ -117,9 +117,9 @@ export function Chip({
         aria-description={description}
         className={`group inline-flex h-chip max-w-full overflow-hidden rounded-nested text-small ${onSearch ? SEARCHING : ""}`}
       >
-        <span className="flex items-center bg-well px-2 text-fg-dim">{tagKey}</span>
+        <span className="flex items-center bg-ground px-2 text-fg-dim">{tagKey}</span>
         <span
-          className={`flex min-w-0 items-center px-2 ${inherited ? "bg-inset text-fg-mid" : "bg-raised text-fg"} ${onSearch ? "group-hover:bg-raised-hi group-hover:text-fg" : ""}`}
+          className={`flex min-w-0 items-center px-2 ${inherited ? "bg-panel text-fg-mid" : "bg-raised text-fg"} ${onSearch ? "group-hover:ground-lit group-hover:text-fg" : ""}`}
         >
           <span className="truncate">{value}</span>
         </span>
@@ -132,7 +132,7 @@ export function Chip({
     return (
       <span
         data-chip
-        className={`group inline-flex h-chip max-w-full items-center rounded-full text-small inset-ring hover:bg-raised-hi hover:text-fg hover:ring-1 hover:ring-line-strong focus-ring-within ${ground}`}
+        className={`group inline-flex h-chip max-w-full items-center rounded-full text-small inset-ring hover:ground-lit hover:text-fg hover:ring-1 hover:ring-line-strong focus-ring-within ${ground}`}
       >
         <button
           {...control}
@@ -154,7 +154,7 @@ export function Chip({
       {...(onSearch && { "data-chip": true })}
       title={title}
       aria-description={description}
-      className={`inline-flex h-chip max-w-full items-center gap-1.25 rounded-full pr-2.5 text-small inset-ring ${name ? "pl-2" : "pl-2.5"} ${ground} ${onSearch ? `${SEARCHING} hover:bg-raised-hi hover:text-fg` : ""}`}
+      className={`inline-flex h-chip max-w-full items-center gap-1.25 rounded-full pr-2.5 text-small inset-ring ${name ? "pl-2" : "pl-2.5"} ${ground} ${onSearch ? `${SEARCHING} hover:ground-lit hover:text-fg` : ""}`}
     >
       {name && (
         <Glyph name="folderName" className={`text-glyph-small ${inherited ? "" : "text-fg-dim"}`} />
@@ -174,7 +174,7 @@ export function KeyOnlyChip({ tagKey, title, onSearch }: KeyProps) {
       data-chip
       title={title}
       onClick={(event) => onSearch(event.ctrlKey || event.metaKey)}
-      className={`inline-flex h-chip min-w-0 max-w-full items-center rounded-nested bg-well px-2 text-fg-dim text-small inset-ring inset-ring-line-control hover:text-fg ${SEARCHING}`}
+      className={`inline-flex h-chip min-w-0 max-w-full items-center rounded-nested bg-ground px-2 text-fg-dim text-small inset-ring inset-ring-line hover:text-fg ${SEARCHING}`}
     >
       <span className="truncate">{tagKey}</span>
     </button>

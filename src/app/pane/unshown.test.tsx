@@ -125,8 +125,8 @@ async function showing(
       showInPane(item.id, CAIRO);
       const screen = await render(<Harness width={width} />);
       await expect.poll(plate).not.toBeNull();
-      await document.fonts.load('12px "IBM Plex Sans"');
-      await document.fonts.load('11px "IBM Plex Mono"');
+      await document.fonts.load("600 12px Archivo");
+      await document.fonts.load("700 12px Archivo");
       await document.fonts.ready;
       await work(calls);
       await screen.unmount();
@@ -142,8 +142,8 @@ test("a clip that cannot play says so across its still's foot, with its extensio
   showing("felucca.mp4", 400, {}, async () => {
     expect(words()).toBe("Can’t Play Here .mp4 Open with Default App");
     expect(document.querySelector("aside video")).toBeNull();
-    const extension = plate()?.querySelector(":scope > .font-mono") as HTMLElement;
-    expect(getComputedStyle(extension).fontFamily).toMatch(/^"?IBM Plex Mono/);
+    const extension = plate()?.querySelector(":scope > [data-piece='extension']") as HTMLElement;
+    expect(getComputedStyle(extension).fontFamily).toMatch(/^"?Archivo/);
     expect(page.getByRole("toolbar", { name: "Playback" }).elements()).toHaveLength(0);
     expect(document.querySelector("figcaption")).toBeNull();
 
@@ -214,7 +214,8 @@ test("as it narrows the words go to the glyph, then the extension to the header,
       const button = opener() as HTMLElement;
       const glyph = button.querySelector("[data-icon='arrow-square-out']") !== null;
       const said = plate()?.querySelector("span")?.textContent;
-      const extension = plate()?.querySelector(":scope > .font-mono")?.textContent ?? "none";
+      const extension =
+        plate()?.querySelector(":scope > [data-piece='extension']")?.textContent ?? "none";
       const led = summary().startsWith(".mp4 · 6000 × 2000");
       seen.push(`${said}, ${extension}, ${glyph ? "glyph" : "words"}${led ? ", led" : ""}`);
       expect(button.getAttribute("aria-label")).toBe("Open with Default App");

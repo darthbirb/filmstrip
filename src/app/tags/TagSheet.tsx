@@ -37,8 +37,8 @@ type Props = {
   onClose: () => void;
 };
 
-const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim uppercase";
-const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-line";
+const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim";
+const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-rule";
 
 /** What a sheet that has closed reads: nothing. */
 const ENDED = async () => true;
@@ -196,7 +196,9 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
       }
       className={`mb-tile-gap overflow-y-auto ${SURFACE}`}
     >
-      <p className={`${HEADING} truncate`}>{Files(itemIds.length)}</p>
+      <p className="m-0 flex h-chip shrink-0 items-center truncate px-2 text-fg text-heading">
+        {Files(itemIds.length)}
+      </p>
       <div className="flex flex-wrap gap-1 px-2 pt-0.5 pb-2">
         {shown && (
           <StandingTagField
@@ -261,7 +263,7 @@ function StandIns({ widths }: { widths: string[] }) {
       {widths.map((width) => (
         <span
           key={width}
-          className={`h-chip ${width} rounded-full bg-inset inset-ring inset-ring-line`}
+          className={`h-chip ${width} rounded-full bg-ground inset-ring inset-ring-line`}
         />
       ))}
     </div>

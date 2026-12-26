@@ -71,7 +71,7 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
         popoverTarget={id}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="absolute top-1.5 right-1.5 aria-expanded:outline-(length:--focus-width) aria-expanded:outline-in-pane aria-expanded:outline-offset-(--focus-gap)"
+        className="absolute top-1.5 right-1.5 aria-expanded:outline-(length:--focus-width) aria-expanded:outline-on-veil aria-expanded:outline-offset-(--focus-gap)"
       />
       <div
         ref={panel}
@@ -105,9 +105,7 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
         }
         className={`${SURFACE} ml-2`}
       >
-        <span className="px-2 pt-0.75 pb-1.25 text-eyebrow text-fg-dim uppercase">
-          Cover for {title}
-        </span>
+        <span className="px-2 pt-0.75 pb-1.25 text-fg text-heading">Cover for {title}</span>
         <div
           role="listbox"
           aria-label={`Cover for ${title}`}
@@ -125,7 +123,7 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
                 data-choice={choice.itemId}
                 tabIndex={-1}
                 onClick={() => pick(choice.itemId)}
-                className="focus-ring relative h-cover-choice overflow-hidden rounded-badge bg-inset hover:inset-ring hover:inset-ring-in-pane"
+                className="focus-ring relative h-cover-choice overflow-hidden rounded-badge bg-ground hover:inset-ring hover:inset-ring-on-veil"
               >
                 {choice.thumb && (
                   <img
@@ -147,13 +145,13 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
         </div>
         {chosen !== null && (
           <>
-            <span className="mx-2 my-1 h-px shrink-0 bg-line" />
+            <span className="mx-2 my-1 h-px shrink-0 bg-rule" />
             <button
               type="button"
               data-clear
               tabIndex={-1}
               onClick={() => pick(null)}
-              className="focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left text-fg text-ui hover:bg-raised-hi"
+              className="focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left font-semibold text-fg text-ui hover:ground-chosen"
             >
               <span className="flex-1 truncate">Clear Cover</span>
               <span className="text-fg-dim text-key">back to the first</span>

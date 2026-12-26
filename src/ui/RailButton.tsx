@@ -42,7 +42,7 @@ export function RailButton({
           ? "text-fg-faint"
           : `transition-colors duration-(--motion-quick) motion-reduce:transition-none ${
               selected
-                ? "bg-plate text-on-plate hover-wash"
+                ? "ground-chosen font-extrabold text-fg"
                 : "text-fg-mid hover:bg-wash hover:text-fg aria-pressed:bg-wash aria-pressed:text-fg"
             }`
       }`}
@@ -50,9 +50,7 @@ export function RailButton({
       <Glyph name={glyph} filled={filled} />
       {count !== undefined && (
         <span
-          className={`-top-1 -right-1 absolute flex h-mark-badge min-w-mark-badge items-center justify-center rounded-mark-badge px-1 text-micro tabular-nums ring-2 ring-panel ${
-            selected ? "bg-fg text-on-plate" : "bg-raised-hi text-fg"
-          }`}
+          className={`-top-1 -right-1 absolute flex h-mark-badge min-w-mark-badge items-center justify-center rounded-mark-badge px-1 text-micro tabular-nums ring-2 ring-panel bg-fg-mid text-panel`}
         >
           {formatCount(count)}
         </span>

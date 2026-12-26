@@ -60,9 +60,9 @@ test("a menu is the drawn shape: 14rem wide, 2rem rows, one rule between groups 
   expect(first?.getBoundingClientRect().height).toBeCloseTo(2 * rem(), 0);
   // The empty group between the other two leaves no second rule behind.
   expect(menu.element().querySelectorAll("hr")).toHaveLength(1);
-  expect(getComputedStyle(menu.element()).backgroundColor).toBe(hexToRgb(token("--color-panel")));
+  expect(getComputedStyle(menu.element()).backgroundColor).toBe(hexToRgb(token("--color-card")));
   const danger = menu.getByRole("menuitem", { name: "Delete" }).element();
-  expect(getComputedStyle(danger).color).toBe(hexToRgb(token("--color-danger")));
+  expect(getComputedStyle(danger).color).toBe(hexToRgb(token("--color-danger-ink")));
 });
 
 test("the ⋯ menu wears the same shape", async () => {
@@ -71,7 +71,7 @@ test("the ⋯ menu wears the same shape", async () => {
   const menu = screen.getByRole("menu", { name: "More" });
   await expect.element(menu).toBeVisible();
   expect(menu.element().getBoundingClientRect().width).toBeCloseTo(14 * rem(), 0);
-  expect(getComputedStyle(menu.element()).backgroundColor).toBe(hexToRgb(token("--color-panel")));
+  expect(getComputedStyle(menu.element()).backgroundColor).toBe(hexToRgb(token("--color-card")));
 });
 
 test("a right-click opens the menu where the pointer is", async () => {

@@ -11,14 +11,14 @@ const COLUMNS =
  * dialog never grows. DESIGN.md "Components".
  */
 export function BackupGroup({ label, children }: { label: string; children: ReactNode }) {
-  const heading = "flex h-chip items-center text-eyebrow text-fg-dim uppercase";
+  const heading = "flex h-chip items-center text-eyebrow text-fg-dim";
   return (
     <section
       aria-label={label}
-      className="flex min-h-0 flex-1 flex-col rounded-control bg-inset inset-ring inset-ring-line-control"
+      className="flex min-h-0 flex-1 flex-col rounded-control bg-panel inset-ring inset-ring-line"
     >
       <div
-        className={`${COLUMNS} shrink-0 overflow-hidden border-line border-b py-0.5 pr-1 pl-2 [scrollbar-gutter:stable]`}
+        className={`${COLUMNS} shrink-0 overflow-hidden border-rule border-b py-0.5 pr-1 pl-2 [scrollbar-gutter:stable]`}
       >
         <span className={heading}>Taken</span>
         <span className={`${heading} justify-end`}>Size</span>
@@ -52,7 +52,7 @@ export function BackupRow({ when, how, size, action, going, asking, onKeyDown }:
     <div
       data-question={asking ? "" : undefined}
       onKeyDown={onKeyDown}
-      className={`not-first:border-line not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
+      className={`not-first:border-rule not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
     >
       <div
         className={`${COLUMNS} min-h-row py-1 pr-1 pl-2 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${asking ? "" : "hover:bg-wash"}`}
@@ -80,7 +80,7 @@ export function BackupRow({ when, how, size, action, going, asking, onKeyDown }:
 /** Work on the row, under it in its ring: what is happening, how far, and the bar. */
 export function RowProgress({ sentence, percent }: { sentence: string; percent: number }) {
   return (
-    <div className="flex flex-col gap-1.5 bg-inset px-2 pt-1.5 pb-2.5">
+    <div className="flex flex-col gap-1.5 bg-panel px-2 pt-1.5 pb-2.5">
       <span className="flex items-baseline gap-2 text-fg-mid text-small">
         <span className="min-w-0 flex-1 truncate">{sentence}</span>
         <span className="text-fg tabular-nums">{percent}%</span>

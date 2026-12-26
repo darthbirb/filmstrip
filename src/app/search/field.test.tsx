@@ -101,14 +101,14 @@ test("a term becomes its chip once a space closes it, words stay words, and Ente
   await expect.element(field()).not.toHaveFocus();
 });
 
-test("Backspace at the start plates the last chip, and a second press removes it", async () => {
+test("Backspace at the start lights the last chip, and a second press removes it", async () => {
   const screen = await render(<Bar />);
   await field().click();
   await userEvent.keyboard("tag:dawn ");
   const dawn = screen.getByTitle("tag:dawn");
   await expect.element(dawn).toBeVisible();
   await userEvent.keyboard("{Backspace}");
-  await expect.element(dawn).toHaveClass(/bg-plate/);
+  await expect.element(dawn).toHaveClass(/bg-fg-mid/);
   await userEvent.keyboard("{Backspace}");
   expect(screen.getByTitle("tag:dawn").elements()).toHaveLength(0);
   expect(chips()).toEqual([]);

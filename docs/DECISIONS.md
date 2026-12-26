@@ -252,7 +252,7 @@ tell a new thumbnail from a changed place. The grid's half is in "The grid".
 
 **Work in progress shows at the foot of the panel doing it**: the walk's line grows above a baseline
 of what the library holds, and the baseline never moves, so nothing in the tree shifts as the line
-comes and goes. Its bar is pewter rather than red, because progress states a fact rather than
+comes and goes. Its bar is grey rather than red, because progress states a fact rather than
 raising an alarm. **What could not be read goes above the grid instead**, where it stays in the way
 until it is dealt with: a banner on a danger hairline, never a fill, that counts the failures,
 offers to try them again, and opens its list in place rather than in a dialog. Neither is a dialog,
@@ -761,7 +761,7 @@ between sessions.
 either side, so a favourite is one press away however deep it sits. Each row is a filled star, the
 place's name and the folder it is in, since the tree around it is not there to say which Cairo; a
 source has no parent, and one that is away is muted and says so. They are in name order. **Choosing
-one plates both of its rows**: both are where you are standing, and the second says where the
+one marks both of its rows**: both are where you are standing, and the second says where the
 favourite lives, but the tree does not open to show it. A favourite moved keeps its star; one
 deleted leaves the group, and undoing the delete brings it back, since a retired folder keeps its
 flag. With none, there is no group and no rule.
@@ -924,7 +924,7 @@ screen: the same act, the same line after it and the same banner when part of it
 tile carries the whole set and any other carries itself alone, leaving the set as it was; a press
 that moves less than a tile-gap is a click. **The ghost says what letting go will do before you let
 go**: the top picture with the rest stacked behind it and the count, then the act over a row that
-takes it, lifted inside a pewter ring, or the reason after the red prohibit over one that will not,
+takes it, lifted inside a blue ring, or the reason after the red prohibit over one that will not,
 which stays as it was under Windows' no-drop pointer. Every folder, source and favourite row takes a
 drop, except the files' own folder, the Trash, a drive that is away and the Sorting Box when it is
 more than one folder. It is a drag the app draws itself, not the browser's, because only its own
@@ -1062,8 +1062,8 @@ keyboard has the one tab stop, and a sheet hung from the header gives the focus 
 and open filling in from the right. **What fits is measured, never written down** — each button that
 does not fit moves into a menu under a ⋯ glyph, so the list of what the app can do to a file never
 depends on the width of the window. That menu is on screen always, because Rename lives in it.
-**Favourite is not yellow:** an amber star is an accent this app does not have, so the state is
-carried by the filled glyph and the raised plate, as every other toggle carries it.
+**Favourite's star is yellow while it is on**, the one colour a favourite has anywhere, and filled on
+a raised plate too, as every other toggle is, so the state does not rest on the colour.
 
 **Move to… is the one worded button**, and stays beside Favourite at every width: the two change the
 library. **Delete keeps its place beside the ⋯ at every width**, as every bar on the Pane sheet
@@ -1522,7 +1522,7 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   that is away keeps it.
 - **Assign Key… sits under Favourite**, since both mark a place to come back to, and ends with
   the key the folder holds. It opens the ten keys against the row, each with the folder it is on,
-  "Free" or "gone" in the quiet ink, the folder's own on the plate, then Remove Key. Picking a key
+  "Free" or "gone" in the quiet ink, the folder's own marked as chosen, then Remove Key. Picking a key
   another folder holds moves it without a question: the row already said whose it was.
 - **Search in Folder and Search in Source open the second group.** Each is Ctrl+F with the offer
   taken, for a place you are not standing in: it writes the place as the field's scope, replacing
@@ -2814,37 +2814,60 @@ states, its tokens. Nothing is described ahead of the feature that uses it.
 
 ## The look
 
-**Drawn in Claude Design and built from its files.** The sheets live in `docs/design/` and the
-repository is their source of truth: a design pass draws the backlog in them directly and commits
-them, with no hand-off in between. An earlier drawing, whose look was turned down, stays beside them
-as `old-drawing.html`.
+**Drawn in the repository, and built from it.** `docs/design/LOOK.md` says what the look is, and the
+drawings beside it are its source of truth: a design pass draws the backlog in them directly and
+commits them, with no hand-off in between. The look before it, and one turned down before that, stay
+beside them in the older sheets.
 
-**What it holds:** warm near-neutral surfaces a step apart; warm grey ink in four weights; **no
-accent**, since the pictures are the colour; controls one height on a hairline ring, with one
-corner; a hatch where a picture is still to come. **Two marks, told apart by shape rather than
-hue:** the item the pane shows carries a white ring drawn inside its tile and a white plate with an
-eye; keyboard focus is a red ring outside, the same red as close. One white ring cannot mean both,
-since both can be on screen at once.
+**It lands a step at a time**, since each part touches every surface: first the colours, the type and
+the icons, then what is raised, the menus, navigation, the marks on a picture and the choice of
+theme. Until a part's step the app wears the new colours in its old shapes.
+
+**Three themes, and Dark is the one in force.** Light and Black hang on `data-theme` at the root
+element and list only the colours they change, so a surface never knows which theme it is in and
+nothing has to be kept in step twice. Dark needs no attribute, so a window that has not read its
+preferences yet is already right. The greys are neutral in all three: a tint would lie over every
+picture, and warm and cold photographs stand side by side in one grid.
+
+**The lines are black in every theme.** Surfaces are told apart by a drawn edge, so they can sit
+close together in lightness and stay quiet behind the pictures. A grey or a white outline round every
+control is a lit wire frame on a dark window, and it competes with the pictures; a black one reads as
+drawn. That is why Dark's surfaces are dark grey rather than near-black: a black line has to show on
+them. Two lines are not black, because nobody would see them: the outline of an unticked box, and in
+Light and Black the rule between rows.
+
+**A colour says what kind of act it is, and nothing else has one.** Green adds, yellow is a
+favourite, purple a tag, blue moves files, ticks them and shows where the keyboard is, orange is the
+picture the pane shows, and red deletes or says what failed. Once a colour means something, using it
+for decoration makes it mean less, so there is no accent, and the place, the option and the setting
+that is on are a lighter grey in bolder type. A colour is never alone in saying a thing: the
+favourite's star is also filled, the pane's picture has an eye, a ticked one has a tick.
+
+**Red is not where the keyboard is.** The focus ring was the red of what deletes, so a field that had
+the focus looked like one holding an error. It is blue, on its own token, and `focus-ring.test.tsx`
+holds a focused field to it. The window's close button alone is still red without being an act,
+because every window's is; its red is its own token and not `danger`.
+
+**An act's colour is two values, a fill and an ink.** One red cannot be both: bright enough to carry
+near-black words it is under 4.5:1 as words on white, and dark enough to be read on white it cannot
+carry them. In Dark and Black the two are equal, since the bright one reads on dark grey; in Light the ink
+is a darker shade. `tokens.test.ts` measures each ink on each surface it stands on, in all three.
+
+**What lies over a picture is the same in every theme.** The picture does not change with the theme,
+so the glass, its inks, a video's track and the box before it is ticked do not either.
 
 **Where the build departs from the drawings:**
 
-- **Every control is 2rem tall**, the dropdowns in Settings and every menu option included,
-  where the drawings used 28px in places. The token sheet says no other control height exists.
-- **A chosen option wears the selection plate in every menu**; the tile-size drawing used a check
-  on a lighter row instead.
-- **Settings' rail sits on the panel and its captions are Plex**: the drawing's `#181818` and Plex
-  Mono are in no scale, and the second would be a third bundled face.
-- **The dialog takes the control's 10px corner**, not a fourth radius of 12.
-- **One dark glass, `veil`, for everything over a picture**: a video's length, which the drawings
-  left open, and the filmstrip's steps.
-- **Filmstrip frames fill the strip less its inset**, as the component sheet has them.
+- **Every control is 2rem tall**, the dropdowns in Settings and every menu option included.
+- **The weights are 500, 600, 700 and 800**, where the drawings had some between: the package ships
+  whole weights, and its variable face would be another dependency for a difference of 50.
 
-**Its fonts ship inside the app**, since the content security policy forbids fetching one: IBM
-Plex Sans in two weights (SIL OFL 1.1, `@fontsource/ibm-plex-sans`, Latin), Archivo ExtraBold for
-the wordmark alone (SIL OFL 1.1, `@fontsource/archivo`), and Phosphor's regular and fill icons
-(MIT, `@phosphor-icons/web`). All allow bundling in an open-source app. Only Phosphor's two woff2
-files are bundled, about 280 KB, where its own stylesheets would bring every fallback format;
-glyphs are drawn by codepoint, and a test holds each to the package's stylesheet.
+**Its fonts ship inside the app**, since the content security policy forbids fetching one: Archivo in
+four weights (SIL OFL 1.1, `@fontsource/archivo`, Latin), IBM Plex Mono for paths alone (SIL OFL
+1.1, `@fontsource/ibm-plex-mono`, Latin), and Phosphor's bold and fill icons (MIT,
+`@phosphor-icons/web`). All allow bundling in an open-source app. Only Phosphor's two woff2 files are
+bundled, about 280 KB, where its own stylesheets would bring every fallback format; glyphs are drawn
+by codepoint, and a test holds each to the package's stylesheet.
 
 ## Built in slices
 
@@ -2855,4 +2878,4 @@ buttons that would have fitted because someone measured pixel thresholds by hand
 down. A drawing shows one width, one state, one text size — it cannot express what a window does
 at another width, at 200% zoom, or on the third click.
 
-The look still comes from Claude Design; see "The look".
+The drawings still settle the look; see "The look".

@@ -12,7 +12,7 @@ export function RefusalLine({ children }: { children: string }) {
   }, []);
 
   return (
-    <span ref={line} className="w-full text-danger text-key leading-normal">
+    <span ref={line} className="w-full text-danger-ink text-key leading-normal">
       {children}
     </span>
   );

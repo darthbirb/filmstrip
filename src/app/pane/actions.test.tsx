@@ -63,7 +63,7 @@ test("Delete stays beside the ⋯ when the other glyph buttons have left the bar
   await expect.element(screen.getByRole("button", { name: "More" })).toBeVisible();
 });
 
-test("favourite reports itself, and says so without a hue", async () => {
+test("favourite reports itself, and says so by its fill and by yellow", async () => {
   const screen = await renderBar(400);
   await screen.getByRole("button", { name: "Favourite" }).click();
 
@@ -73,8 +73,8 @@ test("favourite reports itself, and says so without a hue", async () => {
   });
   const marked = screen.getByRole("button", { name: "Remove Favourite" });
   await expect.element(marked).toHaveAttribute("aria-pressed", "true");
-  // The state is carried by the filled glyph and the plate, never by a colour this app does not have.
-  expect(marked.element().querySelector(".glyph-fill")).not.toBeNull();
+  const star = marked.element().querySelector(".glyph-fill") as HTMLElement;
+  await expect.poll(() => getComputedStyle(star).color).toBe("rgb(255, 213, 79)");
 });
 
 test("what does not fit moves into the menu, and stays out of the bar", async () => {

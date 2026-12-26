@@ -27,10 +27,10 @@ const DEEP = at("Pictures", "Trips", "Egypt", "Cairo", "Khan el-Khalili", "Rooft
 const NAME = "Weekend in the old town, day two";
 const LONG = at("Pictures", "Trips", NAME);
 
-// The header's width at each size the sheet draws, in rem. Artboards › The header, narrowing.
-const WIDE = 44.5;
+// The four sizes the header is read at, in rem, each between two of the steps it takes.
+const WIDE = 46;
 const SPLIT = 28.5;
-const NARROW = 22;
+const NARROW = 23;
 const LEAST = 14.5;
 
 beforeEach(async () => {

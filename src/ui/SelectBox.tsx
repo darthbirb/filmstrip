@@ -17,7 +17,7 @@ type Props = {
  */
 export function SelectBox({ label, checked, shown, onClick }: Props) {
   const drawn = checked
-    ? "bg-in-pane text-on-mark"
+    ? "bg-move text-on-act"
     : `bg-box inset-ring-(length:--box-ring) group-hover/tile:inset-ring-box-line ${shown ? "inset-ring-box-line-quiet" : "inset-ring-box-line"}`;
   return (
     <span

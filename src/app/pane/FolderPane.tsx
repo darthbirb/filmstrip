@@ -133,7 +133,7 @@ function FolderCover({ detail, title }: { detail: FolderDetail; title: string })
       {cover.status !== "loading" && (
         <span
           style={style as CSSProperties}
-          className="relative overflow-hidden rounded-control bg-inset"
+          className="relative overflow-hidden rounded-control bg-ground"
         >
           {src ? (
             <img

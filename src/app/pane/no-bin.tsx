@@ -97,7 +97,7 @@ function Asked({ drives, whole, went, back, onDelete }: NoBinAsking) {
 function DriveList({ drives }: { drives: readonly BinlessDrive[] }) {
   return drives.map((drive, index) => (
     <Fragment key={drive.drive}>
-      <div className={`${COLUMNS} ${LIST_HEADING} ${index > 0 ? "border-line border-t" : ""}`}>
+      <div className={`${COLUMNS} ${LIST_HEADING} ${index > 0 ? "border-rule border-t" : ""}`}>
         <span className="truncate">On {drive.drive}</span>
         <span>{index === 0 ? "Size" : ""}</span>
         <span />

@@ -1,5 +1,5 @@
+import boldCss from "@phosphor-icons/web/bold/style.css?raw";
 import fillCss from "@phosphor-icons/web/fill/style.css?raw";
-import regularCss from "@phosphor-icons/web/regular/style.css?raw";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -24,14 +24,14 @@ function codeIn(css: string, family: string, icon: string) {
 
 test("every glyph is the Phosphor icon it names, in both families", () => {
   for (const [name, { icon, code }] of Object.entries(GLYPHS)) {
-    expect(codeIn(regularCss, "ph", icon), `${name} outlined`).toBe(code);
+    expect(codeIn(boldCss, "ph-bold", icon), `${name} outlined`).toBe(code);
     expect(codeIn(fillCss, "ph-fill", icon), `${name} filled`).toBe(code);
   }
 });
 
 test("a glyph draws from a bundled face, one square across, even inside capitals", async () => {
   const folder = String.fromCodePoint(GLYPHS.folder.code);
-  for (const face of ["Phosphor", "Phosphor-Fill"]) {
+  for (const face of ["Phosphor-Bold", "Phosphor-Fill"]) {
     const faces = await document.fonts.load(`18px "${face}"`, folder);
     expect(faces.length, face).toBeGreaterThan(0);
   }
@@ -186,7 +186,7 @@ test("an opened button stays raised-hi under the pointer, and sinks with the res
   const screen = await render(
     <>
       <span data-testid="opened" className="bg-raised-hi" />
-      <span data-testid="sunk" className="bg-inset" />
+      <span data-testid="sunk" className="bg-ground" />
       <Button tone="quiet" expanded onClick={() => {}}>
         Hide Files
       </Button>
@@ -208,11 +208,11 @@ test("an opened button stays raised-hi under the pointer, and sinks with the res
     .toBe(ground(screen.getByTestId("sunk").element()));
 });
 
-test("a disabled button sinks to inset in fg-dim and takes no click", async () => {
+test("a disabled button sinks to the ground in fg-dim and takes no click", async () => {
   const clicked = vi.fn();
   const screen = await render(
     <>
-      <span data-testid="sunk" className="bg-inset text-fg-dim" />
+      <span data-testid="sunk" className="bg-ground text-fg-dim" />
       <Button tone="danger" disabled onClick={clicked}>
         Empty Trash…
       </Button>

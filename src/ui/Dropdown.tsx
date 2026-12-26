@@ -28,17 +28,17 @@ type Props<T extends string> = {
    */
   shows?: { word: boolean; caret: boolean; piece: string };
   /**
-   * On a video's plate: the choice alone as a figure, `in-pane` while `active`, with the menu
+   * On a video's plate: the choice alone as a figure, full ink while `active`, with the menu
    * opening upward, its right edge on the plate's.
    */
   plate?: { active: boolean };
 };
 
 const RAISED =
-  "focus-ring shrink-0 rounded-control bg-raised inset-ring inset-ring-line-control transition-colors duration-(--motion-quick) hover:bg-raised-hi hover:inset-ring-line-control-hi active:bg-inset aria-expanded:bg-raised-hi aria-expanded:inset-ring-line-control-hi motion-reduce:transition-none";
+  "focus-ring shrink-0 rounded-control bg-raised inset-ring inset-ring-line transition-colors duration-(--motion-quick) hover:ground-lit active:bg-ground aria-expanded:ground-lit motion-reduce:transition-none";
 
 const TRIGGER = {
-  control: `${RAISED} flex h-control min-w-0 items-center whitespace-nowrap pr-1.5 pl-2.5 text-fg text-ui`,
+  control: `${RAISED} flex h-control min-w-0 items-center whitespace-nowrap pr-1.5 pl-2.5 font-bold text-fg text-ui`,
   glyph: `${RAISED} group/trigger grid size-control place-items-center text-fg`,
   plate:
     "focus-ring flex h-full shrink-0 items-center whitespace-nowrap rounded-badge tabular-nums transition-colors duration-(--motion-quick) motion-reduce:transition-none",
@@ -115,7 +115,7 @@ export function Dropdown<T extends string>({
         style={{ anchorName: anchor } as CSSProperties}
         className={
           plate
-            ? `${TRIGGER.plate} ${plate.active ? "text-in-pane" : "text-fg-mid hover:text-fg"}`
+            ? `${TRIGGER.plate} ${plate.active ? "text-on-veil" : "text-on-veil-mid hover:text-on-veil"}`
             : TRIGGER[shape]
         }
         data-piece={shows?.piece}
@@ -165,7 +165,7 @@ export function Dropdown<T extends string>({
                 positionTryFallbacks: IN_WINDOW,
               }) as CSSProperties
         }
-        className={`inset-auto m-0 max-h-dvh flex-col rounded-control border-0 bg-raised p-1 text-fg shadow-overlay inset-ring inset-ring-line-control-hi open:flex ${plate ? "-mr-tile-gap mb-1" : "mt-1"}`}
+        className={`inset-auto m-0 max-h-dvh flex-col rounded-control border-0 bg-card p-1 text-fg shadow-overlay inset-ring inset-ring-line open:flex ${plate ? "-mr-tile-gap mb-1" : "mt-1"}`}
       >
         <div
           id={listId}
@@ -184,7 +184,7 @@ export function Dropdown<T extends string>({
                 aria-selected={selected}
                 tabIndex={-1}
                 onClick={() => choose(option.value)}
-                className={`focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left text-ui ${selected ? "hover-wash bg-plate text-on-plate" : "text-fg-mid hover:bg-wash hover:text-fg"}`}
+                className={`focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left text-ui ${selected ? "ground-chosen font-extrabold text-fg" : "font-semibold text-fg-mid hover:ground-chosen hover:text-fg"}`}
               >
                 {option.glyph && (
                   <Glyph
@@ -199,7 +199,7 @@ export function Dropdown<T extends string>({
         </div>
         {act && (
           <>
-            <span className="mx-2 my-1 h-px shrink-0 bg-line" />
+            <span className="mx-2 my-1 h-px shrink-0 bg-rule" />
             <button
               type="button"
               data-act
@@ -209,7 +209,7 @@ export function Dropdown<T extends string>({
                 close();
                 act.onSelect();
               }}
-              className="focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left text-fg text-ui hover:bg-raised-hi"
+              className="focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left font-semibold text-fg text-ui hover:ground-chosen"
             >
               <Glyph name={act.glyph} className="text-fg-dim text-glyph" />
               <span className="flex-1">{act.label}</span>

@@ -58,7 +58,7 @@ export function OfferList({ id, anchor, label, rows, lit, onPick }: Props) {
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onPick(row.value)}
           onKeyDown={() => undefined}
-          className="flex h-control shrink-0 items-center gap-2 rounded-nested px-2 text-fg text-ui hover:bg-raised-hi aria-selected:bg-raised-hi"
+          className="flex h-control shrink-0 items-center gap-2 rounded-nested px-2 font-semibold text-fg text-ui hover:ground-chosen aria-selected:ground-chosen"
         >
           <span className="flex-1 truncate">{row.said}</span>
           {row.count && <span className="whitespace-nowrap text-fg-dim text-key">{row.count}</span>}

@@ -24,7 +24,7 @@ export function BadgeButton({ glyph, label, pressed, className = "", ...button }
       aria-pressed={pressed}
       title={label}
       {...button}
-      className={`focus-ring hover-wash grid size-badge place-items-center rounded-badge bg-veil text-fg text-glyph-small ${className}`}
+      className={`focus-ring hover-wash grid size-badge place-items-center rounded-badge glass text-on-veil text-glyph-small ${className}`}
     >
       <Glyph name={glyph} />
     </button>

@@ -31,7 +31,7 @@ export function FilterField({ label, value, onChange, count }: Props) {
             onChange("");
           }}
           placeholder={label}
-          className="focus-ring h-bar-field w-full min-w-0 rounded-nested bg-ground pr-16 pl-7 text-fg text-ui inset-ring inset-ring-line-control placeholder:text-fg-dim focus:inset-ring-line-strong [&::-webkit-search-cancel-button]:hidden"
+          className="focus-ring h-bar-field w-full min-w-0 rounded-nested bg-ground pr-16 pl-7 text-fg text-ui inset-ring inset-ring-line placeholder:text-fg-dim focus:inset-ring-line-strong [&::-webkit-search-cancel-button]:hidden"
         />
       </label>
       {count && (

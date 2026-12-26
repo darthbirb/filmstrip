@@ -79,7 +79,7 @@ export function Splitter({
       onBlur={() => onSizing?.(false)}
       className={`focus-ring-inset group flex w-splitter shrink-0 cursor-col-resize touch-none items-center justify-center ${over ? "" : "bg-ground"}`}
     >
-      <span className="h-grip w-grip-width rounded-full bg-line-control transition-colors duration-(--motion-quick) group-hover:bg-fg-dim group-active:bg-fg-mid motion-reduce:transition-none" />
+      <span className="h-grip w-grip-width rounded-full bg-line-strong transition-colors duration-(--motion-quick) group-hover:bg-fg-dim group-active:bg-fg-mid motion-reduce:transition-none" />
     </div>
   );
 }

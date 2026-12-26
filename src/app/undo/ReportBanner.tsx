@@ -37,7 +37,7 @@ function Shown({ report }: { report: Report }) {
     >
       {groups.map((group, index) => (
         <Fragment key={group.heading}>
-          <div className={`${COLUMNS} ${LIST_HEADING} ${index > 0 ? "border-line border-t" : ""}`}>
+          <div className={`${COLUMNS} ${LIST_HEADING} ${index > 0 ? "border-rule border-t" : ""}`}>
             <span className="truncate">{group.heading}</span>
             {/* Said once, over the first group. */}
             <span>{index === 0 ? "Reason" : ""}</span>

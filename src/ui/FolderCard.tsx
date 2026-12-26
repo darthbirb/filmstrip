@@ -46,14 +46,14 @@ export function FolderCard({
         title={`Open ${title}`}
         onClick={onOpen}
         onContextMenu={onMenu}
-        className="focus-ring flex w-full gap-2.5 rounded-control bg-panel p-2 text-left inset-ring inset-ring-line transition-colors duration-(--motion-quick) hover:bg-inset hover:inset-ring-line-strong motion-reduce:transition-none"
+        className="focus-ring flex w-full gap-2.5 rounded-control bg-panel p-2 text-left inset-ring inset-ring-line transition-colors duration-(--motion-quick) hover:bg-wash hover:inset-ring-line-strong motion-reduce:transition-none"
       >
         <span className="h-card-cover w-card-cover shrink-0 overflow-hidden rounded-badge bg-raised">
           {cover && <img src={cover} alt="" draggable={false} className="size-full object-cover" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.75 pr-6">
           <span className="flex min-w-0 items-center gap-1.5 text-fg text-row">
-            <span className="truncate font-semibold">{title}</span>
+            <span className="truncate font-extrabold">{title}</span>
             <CountPill own={own} all={count} />
           </span>
           {above.length > 0 && (
@@ -81,7 +81,7 @@ export function FolderCard({
         title="Search in Folder"
         aria-label={`Search in ${title}`}
         onClick={onScope}
-        className="focus-ring absolute top-2 right-2 grid size-6 place-items-center rounded-nested text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:bg-raised-hi hover:text-fg motion-reduce:transition-none"
+        className="focus-ring absolute top-2 right-2 grid size-6 place-items-center rounded-nested text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:ground-lit hover:text-fg motion-reduce:transition-none"
       >
         <Glyph name="search" />
       </button>

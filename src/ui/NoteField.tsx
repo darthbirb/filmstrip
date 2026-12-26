@@ -171,11 +171,11 @@ function Box({ note, of, why, focus, onDone }: BoxProps) {
         onKeyDown={onKeyDown}
         aria-invalid={why !== null || undefined}
         aria-describedby={why !== null ? unsavedId : undefined}
-        className={`focus-ring field-sizing-content min-h-[calc(3*var(--text-ui--line-height)+2*var(--pad))] w-full resize-none rounded-nested bg-ground px-2 py-(--pad) text-fg-hi [--pad:--spacing(1)] text-ui inset-ring placeholder:text-fg-dim ${why !== null ? "inset-ring-line-danger" : "inset-ring-line-control"}`}
+        className={`focus-ring field-sizing-content min-h-[calc(3*var(--text-ui--line-height)+2*var(--pad))] w-full resize-none rounded-nested bg-ground px-2 py-(--pad) text-fg [--pad:--spacing(1)] text-ui inset-ring placeholder:text-fg-dim ${why !== null ? "inset-ring-line-danger" : "inset-ring-line"}`}
       />
       <span className="flex items-center gap-1.5">
         {why !== null ? (
-          <span id={unsavedId} role="alert" className="flex-1 text-danger text-key">
+          <span id={unsavedId} role="alert" className="flex-1 text-danger-ink text-key">
             {why}
           </span>
         ) : (

@@ -27,17 +27,16 @@ export function countLabel({ own, all = own }: Figures) {
 }
 
 type Props = Figures & {
-  /** On a selected row's plate, or on a row that cannot be picked. */
-  tone?: "rest" | "plated" | "barred";
+  /** On a row that cannot be picked. */
+  tone?: "rest" | "barred";
 };
 
 const TONES = {
   rest: {
-    pill: "bg-raised text-fg-mid inset-ring inset-ring-line-control",
+    pill: "bg-raised text-fg-mid inset-ring inset-ring-line",
     slash: "text-fg-dim",
   },
-  plated: { pill: "bg-on-plate-wash text-on-plate-dim", slash: "" },
-  barred: { pill: "bg-raised text-fg-dim inset-ring inset-ring-line-control", slash: "" },
+  barred: { pill: "bg-raised text-fg-dim inset-ring inset-ring-line", slash: "" },
 };
 
 /**

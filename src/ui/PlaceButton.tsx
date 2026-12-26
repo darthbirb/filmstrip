@@ -20,15 +20,15 @@ type Props = {
  */
 export function PlaceButton({ label, detail, empty = false, broken = false, onClick }: Props) {
   const tone = empty
-    ? "text-fg-dim inset-ring-line-control hover:bg-raised hover:text-fg"
+    ? "text-fg-dim inset-ring-line hover:bg-raised hover:text-fg"
     : broken
-      ? "bg-raised text-danger inset-ring-line-danger hover:bg-raised-hi"
-      : "bg-raised text-fg inset-ring-line-control hover:bg-raised-hi";
+      ? "bg-raised text-danger-ink inset-ring-line-danger hover:bg-wash"
+      : "bg-raised text-fg inset-ring-line hover:ground-lit";
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`focus-ring flex h-bar-field min-w-0 flex-1 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-nested pr-1.5 pl-2 text-left text-ui inset-ring transition-colors duration-(--motion-quick) motion-reduce:transition-none ${tone}`}
+      className={`focus-ring flex h-bar-field min-w-0 flex-1 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-nested pr-1.5 pl-2 text-left font-bold text-ui inset-ring transition-colors duration-(--motion-quick) motion-reduce:transition-none ${tone}`}
     >
       {empty ? (
         <Glyph name="moveTo" className="text-glyph" />

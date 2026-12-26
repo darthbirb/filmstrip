@@ -1,14 +1,15 @@
 @import "tailwindcss" source("..");
 /* Bundled with the app and never fetched, as the CSP requires. DECISIONS.md "The look". */
-@import "@fontsource/ibm-plex-sans/latin-400.css";
-@import "@fontsource/ibm-plex-sans/latin-600.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/archivo/latin-500.css";
+@import "@fontsource/archivo/latin-600.css";
+@import "@fontsource/archivo/latin-700.css";
 @import "@fontsource/archivo/latin-800.css";
 
 /* Phosphor's woff2 files alone: its own stylesheets would bundle three fallback formats too. */
 @font-face {
-  font-family: "Phosphor";
-  src: url("@phosphor-icons/web/regular/Phosphor.woff2") format("woff2");
+  font-family: "Phosphor-Bold";
+  src: url("@phosphor-icons/web/bold/Phosphor-Bold.woff2") format("woff2");
   font-display: block;
 }
 
@@ -78,67 +79,85 @@
   --shadow-*: initial;
   --font-*: initial;
 
-  --font-sans: "IBM Plex Sans", "Segoe UI Variable Text", system-ui, sans-serif;
-  /* The wordmark's face and nowhere else. */
-  --font-brand: "Archivo", "IBM Plex Sans", sans-serif;
-  /* A path, and a destination key's digit: characters that have to be told apart. */
+  --font-sans: "Archivo", "Segoe UI Variable Text", system-ui, sans-serif;
+  /* A path and nothing else, always with `font-normal`: its one weight is 400. */
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   /* Outlined names an action; filled names a thing. */
-  --font-glyph: "Phosphor";
+  --font-glyph: "Phosphor-Bold";
   --font-glyph-fill: "Phosphor-Fill";
 
-  /* Surfaces, darkest first, each a warm neutral one step from the next. */
-  --color-well: #0e0e0e;
-  --color-ground: #141414;
-  --color-panel: #1b1b1b;
-  --color-inset: #1f1f1f;
-  --color-raised: #242424;
-  --color-raised-hi: #2e2e2e;
-  --color-plate: #b9b6b0;
-  --color-hatch: #3c3a37;
-  --color-hatch-alt: #333130;
+  /* Dark, in force with or without `data-theme`. What Light and Black change is under each, below. */
+  --color-ground: #1f1f1f;
+  --color-panel: #282828;
+  /* What opens over the window: a menu, a picker, the dialog, what is dragged. */
+  --color-card: #2b2b2b;
+  --color-raised: #383838;
+  --color-raised-hi: #424242;
+  /* A row or a quiet control under the pointer, or open. */
+  --color-wash: #343434;
+  /* The place, the option and the setting that is on, and a menu's row under the pointer. */
+  --color-chosen: #464646;
+  --color-hatch: #383838;
+  --color-hatch-alt: #2b2b2b;
 
-  --color-line: #262626;
-  --color-line-control: #303030;
-  --color-line-control-hi: #3a3a3a;
-  --color-line-strong: #6b6863;
-  /* A hairline that carries a warning without filling the surface behind it. */
-  --color-line-danger: rgb(194 90 74 / 0.45);
-  /* The ground under something refused: enough red to be seen, not enough to shout. */
-  --color-danger-wash: rgb(194 90 74 / 0.1);
-  /* The ground of a button that destroys or forgets, before the pointer fills it red. */
-  --color-danger-tint: rgb(194 90 74 / 0.16);
+  /* Outlines and the edges of panels, black in every theme. DECISIONS.md "The look". */
+  --color-line: #000000;
+  /* Between the rows of a menu, a table or Settings, and round what cannot be pressed. */
+  --color-rule: #111111;
+  /* An outline that has to be seen: an unticked box, a field in use, a tile under the pointer. */
+  --color-line-strong: #868686;
+  --color-line-danger: rgb(255 141 133 / 0.7);
+  --color-danger-wash: rgb(255 141 133 / 0.1);
+  --color-danger-tint: rgb(255 141 133 / 0.12);
 
-  --color-fg-hi: #f4f3f1;
-  --color-fg: #eceae7;
-  --color-fg-mid: #a8a5a0;
-  --color-fg-dim: #908c86;
-  --color-fg-faint: #5c5a56;
-  --color-on-plate: #17181a;
-  --color-on-plate-dim: rgb(23 24 26 / 0.62);
-  /* A plate's own sunk surface: the count pill on a selected row. */
-  --color-on-plate-wash: rgb(23 24 26 / 0.14);
+  --color-fg: #f3f3f3;
+  --color-fg-mid: #cecece;
+  --color-fg-dim: #a8a8a8;
+  --color-fg-faint: #868686;
 
-  /* The two marks, told apart by shape rather than hue. DESIGN.md "Colors". */
-  --color-focus: #c25a4a;
-  --color-in-pane: #f2f2f2;
-  --color-on-mark: #141414;
+  --color-thumb: #5a5a5a;
+  --color-thumb-hi: #767676;
+  --color-thumb-press: #929292;
+  --color-scrim: rgb(0 0 0 / 0.6);
 
-  --color-wash: rgb(255 255 255 / 0.09);
-  /* Dark glass over a picture, for what has to read on any photograph. */
-  --color-veil: rgb(10 10 10 / 0.82);
-  --color-scrim: rgb(10 10 10 / 0.55);
-  /* A video's track still to play, and the ring its thumb wears while held. */
-  --color-track: rgb(242 242 242 / 0.28);
-  --color-track-ring: rgb(242 242 242 / 0.18);
-  /* The selection box before it is checked, over whatever the picture is, and its ring. */
-  --color-box: rgb(10 10 10 / 0.5);
-  --color-box-line: rgb(242 242 242 / 0.9);
-  --color-box-line-quiet: rgb(242 242 242 / 0.55);
+  /* One colour per kind of action: its fill, then its ink on a panel. DESIGN.md "Colors". */
+  --color-add: #8be0b4;
+  --color-add-ink: #8be0b4;
+  --color-favourite: #ffd54f;
+  --color-favourite-ink: #ffd54f;
+  --color-tag: #c2b2ff;
+  --color-tag-ink: #c2b2ff;
+  --color-move: #86c5fb;
+  --color-move-ink: #86c5fb;
+  --color-danger: #ff8d85;
+  --color-danger-ink: #ff8d85;
+  --color-danger-press: #d1746d;
+  --color-in-pane: #ffab5e;
+  --color-tag-ground: #514189;
+  --color-tag-ground-hi: #6452a4;
+  --color-on-tag-ground: #efeaff;
+  --color-focus: #86c5fb;
 
-  --color-danger: #c25a4a;
-  --color-danger-press: #a94f41;
-  --color-on-danger: #f2f2f2;
+  /* From here to `on-close`, one value in every theme. Words on any of the fills above. */
+  --color-on-act: #161616;
+  /* What lies over a picture: dark glass, its inks, and a video's track. */
+  --color-veil: rgb(8 8 8 / 0.8);
+  --color-veil-wash: rgb(255 255 255 / 0.09);
+  --color-on-veil: #ffffff;
+  --color-on-veil-mid: #cecece;
+  --color-on-veil-faint: #868686;
+  --color-focus-on-veil: #86c5fb;
+  --color-played: #ffab5e;
+  --color-track: rgb(255 255 255 / 0.28);
+  --color-track-ring: rgb(255 255 255 / 0.18);
+  /* The selection box before it is ticked, and its ring. */
+  --color-box: rgb(11 11 11 / 0.42);
+  --color-box-line: #ffffff;
+  --color-box-line-quiet: rgb(255 255 255 / 0.55);
+  /* The window's close button under the pointer, as Windows has it. */
+  --color-close: #c8402f;
+  --color-close-press: #a83425;
+  --color-on-close: #ffffff;
 
   /* A count riding the corner of a glyph, too small to take the badge corner. */
   --radius-mark-badge: 5px;
@@ -202,7 +221,7 @@
   /* The column a list's counts stand in, right-aligned, so they line up from row to row. */
   --spacing-count: 3.25rem;
   /* The column a row's one worded button stands in, so the rows without one still line up. */
-  --spacing-row-action: 4.25rem;
+  --spacing-row-action: 4.625rem;
   /* The walk's bar where a section's head had its button, as the Trash shows emptying. */
   --spacing-head-progress: 6rem;
   /* A dragged ghost's picture. */
@@ -233,27 +252,39 @@
   /* Each of the two ways in at first launch, its line wrapping under its button. */
   --spacing-first-way: 14rem;
 
-  --text-title: 1.0625rem;
-  --text-title--line-height: 1.5rem;
-  --text-title--font-weight: 600;
-  --text-title--letter-spacing: -0.02em;
+  --text-title: 1.3125rem;
+  --text-title--line-height: 1.75rem;
+  --text-title--font-weight: 800;
+  --text-title--letter-spacing: -0.015em;
+  --text-dialog: 1.1875rem;
+  --text-dialog--line-height: 1.625rem;
+  --text-dialog--font-weight: 800;
+  --text-empty: 1.0625rem;
+  --text-empty--line-height: 1.5rem;
+  --text-empty--font-weight: 800;
+  --text-heading: 0.9375rem;
+  --text-heading--line-height: 1.25rem;
+  --text-heading--font-weight: 800;
   --text-row: 0.875rem;
   --text-row--line-height: 1.25rem;
+  --text-row--font-weight: 600;
+  /* No weight of its own: words take the body's 500, and a button or an option adds its own. */
   --text-ui: 0.8125rem;
   --text-ui--line-height: 1.25rem;
   --text-small: 0.75rem;
   --text-small--line-height: 1rem;
-  --text-eyebrow: 0.6875rem;
+  --text-small--font-weight: 600;
+  --text-eyebrow: 0.75rem;
   --text-eyebrow--line-height: 1rem;
-  --text-eyebrow--font-weight: 600;
-  --text-eyebrow--letter-spacing: 0.12em;
+  --text-eyebrow--font-weight: 700;
   /* Smaller than any line of prose: only a count that rides a glyph. */
   --text-micro: 0.625rem;
   --text-micro--line-height: 1;
-  --text-micro--font-weight: 600;
-  /* A destination key's digit, in its chip; always with the mono face. */
-  --text-key: 0.6875rem;
+  --text-micro--font-weight: 700;
+  /* A key and the short tail of a line, on a line of their own height. */
+  --text-key: 0.75rem;
   --text-key--line-height: 1;
+  --text-key--font-weight: 600;
   --text-wordmark: 0.875rem;
   --text-wordmark--line-height: 1.25rem;
   --text-wordmark--font-weight: 800;
@@ -266,6 +297,71 @@
   --text-icon--line-height: 1;
   --text-glyph-large: 2rem;
   --text-glyph-large--line-height: 1;
+}
+
+/* Light and Black, on `data-theme` at the root. Each lists every colour it changes. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-ground: #e6e6e6;
+  --color-panel: #fafafa;
+  --color-card: #ffffff;
+  --color-raised: #ffffff;
+  --color-raised-hi: #f1f1f1;
+  --color-wash: #ececec;
+  --color-chosen: #d6d6d6;
+  --color-hatch: #ffffff;
+  --color-hatch-alt: #ececec;
+  --color-line: #1a1a1a;
+  --color-rule: #d2d2d2;
+  --color-line-strong: #757575;
+  --color-line-danger: rgb(179 38 30 / 0.7);
+  --color-danger-wash: rgb(179 38 30 / 0.1);
+  --color-danger-tint: rgb(179 38 30 / 0.12);
+  --color-fg: #1a1a1a;
+  --color-fg-mid: #454545;
+  --color-fg-dim: #636363;
+  --color-fg-faint: #757575;
+  --color-thumb: #ffffff;
+  --color-thumb-hi: #d6d6d6;
+  --color-thumb-press: #b4b4b4;
+  --color-scrim: rgb(24 24 24 / 0.42);
+  --color-add: #74dca6;
+  --color-add-ink: #0b6b45;
+  --color-favourite: #ffd23f;
+  --color-favourite-ink: #7a5a00;
+  --color-tag: #b3a1ff;
+  --color-tag-ink: #5a3fc0;
+  --color-move: #78bfff;
+  --color-move-ink: #1764b0;
+  --color-danger: #ff8a82;
+  --color-danger-ink: #b3261e;
+  --color-danger-press: #d1716b;
+  --color-in-pane: #ff9a3d;
+  --color-tag-ground: #e2daff;
+  --color-tag-ground-hi: #d2c6ff;
+  --color-on-tag-ground: #38237f;
+  --color-focus: #1764b0;
+}
+
+:root[data-theme="black"] {
+  --color-ground: #1c1c1c;
+  --color-panel: #141414;
+  --color-card: #242424;
+  --color-raised: #303030;
+  --color-raised-hi: #3a3a3a;
+  --color-wash: #292929;
+  --color-chosen: #3d3d3d;
+  --color-hatch: #303030;
+  --color-hatch-alt: #242424;
+  --color-line: #080808;
+  --color-rule: #3a3a3a;
+  --color-fg: #f1f1f1;
+  --color-fg-mid: #c4c4c4;
+  --color-fg-dim: #a0a0a0;
+  --color-thumb: #4a4a4a;
+  --color-thumb-hi: #666666;
+  --color-thumb-press: #828282;
+  --color-scrim: rgb(6 6 6 / 0.62);
 }
 
 /* A menu with no room above or below its button slides along the window's edge, as a right-click's
@@ -361,12 +457,31 @@
   --glyph-face: var(--font-glyph-fill);
 }
 
-/* The hover of something that is already filled: a wash over its fill rather than a new one.
-   A control whose popup is open keeps it while it stays open; an expanded tree row has no popup. */
+/* The two lighter greys, with the quiet ink on them a step up: `fg-dim` is under 4.5:1 on both. */
+@utility ground-lit {
+  background-color: var(--color-raised-hi);
+  --color-fg-dim: var(--color-fg-mid);
+}
+
+@utility ground-chosen {
+  background-color: var(--color-chosen);
+  --color-fg-dim: var(--color-fg-mid);
+}
+
+/* Dark in every theme, so the ring of what sits on it is too; a menu opened from it is not on it. */
+@utility glass {
+  background-color: var(--color-veil);
+
+  & :not([popover], [popover] *) {
+    --color-focus: var(--color-focus-on-veil);
+  }
+}
+
+/* The hover of what stands on the glass. A control whose popup is open keeps it while it does. */
 @utility hover-wash {
   &:hover,
   &[aria-haspopup][aria-expanded="true"] {
-    box-shadow: inset 0 0 0 100vmax var(--color-wash);
+    box-shadow: inset 0 0 0 100vmax var(--color-veil-wash);
   }
 }
 
@@ -398,11 +513,12 @@
 @layer base {
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-line-control-hi) transparent;
+    scrollbar-color: var(--color-line-strong) transparent;
   }
 
   /* Nothing selects but a field, which keeps its own text whatever it sits in. DECISIONS.md "The window". */
   body {
+    font-weight: 500;
     user-select: none;
   }
 }

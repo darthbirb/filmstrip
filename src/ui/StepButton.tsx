@@ -16,7 +16,7 @@ export function StepButton({ side, label, disabled, onClick }: Props) {
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className={`focus-ring absolute top-1/2 grid h-strip-step-height w-strip-step -translate-y-1/2 place-items-center rounded-full bg-veil text-fg text-glyph inset-ring inset-ring-line-control-hi transition-colors duration-(--motion-quick) enabled:hover:text-fg-hi enabled:hover:inset-ring-line-strong disabled:text-fg-faint disabled:inset-ring-line motion-reduce:transition-none ${side === "start" ? "left-strip-inset" : "right-strip-inset"}`}
+      className={`focus-ring absolute top-1/2 grid h-strip-step-height w-strip-step -translate-y-1/2 place-items-center rounded-full glass text-on-veil text-glyph inset-ring inset-ring-line transition-colors duration-(--motion-quick) enabled:hover:inset-ring-on-veil-faint disabled:text-on-veil-faint motion-reduce:transition-none ${side === "start" ? "left-strip-inset" : "right-strip-inset"}`}
     >
       <Glyph name={side === "start" ? "chevronLeft" : "chevronRight"} />
     </button>

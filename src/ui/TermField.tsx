@@ -46,7 +46,7 @@ type Shape = Props["shape"];
 const OFFERS = 7;
 
 const TEXT =
-  "field-sizing-content h-full min-w-24 max-w-full px-2.5 text-fg-hi outline-none selection:bg-plate selection:text-on-plate";
+  "field-sizing-content h-full min-w-24 max-w-full px-2.5 text-fg outline-none selection:bg-fg-mid selection:text-panel";
 
 const corner = (shape: Shape) =>
   shape === "tag" ? "rounded-full" : shape === "key" ? "rounded-nested" : "";
@@ -55,7 +55,7 @@ const corner = (shape: Shape) =>
 function Shaped({ shape, children }: { shape: Shape; children: ReactNode }) {
   return typeof shape === "object" ? (
     <span className="inline-flex h-chip max-w-full overflow-hidden rounded-nested text-small">
-      <span className="flex items-center bg-well px-2 text-fg-dim">{shape.key}</span>
+      <span className="flex items-center bg-ground px-2 text-fg-dim">{shape.key}</span>
       {children}
     </span>
   ) : (
@@ -68,7 +68,7 @@ export function TypedTerm({ text, shape }: { text: string; shape: Shape }) {
   return (
     <Shaped shape={shape}>
       <span
-        className={`flex h-full min-w-24 max-w-full items-center bg-ground px-2.5 text-fg-hi inset-ring inset-ring-line-control ${corner(shape)}`}
+        className={`flex h-full min-w-24 max-w-full items-center bg-ground px-2.5 text-fg inset-ring inset-ring-line ${corner(shape)}`}
       >
         <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">{text}</span>
       </span>
@@ -154,7 +154,7 @@ export function TermField({
     }
   };
 
-  const ring = said ? "inset-ring-line-danger" : "inset-ring-line-control";
+  const ring = said ? "inset-ring-line-danger" : "inset-ring-line";
   const input = (
     <input
       ref={field}

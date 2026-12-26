@@ -66,11 +66,11 @@ a thing: a folder, a source, a star that is on.
 | A dialog's name | 19 on 26, 800 |
 | A panel's name, a menu's heading | 15, 800 |
 | A source's heading | 14.5, 800 |
-| A row | 14, 650; 800 when it is the open one |
+| A row | 14, 600; 800 when it is the open one |
 | A button | 13 on 20, 700 |
-| Other words | 13 on 20, 550 to 650 |
+| Other words | 13 on 20, 500 to 600 |
 | An empty place's heading | 17, 800; 24 on 32 at first launch |
-| Counts, details | 12 to 12.5, 600 to 650 |
+| Counts, details | 12 to 12.5, 600 |
 
 **Between two figures stands a short faint upright line**, as in "384 files | 2.9 GB", never a
 middle dot or a dash.

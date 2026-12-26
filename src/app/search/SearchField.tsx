@@ -258,17 +258,17 @@ export function SearchField() {
   const marking = marked >= 0 && marked < text.length;
   const resting = !focused && chips.length === 0 && text === "";
   const ring = fault
-    ? "inset-ring-danger"
+    ? "inset-ring-danger-ink"
     : focused
       ? "inset-ring-line-strong"
-      : "inset-ring-line-control hover:inset-ring-line-control-hi";
+      : "inset-ring-line";
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the input is the control; a press anywhere on its frame only hands it the caret.
     <div
       ref={frame}
       style={{ anchorName: anchor } as CSSProperties}
-      className={`relative flex h-full min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-nested pr-1 pl-2.5 inset-ring ${ring} ${focused ? "bg-well" : "bg-ground"} ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap) outline-solid" : ""} ${resting ? "justify-center" : ""}`}
+      className={`relative flex h-full min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-nested pr-1 pl-2.5 inset-ring ${ring} bg-ground ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap) outline-solid" : ""} ${resting ? "justify-center" : ""}`}
       onMouseDown={(event) => {
         setRinged(false);
         if (event.target !== input.current) {
@@ -305,7 +305,7 @@ export function SearchField() {
             className="pointer-events-none absolute inset-0 flex items-center whitespace-pre text-fg text-ui"
           >
             {text.slice(0, marked)}
-            <span className="text-danger underline decoration-danger underline-offset-3">
+            <span className="text-danger-ink underline decoration-danger-ink underline-offset-3">
               {text[marked]}
             </span>
             {text.slice(marked + 1)}
@@ -368,7 +368,7 @@ export function SearchField() {
           <Glyph name={OFFER_GLYPHS[here.kind]} className="text-glyph-small" />
           in {placeName(here)}
           {tabTakes && (
-            <span className="flex items-center rounded-badge bg-panel px-1.25 text-eyebrow text-fg-dim inset-ring inset-ring-line-control">
+            <span className="flex items-center rounded-badge bg-panel px-1.25 text-eyebrow text-fg-dim inset-ring inset-ring-line">
               Tab
             </span>
           )}
@@ -398,9 +398,9 @@ export function SearchField() {
               width: "anchor-size(width)",
             } as CSSProperties
           }
-          className="m-0 mt-1 flex min-h-control items-center gap-2 rounded-control border-0 bg-panel px-2.5 py-1.5 text-fg text-ui shadow-overlay inset-ring inset-ring-line-danger"
+          className="m-0 mt-1 flex min-h-control items-center gap-2 rounded-control border-0 bg-card px-2.5 py-1.5 text-fg text-ui shadow-overlay inset-ring inset-ring-line-danger"
         >
-          <Glyph name="warning" className="shrink-0 text-danger text-glyph" />
+          <Glyph name="warning" className="shrink-0 text-danger-ink text-glyph" />
           <span className="text-pretty">{sentence}</span>
         </div>
       )}

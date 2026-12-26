@@ -3,6 +3,8 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { contrast, type Rgb } from "../lib/contrast";
+import { Button } from "./Button";
+import { ChipButton } from "./ChipButton";
 import { CountPill } from "./Count";
 import { NoteField } from "./NoteField";
 import { Picker } from "./Picker";
@@ -53,8 +55,8 @@ test("Move to…'s current folder says its name and 'current' in ink that can be
   );
   const cairo = page.getByText("Cairo");
   await expect.element(cairo).toBeVisible();
-  expect(readable(cairo.element(), "panel")).toBeGreaterThanOrEqual(4.5);
-  expect(readable(page.getByText("current").element(), "panel")).toBeGreaterThanOrEqual(4.5);
+  expect(readable(cairo.element(), "card")).toBeGreaterThanOrEqual(4.5);
+  expect(readable(page.getByText("current").element(), "card")).toBeGreaterThanOrEqual(4.5);
 });
 
 test("a count's slash is read with its figures, at rest and on a row that cannot be picked", async () => {
@@ -82,4 +84,62 @@ test("a note's box says its keys and its placeholder in ink that can be read", a
   const keys = screen.getByText("Ctrl+Enter saves · Esc abandons");
   expect(readable(keys.element(), "panel")).toBeGreaterThanOrEqual(4.5);
   expect(readable(box.element(), "ground", "::placeholder")).toBeGreaterThanOrEqual(4.5);
+});
+
+/** A token as an element's computed colour writes it. */
+function computed(name: string) {
+  const probe = document.createElement("span");
+  probe.style.color = `var(${name})`;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+}
+
+test("a star that is on is yellow on every button, and what deletes has one ink throughout", async () => {
+  const none = () => undefined;
+  const screen = await render(
+    <>
+      <Button glyph="star" filled onClick={none}>
+        Remove Favourite
+      </Button>
+      <ChipButton glyph="star" filled onClick={none}>
+        Favourite
+      </ChipButton>
+      <Button glyph="trash" tone="danger" detail="3" onClick={none}>
+        Delete
+      </Button>
+    </>,
+  );
+  const inkIn = (name: RegExp, part: string) =>
+    getComputedStyle(screen.getByRole("button", { name }).element().querySelector(part) as Element)
+      .color;
+  expect(inkIn(/Remove Favourite/, ".glyph")).toBe(computed("--color-favourite-ink"));
+  expect(inkIn(/^.?Favourite/, ".glyph")).toBe(computed("--color-favourite-ink"));
+  expect(inkIn(/Delete/, ".glyph")).toBe(computed("--color-danger-ink"));
+  expect(inkIn(/Delete/, ".tabular-nums")).toBe(computed("--color-danger-ink"));
+});
+
+test("quiet words step up on the two lighter greys, where fg-dim would fall short", async () => {
+  const screen = await render(
+    <>
+      <span className="ground-lit">
+        <span className="text-fg-dim">lit</span>
+      </span>
+      <span className="ground-chosen">
+        <span className="text-fg-dim">chosen</span>
+      </span>
+    </>,
+  );
+  for (const theme of ["dark", "light", "black"]) {
+    document.documentElement.dataset.theme = theme;
+    for (const [words, on] of [
+      ["lit", "raised-hi"],
+      ["chosen", "chosen"],
+    ] as const) {
+      const ink = screen.getByText(words).element();
+      expect(readable(ink, on), `${words} in ${theme}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+  delete document.documentElement.dataset.theme;
 });

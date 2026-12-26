@@ -326,7 +326,7 @@ export function Tags() {
 function Head({ count }: { count: string }) {
   return (
     <header className="flex shrink-0 items-baseline gap-2">
-      <h3 className="m-0 font-semibold text-fg-hi text-row">Tags</h3>
+      <h3 className="m-0 text-fg text-heading">Tags</h3>
       <span className="text-fg-dim text-small tabular-nums">{count}</span>
     </header>
   );

@@ -1,4 +1,4 @@
-import { Glyph } from "./Glyph";
+import { Glyph, glyphInk } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { type AskKey, tooltip } from "./tooltip";
 
@@ -27,9 +27,9 @@ type Props = {
 };
 
 const REST =
-  "bg-raised text-fg-mid inset-ring-line-control enabled:hover:bg-raised-hi enabled:hover:text-fg enabled:hover:inset-ring-line-control-hi enabled:active:bg-inset aria-pressed:bg-raised-hi aria-pressed:text-fg aria-pressed:inset-ring-line-control-hi aria-expanded:bg-raised-hi aria-expanded:text-fg aria-expanded:inset-ring-line-control-hi";
+  "bg-raised text-fg-mid inset-ring-line enabled:hover:ground-lit enabled:hover:text-fg enabled:active:bg-ground aria-pressed:ground-lit aria-pressed:text-fg aria-expanded:ground-lit aria-expanded:text-fg";
 const DANGER =
-  "bg-danger-tint text-danger inset-ring-line-danger enabled:hover:bg-danger enabled:hover:text-on-danger enabled:active:bg-danger-press";
+  "bg-danger-tint text-danger-ink inset-ring-line-danger enabled:hover:bg-danger enabled:hover:text-on-act enabled:active:bg-danger-press";
 
 /** A control-sized square holding one glyph, on a raised ring; its label is its name and tooltip. */
 export function GlyphButton({
@@ -58,9 +58,9 @@ export function GlyphButton({
       {...tooltip(label, shortcut)}
       disabled={disabled}
       onClick={onClick}
-      className={`focus-ring grid shrink-0 place-items-center inset-ring transition-colors duration-(--motion-quick) disabled:bg-inset disabled:text-fg-faint disabled:inset-ring-line motion-reduce:transition-none ${small ? "size-chip rounded-nested text-glyph-small" : "size-control rounded-control text-icon"} ${danger ? DANGER : REST}`}
+      className={`focus-ring grid shrink-0 place-items-center inset-ring transition-colors duration-(--motion-quick) disabled:bg-ground disabled:text-fg-faint disabled:inset-ring-rule motion-reduce:transition-none ${small ? "size-chip rounded-nested text-glyph-small" : "size-control rounded-control text-icon"} ${danger ? DANGER : REST}`}
     >
-      <Glyph name={glyph} filled={filled} flip={flip} />
+      <Glyph name={glyph} filled={filled} flip={flip} className={glyphInk(glyph, filled)} />
     </button>
   );
 }

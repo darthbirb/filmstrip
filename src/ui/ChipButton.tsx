@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
-import { Glyph } from "./Glyph";
+import { Glyph, glyphInk } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 
 type Props = {
@@ -22,14 +22,13 @@ type Props = {
   ref?: Ref<HTMLButtonElement>;
 };
 
+const RAISED = "bg-raised text-fg-mid inset-ring-line hover:ground-lit hover:text-fg";
+
 const LOOKS = {
-  raised: "bg-raised text-fg-mid inset-ring-line-control hover:bg-raised-hi hover:text-fg",
-  secondary:
-    "bg-raised text-fg-mid inset-ring-line-control hover:bg-raised-hi hover:text-fg hover:inset-ring-line-control-hi",
-  // Already the lightest surface, so the pointer lays a wash over it.
-  primary:
-    "bg-raised-hi text-fg inset-ring-line-control-hi hover:bg-[linear-gradient(var(--color-wash),var(--color-wash))]",
-  outline: "text-fg-dim inset-ring-line-control-hi hover:text-fg hover:inset-ring-line-strong",
+  raised: RAISED,
+  secondary: RAISED,
+  primary: "ground-lit text-fg inset-ring-line hover:ground-chosen",
+  outline: "text-fg-dim inset-ring-line hover:text-fg hover:inset-ring-line-strong",
 };
 
 /** A button a chip high, for an act in a row of the details. DESIGN.md "Components". */
@@ -52,9 +51,11 @@ export function ChipButton({
       title={title}
       aria-pressed={pressed}
       onClick={onClick}
-      className={`focus-ring inline-flex h-chip shrink-0 items-center gap-1.25 text-small inset-ring transition-colors duration-(--motion-quick) motion-reduce:transition-none ${LOOKS[look]} ${roomy ? "px-2.5" : "px-2"} ${round ? "rounded-full" : "rounded-nested"}`}
+      className={`focus-ring inline-flex h-chip shrink-0 items-center gap-1.25 font-bold text-small inset-ring transition-colors duration-(--motion-quick) motion-reduce:transition-none ${LOOKS[look]} ${roomy ? "px-2.5" : "px-2"} ${round ? "rounded-full" : "rounded-nested"}`}
     >
-      {glyph && <Glyph name={glyph} filled={filled} className="text-glyph" />}
+      {glyph && (
+        <Glyph name={glyph} filled={filled} className={`text-glyph ${glyphInk(glyph, filled)}`} />
+      )}
       {children}
     </button>
   );

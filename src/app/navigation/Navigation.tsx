@@ -544,7 +544,7 @@ export function Navigation() {
 type Keying = { folder: number; title: string; anchor: MenuAnchor };
 
 /**
- * The ten keys, each with the folder it is on, this folder's own on the plate, then No Key.
+ * The ten keys, each with the folder it is on, this folder's own chosen, then No Key.
  * Picking a key another folder holds moves it, with no question. Artboards › Destination keys.
  */
 function keyGroups(keys: readonly DestinationKey[], { folder, title }: Keying): MenuGroups {

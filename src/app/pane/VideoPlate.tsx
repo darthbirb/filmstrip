@@ -296,7 +296,7 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
       role="toolbar"
       aria-label="Playback"
       onKeyDown={onKeys}
-      className={`relative flex h-control items-center gap-tile-gap rounded-control bg-veil px-tile-gap text-in-pane text-small tabular-nums has-focus-visible:opacity-100 ${up ? "" : "opacity-0"}`}
+      className={`relative flex h-control items-center gap-tile-gap rounded-control glass px-tile-gap font-bold text-on-veil text-small tabular-nums has-focus-visible:opacity-100 ${up ? "" : "opacity-0"}`}
     >
       {/* Each piece as it would be drawn, out of sight and clipped to nothing, so what leaves is measured. */}
       <div
@@ -380,11 +380,11 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
       >
         <span className="relative h-progress w-full rounded-full bg-track group-hover/track:h-1.5 group-focus-visible/track:h-1.5 group-data-seeking/track:h-1.5">
           <span
-            className="absolute inset-y-0 left-0 rounded-full bg-in-pane"
+            className="absolute inset-y-0 left-0 rounded-full bg-played"
             style={{ width: `${position}%` }}
           />
           <span
-            className="absolute top-1/2 hidden size-2.5 -translate-1/2 rounded-thumb bg-in-pane group-hover/track:block group-focus-visible/track:block group-data-seeking/track:block group-data-seeking/track:h-3.5 group-data-seeking/track:ring-3 group-data-seeking/track:ring-track-ring"
+            className="absolute top-1/2 hidden size-2.5 -translate-1/2 rounded-thumb bg-played group-hover/track:block group-focus-visible/track:block group-data-seeking/track:block group-data-seeking/track:h-3.5 group-data-seeking/track:ring-3 group-data-seeking/track:ring-track-ring"
             style={{ left: `${position}%` }}
           />
         </span>
@@ -503,16 +503,16 @@ function Volume({ volume, muted, shortcut, onMute }: VolumeProps) {
             }}
             onPointerUp={() => setHeld(false)}
             onPointerCancel={() => setHeld(false)}
-            className="flex h-volume w-control justify-center rounded-control bg-raised p-1 shadow-overlay inset-ring inset-ring-line-control-hi"
+            className="flex h-volume w-control justify-center rounded-control glass p-1 shadow-overlay inset-ring inset-ring-line"
           >
             <span className="flex justify-center py-1.25">
               <span data-rule className="relative h-full w-1.5 rounded-full bg-track">
                 <span
-                  className="absolute inset-x-0 bottom-0 rounded-full bg-in-pane"
+                  className="absolute inset-x-0 bottom-0 rounded-full bg-on-veil"
                   style={{ height: percent }}
                 />
                 <span
-                  className="absolute left-1/2 size-2.5 -translate-x-1/2 translate-y-1/2 rounded-thumb bg-in-pane"
+                  className="absolute left-1/2 size-2.5 -translate-x-1/2 translate-y-1/2 rounded-thumb bg-on-veil"
                   style={{ bottom: percent }}
                 />
               </span>
@@ -568,7 +568,7 @@ function PlateGlyph({
       aria-keyshortcuts={keys}
       {...tooltip(label, shortcut)}
       onClick={disabled ? undefined : onClick}
-      className={`focus-ring flex h-full shrink-0 items-center rounded-badge text-glyph transition-colors duration-(--motion-quick) motion-reduce:transition-none ${filled ? "text-in-pane" : disabled ? "text-fg-faint" : "text-fg-mid hover:text-fg aria-pressed:text-in-pane"}`}
+      className={`focus-ring flex h-full shrink-0 items-center rounded-badge text-glyph transition-colors duration-(--motion-quick) motion-reduce:transition-none ${filled ? "text-on-veil" : disabled ? "text-on-veil-faint" : "text-on-veil-mid hover:text-on-veil aria-pressed:text-on-veil"}`}
     >
       <Glyph name={glyph} filled={filled} />
     </button>

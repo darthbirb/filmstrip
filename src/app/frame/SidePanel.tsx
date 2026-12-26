@@ -89,7 +89,7 @@ export function SidePanel({
     <>
       <div className="flex h-toolbar shrink-0 items-center justify-end gap-1.5 border-line border-b px-1.5">
         {copy.caption && (
-          <span className="min-w-0 flex-1 truncate pl-1.5 text-eyebrow text-fg-dim uppercase">
+          <span className="min-w-0 flex-1 truncate pl-1.5 text-fg text-heading">
             {copy.caption}
           </span>
         )}
@@ -125,7 +125,7 @@ export function SidePanel({
       {rail && (
         <div className="flex min-h-0 flex-1 flex-col items-center gap-2 p-1.5">
           {rail}
-          <span aria-hidden="true" className="my-1.5 h-px w-full shrink-0 bg-line" />
+          <span aria-hidden="true" className="my-1.5 h-px w-full shrink-0 bg-rule" />
           {/* Without it the tree is simply gone until you unfold, which makes folding a trap. */}
           <RailButton glyph="tree" label={copy.tree ?? copy.show} pressed={open} onClick={unfold} />
         </div>

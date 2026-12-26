@@ -14,8 +14,8 @@ type Props = {
 export function CaptionButton({ glyph, label, dimmed, onClick, expanded }: Props) {
   const tone =
     glyph === "close"
-      ? "hover:bg-danger hover:text-on-danger active:bg-danger-press"
-      : "hover:bg-raised-hi hover:text-fg active:bg-raised aria-expanded:bg-raised-hi aria-expanded:text-fg";
+      ? "hover:bg-close hover:text-on-close active:bg-close-press"
+      : "hover:bg-wash hover:text-fg active:ground-chosen aria-expanded:bg-wash aria-expanded:text-fg";
   // The squares sit smaller than the dash and the cross, so the three read as one weight.
   const size = glyph === "maximize" || glyph === "restore" ? "text-glyph-small" : "text-glyph";
 

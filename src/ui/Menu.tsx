@@ -35,7 +35,7 @@ export type MenuAction = {
   shortcut?: Key | null;
   /** Quieter words after the label, in `small` `fg-dim`, cut before the label is: which sorting source a Sorting Box row is. */
   detail?: string;
-  /** The choice already made, on the selection plate. */
+  /** The choice already made, in the chosen grey. */
   chosen?: boolean;
   /** Words that say nothing is there yet, or what was there has gone, in `fg-dim`. */
   quiet?: boolean;
@@ -50,20 +50,20 @@ export type HeadedMenu = { heading?: string; groups: MenuGroups };
 
 // The list's own shape, whichever way it was opened. DESIGN.md "Components".
 export const SURFACE =
-  "inset-auto m-0 w-menu flex-col gap-px rounded-control border-0 bg-panel p-1 text-fg shadow-overlay inset-ring inset-ring-line-control open:flex";
+  "inset-auto m-0 w-menu flex-col gap-px rounded-control border-0 bg-card p-1 text-fg shadow-overlay inset-ring inset-ring-line open:flex";
 
 /** Where a menu hung from a button goes instead when it would leave the window there. */
 export const IN_WINDOW =
   "flip-block, flip-inline, flip-block flip-inline, --slide, --slide flip-inline";
 
 const ROW =
-  "focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left text-ui";
+  "focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left font-semibold text-ui";
 
-const ROW_END = "shrink-0 pl-2 font-mono text-fg-dim text-key";
+const ROW_END = "shrink-0 pl-2 text-fg-dim text-key";
 
 const TONE = {
-  quiet: "text-fg hover:bg-raised-hi",
-  danger: "text-danger hover:bg-danger-tint",
+  quiet: "text-fg hover:ground-chosen",
+  danger: "text-danger-ink hover:bg-danger-tint",
 };
 
 /** The heading, the rows, their rules, and the arrows that move between them. */
@@ -81,7 +81,7 @@ function MenuList({
   const filled = groups.filter((group) => group.length > 0);
   const rows = filled.map((group, index) => (
     <Fragment key={group[0]?.id}>
-      {index > 0 && <hr className="mx-2 my-1 h-px shrink-0 border-0 bg-line" />}
+      {index > 0 && <hr className="mx-2 my-1 h-px shrink-0 border-0 bg-rule" />}
       {group.map((action) => (
         <button
           key={action.id}
@@ -91,9 +91,9 @@ function MenuList({
           aria-keyshortcuts={action.shortcut ? spokenKey(action.shortcut) : undefined}
           onClick={() => onChoose(action)}
           onKeyDown={(event) => moveWithin(menu, event)}
-          className={`${ROW} ${action.chosen ? "hover-wash bg-plate text-on-plate" : TONE[action.tone ?? "quiet"]}`}
+          className={`${ROW} ${action.chosen ? "ground-chosen font-extrabold text-fg" : TONE[action.tone ?? "quiet"]}`}
         >
-          {action.chip !== undefined && <KeyChip digit={action.chip} plated={action.chosen} />}
+          {action.chip !== undefined && <KeyChip digit={action.chip} />}
           {action.glyph && (
             <Glyph
               name={action.glyph}
@@ -126,9 +126,7 @@ function MenuList({
   ));
   return heading ? (
     <>
-      <p className="m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim uppercase">
-        {heading}
-      </p>
+      <p className="m-0 flex h-chip shrink-0 items-center px-2 text-fg text-heading">{heading}</p>
       {rows}
     </>
   ) : (
@@ -182,9 +180,9 @@ type Props = {
 
 const TRIGGER = {
   raised:
-    "size-control rounded-control bg-raised text-icon inset-ring inset-ring-line-control hover:bg-raised-hi hover:inset-ring-line-control-hi active:bg-inset",
+    "size-control rounded-control bg-raised text-icon inset-ring inset-ring-line hover:ground-lit active:bg-ground",
   quiet:
-    "size-chip rounded-nested text-glyph hover:bg-wash has-[+:popover-open]:bg-raised-hi has-[+:popover-open]:text-fg",
+    "size-chip rounded-nested text-glyph hover:bg-wash has-[+:popover-open]:ground-lit has-[+:popover-open]:text-fg",
 };
 
 /** A menu of actions, where a dropdown offers a choice: nothing here is selected. DESIGN.md "Components". */
