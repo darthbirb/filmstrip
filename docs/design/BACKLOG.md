@@ -20,13 +20,6 @@ An entry's behaviour, states and words still stand; it is built in the new look.
 A new drawing goes in `surfaces.js`, beside what it belongs with, and takes its values from
 `window.css`. The older sheets are not redrawn.
 
-## The narrowing header's two sentences · DEFECT
-
-Artboards › The header, narrowing disagrees with what is built in two places. The name in the window
-bar goes under 24.25rem, not 24rem, where the bar still ran 3px over. A search's header does not keep
-its drawn shape: its count goes before its terms are cut, and Search Everywhere ends as a search
-glyph. DESIGN.md "Components" has both.
-
 ## Plainer words · DRAWN
 
 #243. The strings the sheets carried wrong. Each is redrawn where it stood, and DESIGN.md "Words"

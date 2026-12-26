@@ -26,5 +26,4 @@ disagrees with the pages above on how something looks, the pages above are right
 | `notes.dc.html` | notes beside the drawings |
 | `old-drawing.html` | an earlier drawing, for structure and behaviour only |
 
-`BACKLOG.md` is what the next pass draws; the `design-pass` skill draws it in these sheets.
-To look at them, serve the folder: `npx --yes pnpm@12.4.1 exec vite docs/design --port 1423`.
+`BACKLOG.md` is what the next pass draws, in `surfaces.js`. To look at a page or a sheet, serve the folder: `npx --yes pnpm@12.4.1 exec vite docs/design --port 1423`.

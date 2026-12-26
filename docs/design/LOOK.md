@@ -15,9 +15,10 @@ issue says so.
 - **Dark** is the default: dark grey surfaces, so black lines show on them. **Light** and **Black**,
   a near-black one, are choices beside it, and **System** follows Windows, dark meaning Dark.
 - **The greys are neutral**, never tinted.
-- **Outlines, shadows and the edges of panels are black in every theme.** Never white, never grey. A
-  quieter line parts the rows of a menu, a table or Settings: grey in Light and Black, near-black in
-  Dark.
+- **Outlines, shadows and the edges of panels are black in every theme.** Never white, never grey.
+  Two things are quieter: an unticked box in Settings or a question is outlined in grey so that it
+  shows, and the line between the rows of a menu, a table or Settings is grey in Light and Black and
+  near-black in Dark.
 - **What lies over a picture is the same in every theme**: a video's length and controls, the star's
   plate, the box before it is ticked. Full screen's ground is black in every theme, and its
   bars take the theme's colours.
