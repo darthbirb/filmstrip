@@ -1,8 +1,10 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { Chip } from "./Chip";
+import { Dropdown } from "./Dropdown";
+import { FilterField } from "./FilterField";
 import { LabelField, LabelValueField } from "./LabelField";
 import { Segmented } from "./Segmented";
 
@@ -21,6 +23,59 @@ const outside = () => ({
 });
 
 const none = () => undefined;
+
+afterEach(() => {
+  delete document.documentElement.dataset.theme;
+});
+
+/** A token as the browser paints it. */
+const painted = (name: string) => {
+  const probe = document.createElement("span");
+  probe.style.color = `var(${name})`;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+};
+
+test("a focused field's ring is the focus colour in every theme, never the danger one", async () => {
+  const screen = await render(<FilterField label="Filter" value="" onChange={none} />);
+  await userEvent.tab();
+  const field = screen.getByRole("searchbox", { name: "Filter" });
+  await expect.element(field).toHaveFocus();
+  for (const theme of ["dark", "light", "black"]) {
+    document.documentElement.dataset.theme = theme;
+    const { outlineColor, outlineStyle } = getComputedStyle(field.element());
+    expect(outlineStyle).toBe("solid");
+    expect(outlineColor, theme).toBe(painted("--color-focus"));
+    expect(outlineColor, theme).not.toBe(painted("--color-danger"));
+    expect(outlineColor, theme).not.toBe(painted("--color-danger-ink"));
+  }
+});
+
+test("on the glass over a picture the ring keeps one colour, and a menu opened from it does not", async () => {
+  document.documentElement.dataset.theme = "light";
+  const screen = await render(
+    <div className="glass" style={{ marginTop: 300 }}>
+      <Dropdown
+        label="Speed"
+        options={[{ value: "1", label: "1×" }]}
+        value="1"
+        onChange={none}
+        plate={{ active: false }}
+      />
+    </div>,
+  );
+  await userEvent.tab();
+  const figure = screen.getByRole("button", { name: "Speed: 1×" });
+  await expect.element(figure).toHaveFocus();
+  const ring = (of: { element: () => Element }) => getComputedStyle(of.element()).outlineColor;
+  await expect.poll(() => ring(figure)).toBe(painted("--color-focus-on-veil"));
+  await userEvent.keyboard("{ArrowDown}");
+  const option = screen.getByRole("option", { name: "1×" });
+  await expect.element(option).toHaveFocus();
+  await expect.poll(() => ring(option)).toBe(painted("--color-focus"));
+});
 
 test("a split label chip draws the focus ring around the whole, at the focus width", async () => {
   const screen = await render(

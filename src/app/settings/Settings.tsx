@@ -158,7 +158,7 @@ export function Settings({ open, onClose, section, asking }: Props) {
       onClick={(event) => {
         if (event.target === event.currentTarget && !settingsHeld()) onClose();
       }}
-      className="m-auto h-dialog-height w-dialog overflow-hidden rounded-control border-0 bg-panel p-0 text-fg shadow-overlay inset-ring inset-ring-line-control backdrop:bg-scrim"
+      className="m-auto h-dialog-height w-dialog overflow-hidden rounded-control border-0 bg-card p-0 text-fg shadow-overlay inset-ring inset-ring-line backdrop:bg-scrim"
     >
       {open && <Body onClose={onClose} section={section} asking={asking} />}
     </dialog>
@@ -191,7 +191,7 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-toolbar shrink-0 items-center gap-2 border-line border-b pr-1.5 pl-3.5">
-        <h2 id="settings-title" className="m-0 min-w-0 flex-1 truncate text-fg-hi text-title">
+        <h2 id="settings-title" className="m-0 min-w-0 flex-1 truncate text-fg text-dialog">
           Settings
         </h2>
         <GlyphButton
@@ -206,7 +206,7 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
       <div className="flex min-h-0 flex-1">
         <nav
           aria-label="Sections"
-          className="flex w-dialog-rail shrink-0 flex-col gap-px overflow-auto border-line border-r p-1.5"
+          className="flex w-dialog-rail shrink-0 flex-col gap-px overflow-auto border-line border-r bg-panel p-1.5"
         >
           <label className="relative mb-1 flex">
             <span className="sr-only">Find a setting</span>
@@ -220,12 +220,12 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
               disabled={held}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Find a setting"
-              className="focus-ring h-control w-full min-w-0 rounded-nested bg-ground pr-2 pl-7 text-fg text-ui inset-ring inset-ring-line-control placeholder:text-fg-dim disabled:text-fg-dim"
+              className="focus-ring h-control w-full min-w-0 rounded-nested bg-ground pr-2 pl-7 text-fg text-ui inset-ring inset-ring-line placeholder:text-fg-dim disabled:text-fg-dim"
             />
           </label>
           {groups.map((group) => (
             <Fragment key={group}>
-              <p className="m-0 px-2 pt-2.5 pb-1 text-eyebrow text-fg-dim uppercase">{group}</p>
+              <p className="m-0 px-2 pt-2.5 pb-1 text-eyebrow text-fg-dim">{group}</p>
               {found
                 .filter((section) => section.group === group)
                 .map((section) => {
@@ -237,7 +237,7 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
                       aria-current={current || undefined}
                       disabled={held}
                       onClick={() => setChosen(section.id)}
-                      className={`focus-ring flex h-row shrink-0 items-center gap-2 rounded-nested px-2 text-left text-ui transition-colors duration-(--motion-quick) motion-reduce:transition-none ${current ? "bg-raised-hi text-fg-hi" : "text-fg-mid enabled:hover:bg-wash enabled:hover:text-fg disabled:text-fg-dim"}`}
+                      className={`focus-ring flex h-row shrink-0 items-center gap-2 rounded-nested px-2 text-left text-ui transition-colors duration-(--motion-quick) motion-reduce:transition-none ${current ? "ground-chosen font-extrabold text-fg" : "text-fg-mid enabled:hover:bg-wash enabled:hover:text-fg disabled:text-fg-dim"}`}
                     >
                       <Glyph
                         name={section.glyph}

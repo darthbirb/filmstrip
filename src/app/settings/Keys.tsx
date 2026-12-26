@@ -20,7 +20,7 @@ export function Keys() {
   const { keys, sources } = useIndex();
   return (
     <>
-      <div className="flex flex-col rounded-control bg-inset inset-ring inset-ring-line-control">
+      <div className="flex flex-col rounded-control bg-panel inset-ring inset-ring-line">
         {DIGITS.map((digit) => (
           <KeyRow
             key={digit}
@@ -50,7 +50,7 @@ function KeyRow({ digit, held, sources }: RowProps) {
       inDialog: true,
     });
   return (
-    <div className="flex min-h-toolbar items-center gap-2.5 border-line py-1.5 pr-1.5 pl-3 not-first:border-t">
+    <div className="flex min-h-toolbar items-center gap-2.5 border-rule py-1.5 pr-1.5 pl-3 not-first:border-t">
       <KeyChip digit={digit} broken={held?.gone} />
       {held ? (
         <PlaceButton

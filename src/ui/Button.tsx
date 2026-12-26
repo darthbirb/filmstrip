@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode, Ref } from "react";
 
-import { Glyph } from "./Glyph";
+import { Glyph, glyphInk } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { type AskKey, tooltip } from "./tooltip";
 
@@ -29,22 +29,22 @@ type Props = {
 
 // A label never wraps, and a panel stops before it would. DECISIONS.md "The frame".
 const SHAPE =
-  "focus-ring flex h-control max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 text-ui transition-colors duration-(--motion-quick) motion-reduce:transition-none";
+  "focus-ring flex h-control max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 font-bold text-ui transition-colors duration-(--motion-quick) motion-reduce:transition-none";
 
 const SMALL =
-  "focus-ring flex h-chip max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-nested bg-raised px-2 text-fg-mid text-small inset-ring inset-ring-line-control transition-colors duration-(--motion-quick) enabled:hover:bg-raised-hi enabled:hover:text-fg motion-reduce:transition-none";
+  "focus-ring flex h-chip max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-nested bg-raised px-2 font-bold text-fg-mid text-small inset-ring inset-ring-line transition-colors duration-(--motion-quick) enabled:hover:ground-lit enabled:hover:text-fg motion-reduce:transition-none";
 
 const TONES = {
   raised:
-    "bg-raised text-fg inset-ring inset-ring-line-control enabled:hover:bg-raised-hi enabled:aria-expanded:bg-raised-hi enabled:aria-expanded:inset-ring-line-control-hi",
+    "bg-raised text-fg inset-ring inset-ring-line enabled:hover:ground-lit enabled:aria-expanded:ground-lit",
   quiet:
-    "text-fg-mid enabled:hover:bg-wash enabled:hover:text-fg enabled:aria-expanded:bg-raised-hi enabled:aria-expanded:text-fg",
+    "text-fg-mid enabled:hover:bg-wash enabled:hover:text-fg enabled:aria-expanded:ground-lit enabled:aria-expanded:text-fg",
   danger:
-    "bg-danger-tint text-danger inset-ring inset-ring-line-danger enabled:hover:bg-danger enabled:hover:text-on-danger enabled:active:bg-danger-press",
+    "bg-danger-tint text-danger-ink inset-ring inset-ring-line-danger enabled:hover:bg-danger enabled:hover:text-on-act enabled:active:bg-danger-press",
 };
 
 const DISABLED =
-  "disabled:bg-inset disabled:text-fg-dim disabled:inset-ring disabled:inset-ring-line";
+  "disabled:bg-ground disabled:text-fg-dim disabled:inset-ring disabled:inset-ring-rule";
 
 /** A named move, in words. Every text button in the app is one of these. DESIGN.md "Shapes". */
 export function Button({
@@ -61,6 +61,7 @@ export function Button({
   onClick,
   ref,
 }: Props) {
+  const quiet = tone === "danger" && !disabled ? "" : "text-fg-dim";
   return (
     <button
       ref={ref}
@@ -75,11 +76,11 @@ export function Button({
         <Glyph
           name={glyph}
           filled={filled}
-          className={`text-glyph ${disabled ? "text-fg-faint" : "text-fg-dim"}`}
+          className={`text-glyph ${disabled ? "text-fg-faint" : glyphInk(glyph, filled, quiet)}`}
         />
       )}
       <span className="min-w-0 truncate">{children}</span>
-      {detail && <span className="shrink-0 text-fg-dim tabular-nums">{detail}</span>}
+      {detail && <span className={`shrink-0 tabular-nums ${quiet}`}>{detail}</span>}
     </button>
   );
 }

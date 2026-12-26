@@ -252,7 +252,7 @@ export function Backups() {
           ]}
         />
         {backups.length === 0 && pending === null ? (
-          <div className="flex min-h-0 flex-1 flex-col justify-center rounded-control bg-inset inset-ring inset-ring-line-control">
+          <div className="flex min-h-0 flex-1 flex-col justify-center rounded-control bg-panel inset-ring inset-ring-line">
             <EmptyState glyph="backups" title="No Backups Yet" />
           </div>
         ) : (
@@ -357,7 +357,7 @@ function stopping(copies: number, moves: number, exports: number) {
 function Head({ count, onBackUp }: { count: string; onBackUp: () => void }) {
   return (
     <header className="flex shrink-0 items-center gap-2">
-      <h3 className="m-0 font-semibold text-fg-hi text-row">Backups</h3>
+      <h3 className="m-0 text-fg text-heading">Backups</h3>
       <span className="min-w-0 flex-1 truncate text-fg-dim text-small tabular-nums">{count}</span>
       <Button onClick={onBackUp}>Back Up Now</Button>
     </header>

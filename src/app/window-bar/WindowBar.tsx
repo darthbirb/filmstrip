@@ -25,7 +25,7 @@ export function WindowBar({ search, onSettings, settingsOpen = false }: Props) {
     >
       {/* Ignores the pointer, so the bar beneath it still drags. */}
       <span
-        className={`pointer-events-none flex items-center gap-2.25 justify-self-start pl-2.5 font-brand text-wordmark ${dimmed ? "text-fg-dim" : "text-fg"}`}
+        className={`pointer-events-none flex items-center gap-2.25 justify-self-start pl-2.5 text-wordmark ${dimmed ? "text-fg-dim" : "text-fg"}`}
       >
         <img src={mark} alt="" className="size-mark shrink-0" />
         <span className="@max-bar-name:hidden pr-3">Filmstrip</span>

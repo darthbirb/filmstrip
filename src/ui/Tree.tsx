@@ -36,7 +36,7 @@ export type TreeRow = {
   muted?: boolean;
   /** Set apart from the rows above it by a rule. */
   separated?: boolean;
-  /** Where you are too, as a favourite's row is beside its own: plated, as the selected row is. */
+  /** Where you are too, as a favourite's row is beside its own: drawn as the selected row is. */
   here?: boolean;
   /** Named, with nothing to open yet: quiet, no wash, no tab stop, no menu. */
   disabled?: boolean;
@@ -55,7 +55,7 @@ type Props = {
   renaming?: Renaming | null;
   /** F2 on a row: its name becomes a field, where the row can be renamed. */
   onRename?: (id: string) => void;
-  /** The row a dragged ghost rests on and that will take it: lifted inside a pewter ring. */
+  /** The row a dragged ghost rests on and that will take it: lifted inside a blue ring. */
   accepting?: string | null;
 };
 
@@ -149,23 +149,28 @@ export function Tree({
     <div role="tree" aria-label={label} className="flex flex-col gap-row-gap py-2">
       {rows.map((row, index) => {
         const selected = row.id === selectedId || Boolean(row.here);
-        // A selected row is a filled plate; its hover washes over the plate rather than replacing it.
-        // A row about to take a drop wears the selection's colour as a ring: it is about to be chosen.
         const tone =
           row.id === accepting
-            ? "bg-wash text-fg inset-ring-2 inset-ring-plate"
+            ? "bg-wash text-fg inset-ring-2 inset-ring-move-ink"
             : selected
-              ? "bg-plate text-on-plate hover-wash"
+              ? "ground-chosen font-extrabold text-fg"
               : row.disabled
                 ? "text-fg-dim"
                 : `${row.muted ? "text-fg-dim" : "text-fg-mid"} hover:bg-wash hover:text-fg`;
-        const quiet = selected ? "text-on-plate" : "text-fg-dim";
+        const quiet = selected ? "text-fg" : "text-fg-dim";
         const faint = (row.muted || row.disabled) && !selected;
-        const ink = row.id === accepting ? "text-fg" : faint ? "text-fg-faint" : quiet;
+        const ink =
+          row.id === accepting
+            ? "text-fg"
+            : faint
+              ? "text-fg-faint"
+              : row.glyph === "star"
+                ? "text-favourite-ink"
+                : quiet;
         return (
           <Fragment key={row.id}>
             {row.separated && (
-              <span aria-hidden="true" className="mx-row-inset my-1.5 h-px shrink-0 bg-line" />
+              <span aria-hidden="true" className="mx-row-inset my-1.5 h-px shrink-0 bg-rule" />
             )}
             <div
               ref={(element) => {
@@ -248,13 +253,11 @@ export function Tree({
               ) : (
                 <span className="min-w-0 flex-1 truncate">{row.label}</span>
               )}
-              {row.key !== undefined && <KeyChip digit={row.key} plated={selected} />}
-              {row.count !== undefined && (
-                <CountPill own={row.count} all={row.total} tone={selected ? "plated" : "rest"} />
-              )}
+              {row.key !== undefined && <KeyChip digit={row.key} />}
+              {row.count !== undefined && <CountPill own={row.count} all={row.total} />}
               {row.detail && (
                 <span
-                  className={`shrink-0 text-small tabular-nums ${selected ? "text-on-plate-dim" : "text-fg-dim"}`}
+                  className={`shrink-0 text-small tabular-nums ${selected ? "text-fg" : "text-fg-dim"}`}
                 >
                   {row.detail}
                 </span>
@@ -293,7 +296,7 @@ export function TreeNote({ children }: { children: ReactNode }) {
   return (
     // Over the tree's own foot, so the rule lies where the first of those rows will have it.
     <div className="-mt-2 flex flex-col gap-row-gap pt-row-gap pb-2">
-      <span aria-hidden="true" className="mx-row-inset my-1.5 h-px shrink-0 bg-line" />
+      <span aria-hidden="true" className="mx-row-inset my-1.5 h-px shrink-0 bg-rule" />
       <p className="mx-row-inset my-0 px-2 py-1 text-fg-dim text-small">{children}</p>
     </div>
   );
@@ -378,7 +381,7 @@ function NameField({
           cancel();
         }
       }}
-      className="focus-ring h-chip min-w-0 flex-1 rounded-nested bg-well px-1.5 text-fg inset-ring inset-ring-line-strong selection:bg-plate selection:text-on-plate aria-invalid:inset-ring-line-danger"
+      className="focus-ring h-chip min-w-0 flex-1 rounded-nested bg-ground px-1.5 text-fg inset-ring inset-ring-line-strong selection:bg-fg-mid selection:text-panel aria-invalid:inset-ring-line-danger"
     />
   );
 }

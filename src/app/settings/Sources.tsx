@@ -48,7 +48,7 @@ export function Sources({ asking }: { asking?: number }) {
   return (
     <div className="flex flex-col gap-2">
       {held.length === 0 ? (
-        <div className="rounded-control bg-inset py-6 inset-ring inset-ring-line-control">
+        <div className="rounded-control bg-panel py-6 inset-ring inset-ring-line">
           <EmptyState glyph="folders" title="No Sources Yet" />
         </div>
       ) : (
@@ -153,7 +153,7 @@ function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => 
   };
 
   return (
-    <div className="flex flex-col gap-1 rounded-control bg-inset px-2.5 py-2 inset-ring inset-ring-line-control">
+    <div className="flex flex-col gap-1 rounded-control bg-panel px-2.5 py-2 inset-ring inset-ring-line">
       <div className="flex items-center gap-2">
         <Glyph name="source" filled className="shrink-0 text-fg-dim text-icon" />
         {naming ? (
@@ -167,7 +167,7 @@ function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => 
               if (event.key === "Enter") void rename(event.currentTarget.value);
               if (event.key === "Escape") setNaming(false);
             }}
-            className="focus-ring h-control min-w-0 flex-1 rounded-nested bg-ground px-1.5 text-fg text-ui inset-ring inset-ring-line-control"
+            className="focus-ring h-control min-w-0 flex-1 rounded-nested bg-ground px-1.5 text-fg text-ui inset-ring inset-ring-line"
           />
         ) : (
           <button
@@ -217,7 +217,10 @@ function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => 
           onClick={onRemove}
         />
       </div>
-      <span className="truncate pl-7 font-mono text-eyebrow text-fg-dim" title={source.root}>
+      <span
+        className="truncate pl-7 font-mono font-normal text-fg-dim text-small"
+        title={source.root}
+      >
         {source.root}
         {!source.reachable && " · offline"}
       </span>
@@ -247,11 +250,11 @@ function Asking({ source, onCancel }: { source: SourceSummary; onCancel: () => v
         event.preventDefault();
         if (!here) onCancel();
       }}
-      className="m-0 flex min-w-0 flex-col gap-1.5 rounded-control border-0 bg-inset px-2.5 py-2 inset-ring inset-ring-line-danger"
+      className="m-0 flex min-w-0 flex-col gap-1.5 rounded-control border-0 bg-panel px-2.5 py-2 inset-ring inset-ring-line-danger"
     >
       <legend className="sr-only">Remove {source.title}?</legend>
       <div className="flex items-center gap-2">
-        <Glyph name="warning" className="shrink-0 text-danger text-icon" />
+        <Glyph name="warning" className="shrink-0 text-danger-ink text-icon" />
         <span className="min-w-0 flex-1 truncate px-1 text-fg text-ui">{source.title}</span>
         <span className="shrink-0 text-fg-mid text-small tabular-nums">
           {files(source.itemCount)}

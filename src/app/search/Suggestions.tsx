@@ -67,7 +67,7 @@ export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
           width: "anchor-size(width)",
         } as CSSProperties
       }
-      className="m-0 mt-1 flex-col gap-px rounded-control border-0 bg-panel p-1 text-fg text-ui shadow-overlay inset-ring inset-ring-line-control open:flex"
+      className="m-0 mt-1 flex-col gap-px rounded-control border-0 bg-card p-1 text-fg text-ui shadow-overlay inset-ring inset-ring-line open:flex"
     >
       {rows.map((row, index) => (
         <Fragment key={`${row.kind} ${row.text}`}>
@@ -79,7 +79,7 @@ export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
             tabIndex={-1}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onPick(row)}
-            className={`flex h-control shrink-0 cursor-default items-center gap-2 whitespace-nowrap rounded-nested px-2 hover:bg-raised-hi ${plate === index ? "bg-raised-hi" : ""}`}
+            className={`flex h-control shrink-0 cursor-default items-center gap-2 whitespace-nowrap rounded-nested px-2 font-semibold hover:ground-chosen ${plate === index ? "ground-chosen" : ""}`}
           >
             <Glyph
               name={KINDS[row.kind].glyph}
@@ -92,7 +92,7 @@ export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
             <span className="shrink-0 text-fg-dim text-small">{KINDS[row.kind].word}</span>
           </div>
           {row.kind === "words" && rows.length > 1 && (
-            <div role="presentation" className="mx-2 my-1 h-px shrink-0 bg-line" />
+            <div role="presentation" className="mx-2 my-1 h-px shrink-0 bg-rule" />
           )}
         </Fragment>
       ))}

@@ -29,15 +29,13 @@ const CELL = "whitespace-nowrap leading-(--spacing-chip)";
 export function Tallies({ heading, groups, notes = [] }: Props) {
   return (
     <>
-      <p className="m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim uppercase">
-        {heading}
-      </p>
+      <p className="m-0 flex h-chip shrink-0 items-center px-2 text-fg text-heading">{heading}</p>
       <dl className="m-0 grid grid-cols-[minmax(0,1fr)_max-content_max-content] gap-x-3 px-2 pb-1 text-ui">
         {groups.flatMap((group, index) =>
           group.map((row, at) => (
             <div
               key={row.label}
-              className={`col-span-full grid grid-cols-subgrid ${index > 0 && at === 0 ? "mt-1 border-line border-t pt-1" : ""}`}
+              className={`col-span-full grid grid-cols-subgrid ${index > 0 && at === 0 ? "mt-1 border-rule border-t pt-1" : ""}`}
             >
               <dt className={`${CELL} text-fg-dim`}>{row.label}</dt>
               <dd

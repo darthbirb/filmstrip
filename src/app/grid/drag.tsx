@@ -234,7 +234,7 @@ export function PaneDropRing() {
     <span
       aria-hidden="true"
       data-pane-lit
-      className="pointer-events-none absolute inset-0 z-(--z-overlay) rounded-control inset-ring-2 inset-ring-plate"
+      className="pointer-events-none absolute inset-0 z-(--z-overlay) rounded-control inset-ring-2 inset-ring-move-ink"
     />
   );
 }

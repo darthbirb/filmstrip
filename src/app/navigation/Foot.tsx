@@ -151,7 +151,7 @@ function Baseline({ rail, anchor }: { rail: boolean; anchor: string }) {
         disabled={unopened !== null}
         title={(rail || fit > 0) && whole ? whole : "Library · Show Totals"}
         style={rail ? ({ anchorName: own } as CSSProperties) : undefined}
-        className={`focus-ring-inset flex h-foot w-full items-center border-line border-t text-small transition-colors duration-(--motion-quick) motion-reduce:transition-none ${rail ? "justify-center" : "gap-2 px-2.5 text-left"} ${open ? "bg-raised text-fg-mid" : "text-fg-dim enabled:hover:bg-wash enabled:hover:text-fg-mid disabled:text-fg-faint"}`}
+        className={`focus-ring-inset flex h-foot w-full items-center border-line border-t text-small transition-colors duration-(--motion-quick) motion-reduce:transition-none ${rail ? "justify-center" : "gap-2 px-2.5 text-left"} ${open ? "bg-wash text-fg-mid" : "text-fg-dim enabled:hover:bg-wash enabled:hover:text-fg-mid disabled:text-fg-faint"}`}
       >
         <Glyph name="source" className="text-glyph" />
         {!rail && <FirstFit texts={texts} onFit={setFit} className="flex-1 tabular-nums" />}
@@ -408,9 +408,9 @@ function OutOfRail({
               right: "var(--spacing-tile-gap)",
             } as CSSProperties
           }
-          className="m-0 ml-1.5 flex min-h-control items-center gap-2 rounded-control border-0 bg-[linear-gradient(var(--color-danger-wash),var(--color-danger-wash))] bg-panel px-2.5 py-1.5 text-fg text-ui shadow-overlay inset-ring inset-ring-line-danger"
+          className="m-0 ml-1.5 flex min-h-control items-center gap-2 rounded-control border-0 bg-[linear-gradient(var(--color-danger-wash),var(--color-danger-wash))] bg-card px-2.5 py-1.5 text-fg text-ui shadow-overlay inset-ring inset-ring-line-danger"
         >
-          <Glyph name="warning" className="shrink-0 text-danger text-glyph" />
+          <Glyph name="warning" className="shrink-0 text-danger-ink text-glyph" />
           <span className="min-w-0 text-pretty wrap-anywhere">{sentence}</span>
         </div>
       )}
@@ -421,7 +421,7 @@ function OutOfRail({
           style={
             { positionAnchor: anchor, left: "anchor(right)", top: "anchor(top)" } as CSSProperties
           }
-          className="m-0 ml-1.5 flex h-control items-center whitespace-nowrap rounded-control border-0 bg-panel px-2.5 text-fg text-ui shadow-overlay inset-ring inset-ring-line-control"
+          className="m-0 ml-1.5 flex h-control items-center whitespace-nowrap rounded-control border-0 bg-card px-2.5 text-fg text-ui shadow-overlay inset-ring inset-ring-line"
         >
           {sentence}
         </div>

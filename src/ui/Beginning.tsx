@@ -87,7 +87,7 @@ function Face({ glyph, title, lead, short, ways, waiting, cut }: FaceProps) {
       className={`flex w-full flex-col items-center gap-2 px-6 text-center ${cut ? "" : "py-4"}`}
     >
       {!cut && <Glyph name={glyph} className="text-fg-faint text-glyph-large" />}
-      <p className="m-0 font-semibold text-fg-mid text-ui">{title}</p>
+      <p className="m-0 text-empty text-fg">{title}</p>
       <p className="m-0 max-w-(--spacing-note) text-pretty text-fg-dim text-small">
         {cut ? short : lead}
       </p>

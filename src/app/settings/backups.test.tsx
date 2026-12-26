@@ -293,7 +293,7 @@ test("at the window's least the time is never cut and how it was taken gives way
   expect(how?.title).toBe("removed at the next backup");
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
   expect(size?.getBoundingClientRect().width).toBeCloseTo(3.25 * rem, 0);
-  expect(action?.getBoundingClientRect().width).toBeCloseTo(4.25 * rem, 0);
+  expect(action?.getBoundingClientRect().width).toBeCloseTo(4.625 * rem, 0);
   const button = action?.querySelector(".truncate") as HTMLElement;
   expect(button.scrollWidth).toBe(button.clientWidth);
 });

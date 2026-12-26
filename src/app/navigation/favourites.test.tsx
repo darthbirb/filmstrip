@@ -68,7 +68,7 @@ test("Favourite on a folder's menu gives it a row of its own, between the app's 
   await expect.poll(() => rows(screen).filter((row) => row === "Trips 2 of 5")).toHaveLength(1);
 });
 
-test("choosing a favourite goes there, and both of its rows wear the plate without the tree opening", async () => {
+test("choosing a favourite goes there, and both of its rows are chosen without the tree opening", async () => {
   await setFolderFavorite(6, true);
   resetIndex();
   await loadIndex();

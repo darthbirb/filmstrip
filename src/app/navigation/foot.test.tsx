@@ -340,9 +340,8 @@ test("the Sorting Box's header names a sorting source that is away, and keeps it
   setPlace({ kind: "sorting" });
   const screen = await render(<Breadcrumb />);
   await expect.element(screen.getByText("5 waiting · Camera offline")).toBeVisible();
-  await expect
-    .element(screen.getByText("Camera offline", { exact: true }))
-    .toHaveClass(/font-mono/);
+  const away = screen.getByText("Camera offline", { exact: true }).element();
+  expect(getComputedStyle(away).fontFamily).toMatch(/^"?Archivo/);
   // Its row keeps both figures from the index: only one of its sources is away.
   expect(sortingRow([...SOURCES, camera])).toMatchObject({ count: 5, total: 5 });
 });

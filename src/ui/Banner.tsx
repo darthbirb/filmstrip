@@ -26,9 +26,9 @@ export function Banner({ sentence, retry, open, onToggle, all, onDismiss, childr
     <div className="shrink-0 px-3 pb-2">
       <div className="flex flex-col rounded-control bg-panel inset-ring inset-ring-line-danger">
         <div
-          className={`flex min-h-toolbar items-center gap-2.5 py-1.5 pr-2 pl-3 ${open ? "border-line border-b" : ""}`}
+          className={`flex min-h-toolbar items-center gap-2.5 py-1.5 pr-2 pl-3 ${open ? "border-rule border-b" : ""}`}
         >
-          <Glyph name="warning" className="shrink-0 text-danger text-icon" />
+          <Glyph name="warning" className="shrink-0 text-danger-ink text-icon" />
           <span className="min-w-0 flex-1 text-fg text-ui tabular-nums">{sentence}</span>
           {retry && <Button onClick={retry}>Retry</Button>}
           <FilesToggle open={open} onToggle={onToggle} all={all} />
@@ -77,8 +77,8 @@ export function FilesToggle({
 export const listRow = (end: "control" | "figureControl") =>
   `grid ${end === "control" ? "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_var(--spacing-control)]" : "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_3.5rem_var(--spacing-control)]"} items-center gap-3.5 px-3`;
 
-/** The capitals over a list's columns. */
-export const LIST_HEADING = "h-7 text-eyebrow text-fg-dim uppercase";
+/** The headings over a list's columns. */
+export const LIST_HEADING = "h-7 text-eyebrow text-fg-dim";
 
 /** One row of a list. */
-export const LIST_ROW = "min-h-control border-line border-t text-ui hover:bg-inset";
+export const LIST_ROW = "min-h-control border-rule border-t text-ui hover:bg-wash";

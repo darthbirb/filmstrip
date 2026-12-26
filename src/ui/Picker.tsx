@@ -141,7 +141,7 @@ export function Picker({
           }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
-          className="focus-ring h-control w-full min-w-0 rounded-nested bg-ground pr-2 pl-7 text-fg text-ui inset-ring inset-ring-line-control placeholder:text-fg-dim"
+          className="focus-ring h-control w-full min-w-0 rounded-nested bg-ground pr-2 pl-7 text-fg text-ui inset-ring inset-ring-line placeholder:text-fg-dim"
         />
       </label>
       <div
@@ -152,9 +152,9 @@ export function Picker({
       >
         {keyed.map((rows, index) => (
           <Fragment key={sections[index]?.heading ?? `section-${index}`}>
-            {index > 0 && <hr className="mx-2 my-1 h-px shrink-0 border-0 bg-line" />}
+            {index > 0 && <hr className="mx-2 my-1 h-px shrink-0 border-0 bg-rule" />}
             {sections[index]?.heading && (
-              <p className="m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim uppercase">
+              <p className="m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim">
                 {sections[index]?.heading}
               </p>
             )}
@@ -172,10 +172,10 @@ export function Picker({
                 onClick={() => {
                   if (!row.disabled) pick(row.id);
                 }}
-                className={`flex h-control shrink-0 items-center gap-2 rounded-nested pr-2 text-ui ${
+                className={`flex h-control shrink-0 items-center gap-2 rounded-nested pr-2 font-semibold text-ui ${
                   row.disabled
                     ? "text-fg-dim"
-                    : `cursor-default text-fg hover:bg-raised-hi ${key === current?.key ? "bg-raised-hi" : ""}`
+                    : `cursor-default text-fg hover:ground-chosen ${key === current?.key ? "ground-chosen" : ""}`
                 }`}
                 style={{
                   paddingLeft: `calc(var(--spacing-chevron) * ${row.depth} + var(--spacing))`,

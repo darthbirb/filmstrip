@@ -56,7 +56,7 @@ export function ThumbFace({ src, current = false, badge = true, duration, scrub 
         className={`pointer-events-none absolute inset-0 rounded-control ${current ? "inset-ring-2 inset-ring-in-pane" : "group-hover:inset-ring group-hover:inset-ring-line-strong"}`}
       />
       {current && badge && (
-        <span className="pointer-events-none absolute bottom-tile-inset left-tile-inset flex h-badge items-center gap-1 whitespace-nowrap rounded-badge bg-in-pane px-1.5 text-eyebrow text-on-mark uppercase @max-badge:w-badge @max-badge:justify-center @max-badge:px-0">
+        <span className="pointer-events-none absolute bottom-tile-inset left-tile-inset flex h-badge items-center gap-1 whitespace-nowrap rounded-badge bg-in-pane px-1.5 text-eyebrow text-on-act @max-badge:w-badge @max-badge:justify-center @max-badge:px-0">
           <Glyph name="view" filled className="text-glyph-small" />
           <span className="@max-badge:hidden">In Pane</span>
         </span>
@@ -68,7 +68,7 @@ export function ThumbFace({ src, current = false, badge = true, duration, scrub 
           className={`pointer-events-none absolute inset-x-0 bottom-0 h-progress ${frames ? "bg-track" : "track-dashed"}`}
         >
           {frames && (
-            <span data-scrub-fill className="block h-full bg-in-pane" style={{ width: position }} />
+            <span data-scrub-fill className="block h-full bg-played" style={{ width: position }} />
           )}
         </span>
       )}
@@ -76,7 +76,7 @@ export function ThumbFace({ src, current = false, badge = true, duration, scrub 
         <span
           data-scrub-tick
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 h-2 w-0.5 -translate-x-1/2 bg-in-pane"
+          className="pointer-events-none absolute bottom-0 h-2 w-0.5 -translate-x-1/2 bg-played"
           style={{ left: position }}
         />
       )}

@@ -39,7 +39,7 @@ export function SearchHeader({
       {/* The place's name, as a folder's title is the grid's. */}
       <h2
         title={count && !fit.count ? `${place.query} · ${count}` : undefined}
-        className="m-0 flex min-w-0 flex-1 items-center font-normal"
+        className="m-0 flex min-w-0 flex-1 items-center font-medium"
       >
         <span
           data-piece="name"

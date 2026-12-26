@@ -37,7 +37,7 @@ function Shown({ report }: { report: Report }) {
     >
       {groups.map((group, index) => (
         <Fragment key={group.heading}>
-          <div className={`${COLUMNS} ${LIST_HEADING} ${index > 0 ? "border-line border-t" : ""}`}>
+          <div className={`${COLUMNS} ${LIST_HEADING} ${index > 0 ? "border-rule border-t" : ""}`}>
             <span className="truncate">{group.heading}</span>
             {/* Said once, over the first group. */}
             <span>{index === 0 ? "Reason" : ""}</span>
@@ -64,7 +64,7 @@ function reveal(row: Stayed) {
 }
 
 const GO =
-  "focus-ring grid size-control place-items-center justify-self-end rounded-control text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none";
+  "focus-ring grid size-control place-items-center justify-self-end rounded-control text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg motion-reduce:transition-none";
 
 function Row({ row, inTrash }: { row: Stayed; inTrash: "show" | "restoreTo" }) {
   // Explorer has nothing to show for a file gone from disk, the bin, the index or away, or one

@@ -48,7 +48,7 @@ function PlainHeader({
       <span
         data-piece="name"
         aria-current="location"
-        className="truncate text-fg-hi text-title"
+        className="truncate text-fg text-title"
         {...wholeWhenCut(name)}
       >
         {name}
@@ -60,7 +60,7 @@ function PlainHeader({
         >
           {count}
           {count && offline && " · "}
-          {offline && <span className="font-mono text-key">{offline}</span>}
+          {offline && <span className="text-key">{offline}</span>}
         </span>
       )}
     </nav>
@@ -108,7 +108,7 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
       onClick={(event) => {
         if (!(event.target as Element).closest("button, [popover]")) setBandOpen(!open);
       }}
-      className={`relative ml-1 flex h-control min-w-0 flex-1 items-center rounded-control px-1 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${open ? "bg-raised" : "hover:not-has-[nav_:is(button,[popover]):hover]:bg-wash"}`}
+      className={`relative ml-1 flex h-control min-w-0 flex-1 items-center rounded-control px-1 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${open ? "bg-wash" : "hover:not-has-[nav_:is(button,[popover]):hover]:bg-wash"}`}
     >
       <nav aria-label="Location" className="flex min-w-0">
         <ol className="flex min-w-0 items-center">
@@ -125,7 +125,7 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
             >
               <button
                 type="button"
-                className={`focus-ring flex h-control items-center whitespace-nowrap rounded-nested px-1.5 text-row transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none ${offline ? "text-fg-dim" : "text-fg-mid"}`}
+                className={`focus-ring flex h-control items-center whitespace-nowrap rounded-nested px-1.5 text-row transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg motion-reduce:transition-none ${offline ? "text-fg-dim" : "text-fg-mid"}`}
                 onClick={() => goTo(fit.folded + index)}
               >
                 {crumb.title}
@@ -138,7 +138,7 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
               key={here?.id}
               data-piece="name"
               aria-current="location"
-              className={`truncate text-title ${offline ? "text-fg-mid" : "text-fg-hi"}`}
+              className={`truncate text-title ${offline ? "text-fg-mid" : "text-fg"}`}
               {...wholeWhenCut(here?.title ?? "")}
             >
               {here?.title}
@@ -158,7 +158,7 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
       </span>
       {/* The drive cannot vouch for a count while it is away, so the header says why instead. */}
       {fit.count && offline && (
-        <span data-piece="count" className="shrink-0 pl-2.5 font-mono text-fg-dim text-key">
+        <span data-piece="count" className="shrink-0 pl-2.5 text-fg-dim text-key">
           offline
         </span>
       )}

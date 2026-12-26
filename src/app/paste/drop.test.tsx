@@ -115,7 +115,7 @@ test("files from Explorer over a folder's row say where they go, and letting go 
   const people = row("People 0 of 0").element();
   await carryOver(DOWNLOADS, people);
   await expect.element(ghost("Copy 2 files to People")).toBeVisible();
-  await expect.poll(() => people.className).toContain("inset-ring-plate");
+  await expect.poll(() => people.className).toContain("inset-ring-move-ink");
 
   await recording(async (calls) => {
     await emit("tauri://drag-drop", { paths: DOWNLOADS, position: over(people) });
@@ -144,7 +144,7 @@ test("a row that will not take them says why, and letting go there copies nothin
       const at = row(name).element();
       await carryOver(paths, at);
       await expect.element(ghost(why)).toBeVisible();
-      expect(at.className).not.toContain("inset-ring-plate");
+      expect(at.className).not.toContain("inset-ring-move-ink");
       await emit("tauri://drag-drop", { paths, position: over(at) });
     }
     expect(calls.some(([cmd]) => cmd === "drop_files")).toBe(false);
@@ -158,11 +158,11 @@ test("a folder's grid takes them as its row does, ringed, and copies into the fo
   const folder = ["C:\\Users\\Ana\\Downloads\\Alexandria"];
   await carryOver(folder, grid);
   await expect.element(ghost("Copy 1 folder to Cairo")).toBeVisible();
-  await expect.poll(() => grid.className).toContain("inset-ring-plate");
+  await expect.poll(() => grid.className).toContain("inset-ring-move-ink");
 
   await emit("tauri://drag-drop", { paths: folder, position: over(grid) });
   await expect.element(page.getByText("Copied Alexandria to Cairo.")).toBeVisible();
-  expect(grid.className).not.toContain("inset-ring-plate");
+  expect(grid.className).not.toContain("inset-ring-move-ink");
 });
 
 test("resting near the tree's foot or top scrolls it, a row's height a second, as a move's drag does", async () => {

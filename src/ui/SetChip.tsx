@@ -64,8 +64,8 @@ export function SetChip({
   const acts = add || remove;
   const parts = tagKey ? (
     <>
-      <span className="flex shrink-0 items-center bg-well px-2 text-fg-dim">{tagKey}</span>
-      <span className="flex min-w-0 items-center gap-1.25 bg-inset px-2 text-fg-dim">
+      <span className="flex shrink-0 items-center bg-ground px-2 text-fg-dim">{tagKey}</span>
+      <span className="flex min-w-0 items-center gap-1.25 bg-panel px-2 text-fg-dim">
         <span className="truncate">{value}</span>
         {figure}
       </span>
@@ -103,7 +103,7 @@ export function SetChip({
   );
   const shape = tagKey
     ? `overflow-hidden rounded-nested ${echoed ? "ring-1 ring-line-strong" : ""}`
-    : `items-center rounded-full inset-ring hover:bg-raised-hi hover:text-fg hover:inset-ring-line-strong ${pillGround(inherited, echoed)}`;
+    : `items-center rounded-full inset-ring hover:ground-lit hover:text-fg hover:inset-ring-line-strong ${pillGround(inherited, echoed)}`;
 
   const chip = (
     <span
@@ -137,7 +137,7 @@ export function SetChip({
             positionTryFallbacks: "flip-block",
           } as CSSProperties
         }
-        className="inset-auto m-0 mb-tile-gap max-w-menu rounded-nested border-0 bg-panel px-2 py-1 text-fg text-small shadow-overlay inset-ring inset-ring-line-control"
+        className="inset-auto m-0 mb-tile-gap max-w-menu rounded-nested border-0 bg-card px-2 py-1 text-fg text-small shadow-overlay inset-ring inset-ring-line"
       >
         {title}
       </span>
@@ -154,7 +154,7 @@ function Act({ glyph, label, onClick }: { glyph: GlyphName; label: string; onCli
       title={label}
       aria-label={label}
       onClick={onClick}
-      className="grid size-chip-remove shrink-0 cursor-default place-items-center rounded-full text-fg-mid text-glyph-small hover:bg-wash hover:text-fg"
+      className="grid size-chip-remove shrink-0 cursor-default place-items-center rounded-full text-fg-mid text-glyph-small hover:bg-raised hover:text-fg"
     >
       <Glyph name={glyph} />
     </button>

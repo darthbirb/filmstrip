@@ -34,7 +34,7 @@ type GroupProps = {
 };
 
 /**
- * Terms in the settings' `inset` group under headings that sort it, each count in a column of its
+ * Terms in the settings' `panel` group under headings that sort it, each count in a column of its
  * own so the figures line up from row to row. DESIGN.md "Components".
  */
 export function TermGroup({ label, heading, sort, onSort, children }: GroupProps) {
@@ -46,7 +46,7 @@ export function TermGroup({ label, heading, sort, onSort, children }: GroupProps
         aria-label={`Sort by ${label}`}
         aria-pressed={on}
         onClick={() => onSort(nextSort(sort, by))}
-        className={`focus-ring-inset -mx-1 flex h-chip items-center gap-1 whitespace-nowrap rounded-badge px-1 text-eyebrow uppercase transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none ${end ? "justify-end" : ""} ${on ? "text-fg-mid" : "text-fg-dim"}`}
+        className={`focus-ring-inset -mx-1 flex h-chip items-center gap-1 whitespace-nowrap rounded-badge px-1 text-eyebrow transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none ${end ? "justify-end" : ""} ${on ? "text-fg-mid" : "text-fg-dim"}`}
       >
         {label}
         {on && (
@@ -61,9 +61,9 @@ export function TermGroup({ label, heading, sort, onSort, children }: GroupProps
   return (
     <section
       aria-label={label}
-      className="flex shrink-0 flex-col rounded-control bg-inset inset-ring inset-ring-line-control"
+      className="flex shrink-0 flex-col rounded-control bg-panel inset-ring inset-ring-line"
     >
-      <div className={`${COLUMNS} border-line border-b py-0.5 pr-1 pl-2`}>
+      <div className={`${COLUMNS} border-rule border-b py-0.5 pr-1 pl-2`}>
         <span className="flex">{column("name", heading)}</span>
         <span className="flex justify-end">{column("files", "Files", true)}</span>
         <span className="flex justify-end">{column("folders", "Folders", true)}</span>
@@ -95,7 +95,7 @@ export function TermRow({ name, files, folders, nested, more, asking, onKeyDown 
     <div
       data-question={asking ? "" : undefined}
       onKeyDown={onKeyDown}
-      className={`not-first:border-line not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
+      className={`not-first:border-rule not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
     >
       <div
         className={`${COLUMNS} min-h-row py-1 pr-1 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${nested ? "pl-indent" : "pl-2"} ${asking ? "" : "hover:bg-wash has-[[data-open]]:bg-wash"}`}
@@ -129,7 +129,7 @@ type MoreProps = {
   ref?: Ref<HTMLButtonElement>;
 };
 
-/** A row's ⋯: there at rest in `fg-dim`, before the pointer is, and `raised-hi` while it is open. */
+/** A row's ⋯: there at rest in `fg-dim`, before the pointer is, and `chosen` under it or while it is open. */
 export function MoreButton({ label, open, onOpen, ref }: MoreProps) {
   return (
     <button
@@ -141,7 +141,7 @@ export function MoreButton({ label, open, onOpen, ref }: MoreProps) {
       aria-expanded={open}
       data-open={open || undefined}
       onClick={onOpen}
-      className="focus-ring grid size-bar-field place-items-center rounded-nested text-fg-dim text-icon transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg aria-expanded:bg-raised-hi aria-expanded:text-fg motion-reduce:transition-none"
+      className="focus-ring grid size-bar-field place-items-center rounded-nested text-fg-dim text-icon transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg aria-expanded:ground-chosen aria-expanded:text-fg motion-reduce:transition-none"
     >
       <Glyph name="more" />
     </button>
@@ -167,9 +167,9 @@ export function RowQuestion({ children, answers }: QuestionProps) {
     buttons?.[buttons.length - 1]?.focus();
   }, []);
   return (
-    <div ref={box} className="flex flex-col gap-2 bg-inset px-2 pt-1.5 pb-2.5">
+    <div ref={box} className="flex flex-col gap-2 bg-panel px-2 pt-1.5 pb-2.5">
       <p className="m-0 flex items-start gap-2 text-fg-mid text-ui text-pretty">
-        <Glyph name="warning" className="shrink-0 text-danger text-icon" />
+        <Glyph name="warning" className="shrink-0 text-danger-ink text-icon" />
         <span className="min-w-0 flex-1">{children}</span>
       </p>
       <div className="flex gap-1.5 pl-6.5">{answers}</div>

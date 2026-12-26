@@ -258,7 +258,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
       // An emptied pane hands the focus here too, so never no tabindex: DECISIONS.md "The pane".
       tabIndex={grounded && !items?.length ? 0 : -1}
       onContextMenu={onGround}
-      className={`focus-ring-inset h-full overflow-auto ${lit ? "rounded-control inset-ring-2 inset-ring-plate" : ""}`}
+      className={`focus-ring-inset h-full overflow-auto ${lit ? "rounded-control inset-ring-2 inset-ring-move-ink" : ""}`}
     >
       {place === null && sources?.length === 0 ? (
         <FirstLaunch />
@@ -288,7 +288,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
               className="absolute flex flex-col gap-tile-gap"
               style={{ top: gap, left: gap, right: gap }}
             >
-              <h3 className="m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim uppercase">
+              <h3 className="m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim">
                 Folders · {formatCount(found.length)}
               </h3>
               <div className="flex flex-wrap gap-tile-gap">
@@ -321,7 +321,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
           )}
           {found.length > 0 && hits && hits.length > 0 && (
             <h3
-              className="absolute m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim uppercase"
+              className="absolute m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim"
               style={{ top: foldersHeight + gap * 2, left: gap, right: gap }}
             >
               Files · {formatCount(hits.length)}
@@ -332,7 +332,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
             days?.headings.map((day, group) => (
               <h3
                 key={day}
-                className="absolute m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim uppercase"
+                className="absolute m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim"
                 style={{ top: (result?.groupTops[group] ?? 0) + gap, left: gap, right: gap }}
               >
                 {day}

@@ -193,7 +193,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
     },
     {
       id: "rule",
-      node: <span aria-hidden="true" className="mx-0.5 h-badge w-px shrink-0 bg-line-control" />,
+      node: <span aria-hidden="true" className="mx-0.5 h-badge w-px shrink-0 bg-rule" />,
     },
     {
       id: "delete",
@@ -311,7 +311,7 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
       data-piece="count"
       className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap pr-1 tabular-nums"
     >
-      <span className="font-semibold text-fg text-ui">{Files(rows.length)}</span>
+      <span className="font-extrabold text-fg text-ui">{Files(rows.length)}</span>
       {(measured || !gone.has("size")) && (
         <span data-piece="size" className="text-fg-dim text-small">
           {formatBytes(bytes)}

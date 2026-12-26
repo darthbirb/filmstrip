@@ -32,11 +32,11 @@ type Props = {
   onEcho: (tagId: number | null) => void;
 };
 
-// The two halves a label is drawn in, as fields: the key sunk, the value on the ground.
+// The two halves a label is drawn in, as fields: the key sunk, the value raised.
 const HALVES =
-  "m-0 inline-flex h-chip max-w-full overflow-hidden rounded-nested border-0 p-0 text-small inset-ring inset-ring-line-control focus-ring-within";
+  "m-0 inline-flex h-chip max-w-full overflow-hidden rounded-nested border-0 p-0 text-small inset-ring inset-ring-line focus-ring-within";
 const HALF =
-  "field-sizing-content h-full px-2 outline-none placeholder:text-fg-dim selection:bg-plate selection:text-on-plate";
+  "field-sizing-content h-full px-2 outline-none placeholder:text-fg-dim selection:bg-fg-mid selection:text-panel";
 
 const folders = (count: number) => `on ${formatCounted(count, "folder")}`;
 
@@ -181,7 +181,7 @@ function Field({
           }}
           onFocus={() => setHalf("key")}
           onKeyDown={onKeyDown}
-          className={`${HALF} min-w-14 bg-well text-fg-dim focus:text-fg-hi`}
+          className={`${HALF} min-w-14 bg-ground text-fg-dim focus:text-fg`}
         />
         <input
           ref={valueField}
@@ -202,7 +202,7 @@ function Field({
             if (!typedKey || refused) keyField.current?.focus();
           }}
           onKeyDown={onKeyDown}
-          className={`${HALF} min-w-18 bg-ground text-fg-hi`}
+          className={`${HALF} min-w-18 bg-raised text-fg`}
         />
       </fieldset>
       {refused && <RefusalLine>{refused.line}</RefusalLine>}
@@ -255,7 +255,7 @@ export function LabelValueField({ tagKey, value, onCommit, onCancel }: ValueProp
   return (
     <>
       <span className="m-0 inline-flex h-chip max-w-full overflow-hidden rounded-nested text-small focus-ring-within">
-        <span className="flex items-center bg-well px-2 text-fg-dim">{tagKey}</span>
+        <span className="flex items-center bg-ground px-2 text-fg-dim">{tagKey}</span>
         <input
           ref={field}
           aria-label={`Value of ${tagKey}`}
@@ -274,7 +274,7 @@ export function LabelValueField({ tagKey, value, onCommit, onCancel }: ValueProp
           }}
           // Leaving the field keeps what was typed, as a rename does, unless that is nothing.
           onBlur={() => (fold(field.current?.value ?? "") ? commit() : cancel())}
-          className={`${HALF} min-w-18 bg-ground text-fg-hi inset-ring ${empty ? "inset-ring-line-danger" : "inset-ring-line-control"}`}
+          className={`${HALF} min-w-18 bg-raised text-fg inset-ring ${empty ? "inset-ring-line-danger" : "inset-ring-line"}`}
         />
       </span>
       {empty && <RefusalLine>A label needs a value. Use × to remove it.</RefusalLine>}

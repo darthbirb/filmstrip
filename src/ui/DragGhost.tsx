@@ -39,7 +39,7 @@ export function DragGhost({ x, y, thumb, stacked, refused, label }: Props) {
     <div
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none fixed top-0 left-0 z-(--z-overlay) flex h-control items-center gap-2 whitespace-nowrap rounded-control bg-veil pr-2.5 pl-1 text-fg text-ui tabular-nums shadow-overlay inset-ring inset-ring-line-control-hi"
+      className="pointer-events-none fixed top-0 left-0 z-(--z-overlay) flex h-control items-center gap-2 whitespace-nowrap rounded-control bg-card pr-2.5 pl-1 font-bold text-fg text-ui tabular-nums shadow-overlay inset-ring inset-ring-line"
       style={{ transform: `translate(${across}, calc(${y}px + var(--ghost-y)))` }}
     >
       <span
@@ -54,7 +54,7 @@ export function DragGhost({ x, y, thumb, stacked, refused, label }: Props) {
           />
         )}
       </span>
-      {refused && <Glyph name="prohibit" className="text-danger text-glyph" />}
+      {refused && <Glyph name="prohibit" className="text-danger-ink text-glyph" />}
       <span>{label}</span>
     </div>
   );

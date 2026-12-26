@@ -213,7 +213,7 @@ function Cover({
     return (
       <span
         title={`Nothing in ${title} to use as a cover`}
-        className={`${frame} text-icon text-line-control-hi`}
+        className={`${frame} text-icon text-fg-faint`}
       >
         <Glyph name="noCover" />
       </span>
@@ -224,7 +224,7 @@ function Cover({
   return (
     <span
       style={{ anchorName: anchor } as CSSProperties}
-      className="relative h-band-cover-height w-band-cover shrink-0 overflow-hidden rounded-control bg-inset"
+      className="relative h-band-cover-height w-band-cover shrink-0 overflow-hidden rounded-control bg-ground"
     >
       {/* Its picture exists once its thumbnail is made; until then the ground stands in. */}
       {detail.cover && (
@@ -255,7 +255,7 @@ function BandPath({ place, source }: { place: Place & { kind: "folder" }; source
       <span className="flex flex-wrap gap-x-2">
         <span>{path}</span>
         {indexedAt !== null && (
-          <span className="font-mono text-fg-dim text-key leading-(--spacing-chip)">
+          <span className="text-fg-dim text-key leading-(--spacing-chip)">
             last indexed {midSentence(formatDate(indexedAt))}
           </span>
         )}

@@ -82,7 +82,7 @@ export function Trash() {
   return (
     <div ref={root} tabIndex={-1} className="flex flex-col gap-2.5 outline-none">
       <header className="flex min-h-control shrink-0 items-center gap-2">
-        <h3 className="m-0 font-semibold text-fg-hi text-row">Trash</h3>
+        <h3 className="m-0 text-fg text-heading">Trash</h3>
         <span title={said} className="min-w-0 flex-1 truncate text-fg-dim text-small tabular-nums">
           {said}
         </span>

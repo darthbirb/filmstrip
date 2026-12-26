@@ -76,7 +76,7 @@ test("Assign Key… opens the ten keys and No Key, and picking one binds it", as
   ]);
 });
 
-test("a folder's own key is plated in its menu, and trails its Assign Key… row", async () => {
+test("a folder's own key is the chosen one in its menu, and trails its Assign Key… row", async () => {
   await bound(["3", 4]);
   await renderTree();
   await userEvent.click(row("Trips 2 of 5"), { button: "right" });
@@ -85,7 +85,7 @@ test("a folder's own key is plated in its menu, and trails its Assign Key… row
   expect(assign.element().textContent?.endsWith("Assign Key…3")).toBe(true);
   await userEvent.click(assign);
   const own = page.getByRole("menu", { name: "Key for Trips" }).getByRole("menuitem").nth(2);
-  expect(own.element().className).toContain("bg-plate");
+  expect(own.element().className).toContain("ground-chosen");
 });
 
 test("picking a key another folder holds moves it, and No Key frees the folder's own", async () => {
