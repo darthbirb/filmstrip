@@ -22,7 +22,6 @@ import {
   folderName,
   type Handlers,
   ITEM_TAGS,
-  ITEMS,
   invalid,
   live,
   OWN,
