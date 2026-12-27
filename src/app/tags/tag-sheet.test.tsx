@@ -298,7 +298,7 @@ test("once the sheet against More has closed, More's own menu still opens agains
 });
 
 test("a chip's × can be clicked as soon as it shows, while the bar's buttons still move", async () => {
-  document.documentElement.style.setProperty("--motion-quick", "1500ms");
+  document.documentElement.style.setProperty("--motion-quick", "10s");
   try {
     await openOnAll();
     await userEvent.type(field(3), "dawn{Enter}");

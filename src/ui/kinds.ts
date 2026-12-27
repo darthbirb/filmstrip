@@ -10,3 +10,13 @@ export const KINDS: Record<Kind, string> = {
   move: "act-move",
   danger: "act-danger",
 };
+
+/** The same, as the colour of an icon beside words that keep the plain ink. */
+export const MARKS: Record<Kind, string> = {
+  plain: "text-fg-mid",
+  add: "text-add-ink",
+  favourite: "text-favourite-ink",
+  tag: "text-tag-ink",
+  move: "text-move-ink",
+  danger: "text-danger-ink",
+};

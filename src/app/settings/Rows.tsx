@@ -4,7 +4,7 @@ export type Row = { label: string; control: ReactNode };
 
 /** A section's caption: what the rows under it are about. */
 export function Caption({ children }: { children: ReactNode }) {
-  return <h3 className="m-0 pl-0.5 text-eyebrow text-fg-dim">{children}</h3>;
+  return <h4 className="m-0 pl-0.5 text-eyebrow text-fg-dim">{children}</h4>;
 }
 
 /** Settings as rows in a `panel` group, each a label and its control. DESIGN.md "Components". */

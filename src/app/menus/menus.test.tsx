@@ -258,6 +258,61 @@ test("a folder's row holds every verb a place has; a source's adds the Sources s
   expect(folderMenu.element().querySelector("p")).toBeNull();
 });
 
+/** The options whose icon is not the plain grey, and which act's colour each has. */
+function coloured(menu: Element) {
+  const probe = document.createElement("i");
+  document.body.append(probe);
+  const inks = new Map(
+    ["fg-mid", "add-ink", "favourite-ink", "tag-ink", "move-ink", "danger-ink"].map((role) => {
+      probe.style.color = `var(--color-${role})`;
+      return [getComputedStyle(probe).color, role];
+    }),
+  );
+  probe.remove();
+  const found: Record<string, string | undefined> = {};
+  for (const option of menu.querySelectorAll('[role="menuitem"]')) {
+    const ink = inks.get(getComputedStyle(option.querySelector(".glyph") as Element).color);
+    if (ink !== "fg-mid") found[option.querySelector(".truncate")?.textContent ?? ""] = ink;
+  }
+  return found;
+}
+
+test("in a menu what adds, favourites, tags, moves or deletes has its colour, and nothing else has one", async () => {
+  const screen = await render(<Harness />);
+  const tile = screen.getByRole("button", { name: "pyramid.jpg" });
+  const own = await menuOn(screen, tile, "pyramid.jpg");
+  expect(coloured(own.element())).toEqual({
+    Favourite: "favourite-ink",
+    "Move to…": "move-ink",
+    Delete: "danger-ink",
+  });
+  await userEvent.keyboard("{Escape}");
+
+  const source = screen.getByRole("treeitem", { name: "Pictures 1 of 6" });
+  const held = await menuOn(screen, source, "Pictures");
+  expect(coloured(held.element())).toEqual({
+    "New Folder": "add-ink",
+    Favourite: "favourite-ink",
+  });
+  await userEvent.keyboard("{Escape}");
+
+  await source.click();
+  await userEvent.keyboard("{ArrowRight}");
+  const trips = screen.getByRole("treeitem", { name: "Trips 2 of 5" });
+  expect(coloured((await menuOn(screen, trips, "Trips")).element())).toEqual({
+    "New Folder": "add-ink",
+    Favourite: "favourite-ink",
+    "Move to…": "move-ink",
+    Delete: "danger-ink",
+  });
+  await userEvent.keyboard("{Escape}");
+
+  const sorting = screen.getByRole("treeitem", { name: /^Sorting Box/ });
+  expect(coloured((await menuOn(screen, sorting, "Sorting Box")).element())).toEqual({
+    "Add Sorting Source…": "add-ink",
+  });
+});
+
 test("the verbs reach the commands they name, for the folder they were opened on", async () => {
   const screen = await render(<Harness />);
   await recording(async (calls) => {

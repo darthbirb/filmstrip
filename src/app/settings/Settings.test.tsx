@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { settled } from "../../dev/places";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import type { Progress } from "../../ipc/bindings/Progress";
 import { Grid } from "../grid/Grid";
@@ -170,6 +171,44 @@ test("Settings fits the smallest window at the largest interface size", async ()
   expect(box.top).toBeGreaterThanOrEqual(0);
   expect(box.right).toBeLessThanOrEqual(640);
   expect(box.bottom).toBeLessThanOrEqual(480);
+  const name = screen.getByRole("heading", { name: "Settings" }).element();
+  expect(name.clientHeight).toBeGreaterThanOrEqual(name.scrollHeight);
+});
+
+test("the outline runs round the whole of Settings, and the list of sections stops inside it", async () => {
+  await page.viewport(1100, 700);
+  const screen = await render(<Harness />);
+  const dialog = screen.getByRole("dialog", { name: "Settings" });
+  await expect.element(dialog).toBeVisible();
+  await settled();
+  const drawn = getComputedStyle(dialog.element());
+  const sides = ["top", "right", "bottom", "left"].map((side) =>
+    drawn.getPropertyValue(`border-${side}`),
+  );
+  expect(sides).toEqual(Array(4).fill("2px solid rgb(0, 0, 0)"));
+  expect(drawn.boxShadow).toBe("rgb(0, 0, 0) 4px 4px 0px 0px");
+
+  const box = dialog.element().getBoundingClientRect();
+  const rail = screen.getByRole("navigation", { name: "Sections" }).element();
+  const { left, top, bottom } = rail.getBoundingClientRect();
+  expect([left - box.left, top - box.top, box.bottom - bottom]).toEqual([2, 2, 2]);
+});
+
+test("each section is under its own name beside the close button, which has the focus first", async () => {
+  await page.viewport(1100, 700);
+  const screen = await render(<Harness />);
+  const close = screen.getByRole("button", { name: "Close Settings", exact: true });
+  await expect.element(close).toHaveFocus();
+  const sections = screen.getByRole("navigation", { name: "Sections" }).getByRole("button");
+  for (const name of ["Appearance", "Sources", "Destination Keys", "Tags", "Backups", "Trash"]) {
+    await sections.filter({ hasText: name }).click();
+    const heading = screen.getByRole("heading", { level: 3 });
+    await expect.element(heading).toHaveTextContent(name);
+    expect(heading.elements()).toHaveLength(1);
+    expect(heading.element().getBoundingClientRect().top).toBeLessThan(
+      close.element().getBoundingClientRect().bottom,
+    );
+  }
 });
 
 const SOURCES = [
@@ -338,7 +377,7 @@ test("Remove Source is the answer that removes it", async () => {
   await expect.poll(() => removed).toEqual([1]);
 });
 
-test("Sources sits under Library, and its caption is its name", async () => {
+test("Sources sits under Library, and is headed by its name", async () => {
   const section = await onSources();
   await expect
     .element(section.getByRole("heading", { name: "Sources", exact: true }))

@@ -124,6 +124,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
         id: "favourite",
         label: star,
         glyph: "star",
+        kind: "favourite",
         filled: favourite,
         onSelect: run.favourite,
       },
@@ -146,7 +147,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
           </Button>
         </Still>
       ),
-      action: { id: "tag", label: "Tag…", glyph: "tag", onSelect: openSheet },
+      action: { id: "tag", label: "Tag…", glyph: "tag", kind: "tag", onSelect: openSheet },
     },
     {
       id: "move",
@@ -221,7 +222,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
         id: "delete",
         label: remove,
         glyph: "trash",
-        tone: "danger",
+        kind: "danger",
         shortcut: fileKey("delete", ids),
         onSelect: run.delete,
       },

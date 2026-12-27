@@ -15,9 +15,11 @@ import {
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { KeyChip } from "./KeyChip";
-import { KINDS } from "./kinds";
+import { KINDS, type Kind, MARKS } from "./kinds";
 import { restingBox, Still } from "./Still";
+import { CHOSEN, HEADING, OPTION, RULE, SURFACE } from "./surface";
 import { type Key, spokenKey } from "./tooltip";
+import { Figures, type Wording } from "./Upright";
 
 export type MenuAction = {
   id: string;
@@ -27,8 +29,8 @@ export type MenuAction = {
   filled?: boolean;
   /** The glyph mirrored, as the pane's panel glyph is the navigation's. */
   flip?: boolean;
-  /** The one row that cannot be taken back, drawn apart in the danger hue. */
-  tone?: "danger";
+  /** What it does, as the colour of its glyph alone; `plain` where it is not said. */
+  kind?: Kind;
   /** A destination key drawn where the glyph would be, as a list of keys has them. */
   chip?: string;
   /** The destination key its subject holds now, at the row's end. */
@@ -47,43 +49,60 @@ export type MenuAction = {
 /** Rows in groups. A rule stands between two groups only when both hold something. */
 export type MenuGroups = readonly (readonly MenuAction[])[];
 
-/** A menu that says what it is about above its rows, as a source's does. */
-export type HeadedMenu = { heading?: string; groups: MenuGroups };
+/** What a menu's subject is and holds, said above its options and never one of them. */
+export type MenuFacts = {
+  name: string;
+  glyph: GlyphName;
+  /** One quiet word after the name, as Source. */
+  mark?: string;
+  /** Figures a line, an upright line between each two. */
+  lines: readonly Wording[];
+};
 
-// The list's own shape, whichever way it was opened. DESIGN.md "Components".
-export const SURFACE =
-  "inset-auto m-0 w-menu flex-col gap-px rounded-control border-0 bg-card p-1 text-fg shadow-overlay inset-ring inset-ring-line open:flex";
+/** A menu that says what it is about above its rows: a name alone, or a block of facts. */
+export type HeadedMenu = { heading?: string; facts?: MenuFacts; groups: MenuGroups };
 
 /** Where a menu hung from a button goes instead when it would leave the window there. */
 export const IN_WINDOW =
   "flip-block, flip-inline, flip-block flip-inline, --slide, --slide flip-inline";
 
-const ROW =
-  "focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left font-semibold text-ui";
-
 const ROW_END = "shrink-0 pl-2 text-fg-dim text-key";
 
-const TONE = {
-  quiet: "text-fg hover:ground-chosen",
-  danger: "text-danger-ink hover:bg-danger-tint",
-};
+/** Named as the menu's description, since the arrows move past it. */
+function Facts({ id, facts }: { id: string; facts: MenuFacts }) {
+  return (
+    <div
+      id={id}
+      className="-mx-1.5 -mt-1.5 mb-1.5 flex shrink-0 flex-col gap-1 border-line border-b-(length:--outline) bg-panel px-3.5 pt-2.75 pb-3"
+    >
+      <p className="m-0 flex items-center gap-2 text-heading">
+        <Glyph name={facts.glyph} filled className="text-fg-dim text-icon" />
+        <span className="min-w-0 flex-1 truncate">{facts.name}</span>
+        {facts.mark && <span className="shrink-0 text-fg-dim text-small">{facts.mark}</span>}
+      </p>
+      {facts.lines.map((line) => (
+        <p key={line.join(" ")} className="m-0 pl-6.5 text-fg-mid text-small tabular-nums">
+          <Figures parts={line} />
+        </p>
+      ))}
+    </div>
+  );
+}
 
-/** The heading, the rows, their rules, and the arrows that move between them. */
+/** The heading or the facts, the rows, their rules, and the arrows that move between them. */
 function MenuList({
   menu,
   heading,
   groups,
   onChoose,
-}: {
+}: Omit<HeadedMenu, "facts"> & {
   menu: RefObject<HTMLDivElement | null>;
-  heading?: string;
-  groups: MenuGroups;
   onChoose: (action: MenuAction) => void;
 }) {
   const filled = groups.filter((group) => group.length > 0);
   const rows = filled.map((group, index) => (
     <Fragment key={group[0]?.id}>
-      {index > 0 && <hr className="mx-2 my-1 h-px shrink-0 border-0 bg-rule" />}
+      {index > 0 && <hr className={RULE} />}
       {group.map((action) => (
         <button
           key={action.id}
@@ -93,7 +112,7 @@ function MenuList({
           aria-keyshortcuts={action.shortcut ? spokenKey(action.shortcut) : undefined}
           onClick={() => onChoose(action)}
           onKeyDown={(event) => moveWithin(menu, event)}
-          className={`${ROW} ${action.chosen ? "ground-chosen font-extrabold text-fg" : TONE[action.tone ?? "quiet"]}`}
+          className={`${OPTION} ${action.chosen ? CHOSEN : ""}`}
         >
           {action.chip !== undefined && <KeyChip digit={action.chip} />}
           {action.glyph && (
@@ -101,7 +120,7 @@ function MenuList({
               name={action.glyph}
               filled={action.filled}
               flip={action.flip}
-              className={`text-glyph ${action.tone === "danger" ? "" : "text-fg-dim"}`}
+              className={`text-glyph ${MARKS[action.kind ?? "plain"]}`}
             />
           )}
           {/* The label shrinks from its own width and the detail grows from none, so the detail goes first. */}
@@ -128,7 +147,7 @@ function MenuList({
   ));
   return heading ? (
     <>
-      <p className="m-0 flex h-chip shrink-0 items-center px-2 text-fg text-heading">{heading}</p>
+      <p className={HEADING}>{heading}</p>
       {rows}
     </>
   ) : (
@@ -242,7 +261,7 @@ export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: P
             positionTryFallbacks: IN_WINDOW,
           } as CSSProperties
         }
-        className={`mt-1 max-h-dvh ${SURFACE}`}
+        className={`mt-tile-gap max-h-[calc(100dvh-2*var(--drop))] w-menu ${SURFACE}`}
       >
         <MenuList
           menu={menu}
@@ -261,10 +280,8 @@ export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: P
 export type MenuAnchor =
   { x: number; y: number; held?: boolean } | { element: HTMLElement; align?: "start" | "end" };
 
-type ContextProps = {
+type ContextProps = HeadedMenu & {
   label: string;
-  heading?: string;
-  groups: MenuGroups;
   anchor: MenuAnchor;
   onClose: () => void;
 };
@@ -274,7 +291,8 @@ type ContextProps = {
  * ring, flips above when there is no room below, and slides along the window's edge rather than
  * shrinking. DECISIONS.md "Right-click menus".
  */
-export function ContextMenu({ label, heading, groups, anchor, onClose }: ContextProps) {
+export function ContextMenu({ label, heading, facts, groups, anchor, onClose }: ContextProps) {
+  const about = useId();
   const menu = useRef<HTMLDivElement>(null);
   // Where the focus goes back to: the element the keyboard opened it on, or wherever it was.
   const back = useRef<HTMLElement | null>(null);
@@ -328,47 +346,51 @@ export function ContextMenu({ label, heading, groups, anchor, onClose }: Context
       popover="auto"
       role="menu"
       aria-label={label}
+      aria-describedby={facts && about}
       onToggle={(event) => {
         if (event.newState === "closed") close();
       }}
       onKeyDown={keepEscape}
       style={at ? { position: "fixed", ...at } : { position: "fixed", visibility: "hidden" }}
-      className={`max-h-dvh ${SURFACE}`}
+      className={`max-h-[calc(100dvh-2*var(--spacing-tile-inset)-var(--drop))] ${facts ? "w-menu-facts" : "w-menu"} ${SURFACE}`}
     >
+      {facts && <Facts id={about} facts={facts} />}
       <MenuList menu={menu} heading={heading} groups={groups} onChoose={choose} />
     </div>
   );
 }
 
-/** Where a menu of this size goes against its anchor, kept inside the window. */
+/** Where a menu of this size goes against its anchor, kept clear of the window's edges with its shadow. */
 export function placement(anchor: MenuAnchor, size: DOMRect) {
-  const view = { width: window.innerWidth, height: window.innerHeight };
+  const root = getComputedStyle(document.documentElement);
+  const read = (name: string) => Number.parseFloat(root.getPropertyValue(name));
+  const rem = Number.parseFloat(root.fontSize);
+  const inset = read("--spacing-tile-inset") * rem;
+  const most = {
+    right: window.innerWidth - inset - read("--drop"),
+    bottom: window.innerHeight - inset - read("--drop"),
+  };
   let left: number;
   let top: number;
   if ("element" in anchor) {
     const box = restingBox(anchor.element);
     // Measured from where the ring ends, not the element: its width, its gap, then a tile-gap.
-    const root = getComputedStyle(document.documentElement);
-    const clear =
-      Number.parseFloat(root.getPropertyValue("--focus-width")) +
-      Number.parseFloat(root.getPropertyValue("--focus-gap")) +
-      Number.parseFloat(root.getPropertyValue("--spacing-tile-gap")) *
-        Number.parseFloat(root.fontSize);
+    const clear = read("--focus-width") + read("--focus-gap") + read("--spacing-tile-gap") * rem;
     left = anchor.align === "end" ? box.right - size.width : box.left;
     top = box.bottom + clear;
-    if (top + size.height > view.height) top = box.top - clear - size.height;
+    if (top + size.height > most.bottom) top = box.top - clear - size.height;
   } else {
     left = anchor.x;
     top = anchor.y;
-    if (top + size.height > view.height) top = anchor.y - size.height;
+    if (top + size.height > most.bottom) top = anchor.y - size.height;
   }
   return {
-    left: Math.max(0, Math.min(left, view.width - size.width)),
-    top: Math.max(0, Math.min(top, view.height - size.height)),
+    left: Math.max(inset, Math.min(left, most.right - size.width)),
+    top: Math.max(inset, Math.min(top, most.bottom - size.height)),
   };
 }
 
-type Opened = { label: string; anchor: MenuAnchor; heading?: string; groups: MenuGroups };
+type Opened = HeadedMenu & { label: string; anchor: MenuAnchor };
 
 /**
  * Right-click menus for a surface: `open` from its context menu event, with the menu for whatever
@@ -381,8 +403,7 @@ export function useContextMenu() {
   const show = (
     event: MouseEvent<HTMLElement>,
     label: string,
-    groups: MenuGroups,
-    heading?: string,
+    { groups, ...about }: HeadedMenu,
     /** Where the keyboard's menu opens, for an element too large to hang one off. */
     keyed?: MenuAnchor,
   ) => {
@@ -395,13 +416,14 @@ export function useContextMenu() {
       event.button === -1
         ? (keyed ?? { element: event.currentTarget })
         : { x: event.clientX, y: event.clientY, held: event.buttons !== 0 };
-    setOpen({ label, anchor, heading, groups: filled });
+    setOpen({ ...about, label, anchor, groups: filled });
   };
 
   const menu: ReactNode = open && (
     <ContextMenu
       label={open.label}
       heading={open.heading}
+      facts={open.facts}
       groups={open.groups}
       anchor={open.anchor}
       // A second right-click may already have opened it again before the first one's close lands.

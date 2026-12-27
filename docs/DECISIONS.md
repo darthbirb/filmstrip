@@ -2543,8 +2543,8 @@ has gone is in the red and says where it was, and keeps its key until it is free
 another folder. The picker opens inside the dialog, since the window behind it is inert.
 
 **Trash sits in the Library group, after Backups**: how many files the library has in the Recycle
-Bin and their size in the section's head, with Empty Trash… at its end, and two lines under it on
-where a deleted file goes. It keeps no limits, since the Recycle Bin keeps Windows' own for each
+Bin and their size under the section's name, with Empty Trash… at the line's end, and two lines under
+it on where a deleted file goes. It keeps no limits, since the Recycle Bin keeps Windows' own for each
 drive. DECISIONS.md "The Trash is the Recycle Bin" and "Emptying the Trash".
 
 **A rail of sections, grouped and filtered**, because it will grow: tabs hold six or seven names
@@ -2860,6 +2860,20 @@ anchor through its `transform`, so a menu tied to the button itself would slide 
 press, and under a pointer on its way into it. `Still` is a box round the button that carries the
 anchor's name in its place, and a menu placed by measuring takes the button's place at rest.
 
+**What lies over the window has a deeper shadow of the same kind**, 4px where a button's is 2, since it
+is the one thing besides a control that stands off the page. Its outline is a border and not an inner
+shadow, as a control's is: Settings' rail and a menu's facts fill it to the edge, and an inner shadow is
+painted under what is inside.
+
+**The picker's sources are headings, and have no counts.** Where a file goes is chosen by name, and two
+figures a row were the widest thing in a narrow list. The source stays in sight over its folders, so a
+long tree always says which drive it is on, and since a source is a place to send something it is still
+an option the arrows reach.
+
+**What a menu is about is its description, not an option.** The facts over a folder's menu are figures
+to read before acting. As a disabled option they would cost a press of the arrow each time and be
+announced as something that cannot be done.
+
 **The ring stands clear of the shadow.** The shadow reaches 2px beyond a control, so a ring 2px away
 would touch it; 3px leaves the ground showing between the two on every fill. A field has no shadow and
 keeps its ring 1px away. Where a parent clips, it is the parent that is given room.
@@ -2912,6 +2926,13 @@ ground is black for the same reason, and the bars round it stay the theme's.
   button's name is how you learn what it would do.
 - **The search field and the tag sheet's field draw no ring for a click**, where the drawings ring every
   field that has the caret: the drawings settle the look, and when a ring shows was settled before them.
+- **A menu's option keeps the ring for the keyboard**, inside its edge, where the drawings light its
+  ground alone: the pointer lights the same ground, and could be resting on another.
+- **A dropdown's chosen option has no tick**, where the drawings end it in one: its ground and its
+  weight say it, as everywhere else.
+- **What opens over the window fades in and does not grow**, where the drawings do both: it is placed by
+  measuring its box, and a box still growing measures short.
+- **Settings keeps the captions over its sections**, App and Library.
 
 **Its fonts ship inside the app**, since the content security policy forbids fetching one: Archivo in
 four weights (SIL OFL 1.1, `@fontsource/archivo`, Latin), IBM Plex Mono for paths alone (SIL OFL

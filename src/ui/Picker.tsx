@@ -1,9 +1,10 @@
-import { Fragment, type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
 
-import { CountPill } from "./Count";
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
-import { type MenuAnchor, placement, SURFACE } from "./Menu";
+import { MARKS } from "./kinds";
+import { type MenuAnchor, placement } from "./Menu";
+import { SUBHEADING, SURFACE } from "./surface";
 
 export type PickerRow = {
   id: number;
@@ -14,18 +15,23 @@ export type PickerRow = {
   /** Quieter words at the row's end: where it is, or why it cannot be picked. */
   detail?: string;
   /**
-   * The detail is cut before the label is and fills the room after it, so the label leaves the row's
-   * end and the pill keeps it: a sorting source's name after the Sorting Box.
+   * The detail is cut before the label is and fills the room after it: a sorting source's name
+   * after the Sorting Box.
    */
   yields?: boolean;
-  /** The folder's own files and those at or below it, for its pill; none, no pill. */
-  count?: { own: number; all: number };
   disabled?: boolean;
   /** Open or shut, for a row with rows under it; absent for one with none. */
   expanded?: boolean;
 };
 
-export type PickerSection = { heading?: string; rows: PickerRow[] };
+export type PickerSection = {
+  heading?: string;
+  /** A place that heads the rows under it and can itself be picked: a bar that stays while they scroll. */
+  source?: PickerRow;
+  rows: PickerRow[];
+};
+
+type Keyed = { row: PickerRow; key: string };
 
 type Props = {
   label: string;
@@ -62,11 +68,15 @@ export function Picker({
   const [active, setActive] = useState(0);
   const listId = useId();
 
-  const keyed = sections.map((section, index) =>
-    section.rows.map((row) => ({ row, key: `${index}-${row.id}` })),
-  );
-  const choices = keyed.flat().filter(({ row }) => !row.disabled);
+  const keyed = sections.map(({ heading, source, rows }, index) => {
+    const named = (row: PickerRow): Keyed => ({ row, key: `${index}-${row.id}` });
+    return { heading, source: source && named(source), rows: rows.map(named) };
+  });
+  const choices = keyed
+    .flatMap(({ source, rows }) => (source ? [source, ...rows] : rows))
+    .filter(({ row }) => !row.disabled);
   const current = choices[Math.min(active, choices.length - 1)];
+  const lit = current && `${listId}-${current.key}`;
 
   useLayoutEffect(() => {
     const element = surface.current;
@@ -80,6 +90,10 @@ export function Picker({
   useLayoutEffect(() => {
     if (at) field.current?.focus({ preventScroll: true });
   }, [at]);
+
+  useLayoutEffect(() => {
+    if (lit) document.getElementById(lit)?.scrollIntoView({ block: "nearest" });
+  }, [lit]);
 
   const pick = (id: number) => {
     back.current?.focus({ preventScroll: true });
@@ -108,6 +122,64 @@ export function Picker({
     }
   };
 
+  const option = ({ row, key }: Keyed, source?: { last: boolean }) => {
+    const chosen = key === current?.key;
+    const rest = source ? "bg-ground" : "";
+    return (
+      <div
+        key={key}
+        id={`${listId}-${key}`}
+        role="option"
+        // The field keeps the focus and names the active row; a row is never tabbed to.
+        tabIndex={-1}
+        aria-selected={chosen}
+        aria-disabled={row.disabled || undefined}
+        onKeyDown={onKeyDown}
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={() => {
+          if (!row.disabled) pick(row.id);
+        }}
+        className={`flex shrink-0 cursor-default items-center gap-2 pr-2 ${
+          source
+            ? `sticky top-0 h-source border-line ${source.last ? "border-t-(length:--outline)" : "border-y-(length:--outline)"} pl-2.5 text-heading`
+            : "mx-1.5 h-control scroll-mt-source rounded-nested font-semibold text-ui"
+        } ${row.disabled ? `text-fg-dim ${rest}` : `hover:ground-chosen ${chosen ? "ground-chosen" : rest}`}`}
+        style={
+          source
+            ? undefined
+            : { paddingLeft: `calc(var(--spacing-chevron) * ${row.depth} + var(--spacing))` }
+        }
+      >
+        <span
+          className="grid size-chevron shrink-0 place-items-center text-fg-dim text-glyph"
+          onClick={(event) => {
+            if (row.expanded === undefined) return;
+            event.stopPropagation();
+            onToggle(row.id);
+          }}
+          aria-hidden
+        >
+          {row.expanded !== undefined && (
+            <Glyph name={row.expanded ? "chevronDown" : "chevronRight"} />
+          )}
+        </span>
+        <Glyph
+          name={row.glyph}
+          filled
+          className={`shrink-0 text-glyph ${row.disabled ? "" : MARKS.plain}`}
+        />
+        <span className={`min-w-0 truncate ${row.yields ? "" : "flex-1"}`}>{row.label}</span>
+        {row.detail && (
+          <span
+            className={`whitespace-nowrap text-small ${row.yields ? "min-w-0 flex-1 truncate text-right" : "shrink-0"} ${row.disabled ? "" : "text-fg-dim"}`}
+          >
+            {row.detail}
+          </span>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div
       ref={surface}
@@ -120,9 +192,9 @@ export function Picker({
         onClose();
       }}
       style={at ? { position: "fixed", ...at } : { position: "fixed", visibility: "hidden" }}
-      className={`${SURFACE} max-h-[calc(100dvh-2*var(--spacing-tile-inset))]`}
+      className={`max-h-[calc(100dvh-2*var(--spacing-tile-inset)-var(--drop))] w-menu ${SURFACE}`}
     >
-      <label className="relative mx-0.5 mt-0.5 mb-1.5 flex shrink-0">
+      <label className="relative mb-1.5 flex shrink-0">
         <span className="sr-only">{placeholder}</span>
         <Glyph
           name="search"
@@ -133,7 +205,7 @@ export function Picker({
           role="combobox"
           aria-expanded
           aria-controls={listId}
-          aria-activedescendant={current ? `${listId}-${current.key}` : undefined}
+          aria-activedescendant={lit}
           value={filter}
           onChange={(event) => {
             setActive(0);
@@ -148,71 +220,24 @@ export function Picker({
         id={listId}
         role="listbox"
         aria-label={label}
-        className="flex min-h-0 flex-col gap-px overflow-y-auto"
+        className="-mx-1.5 -mb-1.5 flex min-h-0 flex-col overflow-y-auto"
       >
-        {keyed.map((rows, index) => (
-          <Fragment key={sections[index]?.heading ?? `section-${index}`}>
-            {index > 0 && <hr className="mx-2 my-1 h-px shrink-0 border-0 bg-rule" />}
-            {sections[index]?.heading && (
-              <p className="m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim">
-                {sections[index]?.heading}
-              </p>
-            )}
-            {rows.map(({ row, key }) => (
-              <div
-                key={key}
-                id={`${listId}-${key}`}
-                role="option"
-                // The field keeps the focus and names the active row; a row is never tabbed to.
-                tabIndex={-1}
-                aria-selected={key === current?.key}
-                aria-disabled={row.disabled || undefined}
-                onKeyDown={onKeyDown}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  if (!row.disabled) pick(row.id);
-                }}
-                className={`flex h-control shrink-0 items-center gap-2 rounded-nested pr-2 font-semibold text-ui ${
-                  row.disabled
-                    ? "text-fg-dim"
-                    : `cursor-default text-fg hover:ground-chosen ${key === current?.key ? "ground-chosen" : ""}`
-                }`}
-                style={{
-                  paddingLeft: `calc(var(--spacing-chevron) * ${row.depth} + var(--spacing))`,
-                }}
-              >
-                <span
-                  className="grid size-chevron shrink-0 place-items-center text-fg-dim text-glyph"
-                  onClick={(event) => {
-                    if (row.expanded === undefined) return;
-                    event.stopPropagation();
-                    onToggle(row.id);
-                  }}
-                  aria-hidden
-                >
-                  {row.expanded !== undefined && (
-                    <Glyph name={row.expanded ? "chevronDown" : "chevronRight"} />
-                  )}
-                </span>
-                <Glyph
-                  name={row.glyph}
-                  filled
-                  className={`shrink-0 text-glyph ${row.disabled ? "" : "text-fg-dim"}`}
-                />
-                <span className={`min-w-0 truncate ${row.yields ? "" : "flex-1"}`}>
-                  {row.label}
-                </span>
-                {row.detail && (
-                  <span
-                    className={`whitespace-nowrap text-small ${row.yields ? "min-w-0 flex-1 truncate text-right" : "shrink-0"} ${row.disabled ? "" : "text-fg-dim"}`}
-                  >
-                    {row.detail}
-                  </span>
-                )}
-                {row.count && <CountPill {...row.count} tone={row.disabled ? "barred" : "rest"} />}
+        {keyed.map(({ heading, source, rows }, index) => (
+          // biome-ignore lint/a11y/useSemanticElements: a group of options, which a fieldset is not.
+          <div
+            key={source?.key ?? heading ?? "rows"}
+            role="group"
+            aria-label={source?.row.label ?? heading}
+            className={`flex shrink-0 flex-col ${source && index > 0 ? "-mt-(--outline)" : ""}`}
+          >
+            {heading && <p className={`mx-1.5 ${SUBHEADING}`}>{heading}</p>}
+            {source && option(source, { last: index === keyed.length - 1 && rows.length === 0 })}
+            {rows.length > 0 && (
+              <div role="presentation" className="flex flex-col gap-px py-1.5">
+                {rows.map((row) => option(row))}
               </div>
-            ))}
-          </Fragment>
+            )}
+          </div>
         ))}
       </div>
     </div>

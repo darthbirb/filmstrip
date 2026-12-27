@@ -4,15 +4,14 @@ import type { Naming } from "../../ipc/bindings/Naming";
 import { Button } from "../../ui/Button";
 import { focusOwner } from "../../ui/focus-back";
 import { Glyph } from "../../ui/Glyph";
-import { keepEscape, SURFACE } from "../../ui/Menu";
+import { keepEscape } from "../../ui/Menu";
 import { Segmented } from "../../ui/Segmented";
 import { anchorTo } from "../../ui/Still";
+import { HEADING, RULE, SURFACE } from "../../ui/surface";
 import { Figures } from "../../ui/Upright";
 import { getPreferences } from "../preferences";
 import { openSheet, type Sheet, skippedNote, startSheet, useSheet } from "./export";
 
-const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-fg text-heading";
-const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-rule";
 const NAMINGS = [
   { value: "keep", label: "Keep Names" },
   { value: "folders", label: "From Folders" },
@@ -88,7 +87,7 @@ export function ExportSheet({ sheet }: { sheet: Sheet }) {
           positionTryFallbacks: "flip-block",
         } as CSSProperties
       }
-      className={`${below ? "mt-tile-gap" : "mb-tile-gap"} ${SURFACE}`}
+      className={`${below ? "mt-tile-gap" : "mb-tile-gap"} w-menu ${SURFACE}`}
     >
       <p className={HEADING}>
         <span className="truncate">

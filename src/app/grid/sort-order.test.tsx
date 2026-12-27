@@ -128,7 +128,7 @@ test("with files checked, Escape closes the list first though a click on its edg
   const list = screen.getByRole("listbox", { name: "Sort" }).element().parentElement;
   if (!list) throw new Error("the Sort list has no surface");
   const edge = list.getBoundingClientRect();
-  await userEvent.click(list, { position: { x: edge.width / 2, y: edge.height - 2 } });
+  await userEvent.click(list, { position: { x: edge.width / 2, y: edge.height - 6 } });
   expect(list.contains(document.activeElement)).toBe(false);
   expect(menuOpen()).toBe(true);
 

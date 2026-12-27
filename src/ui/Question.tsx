@@ -237,6 +237,7 @@ export function Question({
               label: choice.short,
               detail: choice.detail,
               glyph: choiceGlyph,
+              kind: "move",
               onSelect: choice.onChoose,
             })),
           ]}

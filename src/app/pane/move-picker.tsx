@@ -148,7 +148,7 @@ function MovePicker({ request }: { request: MoveRequest }) {
       return folder && reachable.has(folder.sourceId) ? [flat(folder)] : [];
     });
     if (known.length > 0) sections.push({ heading: "Recent", rows: known });
-    sections.push({ rows: tree(usable, open, request.folderId, barred, sorting) });
+    sections.push(...tree(usable, open, request.folderId, barred, sorting));
   }
 
   return (
@@ -235,40 +235,31 @@ function pathOf(byId: ReadonlyMap<number, FolderEntry>, id: number) {
   return path;
 }
 
-/** The tree as rows, down through whichever folders are open. */
+/** The tree, a source's own folder heading what is in it, down through whichever folders are open. */
 function tree(
   folders: FolderEntry[],
   open: ReadonlySet<number>,
   current: number | null,
   barred: ReadonlySet<number>,
   sorting: SortingRoots,
-): PickerRow[] {
+): PickerSection[] {
   const children = new Map<number | null, FolderEntry[]>();
   for (const folder of folders) {
     children.set(folder.parentId, [...(children.get(folder.parentId) ?? []), folder]);
   }
-  const rows: PickerRow[] = [];
-  const walk = (parent: number | null, depth: number) => {
-    for (const folder of children.get(parent) ?? []) {
-      const inside = (children.get(folder.id) ?? []).length > 0;
-      rows.push({
-        ...row(folder, depth, barred, sorting),
-        // The tree's rows read as navigation's do, but the current one says so in its pill's place;
-        // a recent or found row names its parent instead.
-        ...(folder.id === current
-          ? { detail: "current" }
-          : {
-              count: { own: folder.itemCount, all: folder.allCount },
-              detail: sorting.get(folder.id),
-              yields: sorting.get(folder.id) !== undefined,
-            }),
-        expanded: inside ? open.has(folder.id) : undefined,
-      });
-      if (inside && open.has(folder.id)) walk(folder.id, depth + 1);
-    }
-  };
-  walk(null, 0);
-  return rows;
+  const inside = (id: number | null) => children.get(id) ?? [];
+  const said = (folder: FolderEntry, depth: number): PickerRow => ({
+    ...row(folder, depth, barred, sorting),
+    ...(folder.id === current
+      ? { detail: "current" }
+      : { detail: sorting.get(folder.id), yields: sorting.get(folder.id) !== undefined }),
+    expanded: inside(folder.id).length > 0 ? open.has(folder.id) : undefined,
+  });
+  const under = (id: number, depth: number): PickerRow[] =>
+    open.has(id)
+      ? inside(id).flatMap((folder) => [said(folder, depth), ...under(folder.id, depth + 1)])
+      : [];
+  return inside(null).map((folder) => ({ source: said(folder, 0), rows: under(folder.id, 0) }));
 }
 
 function ancestors(folders: FolderEntry[], id: number) {

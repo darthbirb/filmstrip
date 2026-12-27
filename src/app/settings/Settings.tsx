@@ -7,6 +7,8 @@ import { NothingMatches } from "../../ui/EmptyState";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import type { GlyphName } from "../../ui/glyphs";
+import { MARKS } from "../../ui/kinds";
+import { wholeWhenCut } from "../../ui/tooltip";
 import { DEFAULT_LAYOUT, type LayoutMode } from "../grid/layout";
 import { whileFree } from "../key-free";
 import { setNews, useNews } from "../navigation/foot-slot";
@@ -26,7 +28,7 @@ type Section = {
   group: string;
   title: string;
   glyph: GlyphName;
-  /** What the rows are about, over them; a section whose body heads itself has none. */
+  /** What the rows are about, over them. */
   caption?: string;
   rows: Row[];
   /** A section whose shape is its own, rather than a list of labels and controls. */
@@ -104,7 +106,6 @@ function useSections(asking?: number): Section[] {
       group: "Library",
       title: "Sources",
       glyph: "source",
-      caption: "Sources",
       rows: [],
       body: <Sources asking={asking} />,
     },
@@ -113,7 +114,6 @@ function useSections(asking?: number): Section[] {
       group: "Library",
       title: "Destination Keys",
       glyph: "keyboard",
-      caption: "Destination Keys",
       rows: [],
       body: <Keys />,
     },
@@ -180,7 +180,7 @@ export function Settings({ open, onClose, section, asking }: Props) {
       onClick={(event) => {
         if (event.target === event.currentTarget && !settingsHeld()) onClose();
       }}
-      className="m-auto h-dialog-height w-dialog overflow-hidden rounded-control border-0 bg-card p-0 text-fg shadow-overlay inset-ring inset-ring-line backdrop:bg-scrim"
+      className="overlay m-auto h-dialog-height w-dialog overflow-hidden p-0 backdrop:bg-scrim"
     >
       {open && <Body onClose={onClose} section={section} asking={asking} />}
     </dialog>
@@ -211,11 +211,8 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
   const groups = [...new Set(found.map((section) => section.group))];
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-toolbar shrink-0 items-center gap-2 border-line border-b pr-1.5 pl-3.5">
-        <h2 id="settings-title" className="m-0 min-w-0 flex-1 truncate text-fg text-dialog">
-          Settings
-        </h2>
+    <div className="relative flex h-full">
+      <div className="absolute top-3.5 right-3.5">
         <GlyphButton
           glyph="close"
           label="Close Settings"
@@ -224,74 +221,85 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
             if (!settingsHeld()) onClose();
           }}
         />
-      </header>
-      <div className="flex min-h-0 flex-1">
-        <nav
-          aria-label="Sections"
-          className="flex w-dialog-rail shrink-0 flex-col gap-px overflow-auto border-line border-r bg-panel p-1.5"
-        >
-          <label className="relative mb-1 flex">
-            <span className="sr-only">Find a setting</span>
-            <Glyph
-              name="search"
-              className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-fg-dim text-glyph"
-            />
-            <input
-              type="search"
-              value={query}
-              disabled={held}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Find a setting"
-              className="field focus-ring-field h-control w-full min-w-0 rounded-control pr-2 pl-7 text-fg text-ui placeholder:text-fg-dim disabled:text-fg-dim"
-            />
-          </label>
-          {groups.map((group) => (
-            <Fragment key={group}>
-              <p className="m-0 px-2 pt-2.5 pb-1 text-eyebrow text-fg-dim">{group}</p>
-              {found
-                .filter((section) => section.group === group)
-                .map((section) => {
-                  const current = section.id === shown?.id;
-                  return (
-                    <button
-                      key={section.id}
-                      type="button"
-                      aria-current={current || undefined}
-                      disabled={held}
-                      onClick={() => setChosen(section.id)}
-                      className={`focus-ring flex h-row shrink-0 items-center gap-2 rounded-nested px-2 text-left text-ui transition-colors duration-(--motion-quick) motion-reduce:transition-none ${current ? "ground-chosen font-extrabold text-fg" : "text-fg-mid enabled:hover:bg-wash enabled:hover:text-fg disabled:text-fg-dim"}`}
-                    >
-                      <Glyph
-                        name={section.glyph}
-                        filled
-                        className={`text-glyph ${current ? "" : "text-fg-dim"}`}
-                      />
-                      <span className="min-w-0 flex-1 truncate">{section.title}</span>
-                    </button>
-                  );
-                })}
-            </Fragment>
-          ))}
-        </nav>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div
-            className={`min-h-0 flex-1 ${shown?.fill ? "flex flex-col" : "overflow-auto p-3.5"}`}
-          >
-            {shown?.fill ? (
-              <section aria-label={shown.title} className="flex min-h-0 flex-1 flex-col">
-                {shown.body}
-              </section>
-            ) : shown ? (
-              <section aria-label={shown.title} className="flex flex-col gap-1.5">
+      </div>
+      {/* No more than half the dialog, so large text leaves the section its room. */}
+      <nav
+        aria-label="Sections"
+        className="flex w-dialog-rail max-w-1/2 shrink-0 flex-col gap-0.75 overflow-auto border-line border-r-(length:--outline) bg-panel px-2.5 py-3"
+      >
+        <h2 id="settings-title" className="m-0 shrink-0 truncate px-2 pt-1.5 pb-2.5 text-dialog">
+          Settings
+        </h2>
+        <label className="relative mb-1 flex shrink-0">
+          <span className="sr-only">Find a setting</span>
+          <Glyph
+            name="search"
+            className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-fg-dim text-glyph"
+          />
+          <input
+            type="search"
+            value={query}
+            disabled={held}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find a setting"
+            className="field focus-ring-field h-control w-full min-w-0 rounded-control pr-2 pl-7 text-fg text-ui placeholder:text-fg-dim disabled:text-fg-dim"
+          />
+        </label>
+        {groups.map((group) => (
+          <Fragment key={group}>
+            <p className="m-0 px-2 pt-2 pb-0.5 text-eyebrow text-fg-dim">{group}</p>
+            {found
+              .filter((section) => section.group === group)
+              .map((section) => {
+                const current = section.id === shown?.id;
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    aria-current={current || undefined}
+                    disabled={held}
+                    onClick={() => setChosen(section.id)}
+                    className={`focus-ring-inset flex h-row shrink-0 items-center gap-2 rounded-control px-2 text-left text-row transition-colors duration-(--motion-quick) motion-reduce:transition-none ${current ? "ground-chosen font-extrabold text-fg" : "text-fg enabled:hover:bg-wash disabled:text-fg-dim"}`}
+                  >
+                    <Glyph
+                      name={section.glyph}
+                      filled
+                      className={`text-glyph ${held ? "text-fg-dim" : MARKS.plain}`}
+                    />
+                    <span className="min-w-0 flex-1 truncate" {...wholeWhenCut(section.title)}>
+                      {section.title}
+                    </span>
+                  </button>
+                );
+              })}
+          </Fragment>
+        ))}
+      </nav>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {shown ? (
+          <section aria-label={shown.title} className="flex min-h-0 flex-1 flex-col">
+            {/* Clear of the close button, which stands over this corner. */}
+            <h3
+              className="m-0 shrink-0 truncate pt-4.5 pr-16 pb-1 pl-6 text-dialog"
+              {...wholeWhenCut(shown.title)}
+            >
+              {shown.title}
+            </h3>
+            {shown.fill ? (
+              shown.body
+            ) : (
+              <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-auto px-6 pt-1.5 pb-4">
                 {shown.caption && <Caption>{shown.caption}</Caption>}
                 {shown.body ?? <Rows rows={shown.rows} />}
-              </section>
-            ) : (
-              <NothingMatches term={query.trim()} />
+              </div>
             )}
+          </section>
+        ) : (
+          <div className="min-h-0 flex-1 px-6 pt-14">
+            <NothingMatches term={query.trim()} />
           </div>
-          <Failed />
-        </div>
+        )}
+        <Failed />
       </div>
     </div>
   );

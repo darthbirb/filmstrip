@@ -32,7 +32,7 @@ afterEach(() => {
 function Bare({ width, frameUs = null }: { width: number; frameUs?: number | null }) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   return (
-    <div style={{ width }}>
+    <div style={{ width, paddingTop: 40 }}>
       {/* biome-ignore lint/a11y/useMediaCaption: a test's element, never shown */}
       <video ref={setVideo} />
       {video && <VideoPlate video={video} durationMs={LENGTH} frameUs={frameUs} />}
@@ -312,7 +312,7 @@ test("the volume rises over the mute, and setting it unmutes; both hold from vid
   expect(column.bottom).toBeLessThanOrEqual(mute.top);
   expect((column.left + column.right) / 2).toBeCloseTo((mute.left + mute.right) / 2, 0);
   const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-  expect(column.height).toBeCloseTo(8.875 * root, 0);
+  expect(column.height).toBeCloseTo(9.1875 * root, 0);
 
   // Muted, the column still reads the level an unmute returns to.
   await expect.element(level).toHaveAttribute("aria-valuenow", "100");

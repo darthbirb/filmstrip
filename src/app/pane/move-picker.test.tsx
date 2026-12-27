@@ -131,7 +131,7 @@ test("a long sorting source's name is cut before Sorting Box is, and nothing spi
       };
       const tree = option.element();
       expect(whole(tree)).toEqual({ name: true, cut: true, inside: true });
-      expect(withoutGlyphs(tree.textContent)).toBe(`Sorting Box${long}3/33 of 3`);
+      expect(withoutGlyphs(tree.textContent)).toBe(`Sorting Box${long}`);
 
       await picker.getByRole("combobox").fill("day");
       const found = picker.getByRole("option", { name: /^Day 2/ });
@@ -148,33 +148,32 @@ test("a long sorting source's name is cut before Sorting Box is, and nothing spi
   );
 });
 
-test("the tree's rows carry navigation's pill, and a recent row names its parent instead", async () => {
+test("each source heads the folders in it, which take no indent, and no row has a count", async () => {
   const screen = await render(<Harness item={await inCairo("pyramid.jpg")} />);
   await screen.getByRole("button", { name: "Move to…" }).click();
   const picker = screen.getByRole("dialog", { name: "Move to" });
   await expect.element(picker.getByRole("option", { name: /People/ })).toBeVisible();
-  const pills = () =>
-    [...picker.element().querySelectorAll('[role="option"]')].map((row) => [
-      row.querySelector(".truncate")?.textContent,
-      row.querySelector(".rounded-badge [aria-hidden]")?.textContent,
-    ]);
-  expect(pills()).toEqual([
-    ["Pictures", "1/6"],
-    ["People", "0/0"],
-    ["Trips", "2/5"],
-    ["Cairo", undefined],
-    ["Sorting Box", "3/3"],
+  const pictures = picker.getByRole("group", { name: "Pictures" });
+  expect(rows(pictures.element())).toEqual(["Pictures", "People", "Trips", "Cairo · current"]);
+  expect(rows(picker.getByRole("group", { name: "Sorting Box" }).element())).toEqual([
+    "Sorting Box",
   ]);
+  const inset = (name: RegExp) =>
+    Number.parseFloat(
+      getComputedStyle(pictures.getByRole("option", { name }).element()).paddingLeft,
+    );
+  expect(inset(/People/)).toBe(inset(/Trips/));
+  expect(inset(/Cairo/)).toBeGreaterThan(inset(/Trips/));
+  expect(withoutGlyphs(picker.element().textContent)).not.toMatch(/\d/);
 
   await picker.getByRole("option", { name: /People/ }).click();
   await screen.getByRole("button", { name: "Move to…" }).click();
-  await expect.element(screen.getByText("Recent")).toBeVisible();
-  const recent = screen.getByRole("dialog", { name: "Move to" }).getByRole("option").first();
-  expect(recent.element().querySelector(".rounded-badge")).toBeNull();
+  const recent = screen.getByRole("group", { name: "Recent" }).getByRole("option").first();
+  await expect.element(recent).toBeVisible();
   expect(withoutGlyphs(recent.element().textContent)).toBe("PeoplePictures");
 });
 
-test("the current row says current in its pill's place, and its name is not cut", async () => {
+test("the current row says current at its end, and its name is not cut", async () => {
   const screen = await render(<Harness item={await inCairo("pyramid.jpg")} />);
   await screen.getByRole("button", { name: "Move to…" }).click();
   const picker = screen.getByRole("dialog", { name: "Move to" });

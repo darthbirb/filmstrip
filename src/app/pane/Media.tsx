@@ -108,11 +108,7 @@ export function Media({ item, fill = false }: Props) {
         tabIndex={fill ? -1 : undefined}
         {...zoom.handlers}
         onContextMenu={(event) =>
-          context.open(
-            event,
-            item.diskName,
-            itemMenu(item, () => {}),
-          )
+          context.open(event, item.diskName, { groups: itemMenu(item, () => {}) })
         }
         className={`relative flex min-h-0 items-center justify-center ${fill ? "flex-1" : "max-h-(--pane-media-max) w-full"} ${own ? "focus-ring rounded-control" : ""} ${zoom.zoomed ? "overflow-hidden" : ""} ${zoom.cursor}`}
       >

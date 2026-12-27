@@ -2,9 +2,10 @@ import { type CSSProperties, type KeyboardEvent, useId, useRef, useState } from 
 
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
-import { KINDS } from "./kinds";
+import { KINDS, MARKS } from "./kinds";
 import { IN_WINDOW, keepEscape } from "./Menu";
 import { Still } from "./Still";
+import { CHOSEN, OPTION, RULE, SURFACE } from "./surface";
 
 type Option<T extends string> = { value: T; label: string; glyph?: GlyphName };
 
@@ -161,14 +162,14 @@ export function Dropdown<T extends string>({
                 positionTryFallbacks: IN_WINDOW,
               }) as CSSProperties
         }
-        className={`inset-auto m-0 max-h-dvh flex-col rounded-control border-0 bg-card p-1 text-fg shadow-overlay inset-ring inset-ring-line open:flex ${plate ? "-mr-tile-gap mb-1" : "mt-1"}`}
+        className={`max-h-[calc(100dvh-2*var(--drop))] ${SURFACE} ${plate ? "-mr-tile-gap mb-tile-gap" : "mt-tile-gap"}`}
       >
         <div
           id={listId}
           role="listbox"
           aria-label={label}
           onKeyDown={onMenuKeyDown}
-          className="flex flex-col gap-0.5"
+          className="flex flex-col gap-px"
         >
           {options.map((option) => {
             const selected = option.value === value;
@@ -180,13 +181,10 @@ export function Dropdown<T extends string>({
                 aria-selected={selected}
                 tabIndex={-1}
                 onClick={() => choose(option.value)}
-                className={`focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left text-ui ${selected ? "ground-chosen font-extrabold text-fg" : "font-semibold text-fg-mid hover:ground-chosen hover:text-fg"}`}
+                className={`${OPTION} ${selected ? CHOSEN : ""}`}
               >
                 {option.glyph && (
-                  <Glyph
-                    name={option.glyph}
-                    className={`text-glyph ${selected ? "" : "text-fg-dim"}`}
-                  />
+                  <Glyph name={option.glyph} className={`text-glyph ${MARKS.plain}`} />
                 )}
                 {option.label}
               </button>
@@ -195,7 +193,7 @@ export function Dropdown<T extends string>({
         </div>
         {act && (
           <>
-            <span className="mx-2 my-1 h-px shrink-0 bg-rule" />
+            <span className={RULE} />
             <button
               type="button"
               data-act
@@ -205,9 +203,9 @@ export function Dropdown<T extends string>({
                 close();
                 act.onSelect();
               }}
-              className="focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left font-semibold text-fg text-ui hover:ground-chosen"
+              className={OPTION}
             >
-              <Glyph name={act.glyph} className="text-fg-dim text-glyph" />
+              <Glyph name={act.glyph} className={`text-glyph ${MARKS.plain}`} />
               <span className="flex-1">{act.label}</span>
               <span className="text-fg-dim text-key">{act.hint}</span>
             </button>

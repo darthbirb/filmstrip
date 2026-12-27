@@ -25,8 +25,9 @@ import { FirstFit } from "../../ui/FirstFit";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Line } from "../../ui/Line";
-import { keepEscape, SURFACE } from "../../ui/Menu";
+import { keepEscape } from "../../ui/Menu";
 import { PushDown } from "../../ui/PushDown";
+import { SURFACE } from "../../ui/surface";
 import { Tallies, type TallyNote, type TallyRow } from "../../ui/Tallies";
 import type { Wording } from "../../ui/Upright";
 import { failed } from "../failure";
@@ -185,7 +186,7 @@ function Baseline({ rail, anchor }: { rail: boolean; anchor: string }) {
                 positionTryFallbacks: "flip-block",
               }) as CSSProperties
         }
-        className={`${rail ? "ml-tile-gap" : "mb-tile-gap"} outline-none ${SURFACE}`}
+        className={`${rail ? "ml-tile-gap" : "mb-tile-gap"} w-menu outline-none ${SURFACE}`}
       >
         {open && <Totals totals={totals ?? NOTHING} sources={sources ?? []} />}
       </div>

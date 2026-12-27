@@ -227,7 +227,7 @@ export function Backups() {
 
   return (
     <div ref={root} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-6 pt-1.5 pb-4">
         <Head count={count} onBackUp={backUp} />
         <Rows
           rows={[
@@ -352,11 +352,10 @@ function stopping(copies: number, moves: number, exports: number) {
   return ` ${what.charAt(0).toUpperCase()}${what.slice(1)} running now ${one ? "is" : "are"} stopped first, as Cancel would stop ${one ? "it" : "them"}.`;
 }
 
-/** The section's own head: its name, how many it keeps and what they weigh, and Back Up Now. */
+/** How many it keeps and what they weigh, and Back Up Now. */
 function Head({ count, onBackUp }: { count: Wording; onBackUp: () => void }) {
   return (
     <header className="flex shrink-0 items-center gap-2">
-      <h3 className="m-0 text-fg text-heading">Backups</h3>
       <span className="min-w-0 flex-1 truncate text-fg-dim text-small tabular-nums">
         <Figures parts={count} />
       </span>

@@ -53,17 +53,8 @@ const WORDS: Record<string, readonly string[]> = {
     "hatch",
     "hatch-alt",
     "panel + danger-wash",
-    "card + danger-tint",
   ],
-  "danger-ink": [
-    "ground",
-    "panel",
-    "card",
-    "raised",
-    "wash",
-    "panel + danger-tint",
-    "card + danger-tint",
-  ],
+  "danger-ink": ["ground", "panel", "card", "raised", "wash"],
   panel: ["fg-mid"],
   "on-act": FILLS,
   "on-tag-ground": ["tag-ground", "tag-ground-hi"],
@@ -85,6 +76,7 @@ const MARKS: Record<string, readonly string[]> = {
   "favourite-ink": SURFACES,
   "tag-ink": SURFACES,
   "move-ink": SURFACES,
+  "danger-ink": SURFACES,
 };
 
 /** Light's orange is under this on its own surfaces, and rests on more than the ring. DESIGN.md "Colors". */
