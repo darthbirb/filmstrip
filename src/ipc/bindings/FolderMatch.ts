@@ -15,6 +15,10 @@ path: Array<Crumb>,
  */
 count: number, ownCount: number, 
 /**
+ * The folders directly in it.
+ */
+childCount: number, 
+/**
  * The picture that stands for it, once its thumbnail is made. Filled by the command.
  */
 cover: string | null, matched: Matched, };

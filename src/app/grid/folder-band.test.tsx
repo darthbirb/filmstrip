@@ -80,9 +80,9 @@ async function untag(value: string) {
   if (tag) await removeFolderTag(6, tag.tagId);
 }
 
-test("a folder's header says its two counts in words, and its chevron opens the band", async () => {
+test("a folder's header says its files in words, and its chevron opens the band", async () => {
   const screen = await renderHeader(CAIRO);
-  await expect.element(screen.getByText("3 here, 3 in all")).toBeVisible();
+  await expect.element(screen.getByText("3 files")).toBeVisible();
   await expect.element(details(screen)).toHaveAttribute("aria-expanded", "false");
   const path = screen.getByText("Path", { exact: true });
   await expect.element(path).not.toBeVisible();
@@ -95,7 +95,7 @@ test("a folder's header says its two counts in words, and its chevron opens the 
   setPlace(folderAt(1, PICTURES, TRIPS));
   await expect.element(screen.getByText("2 here, 5 in all")).toBeVisible();
   setPlace(PEOPLE);
-  await expect.element(screen.getByText("0 here, 0 in all")).toBeVisible();
+  await expect.element(screen.getByText("0 files")).toBeVisible();
 });
 
 test("the band reads in the pane's rhythm: status, labels, then tags, its own name first", async () => {
@@ -159,7 +159,7 @@ test("a key a folder below holds is refused, naming it, and so is one from above
   await setFolderLabel(4, "location", "egypt");
   try {
     setPlace(CAIRO);
-    await expect.element(screen.getByText("3 here, 3 in all")).toBeVisible();
+    await expect.element(screen.getByText("3 files")).toBeVisible();
     await screen.getByRole("button", { name: "Add Label…" }).click();
     await userEvent.keyboard("location");
     await expect.element(screen.getByText("location comes from Trips.")).toBeVisible();

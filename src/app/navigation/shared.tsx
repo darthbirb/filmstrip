@@ -1,7 +1,6 @@
 import type { FavouritePlace } from "../../ipc/bindings/FavouritePlace";
 import type { FolderNode } from "../../ipc/bindings/FolderNode";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
-import type { Tally } from "../../ipc/bindings/Tally";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
 import { TreeNote, type TreeRow } from "../../ui/Tree";
@@ -35,29 +34,19 @@ export function sortingRow(sources: SourceSummary[]): TreeRow {
     level: 1,
     expandable: false,
     glyph: "sortingBox",
-    ...pill(waiting, waiting),
+    waiting,
   };
 }
 
-/** The Trash, with the number of files waiting in it. */
-export function trashRow(trash: Tally | null = null): TreeRow {
-  const held = trash?.count ?? 0;
-  return {
-    id: TRASH_ID,
-    label: "Trash",
-    level: 1,
-    expandable: false,
-    glyph: "trash",
-    ...pill(held, held),
-  };
-}
+export const TRASH_ROW: TreeRow = {
+  id: TRASH_ID,
+  label: "Trash",
+  level: 1,
+  expandable: false,
+  glyph: "trash",
+};
 
-/** A place's own files, then everything at or below it, for its row's pill; `0/0` when it holds nothing. DECISIONS.md "Navigation". */
-export function pill(own: number, all: number): Pick<TreeRow, "count" | "total"> {
-  return { count: own, total: all };
-}
-
-/** A source's own row. One that cannot be read is muted and says so, but keeps its folders. */
+/** A source, heading its folders. One that cannot be read says so, but keeps them. */
 export function sourceRow(source: SourceSummary, row: Partial<TreeRow> = {}): TreeRow {
   return {
     id: folderRowId(source.rootFolderId),
@@ -65,10 +54,8 @@ export function sourceRow(source: SourceSummary, row: Partial<TreeRow> = {}): Tr
     level: 1,
     expandable: false,
     glyph: "source",
-    // An offline source's count is the last walk's, which the app cannot stand behind.
-    ...(source.reachable ? pill(source.rootCount, source.itemCount) : {}),
-    detail: source.reachable ? undefined : "offline",
-    muted: !source.reachable,
+    heading: true,
+    offline: !source.reachable,
     ...row,
   };
 }
@@ -82,6 +69,8 @@ type Walk = {
   children: ReadonlyMap<number, FolderNode[]>;
   expanded: ReadonlySet<number>;
   sourceId: number;
+  /** The source cannot be read, so its folders are as quiet as its heading. */
+  offline: boolean;
   rows: TreeRow[];
   places: Map<string, Place>;
   draft?: Draft | null;
@@ -103,22 +92,25 @@ export function addFolderRows(walk: Walk, parent: Crumb[], level: number) {
         level,
         expandable: false,
         glyph: "folder",
+        quiet: walk.offline,
       });
       continue;
     }
     const path = [...parent, { id: node.id, title: node.title }];
     const id = folderRowId(node.id);
+    const expandable = node.childCount > 0 || walk.draft?.parent === node.id;
+    const expanded = walk.expanded.has(node.id);
     walk.rows.push({
       id,
       label: node.title,
       level,
-      expandable: node.childCount > 0 || walk.draft?.parent === node.id,
-      expanded: walk.expanded.has(node.id),
-      glyph: "folder",
-      ...pill(node.itemCount, node.allCount),
+      expandable,
+      expanded,
+      glyph: expandable && expanded ? "folderOpen" : "folder",
+      quiet: walk.offline,
     });
     walk.places.set(id, { kind: "folder", sourceId: walk.sourceId, path });
-    if (walk.expanded.has(node.id)) addFolderRows(walk, path, level + 1);
+    if (expanded) addFolderRows(walk, path, level + 1);
   }
 }
 
@@ -150,9 +142,7 @@ export function favouriteRow(
     expandable: false,
     glyph: "star",
     note: source ? undefined : place.path.at(-2)?.title,
-    ...(place.reachable ? pill(place.itemCount, place.allCount) : {}),
-    detail: place.reachable ? undefined : "offline",
-    muted: !place.reachable,
+    offline: !place.reachable,
     separated: first,
     here,
   };
@@ -198,10 +188,8 @@ export function Unopened({ why, onRetry }: { why: string; onRetry: () => void })
 }
 
 /** The app's own two places before there is any source: where they will be, and nothing to open. */
-export const QUIET_ROWS: TreeRow[] = [sortingRow([]), trashRow()].map((row) => ({
+export const QUIET_ROWS: TreeRow[] = [sortingRow([]), TRASH_ROW].map((row) => ({
   ...row,
-  count: undefined,
-  total: undefined,
   disabled: true,
 }));
 

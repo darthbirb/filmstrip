@@ -9,9 +9,9 @@ test("files dragged onto the pane join what it shows, and Escape there shows the
   await page.goto("/");
 
   const tree = page.getByRole("tree", { name: "Places" });
-  await tree.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await tree.getByRole("treeitem", { name: "Pictures" }).click();
   await page.keyboard.press("ArrowRight");
-  await tree.getByRole("treeitem", { name: "Trips 2 of 5" }).click();
+  await tree.getByRole("treeitem", { name: "Trips" }).click();
 
   const grid = page.getByRole("main");
   const pane = page.getByRole("complementary", { name: "Pane" });

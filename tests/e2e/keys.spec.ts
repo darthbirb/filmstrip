@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("a key bound from a folder's menu moves the file in the pane there, and Ctrl+Z brings it back", async ({
+test("a key bound in Settings moves the file in the pane there, and Ctrl+Z brings it back", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -8,18 +8,21 @@ test("a key bound from a folder's menu moves the file in the pane there, and Ctr
   await page.setViewportSize({ width: 1440, height: 860 });
   await page.goto("/");
 
-  const tree = page.getByRole("tree", { name: "Places" });
-  await tree.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
-  await page.keyboard.press("ArrowRight");
-  await tree.getByRole("treeitem", { name: "People 0 of 0" }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: /^Assign Key…/ }).click();
-  const keys = page.getByRole("menu", { name: "Key for People" });
-  await keys.getByRole("menuitem").first().click();
-  await expect(
-    tree.getByRole("treeitem", { name: "People 0 of 0" }).getByTitle("Destination Key 1"),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Destination Keys" }).click();
+  await settings.getByRole("button", { name: "Choose Folder…" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Folder for Key 1" })).toBeVisible();
+  await page.keyboard.type("people");
+  await page.keyboard.press("Enter");
+  await expect(settings.getByRole("button", { name: /People/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
 
-  await tree.getByRole("treeitem", { name: "Trips 2 of 5" }).click();
+  const tree = page.getByRole("tree", { name: "Places" });
+  await tree.getByRole("treeitem", { name: "Pictures" }).click();
+  await page.keyboard.press("ArrowRight");
+  await tree.getByRole("treeitem", { name: "Trips" }).click();
   const grid = page.getByRole("main");
   await grid.getByRole("button", { name: "hotel.jpg" }).click();
   await page.keyboard.press("1");

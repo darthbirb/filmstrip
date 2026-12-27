@@ -5,6 +5,7 @@ import {
   type MouseEvent,
   type ReactNode,
   type RefObject,
+  useEffect,
   useId,
   useLayoutEffect,
   useReducer,
@@ -14,11 +15,9 @@ import {
 
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
-import { KeyChip } from "./KeyChip";
 import { KINDS, type Kind, MARKS } from "./kinds";
 import { restingBox, Still } from "./Still";
-import { CHOSEN, HEADING, OPTION, RULE, SURFACE, UNDER } from "./surface";
-import { Tick } from "./Tick";
+import { HEADING, OPTION, RULE, SURFACE, UNDER } from "./surface";
 import { inPixels } from "./token";
 import { type Key, spokenKey } from "./tooltip";
 import { Figures, type Wording } from "./Upright";
@@ -34,18 +33,10 @@ export type MenuAction = {
   flip?: boolean;
   /** What it does, as the colour of its glyph alone; `plain` where it is not said. */
   kind?: Kind;
-  /** A destination key drawn where the glyph would be, as a list of keys has them. */
-  chip?: string;
-  /** The destination key its subject holds now, at the row's end. */
-  trail?: string;
   /** The key that would do the same to the same thing, at the row's end; none when it would not. */
   shortcut?: Key | null;
   /** Quieter words after the label, in `small` `fg-dim`, cut before the label is: which sorting source a Sorting Box row is. */
   detail?: string;
-  /** The choice already made, in the chosen grey. */
-  chosen?: boolean;
-  /** Words that say nothing is there yet, or what was there has gone, in `fg-dim`. */
-  quiet?: boolean;
   onSelect: () => void;
 };
 
@@ -60,6 +51,8 @@ export type MenuFacts = {
   mark?: string;
   /** Figures a line, an upright line between each two. */
   lines: readonly Wording[];
+  /** The same lines with what takes a moment to read, asked for once the menu is open. */
+  read?: () => Promise<readonly Wording[] | null>;
 };
 
 /** A menu that says what it is about above its rows: a name alone, or a block of facts. */
@@ -69,10 +62,20 @@ export type HeadedMenu = { heading?: string; facts?: MenuFacts; groups: MenuGrou
 export const IN_WINDOW =
   "flip-block, flip-inline, flip-block flip-inline, --slide, --slide flip-inline";
 
-const ROW_END = "shrink-0 pl-2 text-fg-dim text-key";
-
 /** Named as the menu's description, since the arrows move past it. */
 function Facts({ id, facts }: { id: string; facts: MenuFacts }) {
+  const [read, setRead] = useState<{ of: MenuFacts; lines: readonly Wording[] } | null>(null);
+  useEffect(() => {
+    let left = false;
+    void facts.read?.().then((lines) => {
+      // As many lines as there were, or the options would move under the pointer.
+      if (!left && lines?.length === facts.lines.length) setRead({ of: facts, lines });
+    });
+    return () => {
+      left = true;
+    };
+  }, [facts]);
+  const lines = read?.of === facts ? read.lines : facts.lines;
   return (
     <div
       id={id}
@@ -83,8 +86,9 @@ function Facts({ id, facts }: { id: string; facts: MenuFacts }) {
         <span className="min-w-0 flex-1 truncate">{facts.name}</span>
         {facts.mark && <span className="shrink-0 text-fg-dim text-small">{facts.mark}</span>}
       </p>
-      {facts.lines.map((line) => (
-        <p key={line.join(" ")} className="m-0 pl-6.5 text-fg-mid text-small tabular-nums">
+      {lines.map((line, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a line has no other name, and keeps its place.
+        <p key={at} className="m-0 pl-6.5 text-fg-mid text-small tabular-nums">
           <Figures parts={line} />
         </p>
       ))}
@@ -115,9 +119,8 @@ function MenuList({
           aria-keyshortcuts={action.shortcut ? spokenKey(action.shortcut) : undefined}
           onClick={() => onChoose(action)}
           onKeyDown={(event) => moveWithin(menu, event)}
-          className={action.chosen ? CHOSEN : OPTION}
+          className={OPTION}
         >
-          {action.chip !== undefined && <KeyChip digit={action.chip} />}
           {action.glyph && (
             <Glyph
               name={action.glyph}
@@ -127,9 +130,7 @@ function MenuList({
             />
           )}
           {/* The label shrinks from its own width and the detail grows from none, so the detail goes first. */}
-          <span
-            className={`min-w-0 truncate ${action.detail === undefined ? "flex-1" : ""} ${action.quiet && !action.chosen ? "text-fg-dim" : ""}`}
-          >
+          <span className={`min-w-0 truncate ${action.detail === undefined ? "flex-1" : ""}`}>
             {action.label}
           </span>
           {action.detail !== undefined && (
@@ -137,14 +138,12 @@ function MenuList({
               {action.detail}
             </span>
           )}
-          {action.trail !== undefined && <span className={ROW_END}>{action.trail}</span>}
           {/* The row's name is its label alone; the key is told by aria-keyshortcuts. */}
           {action.shortcut && (
-            <span aria-hidden="true" className={ROW_END}>
+            <span aria-hidden="true" className="shrink-0 pl-2 text-fg-dim text-key">
               {action.shortcut}
             </span>
           )}
-          {action.chosen && <Tick />}
         </button>
       ))}
     </Fragment>

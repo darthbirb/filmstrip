@@ -5,7 +5,6 @@ import { render } from "vitest-browser-react";
 import { contrast, type Rgb } from "../lib/contrast";
 import { Button } from "./Button";
 import { ChipButton } from "./ChipButton";
-import { CountPill } from "./Count";
 import { NoteField } from "./NoteField";
 import { Picker } from "./Picker";
 import { PlaceButton } from "./PlaceButton";
@@ -58,22 +57,6 @@ test("Move to…'s current folder says its name and 'current' in ink that can be
   await expect.element(cairo).toBeVisible();
   expect(readable(cairo.element(), "card")).toBeGreaterThanOrEqual(4.5);
   expect(readable(page.getByText("current").element(), "card")).toBeGreaterThanOrEqual(4.5);
-});
-
-test("a count's slash is read with its figures, on a row and on a card", async () => {
-  const screen = await render(
-    <>
-      <CountPill own={3} all={9} />
-      <CountPill own={5} all={7} tone="sunk" />
-    </>,
-  );
-  const slashes = [...screen.container.querySelectorAll("[aria-hidden=true] > span")];
-  expect(slashes.map((slash) => slash.textContent)).toEqual(["/", "/"]);
-  for (const [index, slash] of slashes.entries()) {
-    const on = index === 1 ? "ground" : "raised";
-    expect(readable(slash, on)).toBeGreaterThanOrEqual(4.5);
-    expect(readable(slash.parentElement as Element, on)).toBeGreaterThanOrEqual(4.5);
-  }
 });
 
 test("a note's box says its keys and its placeholder in ink that can be read", async () => {

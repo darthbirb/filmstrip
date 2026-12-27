@@ -152,16 +152,16 @@ test("Search in Folder writes that folder as the scope, keeps the words, and run
       </div>
     </>,
   );
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowRight}");
-  await screen.getByRole("treeitem", { name: "Trips 2 of 5" }).click();
+  await screen.getByRole("treeitem", { name: "Trips" }).click();
   await userEvent.keyboard("{ArrowRight}");
   await field().click();
   await userEvent.keyboard("giza{Tab}");
   await expect.element(screen.getByTitle("Pictures › Trips")).toBeVisible();
 
   // A right-click opens the folder's menu without going there.
-  await screen.getByRole("treeitem", { name: "Cairo 3 of 3" }).click({ button: "right" });
+  await screen.getByRole("treeitem", { name: "Cairo" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Search in Folder" }).click();
 
   // The folder took the scope's place; the words stayed, the caret is in the field, nothing ran.

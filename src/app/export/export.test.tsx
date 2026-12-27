@@ -178,9 +178,9 @@ test("Escape or Cancel writes nothing and gives the focus back to Export…", as
 
 test("Export… on a folder's row takes its branch, and the sheet hangs off the row", async () => {
   const screen = await renderAll();
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowRight}");
-  const trips = screen.getByRole("treeitem", { name: "Trips 2 of 5" });
+  const trips = screen.getByRole("treeitem", { name: "Trips" });
   await trips.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Export…" }).click();
   const shown = sheet("Trips · 5 Files");
@@ -218,7 +218,7 @@ test("Export… on a folder with no files in it says so, and asks nothing", asyn
   const screen = await renderAll();
   setOpenFolders(new Set([1]));
   await recording(async (calls) => {
-    await screen.getByRole("treeitem", { name: /^People / }).click({ button: "right" });
+    await screen.getByRole("treeitem", { name: /^People$/ }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Export…" }).click();
     await expect.element(page.getByText("People has no files to export.")).toBeVisible();
     expect(calls.some(([cmd]) => cmd === "pick_export_zip")).toBe(false);
@@ -230,7 +230,7 @@ test("an export's line moving leaves the tree as it is", async () => {
   updatePreferences({ exportDir: "D:\\Tree" });
   const screen = await renderAll();
   setOpenFolders(new Set([1, 4]));
-  const cairo = screen.getByRole("treeitem", { name: /^Cairo / });
+  const cairo = screen.getByRole("treeitem", { name: /^Cairo$/ });
   await expect.element(cairo).toBeVisible();
   await exportTwo();
   await userEvent.click(sheet("Export 2 Files").getByRole("button", { name: "Export" }));
@@ -245,12 +245,12 @@ test("a job that ends between two of the walk's ticks reads the tree again, and 
   await emit("job-progress", idle);
   await loadIndex();
   setOpenFolders(new Set([1, 4]));
-  const cairo = screen.getByRole("treeitem", { name: /^Cairo / });
+  const cairo = screen.getByRole("treeitem", { name: /^Cairo$/ });
   await expect.element(cairo).toBeVisible();
 
   await createFolder(4, "Lisbon");
   await emit("job-progress", { ...idle, completed: idle.completed + 1 });
-  await expect.element(screen.getByRole("treeitem", { name: /^Lisbon / })).toBeVisible();
+  await expect.element(screen.getByRole("treeitem", { name: /^Lisbon$/ })).toBeVisible();
   await expect.element(cairo).toBeVisible();
 });
 

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { render } from "vitest-browser-react";
-
+import { heldBy } from "../../dev/menu-facts";
 import {
   holdOpen,
   onDriveWithoutBin,
@@ -111,7 +111,7 @@ for (const kind of KINDS) {
     expect(getReport()).toBeNull();
     expect(await names()).toEqual([]);
     expect(await cairoStands()).toBe(true);
-    await expect.element(screen.getByRole("treeitem", { name: "Trips 2 of 2" })).toBeVisible();
+    await expect.poll(() => heldBy("Trips")).toMatch(/^1 folder, 2 files; 2 files in all/);
     await expect.element(screen.getByRole("treeitem", { name: /^Cairo/ })).toBeVisible();
 
     const undo = screen.getByRole("button", { name: "Undo" });
@@ -120,7 +120,7 @@ for (const kind of KINDS) {
       return;
     }
     await undo.click();
-    await expect.element(screen.getByRole("treeitem", { name: "Trips 2 of 5" })).toBeVisible();
+    await expect.poll(() => heldBy("Trips")).toMatch(/^1 folder, 2 files; 5 files in all/);
     expect(await names()).toEqual(["felucca.mp4", "pyramid.jpg", "sphinx.jpg"]);
   });
 }

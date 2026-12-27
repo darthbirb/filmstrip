@@ -10,8 +10,8 @@ import {
 
 import type { FolderDetail } from "../../ipc/bindings/FolderDetail";
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
+import { files } from "../../lib/format";
 import { Button } from "../../ui/Button";
-import { CountPill } from "../../ui/Count";
 import { EmptyState } from "../../ui/EmptyState";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Menu, type MenuGroups } from "../../ui/Menu";
@@ -46,7 +46,9 @@ export function FolderPaneHeader({ shown, into }: { shown: FolderShown; into: Re
     <DetailsToggle into={into}>
       <span className="min-w-0 truncate text-fg">{folderTitle(detail, source)}</span>
       {source.reachable ? (
-        <CountPill own={detail.ownCount} all={detail.allCount} />
+        <span className="shrink-0 text-fg-dim text-small tabular-nums">
+          {files(detail.allCount)}
+        </span>
       ) : (
         <span className="shrink-0 text-fg-dim text-small">offline</span>
       )}

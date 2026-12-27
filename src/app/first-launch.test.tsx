@@ -155,7 +155,7 @@ test("until the sources are read, and when they cannot be, nothing says there ar
     expect(quiet).toHaveLength(0);
     await held[0]?.answer(EVERY);
     await opening;
-    await expect.element(screen.getByRole("treeitem", { name: /^Pictures / })).toBeVisible();
+    await expect.element(screen.getByRole("treeitem", { name: /^Pictures$/ })).toBeVisible();
     await screen.unmount();
   });
 
@@ -178,7 +178,7 @@ test("a library whose only source is offline is not a first launch", async () =>
   const { title, main, nav } = await launch();
   await expect.element(main.getByText("Archive is offline")).toBeVisible();
   await expect.element(title).not.toBeInTheDocument();
-  await expect.element(nav.getByRole("treeitem", { name: "Trash 0 of 0" })).toBeVisible();
+  await expect.element(nav.getByRole("treeitem", { name: "Trash" })).toBeVisible();
 });
 
 /** Presses a way in, waits for what it opened, and leaves the pointer off everything. */
@@ -197,7 +197,7 @@ test("a first library source opens by itself, with an order, a size and the app'
   await expect.element(title).not.toBeInTheDocument();
   await expect.element(main.getByRole("button", { name: /^Tile Size/ })).toBeVisible();
   await expect.element(main.getByRole("button", { name: /^Sort: / })).toBeVisible();
-  await expect.element(nav.getByRole("treeitem", { name: "Sorting Box 0 of 0" })).toBeVisible();
+  await expect.element(nav.getByRole("treeitem", { name: "Sorting Box" })).toBeVisible();
   await expect.element(nav.getByRole("treeitem", { name: /^Holiday/ })).toBeVisible();
   expect(nav.element().textContent).not.toContain("The folders you add");
   // The button that was pressed has gone, so the focus is where its files will be.
@@ -212,7 +212,7 @@ test("a first sorting source opens the Sorting Box, and a library after it does 
   const note = nav.getByText("The folders you add are listed here.");
   await expect.element(note).toBeVisible();
   await expect
-    .element(nav.getByRole("treeitem", { name: "Sorting Box 0 of 0" }))
+    .element(nav.getByRole("treeitem", { name: "Sorting Box" }))
     .toHaveAttribute("aria-selected", "true");
 
   await picking("D:\\Holiday", async () => {
@@ -529,18 +529,22 @@ test("a window made short or tall again gives up the lines and has them back", a
   await expect.element(words(main, KEPT)).toBeVisible();
 });
 
-test("the first source arriving moves neither the app's places nor the rule under them", async () => {
+test("the first source arriving moves none of the app's places, and lands where the rule was", async () => {
   const { nav } = await launch();
-  const tops = () => {
-    const rows = nav.getByRole("treeitem").elements().slice(0, 2);
-    const rule = [...nav.element().querySelectorAll("span.h-px")].find((one) => box(one).width > 0);
-    return [...rows, rule as Element].map((one) => box(one).top);
-  };
+  const tops = () =>
+    nav
+      .getByRole("treeitem")
+      .elements()
+      .slice(0, 2)
+      .map((one) => box(one).top);
   const before = tops();
+  const rule = box(nav.element().querySelector("[data-rule]") as Element).top;
   has(PICTURES);
   await loadIndex();
-  await expect.element(nav.getByRole("treeitem", { name: /^Pictures/ })).toBeVisible();
+  const pictures = nav.getByRole("treeitem", { name: "Pictures" });
+  await expect.element(pictures).toBeVisible();
   expect(tops()).toEqual(before);
+  expect(box(pictures.element()).top).toBeCloseTo(rule, 0);
 });
 
 test("an add under way when the window closes over it leaves the ways in usable", async () => {

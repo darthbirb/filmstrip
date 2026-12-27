@@ -323,6 +323,8 @@ pub struct FolderMatch {
     /// Every live file at or below it, and those directly in it.
     pub count: i64,
     pub own_count: i64,
+    /// The folders directly in it.
+    pub child_count: i64,
     /// The picture that stands for it, once its thumbnail is made. Filled by the command.
     pub cover: Option<String>,
     #[serde(skip)]
@@ -383,7 +385,7 @@ pub fn folders(conn: &Connection, expr: &Expr) -> Result<Vec<FolderMatch>> {
             let source_id = source_id.ok_or_else(|| {
                 AppError::invalid(format!("folder {id} has no source in its ancestry"))
             })?;
-            let (count, own_count) = counts.get(&id).copied().unwrap_or_default();
+            let (count, own_count, child_count) = counts.get(&id).copied().unwrap_or_default();
             Ok(FolderMatch {
                 id,
                 source_id,
@@ -398,6 +400,7 @@ pub fn folders(conn: &Connection, expr: &Expr) -> Result<Vec<FolderMatch>> {
                 path,
                 count,
                 own_count,
+                child_count,
                 cover: None,
                 cover_uuid: covers.remove(&id),
             })
@@ -446,16 +449,19 @@ const BELOW: &str = "WITH RECURSIVE below(root, id, depth) AS (
           WHERE f.deleted_at IS NULL
      )";
 
-/// The live files at or below each folder, and those directly in it.
-fn counts(conn: &Connection, ids: &str) -> Result<HashMap<i64, (i64, i64)>> {
+/// The live files at or below each folder, those directly in it, and the folders directly in it.
+fn counts(conn: &Connection, ids: &str) -> Result<HashMap<i64, (i64, i64, i64)>> {
     let mut stmt = conn.prepare(&format!(
         "{BELOW}
-         SELECT b.root, COUNT(i.id), COUNT(CASE WHEN b.depth = 0 THEN i.id END)
+         SELECT b.root, COUNT(i.id), COUNT(CASE WHEN b.depth = 0 THEN i.id END),
+                (SELECT COUNT(*) FROM folder c WHERE c.parent_id = b.root AND c.deleted_at IS NULL)
            FROM below b LEFT JOIN item i ON i.folder_id = b.id AND i.deleted_at IS NULL
           GROUP BY b.root"
     ))?;
     Ok(stmt
-        .query_map(params![ids], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
+        .query_map(params![ids], |r| {
+            Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))
+        })?
         .collect::<rusqlite::Result<_>>()?)
 }
 

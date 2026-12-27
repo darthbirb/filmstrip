@@ -56,7 +56,7 @@ test("Destination Keys lists all ten, bound or free, and a gone one in the red w
     "9",
     "0",
   ]);
-  expect(words(rows[0])).toBe("1CairoTrips3/3");
+  expect(words(rows[0])).toBe("1CairoTrips");
   expect(words(rows[1])).toBe("2Choose Folder…");
   expect(words(rows[3])).toBe("4Peoplegone from Pictures");
   const inkOf = (row: Element | undefined, text: string) =>
@@ -90,7 +90,7 @@ test("a free key's Choose Folder… opens the picker inside Settings, and a pick
       ["2", 4],
       ["4", 5],
     ]);
-  await expect.poll(() => words(keyRows()[1])).toBe("2TripsPictures2/5");
+  await expect.poll(() => words(keyRows()[1])).toBe("2TripsPictures");
 });
 
 test("a key on a sorting source's folder reads as Move to… does, naming the source among several", async () => {

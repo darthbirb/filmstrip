@@ -42,7 +42,7 @@ const GLASS = ["#ffffff + veil", "#000000 + veil"];
 
 /** Words, at 4.5:1. On `raised-hi` and `chosen` quiet words are `fg-mid`, as ink.test.tsx holds. */
 const WORDS: Record<string, readonly string[]> = {
-  fg: [...SURFACES, "panel + danger-wash", "card + danger-wash"],
+  fg: [...SURFACES, "drop", "panel + danger-wash", "card + danger-wash"],
   "fg-mid": SURFACES,
   "fg-dim": [
     "ground",
@@ -75,7 +75,7 @@ const MARKS: Record<string, readonly string[]> = {
   "add-ink": SURFACES,
   "favourite-ink": SURFACES,
   "tag-ink": SURFACES,
-  "move-ink": SURFACES,
+  "move-ink": [...SURFACES, "drop"],
   "danger-ink": SURFACES,
 };
 

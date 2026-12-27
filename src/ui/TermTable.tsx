@@ -79,7 +79,7 @@ type RowProps = {
   name: ReactNode;
   files: number;
   folders: number;
-  /** A value under its key, set in by the tree's indent. */
+  /** A value under its key, set in under it. */
   nested?: boolean;
   /** The row's ⋯, or nothing for a row that has no acts. */
   more?: ReactNode;
@@ -98,7 +98,7 @@ export function TermRow({ name, files, folders, nested, more, asking, onKeyDown 
       className={`not-first:border-rule not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
     >
       <div
-        className={`${COLUMNS} min-h-row py-1 pr-1 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${nested ? "pl-indent" : "pl-2"} ${asking ? "" : "hover:bg-wash has-[[data-open]]:bg-wash"}`}
+        className={`${COLUMNS} min-h-row py-1 pr-1 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${nested ? "pl-7" : "pl-2"} ${asking ? "" : "hover:bg-wash has-[[data-open]]:bg-wash"}`}
       >
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{name}</span>
         <Figure count={files} />

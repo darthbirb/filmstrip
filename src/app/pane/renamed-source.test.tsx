@@ -84,7 +84,7 @@ beforeEach(async () => {
 
 test("renaming a source from its row retitles the file open in the pane", async () => {
   const screen = await inPane();
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click({ button: "right" });
+  await screen.getByRole("treeitem", { name: "Pictures" }).click({ button: "right" });
   await screen
     .getByRole("menu", { name: "Pictures" })
     .getByRole("menuitem", { name: "Rename" })
@@ -134,7 +134,7 @@ test("a rename from its row that fails says so, and the pane keeps the source's 
   const screen = await inPane();
   failCommand("rename_source", { kind: "permissionDenied" });
   try {
-    await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click({ button: "right" });
+    await screen.getByRole("treeitem", { name: "Pictures" }).click({ button: "right" });
     await screen
       .getByRole("menu", { name: "Pictures" })
       .getByRole("menuitem", { name: "Rename" })
@@ -148,7 +148,7 @@ test("a rename from its row that fails says so, and the pane keeps the source's 
     expect(where()).toBe("PicturesTripsCairo");
     expect(tags()).toContain("pictures");
     expect(tags()).not.toContain("holidays");
-    await expect.element(screen.getByRole("treeitem", { name: "Pictures 1 of 6" })).toBeVisible();
+    await expect.element(screen.getByRole("treeitem", { name: "Pictures" })).toBeVisible();
   } finally {
     failCommand("rename_source", null);
   }

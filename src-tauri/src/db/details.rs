@@ -58,8 +58,7 @@ pub struct FolderDetail {
     pub cover: Option<String>,
     #[serde(skip)]
     pub cover_uuid: Option<String>,
-    /// The live files directly in it, then every one at or below it.
-    pub own_count: i64,
+    /// Every live file at or below it.
     pub all_count: i64,
     /// Its own first, its name leading, then what it inherits, the source's first.
     pub tags: Vec<EffectiveTag>,
@@ -105,7 +104,6 @@ pub fn detail(conn: &Connection, folder_id: i64) -> Result<Option<FolderDetail>>
         cover_file_id: cover.as_ref().map(|(id, _)| *id),
         cover: None,
         cover_uuid: cover.map(|(_, uuid)| uuid),
-        own_count: folders::own_count(conn, folder_id)?,
         all_count: folders::subtree_count(conn, folder_id)?,
         tags: tags_of(conn, &path)?,
         keys_below: tags::keys_below(conn, folder_id)?,
@@ -459,7 +457,7 @@ mod tests {
     }
 
     #[test]
-    fn its_counts_are_its_own_files_then_all_of_them() {
+    fn its_count_is_every_file_at_or_below_it() {
         let (conn, root) = library();
         let trips = folders::create(&conn, root, "Trips").unwrap();
         let cairo = folders::create(&conn, trips, "Cairo").unwrap();
@@ -468,7 +466,7 @@ mod tests {
         item(&conn, cairo, "b.jpg");
 
         let detail = detail(&conn, trips).unwrap().unwrap();
-        assert_eq!((detail.own_count, detail.all_count), (1, 3));
+        assert_eq!(detail.all_count, 3);
     }
 
     #[test]

@@ -1,32 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { DestinationKey } from "../../ipc/bindings/DestinationKey";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import {
   createFolder,
   readFolderAgain,
-  removeDestinationKey,
   renameFolder,
   renameSource,
   revealFolder,
   revealSource,
-  setDestinationKey,
   setFolderFavorite,
 } from "../../ipc/commands";
 import { pathTerm } from "../../lib/queryTerm";
-import {
-  ContextMenu,
-  type HeadedMenu,
-  type MenuAction,
-  type MenuAnchor,
-  type MenuGroups,
-} from "../../ui/Menu";
+import type { HeadedMenu, MenuAction } from "../../ui/Menu";
 import { Tree, type TreeRow } from "../../ui/Tree";
 import { exportFiles } from "../export/export";
 import { failed, sayFailed } from "../failure";
 import { type Landing, type Resolver, setDropResolver, useDrag } from "../grid/drag";
-import { type CheckedFile, checkBranch } from "../grid/selection";
-import { DIGITS } from "../keys";
+import type { CheckedFile } from "../grid/selection";
 import { libraryChanged } from "../library";
 import { type Against, fromFocus, type PlaceMenu, setPlaceMenu } from "../menus/ground";
 import { openMovePicker } from "../pane/move-picker";
@@ -51,6 +41,7 @@ import { addFolder } from "./add-source";
 import { deleteFolderAsking } from "./delete-folder";
 import { ensureChildren, openIndex, refreshIndex, useIndex } from "./index-store";
 import { openFolders, setOpenFolders, useOpenFolders } from "./open-folders";
+import { folderFacts, type Held, sortingFacts } from "./place-facts";
 import {
   addFolderRows,
   DRAFT_ID,
@@ -69,14 +60,13 @@ import {
   sourcePlace,
   sourceRow,
   TRASH_ID,
-  trashRow,
+  TRASH_ROW,
   Unopened,
 } from "./shared";
 
 /** The Sorting Box and the Trash, then each library source with its folders opening in place. DECISIONS.md "Navigation". */
 export function Navigation() {
-  const { sources, unopened, children, totals, favourites, keys } = useIndex();
-  const [keying, setKeying] = useState<Keying | null>(null);
+  const { sources, unopened, children, favourites } = useIndex();
   const place = usePlace();
   const expanded = useOpenFolders();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -103,7 +93,7 @@ export function Navigation() {
   useEffect(() => {
     setDropResolver((id, carried) => landing.current(id, carried));
     setOutsideResolver((id, paths) => landingOutside.current(id, paths));
-    setPlaceMenu((place, against) => ground.current(place, against));
+    setPlaceMenu((place, against, held) => ground.current(place, against, held));
     return () => {
       setDropResolver(() => null);
       setOutsideResolver(() => null);
@@ -128,40 +118,32 @@ export function Navigation() {
     );
   }
 
-  const rows: TreeRow[] = [sortingRow(sources), trashRow(totals?.trash)];
+  const rows: TreeRow[] = [sortingRow(sources), TRASH_ROW];
   drawn.current = rows;
   const places = new Map<string, Place>([
     [SORTING_ID, { kind: "sorting" }],
     [TRASH_ID, { kind: "trash" }],
   ]);
-  // Their own group, between the app's places and the sources, a rule either side of it.
+  // Their own group, between the app's places and the sources, under a rule.
   favourites.forEach((favourite, index) => {
     const row = favouriteRow(favourite, place, index === 0);
     rows.push(row);
     places.set(row.id, favouritePlace(favourite));
   });
-  libraries(sources).forEach((source, index) => {
+  for (const source of libraries(sources)) {
     const root = source.rootFolderId;
     const row = sourceRow(source, {
       expandable: (children.get(root)?.length ?? 0) > 0 || draft?.parent === root,
       expanded: expanded.has(root),
-      separated: index === 0,
     });
     rows.push(row);
     const at = sourcePlace(source);
     places.set(row.id, at);
     if (expanded.has(root) && at.kind === "folder") {
-      const walk = { children, expanded, sourceId: source.id, rows, places, draft };
+      const offline = !source.reachable;
+      const walk = { children, expanded, sourceId: source.id, offline, rows, places, draft };
       addFolderRows(walk, at.path, 2);
     }
-  });
-
-  // A bound folder's rows carry its key, wherever the folder shows: its own row and its favourite.
-  const keyOf = new Map(keys.filter((one) => !one.gone).map((one) => [one.folderId, one.key]));
-  for (const row of rows) {
-    const folder = rowFolder(row.id);
-    const key = folder === undefined ? undefined : keyOf.get(folder);
-    if (key !== undefined) row.key = key;
   }
 
   const setOpen = (id: string, open: boolean) => {
@@ -225,8 +207,9 @@ export function Navigation() {
     return landingInto(source, at.path, paths, open);
   };
 
-  /** The Sorting Box's own menu: Paste while the clipboard holds files, and its one way to grow. */
+  /** The Sorting Box's own menu: Paste while the clipboard holds files, Add Sorting Source…, Refresh. */
   const sortingMenu = (against: Against): HeadedMenu => {
+    const facts = sortingFacts(sources);
     const nominate: MenuAction = {
       id: "add-sorting-source",
       label: "Add Sorting Source…",
@@ -234,10 +217,21 @@ export function Navigation() {
       kind: "add",
       onSelect: () => void addFolder("sorting"),
     };
+    const reachable = sources.filter((source) => source.kind === "sorting" && source.reachable);
+    const refresh: MenuAction = {
+      id: "read-again",
+      label: "Refresh",
+      glyph: "readAgain",
+      onSelect: () =>
+        void Promise.all(reachable.map((source) => readFolderAgain(source.rootFolderId))).catch(
+          failed(`Could not refresh the ${SORTING_BOX}.`),
+        ),
+    };
+    const own = reachable.length > 0 ? [nominate, refresh] : [nominate];
     const held = getClipboard();
     const boxes = sortingPlaces(sources);
     const [one] = boxes;
-    if (!held || !one) return { groups: [[nominate]] };
+    if (!held || !one) return { facts, groups: [own] };
     const what = counted(held, true);
     const shortcut = against.keys === "ground" ? pasteKey(boxes) : null;
     if (boxes.length === 1) {
@@ -248,7 +242,7 @@ export function Navigation() {
         shortcut,
         onSelect: () => void pasteInto(one),
       };
-      return { groups: [[paste], [nominate]] };
+      return { facts, groups: [[paste], own] };
     }
     // The pick takes the menu's place, against what it was opened on.
     const ask = () => {
@@ -260,15 +254,33 @@ export function Navigation() {
       });
     };
     return {
+      facts,
       groups: [
         [{ id: "paste", label: `Paste ${what}…`, glyph: "paste", shortcut, onSelect: ask }],
-        [nominate],
+        own,
       ],
     };
   };
 
-  /** A place's menu, on its row `id` or on the grid's ground, whose verbs open `against` it. */
-  const menuAt = (id: string, place: Place | undefined, against: Against): HeadedMenu => {
+  /** What the lists already say a folder holds, read off its parent's or off its favourite. */
+  const heldIn = (path: readonly { id: number }[]): Held | undefined => {
+    const [folder, parent] = [path.at(-1)?.id, path.at(-2)?.id];
+    const node =
+      (parent === undefined ? undefined : children.get(parent)?.find((one) => one.id === folder)) ??
+      favourites.find((one) => one.folderId === folder);
+    return node && { folders: node.childCount, files: node.itemCount, allFiles: node.allCount };
+  };
+
+  /**
+   * A place's menu, on its row `id` or on the grid's ground, whose verbs open `against` it; `held`
+   * is what whoever asks knows the place to hold.
+   */
+  const menuAt = (
+    id: string,
+    place: Place | undefined,
+    against: Against,
+    held?: Held,
+  ): HeadedMenu => {
     if (place?.kind === "sorting") return sortingMenu(against);
     const path = placeFolderPath(place);
     const source =
@@ -286,7 +298,7 @@ export function Navigation() {
     // The parent opens if it was shut, down from its source, and the row arrives in its field.
     const newFolder: MenuAction = {
       id: "new-folder",
-      label: "New Folder",
+      label: "New Subfolder",
       glyph: "newFolder",
       kind: "add",
       onSelect: () => {
@@ -297,12 +309,12 @@ export function Navigation() {
       },
     };
     // Read when the menu opens; with no files on the clipboard the row is absent.
-    const held = getClipboard();
-    const pasteHere: MenuAction[] = held
+    const copied = getClipboard();
+    const pasteHere: MenuAction[] = copied
       ? [
           {
             id: "paste",
-            label: `Paste ${counted(held, true)}`,
+            label: `Paste ${counted(copied, true)}`,
             glyph: "paste",
             shortcut: against.keys === "ground" ? pasteKey([{ id: folder }]) : null,
             onSelect: () =>
@@ -313,6 +325,7 @@ export function Navigation() {
     // A favourite changes nothing on disk, so it is there whether the drive is or not.
     const favourite = favourites.some((one) => one.folderId === folder);
     const title = path.at(-1)?.title ?? source.title;
+    const facts = folderFacts({ name: title, folder, source, held: held ?? heldIn(path) });
     const star: MenuAction = {
       id: "favourite",
       label: favourite ? "Remove Favourite" : "Favourite",
@@ -324,7 +337,7 @@ export function Navigation() {
           .then(() => refreshIndex())
           .catch(failed(favouriteFailed(title, favourite))),
     };
-    if (source.kind === "sorting") return { groups: [[...pasteHere, star]] };
+    if (source.kind === "sorting") return { facts, groups: [[...pasteHere, star]] };
     // It only looks, as Full Screen heads a tile's menu; the pane reads the index, so offline too.
     const showInPane: MenuAction = {
       id: "show-in-pane",
@@ -332,13 +345,6 @@ export function Navigation() {
       glyph: "panel",
       flip: true,
       onSelect: () => showFolderInPane(folder, source.id),
-    };
-    const assign: MenuAction = {
-      id: "assign-key",
-      label: "Assign Key…",
-      glyph: "keyboard",
-      trail: keyOf.get(folder),
-      onSelect: () => setKeying({ folder, title, anchor: against.anchor() }),
     };
     // Ctrl+F with the offer taken, for a place you are not in: the scope is written, nothing runs.
     const titles = path.length > 0 ? path.map((crumb) => crumb.title) : [source.title];
@@ -348,15 +354,6 @@ export function Navigation() {
       glyph: "search",
       onSelect: () => searchIn(pathTerm(titles)),
     });
-    const inside: MenuAction = {
-      id: "select-inside",
-      label: "Select Everything Inside",
-      glyph: "checkAll",
-      onSelect: () => {
-        setPlace(place);
-        void checkBranch().catch(failed(`Could not select everything inside ${title}.`));
-      },
-    };
     const exportHere: MenuAction = {
       id: "export",
       label: "Export…",
@@ -379,20 +376,37 @@ export function Navigation() {
       shortcut: against.keys === "row" ? "F2" : null,
       onSelect: rename,
     };
+    const reveal: MenuAction = {
+      id: "reveal",
+      label: "Show in Explorer",
+      glyph: "folderOpen",
+      onSelect: () => {
+        const own = folder === source.rootFolderId;
+        const shown = own ? revealSource(source.id) : revealFolder(folder);
+        void shown.catch(failed(shownFailed(title)));
+      },
+    };
+    const readAgain: MenuAction = {
+      id: "read-again",
+      label: "Refresh",
+      glyph: "readAgain",
+      onSelect: () => void readFolderAgain(folder).catch(failed(`Could not refresh ${title}.`)),
+    };
+    const look = (search: string) => [showInPane, searchHere(search), reveal, readAgain];
+    const add = [newFolder, ...pasteHere, star, exportHere];
+    // One whose drive is away keeps what only the index holds.
+    const away = [[showInPane], [star]];
     if (folder === source.rootFolderId) {
-      const search = searchHere("Search in Source");
       return {
-        heading: "Source",
-        groups: sourceMenu(
-          source,
-          naming,
-          { showInPane, newFolder, star, assign, search, inside, exportHere },
-          pasteHere,
-        ),
+        facts,
+        groups: [
+          ...(source.reachable ? [look("Search in Source"), add] : away),
+          [naming, manageSources],
+          [removeSource(source)],
+        ],
       };
     }
-    // A folder whose drive is away keeps what only the index holds, as its source's row does.
-    if (!source.reachable) return { groups: [[showInPane, star, assign], [inside]] };
+    if (!source.reachable) return { facts, groups: away };
     const moveTo: MenuAction = {
       id: "move",
       label: "Move to…",
@@ -415,33 +429,15 @@ export function Navigation() {
       onSelect: () =>
         void deleteFolderAsking({ id: folder, name: path.at(-1)?.title ?? "" }, sources),
     };
-    return {
-      groups: [
-        [showInPane, newFolder, ...pasteHere, star, assign, moveTo],
-        [
-          searchHere("Search in Folder"),
-          inside,
-          revealFolderRow(folder, title),
-          exportHere,
-          naming,
-          readAgainRow(folder, title),
-        ],
-        [remove],
-      ],
-    };
+    return { facts, groups: [look("Search in Folder"), add, [naming, moveTo, remove]] };
   };
 
   const menuFor = (id: string, focused = false) =>
     menuAt(id, places.get(id), focused ? { ...fromFocus, keys: "row" } : fromFocus);
 
-  // Its row's menu under its name, since it is not on its row; what it opens, opens where it was.
-  ground.current = (place, against) => {
-    if (place.kind === "sorting") {
-      return { heading: SORTING_BOX, groups: sortingMenu(against).groups };
-    }
+  ground.current = (place, against, held) => {
     const folder = placeFolder(place);
-    if (!folder) return { groups: [] };
-    return { heading: folder.title, groups: menuAt(folderRowId(folder.id), place, against).groups };
+    return menuAt(folder ? folderRowId(folder.id) : SORTING_ID, place, against, held);
   };
 
   const stopRenaming = () => {
@@ -493,15 +489,6 @@ export function Navigation() {
 
   return (
     <>
-      {keying && (
-        <ContextMenu
-          label={`Key for ${keying.title}`}
-          heading={`Key for ${keying.title}`}
-          groups={keyGroups(keys, keying)}
-          anchor={keying.anchor}
-          onClose={() => setKeying(null)}
-        />
-      )}
       <Tree
         label="Places"
         rows={rows}
@@ -526,6 +513,9 @@ export function Navigation() {
               ? outside.over.rowId
               : null
         }
+        refusing={
+          [drag?.over, outside?.over].find((over) => over?.landing.kind === "refuse")?.rowId ?? null
+        }
         renaming={
           renaming
             ? {
@@ -544,102 +534,19 @@ export function Navigation() {
   );
 }
 
-/** A folder the key menu is open for, and the row it opened against. */
-type Keying = { folder: number; title: string; anchor: MenuAnchor };
+/** The two rows only a source has, which point at the Sources section rather than do it here. */
+const manageSources: MenuAction = {
+  id: "manage",
+  label: "Manage Sources",
+  glyph: "settings",
+  onSelect: () => openSettings({ section: "sources" }),
+};
 
-/**
- * The ten keys, each with the folder it is on, this folder's own chosen, then No Key.
- * Picking a key another folder holds moves it, with no question. Artboards › Destination keys.
- */
-function keyGroups(keys: readonly DestinationKey[], { folder, title }: Keying): MenuGroups {
-  const own = keys.find((one) => one.folderId === folder);
-  const bind = (work: Promise<void>, what: string) =>
-    void work.then(() => refreshIndex()).catch(failed(what));
-  const digits: MenuAction[] = DIGITS.map((digit) => {
-    const held = keys.find((one) => one.key === digit);
-    const name = held?.path.at(-1)?.title;
-    return {
-      id: `key-${digit}`,
-      label: !held ? "Free" : held.gone ? `${name} · gone` : (name ?? ""),
-      chip: digit,
-      chosen: held?.folderId === folder,
-      quiet: !held || held.gone,
-      onSelect: () =>
-        bind(setDestinationKey(digit, folder), `Could not give ${title} key ${digit}.`),
-    };
-  });
-  const none: MenuAction = {
-    id: "no-key",
-    label: "Remove Key",
-    glyph: "close",
-    onSelect: () => {
-      if (own) bind(removeDestinationKey(own.key), `Could not take key ${own.key} off ${title}.`);
-    },
-  };
-  return [digits, [none]];
-}
-
-/**
- * A source's row: the verbs a folder's row has that a source can take, then the two that only a
- * source has, which point at the Sources section rather than holding anything of their own.
- * DECISIONS.md "Right-click menus".
- */
-function sourceMenu(
-  source: SourceSummary,
-  naming: MenuAction,
-  rows: Record<
-    "showInPane" | "newFolder" | "star" | "assign" | "search" | "inside" | "exportHere",
-    MenuAction
-  >,
-  paste: readonly MenuAction[],
-): MenuGroups {
-  const { showInPane, newFolder, star, assign, search, inside, exportHere } = rows;
-  const folder = source.rootFolderId;
-  const reveal: MenuAction = {
-    id: "reveal",
-    label: "Show in Explorer",
-    glyph: "folderOpen",
-    onSelect: () => void revealSource(source.id).catch(failed(shownFailed(source.title))),
-  };
-  // New Folder is on it because a source's row is the only row that stands for its top level.
-  return [
-    source.reachable ? [showInPane, newFolder, ...paste, star, assign] : [showInPane, star, assign],
-    source.reachable
-      ? [search, inside, reveal, exportHere, naming, readAgainRow(folder, source.title)]
-      : [inside, naming],
-    [
-      {
-        id: "manage",
-        label: "Manage Sources",
-        glyph: "settings",
-        onSelect: () => openSettings({ section: "sources" }),
-      },
-      {
-        id: "remove",
-        label: "Remove Source",
-        glyph: "minusCircle",
-        onSelect: () => openSettings({ section: "sources", asking: source.id }),
-      },
-    ],
-  ];
-}
+const removeSource = (source: SourceSummary): MenuAction => ({
+  id: "remove",
+  label: "Remove Source",
+  glyph: "minusCircle",
+  onSelect: () => openSettings({ section: "sources", asking: source.id }),
+});
 
 const placeFolderPath = (place: Place | undefined) => (place?.kind === "folder" ? place.path : []);
-
-function revealFolderRow(folder: number, title: string): MenuAction {
-  return {
-    id: "reveal",
-    label: "Show in Explorer",
-    glyph: "folderOpen",
-    onSelect: () => void revealFolder(folder).catch(failed(shownFailed(title))),
-  };
-}
-
-function readAgainRow(folder: number, title: string): MenuAction {
-  return {
-    id: "read-again",
-    label: "Refresh",
-    glyph: "readAgain",
-    onSelect: () => void readFolderAgain(folder).catch(failed(`Could not refresh ${title}.`)),
-  };
-}

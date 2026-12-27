@@ -92,9 +92,9 @@ async function showInPaneFrom(screen: Screen, row: string, name: string) {
 }
 
 async function openTrips(screen: Screen) {
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowRight}");
-  await showInPaneFrom(screen, "Trips 2 of 5", "Trips");
+  await showInPaneFrom(screen, "Trips", "Trips");
 }
 
 let undoServe = () => {};
@@ -126,7 +126,7 @@ test("Show in Pane puts the folder where a file stands: its name, its count, its
   const screen = await render(<Harness />);
   await openTrips(screen);
   const shown = pane(screen);
-  await expect.element(shown.getByRole("button", { name: "Trips 2 of 5" })).toBeVisible();
+  await expect.element(shown.getByRole("button", { name: "Trips 5 files" })).toBeVisible();
   await expect.element(shown.getByRole("img", { name: "Cover of Trips" })).toBeVisible();
   await expect.element(shown.getByRole("button", { name: /^Choose Cover/ })).toBeVisible();
   // The grid and navigation stay where they were.
@@ -158,7 +158,7 @@ test("Open goes into the folder, its row selected, and the pane keeps showing it
   await pane(screen).getByRole("button", { name: "Open Trips" }).click();
   expect(getPlace()).toEqual(TRIPS);
   await expect
-    .element(screen.getByRole("treeitem", { name: "Trips 2 of 5" }))
+    .element(screen.getByRole("treeitem", { name: "Trips" }))
     .toHaveAttribute("aria-selected", "true");
   expect(getPaneFolder()?.folderId).toBe(4);
 });
@@ -166,12 +166,10 @@ test("Open goes into the folder, its row selected, and the pane keeps showing it
 test("Rename from the ⋯ opens the folder's shut parents and brings its field into view", async () => {
   setOpenFolders(new Set([1, 4]));
   const screen = await render(<Harness tree={120} />);
-  await showInPaneFrom(screen, "Cairo 3 of 3", "Cairo");
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await showInPaneFrom(screen, "Cairo", "Cairo");
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowLeft}");
-  await expect
-    .element(screen.getByRole("treeitem", { name: "Cairo 3 of 3" }))
-    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("treeitem", { name: "Cairo" })).not.toBeInTheDocument();
 
   await pane(screen).getByRole("button", { name: "More" }).click();
   await screen
@@ -190,9 +188,9 @@ test("its details are the band's rows, and a change in one shows in the other", 
   setPlace(TRIPS);
   setOpenFolders(new Set([1]));
   const screen = await render(<Harness />);
-  await showInPaneFrom(screen, "Trips 2 of 5", "Trips");
+  await showInPaneFrom(screen, "Trips", "Trips");
   const shown = pane(screen);
-  await shown.getByRole("button", { name: "Trips 2 of 5" }).click();
+  await shown.getByRole("button", { name: "Trips 5 files" }).click();
   const details = shown.getByRole("region", { name: "Details" });
   await expect.element(details).toBeVisible();
   const terms = [...details.element().querySelectorAll("dt")].map((dt) => dt.textContent);
@@ -238,7 +236,7 @@ test("with room, Show in Explorer stands on the bar and leaves the ⋯", async (
   expect(rows.some((row) => row?.includes("Show in Explorer"))).toBe(false);
 });
 
-test("an offline source is shown from the index: its pill says offline, and nothing needs the drive", async () => {
+test("an offline source is shown from the index: it says it is offline, and nothing needs the drive", async () => {
   const screen = await render(<Harness />);
   await showInPaneFrom(screen, "Archive offline", "Archive");
   const shown = pane(screen);
@@ -251,9 +249,9 @@ test("an offline source is shown from the index: its pill says offline, and noth
 
 test("an empty folder says so, with no cover and no strip", async () => {
   const screen = await render(<Harness />);
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowRight}");
-  await showInPaneFrom(screen, "People 0 of 0", "People");
+  await showInPaneFrom(screen, "People", "People");
   const shown = pane(screen);
   await expect.element(shown.getByText("This Folder Is Empty")).toBeVisible();
   expect(shown.getByRole("button", { name: /^Choose Cover/ }).query()).toBeNull();
@@ -262,9 +260,9 @@ test("an empty folder says so, with no cover and no strip", async () => {
 
 test("deleted in the app the pane shows nothing; gone otherwise, it says so over its path", async () => {
   const screen = await render(<Harness />);
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowRight}");
-  await showInPaneFrom(screen, "People 0 of 0", "People");
+  await showInPaneFrom(screen, "People", "People");
   await pane(screen).getByRole("button", { name: "More" }).click();
   await screen
     .getByRole("menu", { name: "More" })
@@ -275,7 +273,7 @@ test("deleted in the app the pane shows nothing; gone otherwise, it says so over
   while (await undoLast()) {}
   await libraryChanged();
 
-  await showInPaneFrom(screen, "People 0 of 0", "People");
+  await showInPaneFrom(screen, "People", "People");
   await expect.element(pane(screen).getByText("This Folder Is Empty")).toBeVisible();
   // Gone by anything but the pane's own verbs, as a walk retires a folder deleted in Explorer.
   await deleteFolder(5, null);
@@ -346,11 +344,11 @@ test("a video cover with no thumbnail and no shape stands in at the stand-in sha
 test("the pane follows its folder through a rename and a move inside the app", async () => {
   showFolderInPane(6, 1);
   const screen = await render(<Harness />);
-  await expect.element(pane(screen).getByRole("button", { name: "Cairo 3 of 3" })).toBeVisible();
+  await expect.element(pane(screen).getByRole("button", { name: "Cairo 3 files" })).toBeVisible();
 
   await renameFolder(6, "Giza");
   await libraryChanged();
-  await expect.element(pane(screen).getByRole("button", { name: "Giza 3 of 3" })).toBeVisible();
+  await expect.element(pane(screen).getByRole("button", { name: "Giza 3 files" })).toBeVisible();
 
   await moveFolder(6, 1);
   await libraryChanged();
@@ -370,7 +368,7 @@ test("deleting a folder above the one shown empties the pane, as deleting the fo
   updatePreferences({ deleteInto: 2 });
   showFolderInPane(6, 1);
   const screen = await render(<Harness />);
-  await expect.element(pane(screen).getByRole("button", { name: "Cairo 3 of 3" })).toBeVisible();
+  await expect.element(pane(screen).getByRole("button", { name: "Cairo 3 files" })).toBeVisible();
   await deleteFolderAsking({ id: 4, name: "Trips" }, await listSources());
   await expect.element(pane(screen).getByText("Nothing Chosen Yet")).toBeVisible();
   expect(getPaneFolder()).toBeNull();

@@ -9,14 +9,14 @@ test("a folder's band opens from its header, keeps a status, a tag and a cover, 
   await page.goto("/");
 
   const tree = page.getByRole("tree", { name: "Places" });
-  await tree.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await tree.getByRole("treeitem", { name: "Pictures" }).click();
   await page.keyboard.press("ArrowRight");
-  await tree.getByRole("treeitem", { name: "Trips 2 of 5" }).click();
+  await tree.getByRole("treeitem", { name: "Trips" }).click();
   await page.keyboard.press("ArrowRight");
-  await tree.getByRole("treeitem", { name: "Cairo 3 of 3" }).click();
+  await tree.getByRole("treeitem", { name: "Cairo" }).click();
 
   const grid = page.getByRole("main");
-  await expect(grid.getByText("3 here, 3 in all").first()).toBeVisible();
+  await expect(grid.getByText("3 files").first()).toBeVisible();
   await grid.getByRole("button", { name: "Details" }).click();
   await expect(grid.getByText("Path", { exact: true })).toBeVisible();
 

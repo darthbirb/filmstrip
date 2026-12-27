@@ -6,22 +6,19 @@ use rusqlite::{Connection, params};
 use crate::db::folders;
 use crate::error::{AppError, Reason, Result};
 
-/// One binding as it stands: whether its folder is still live, and how many files that folder
-/// holds directly.
+/// One binding as it stands, and whether its folder is still live.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Binding {
     pub key: String,
     pub folder_id: i64,
     /// Retired by a delete or a walk: the key is kept, because an undo can bring the folder back.
     pub gone: bool,
-    pub item_count: i64,
 }
 
 /// Every binding, in the order the keys sit on the keyboard: 1 to 9, then 0.
 pub fn list(conn: &Connection) -> Result<Vec<Binding>> {
     let mut stmt = conn.prepare(
-        "SELECT k.key, k.folder_id, f.deleted_at IS NOT NULL,
-                (SELECT COUNT(*) FROM item i WHERE i.folder_id = f.id AND i.deleted_at IS NULL)
+        "SELECT k.key, k.folder_id, f.deleted_at IS NOT NULL
            FROM destination_key k JOIN folder f ON f.id = k.folder_id
           ORDER BY k.key = '0', k.key",
     )?;
@@ -31,7 +28,6 @@ pub fn list(conn: &Connection) -> Result<Vec<Binding>> {
                 key: r.get(0)?,
                 folder_id: r.get(1)?,
                 gone: r.get(2)?,
-                item_count: r.get(3)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -144,19 +140,11 @@ mod tests {
     }
 
     #[test]
-    fn a_retired_folder_keeps_its_key_marked_gone_and_counts_only_live_files() {
+    fn a_retired_folder_keeps_its_key_marked_gone() {
         let conn = conn();
         set(&conn, "4", 2).unwrap();
-        for (name, deleted) in [("a.jpg", None), ("b.jpg", Some(1))] {
-            conn.execute(
-                "INSERT INTO item (uuid, source_id, folder_id, disk_name, ext, size_bytes, mtime, kind, added_at, deleted_at)
-                 VALUES (?1, 1, 2, ?1, 'jpg', 1, 0, 'image', 0, ?2)",
-                params![name, deleted],
-            )
-            .unwrap();
-        }
         let [live] = list(&conn).unwrap().try_into().unwrap();
-        assert_eq!((live.gone, live.item_count), (false, 1));
+        assert!(!live.gone);
 
         conn.execute("UPDATE folder SET deleted_at = 1 WHERE id = 2", [])
             .unwrap();

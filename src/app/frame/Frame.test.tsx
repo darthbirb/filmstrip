@@ -223,6 +223,17 @@ test("scrollers keep the outlined scrollbar, which a scrollbar width of their ow
   expect(getComputedStyle(scroller, "::-webkit-scrollbar-thumb").borderTopWidth).toBe("2px");
 });
 
+test("navigation scrolls up and down alone, its scrollbar in a column behind a line", async () => {
+  const screen = await renderFrame();
+  const scroller = screen.getByText("nav content").element().parentElement as HTMLElement;
+  const { overflowX, overflowY } = getComputedStyle(scroller);
+  // Drawn only while there is more to scroll to, the line with it.
+  expect([overflowX, overflowY]).toEqual(["hidden", "auto"]);
+  expect(getComputedStyle(scroller, "::-webkit-scrollbar").width).toBe("12px");
+  const track = getComputedStyle(scroller, "::-webkit-scrollbar-track");
+  expect([track.borderLeftWidth, track.marginTop]).toEqual(["2px", "0px"]);
+});
+
 test("panel widths and hidden panels come back from the saved preferences", async () => {
   await page.viewport(1600, 900);
   updatePreferences({ widths: { nav: 20, pane: 16 }, hidden: { nav: false, pane: true } });
@@ -323,7 +334,7 @@ test("resizing a panel is saved to the preferences", async () => {
   const screen = await renderFrame();
   (screen.getByRole("separator", { name: "Resize Navigation" }).element() as HTMLElement).focus();
   await userEvent.keyboard("{ArrowRight}");
-  expect(getPreferences().widths?.nav).toBe(16);
+  expect(getPreferences().widths?.nav).toBe(16.625);
 });
 
 test("a panel will not be squeezed until a button's label is cut", async () => {

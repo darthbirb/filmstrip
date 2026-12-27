@@ -5,7 +5,7 @@ import type { GlyphName } from "./glyphs";
 type Props = {
   glyph: GlyphName;
   label: string;
-  /** Rides the glyph's corner, since a 2rem square has no room for a pill at its end. */
+  /** Rides the glyph's corner, since the square has no room at its end. */
   count?: number;
   /** Filled names a place, outlined names an action. DESIGN.md "Typography". */
   filled?: boolean;
@@ -16,7 +16,7 @@ type Props = {
   onClick: () => void;
 };
 
-/** A place in a folded rail: a square of glyph, wearing its count where a row would wear a pill. */
+/** A place in a folded rail: a square of glyph, wearing the count its row would end in. */
 export function RailButton({
   glyph,
   label,
@@ -37,7 +37,7 @@ export function RailButton({
       disabled={disabled}
       onClick={onClick}
       // Disabled, it changes at once: at launch it is drawn a moment before the sources are read.
-      className={`focus-ring relative grid size-control shrink-0 place-items-center rounded-control text-icon ${
+      className={`focus-ring relative grid size-rail-button shrink-0 place-items-center rounded-control text-glyph-rail ${
         disabled
           ? "text-fg-faint"
           : `transition-colors duration-(--motion-quick) motion-reduce:transition-none ${
@@ -49,7 +49,7 @@ export function RailButton({
     >
       <Glyph name={glyph} filled={filled} />
       {count !== undefined && (
-        <span className="-top-1 -right-1 absolute flex h-mark-badge min-w-mark-badge items-center justify-center rounded-mark-badge bg-fg-mid px-1 text-micro text-panel tabular-nums ring-2 ring-panel">
+        <span className="rail-count absolute flex h-mark-badge min-w-mark-badge items-center justify-center rounded-mark-badge bg-fg-mid px-1 text-micro text-panel tabular-nums">
           {formatCount(count)}
         </span>
       )}

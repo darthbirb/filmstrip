@@ -3,7 +3,6 @@ import { useEffect } from "react";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import { files, formatCounted } from "../../lib/format";
 import { Button } from "../../ui/Button";
-import { countText } from "../../ui/Count";
 import { EmptyState } from "../../ui/EmptyState";
 import { addFolder } from "../navigation/add-source";
 import { unread } from "../navigation/first-walk";
@@ -68,7 +67,6 @@ export function EmptyPlace({ place }: { place: Place }) {
           key={child.id}
           glyph="folder"
           filled
-          detail={countText({ own: child.itemCount, all: child.allCount })}
           onClick={() =>
             setPlace({
               kind: "folder",

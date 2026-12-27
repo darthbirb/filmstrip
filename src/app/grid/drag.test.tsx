@@ -65,7 +65,7 @@ async function renderBoth() {
     </>,
   );
   await expect.element(tile("sphinx.jpg")).toBeVisible();
-  await expect.element(row("People 0 of 0")).toBeVisible();
+  await expect.element(row("People")).toBeVisible();
 }
 
 const tile = (name: string) => page.getByRole("button", { name, exact: true });
@@ -94,7 +94,7 @@ const ghost = () => document.querySelector<HTMLElement>(".fixed[aria-hidden=true
 test("a tile dragged onto a folder says the move before the drop, and the drop is that move", async () => {
   await renderBoth();
   const pyramid = await idOf("pyramid.jpg");
-  await dragOnto("pyramid.jpg", "People 0 of 0");
+  await dragOnto("pyramid.jpg", "People");
   expect(ghost()?.textContent).toBe("Move 1 file to People");
   await recording(async (calls) => {
     letGo();
@@ -109,7 +109,7 @@ test("the pane's own tile dropped on a folder moves the pane on to the next file
   await renderBoth();
   const [pyramid, sphinx] = [await idOf("pyramid.jpg"), await idOf("sphinx.jpg")];
   showInPane(pyramid, CAIRO);
-  await dragOnto("pyramid.jpg", "People 0 of 0");
+  await dragOnto("pyramid.jpg", "People");
   letGo();
 
   await expect.poll(getPaneItem).toBe(sphinx);
@@ -121,7 +121,7 @@ test("the pane's tile dropped as the last of its place gives the pane the one be
   await renderBoth();
   const [pyramid, sphinx] = [await idOf("pyramid.jpg"), await idOf("sphinx.jpg")];
   showInPane(sphinx, CAIRO);
-  await dragOnto("sphinx.jpg", "People 0 of 0");
+  await dragOnto("sphinx.jpg", "People");
   letGo();
 
   await expect.poll(getPaneItem).toBe(pyramid);
@@ -134,7 +134,7 @@ test("a checked set dropped by the pane's own tile moves the pane to the file af
   showInPane(pyramid, CAIRO);
   await userEvent.click(page.getByRole("checkbox", { name: "Select felucca.mp4" }));
   await userEvent.click(page.getByRole("checkbox", { name: "Select pyramid.jpg" }));
-  await dragOnto("pyramid.jpg", "People 0 of 0");
+  await dragOnto("pyramid.jpg", "People");
   letGo();
 
   await expect.poll(getPaneItem).toBe(sphinx);
@@ -147,7 +147,7 @@ test("a checked set dropped with the pane's file in it moves the pane past the l
   showInPane(felucca, CAIRO);
   await userEvent.click(page.getByRole("checkbox", { name: "Select felucca.mp4" }));
   await userEvent.click(page.getByRole("checkbox", { name: "Select pyramid.jpg" }));
-  await dragOnto("pyramid.jpg", "People 0 of 0");
+  await dragOnto("pyramid.jpg", "People");
   letGo();
 
   await expect.poll(getPaneItem).toBe(sphinx);
@@ -160,13 +160,13 @@ test("a checked tile carries the whole set, and an unchecked one only itself", a
   await userEvent.click(page.getByRole("checkbox", { name: "Select felucca.mp4" }));
   await userEvent.click(page.getByRole("checkbox", { name: "Select pyramid.jpg" }));
 
-  await dragOnto("pyramid.jpg", "People 0 of 0");
+  await dragOnto("pyramid.jpg", "People");
   expect(ghost()?.textContent).toBe("Move 2 files to People");
   // Escape is the drag's while it is on: the ghost goes and the set stays.
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   expect(getSelection().ids).toEqual([felucca, pyramid]);
 
-  await dragOnto("sphinx.jpg", "People 0 of 0");
+  await dragOnto("sphinx.jpg", "People");
   expect(ghost()?.textContent).toBe("Move 1 file to People");
   letGo();
   expect(getSelection().ids).toEqual([felucca, pyramid]);
@@ -176,8 +176,8 @@ test("a row that refuses says why, after the prohibit, and a drop there moves no
   await renderBoth();
   await recording(async (calls) => {
     for (const [place, why] of [
-      ["Cairo 3 of 3", "Already in Cairo"],
-      ["Trash 0 of 0", "Delete sends to the Trash"],
+      ["Cairo", "Already in Cairo"],
+      ["Trash", "Delete sends to the Trash"],
       ["Archive offline", "Archive is offline"],
     ] as const) {
       await dragOnto("sphinx.jpg", place);
@@ -193,7 +193,7 @@ test("a row that refuses says why, after the prohibit, and a drop there moves no
 
 test("with one sorting source the Sorting Box takes a drop, and names it", async () => {
   await renderBoth();
-  await dragOnto("sphinx.jpg", "Sorting Box 3 of 3");
+  await dragOnto("sphinx.jpg", "Sorting Box 3 waiting");
   expect(ghost()?.textContent).toBe("Move 1 file to Sorting Box");
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 });
@@ -201,7 +201,7 @@ test("with one sorting source the Sorting Box takes a drop, and names it", async
 test("Escape puts the ghost away and moves nothing", async () => {
   await renderBoth();
   await recording(async (calls) => {
-    await dragOnto("sphinx.jpg", "People 0 of 0");
+    await dragOnto("sphinx.jpg", "People");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await expect.poll(ghost).toBeNull();
     letGo();
@@ -219,10 +219,10 @@ test("a press that moves less than a tile-gap is a click, and shows the picture"
 test("held on a closed folder for the hold, the ghost opens it", async () => {
   setOpenFolders(new Set([1]));
   await renderBoth();
-  await expect.element(row("Trips 2 of 5")).toHaveAttribute("aria-expanded", "false");
-  await dragOnto("sphinx.jpg", "Trips 2 of 5");
+  await expect.element(row("Trips")).toHaveAttribute("aria-expanded", "false");
+  await dragOnto("sphinx.jpg", "Trips");
   expect(ghost()?.textContent).toBe("Move 1 file to Trips");
-  await expect.element(row("Trips 2 of 5")).toHaveAttribute("aria-expanded", "true");
+  await expect.element(row("Trips")).toHaveAttribute("aria-expanded", "true");
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 });
 
@@ -236,24 +236,9 @@ test("a set dragged by a later-checked tile wears the pressed tile's picture", a
   expect(sphinx).toBeTruthy();
   expect(pictureOf("pyramid.jpg")).not.toBe(sphinx);
 
-  await dragOnto("sphinx.jpg", "People 0 of 0");
+  await dragOnto("sphinx.jpg", "People");
   expect(ghost()?.textContent).toBe("Move 2 files to People");
   expect(ghost()?.querySelector("img")?.getAttribute("src")).toBe(sphinx);
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-});
-
-test("a branch dragged by a tile it lists wears that tile's picture", async () => {
-  await renderBoth();
-  await row("Pictures 1 of 6").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Select Everything Inside" }).click();
-  await expect.element(tile("cover.jpg")).toBeVisible();
-  await expect.poll(() => getSelection().ids).toHaveLength(6);
-  const picture = tile("cover.jpg").element().querySelector("img")?.getAttribute("src");
-  expect(picture).toBeTruthy();
-
-  await dragOnto("cover.jpg", "People 0 of 0");
-  expect(ghost()?.textContent).toBe("Move 6 files to People");
-  expect(ghost()?.querySelector("img")?.getAttribute("src")).toBe(picture);
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 });
 
@@ -380,48 +365,85 @@ test("past the limit what fits goes in, and the line says how many of how many",
   });
 });
 
-test("near the tree's foot it scrolls a row's height a second, at 60 Hz as at 144 Hz", async () => {
+/** The tree in a panel four rows tall, and a row's height in it. */
+async function renderShort() {
   await page.viewport(1200, 800);
   render(
     <nav style={{ width: 260, height: 160, overflow: "auto" }}>
       <Navigation />
     </nav>,
   );
-  await expect.element(row("People 0 of 0")).toBeInTheDocument();
+  await expect.element(row("People")).toBeInTheDocument();
   const scroller = document.querySelector("nav");
   if (!scroller) throw new Error("no tree");
   const root = getComputedStyle(document.documentElement);
   const edge =
     Number.parseFloat(root.getPropertyValue("--spacing-row")) * Number.parseFloat(root.fontSize);
+  return { scroller, edge };
+}
+
+/** Where a second of a drag resting at `at` leaves the tree that began it scrolled to `from`. */
+function afterSecond(scroller: Element, from: number, at: { x: number; y: number }, hz = 60) {
+  const [request, cancel] = [window.requestAnimationFrame, window.cancelAnimationFrame];
+  scroller.scrollTop = from;
+  let queued: FrameRequestCallback[] = [];
+  window.requestAnimationFrame = (callback) => queued.push(callback);
+  window.cancelAnimationFrame = () => {
+    queued = [];
+  };
+  try {
+    const stop = scrollTreeNear(
+      () => at,
+      () => {},
+    );
+    for (let frame = 0; frame <= hz; frame += 1) {
+      const due = queued;
+      queued = [];
+      for (const callback of due) callback((frame * 1000) / hz);
+    }
+    stop();
+  } finally {
+    window.requestAnimationFrame = request;
+    window.cancelAnimationFrame = cancel;
+  }
+  return scroller.scrollTop;
+}
+
+test("near the tree's foot it scrolls a row's height a second, at 60 Hz as at 144 Hz", async () => {
+  const { scroller, edge } = await renderShort();
   const box = scroller.getBoundingClientRect();
   const foot = { x: box.left + 40, y: box.bottom - edge / 2 };
+  expect(Math.abs(afterSecond(scroller, 0, foot, 60) - edge)).toBeLessThanOrEqual(1);
+  expect(Math.abs(afterSecond(scroller, 0, foot, 144) - edge)).toBeLessThanOrEqual(1);
+});
 
-  const [request, cancel] = [window.requestAnimationFrame, window.cancelAnimationFrame];
-  const scrolled = (hz: number) => {
-    scroller.scrollTop = 0;
-    let queued: FrameRequestCallback[] = [];
-    window.requestAnimationFrame = (callback) => queued.push(callback);
-    window.cancelAnimationFrame = () => {
-      queued = [];
-    };
-    try {
-      const stop = scrollTreeNear(
-        () => foot,
-        () => {},
-      );
-      for (let frame = 0; frame <= hz; frame += 1) {
-        const due = queued;
-        queued = [];
-        for (const callback of due) callback((frame * 1000) / hz);
-      }
-      stop();
-    } finally {
-      window.requestAnimationFrame = request;
-      window.cancelAnimationFrame = cancel;
-    }
-    return scroller.scrollTop;
-  };
+test("a heading held at the tree's top keeps still under a drag; the row below it scrolls back up", async () => {
+  const { scroller, edge } = await renderShort();
+  const box = scroller.getBoundingClientRect();
+  scroller.scrollTop = 120;
+  const heading = row("Pictures").element().getBoundingClientRect();
+  expect(heading.top).toBe(box.top);
+  const x = box.left + 40;
+  expect(afterSecond(scroller, 120, { x, y: heading.top + heading.height / 2 })).toBe(120);
+  const under = afterSecond(scroller, 120, { x, y: heading.bottom + edge / 2 });
+  expect(Math.abs(under - (120 - edge))).toBeLessThanOrEqual(1);
+});
 
-  expect(Math.abs(scrolled(60) - edge)).toBeLessThanOrEqual(1);
-  expect(Math.abs(scrolled(144) - edge)).toBeLessThanOrEqual(1);
+test("a file dropped on a source's heading, held over the folders it covers, goes to that source", async () => {
+  await renderBoth();
+  const scroller = document.querySelector("nav") as HTMLElement;
+  scroller.style.height = "160px";
+  scroller.scrollTop = 120;
+  expect(row("Pictures").element().getBoundingClientRect().top).toBe(
+    scroller.getBoundingClientRect().top,
+  );
+  const sphinx = await idOf("sphinx.jpg");
+  await dragOnto("sphinx.jpg", "Pictures");
+  expect(ghost()?.textContent).toBe("Move 1 file to Pictures");
+  await recording(async (calls) => {
+    letGo();
+    await expect
+      .poll(() => calls.find(([cmd]) => cmd === "move_items")?.[1])
+      .toEqual({ itemIds: [sphinx], folderId: 1 });
+  });
 });

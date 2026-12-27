@@ -300,36 +300,6 @@ pub fn branch_ids(conn: &Connection, folder_id: i64) -> Result<Vec<i64>> {
     Ok(ids)
 }
 
-/// A file of a checked branch, as the selection bar counts it and its verbs take it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct BranchFile {
-    pub id: i64,
-    pub folder_id: i64,
-    pub size_bytes: i64,
-    pub favorite: bool,
-}
-
-/// Every live file at or below a folder, in [`branch_query`]'s order, with only what the bar reads.
-pub fn branch_files(conn: &Connection, folder_id: i64) -> Result<Vec<BranchFile>> {
-    let mut stmt = conn.prepare(&branch_query(
-        "i.id, i.folder_id, i.size_bytes, i.favorite",
-        true,
-    ))?;
-    let files = stmt
-        .query_map(params![folder_id], |r| {
-            Ok(BranchFile {
-                id: r.get(0)?,
-                folder_id: r.get(1)?,
-                size_bytes: r.get(2)?,
-                favorite: r.get(3)?,
-            })
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(files)
-}
-
 /// Every live file at or below a folder, in [`branch_query`]'s order and all of one reading.
 pub fn files_under(conn: &Connection, folder_id: i64) -> Result<Vec<(i64, ItemFile)>> {
     let mut stmt = conn.prepare(&branch_query(
@@ -1261,21 +1231,6 @@ mod tests {
             .map(|row| row.id)
             .collect();
         assert_eq!(rows, [map, ticket]);
-        let files: Vec<(i64, i64)> = branch_files(&conn, trips)
-            .unwrap()
-            .into_iter()
-            .map(|file| (file.id, file.folder_id))
-            .collect();
-        assert_eq!(
-            files,
-            [
-                (map, trips),
-                (nile, egypt),
-                (pyramid, cairo),
-                (ticket, trips),
-                (ticket_too, cairo)
-            ]
-        );
     }
 
     #[test]
@@ -1758,22 +1713,6 @@ mod tests {
 
             assert_eq!(ids.len(), 40_000);
             crate::within("ids", took, std::time::Duration::from_millis(500));
-        }
-
-        #[test]
-        #[ignore = "timing: runs alone, one test at a time"]
-        fn forty_thousand_branch_files_are_read_and_written_out_well_inside_a_second() {
-            let (conn, root) = library();
-            let top = forty_thousand_deep(&conn, root);
-
-            let started = std::time::Instant::now();
-            let files = branch_files(&conn, top).unwrap();
-            let json = serde_json::to_vec(&files).unwrap();
-            let took = started.elapsed();
-
-            assert_eq!(files.len(), 40_000);
-            assert!(json.len() < 4_000_000, "{} bytes", json.len());
-            crate::within("files", took, std::time::Duration::from_millis(500));
         }
 
         #[test]

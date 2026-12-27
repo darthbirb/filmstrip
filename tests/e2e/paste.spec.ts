@@ -25,9 +25,9 @@ for (const width of [1440, 900]) {
     await page.goto("/");
     await copyCover(page);
 
-    await page.getByRole("treeitem", { name: /^Pictures / }).click();
+    await page.getByRole("treeitem", { name: /^Pictures$/ }).click();
     await page.keyboard.press("ArrowRight");
-    const people = page.getByRole("treeitem", { name: /^People / });
+    const people = page.getByRole("treeitem", { name: /^People$/ });
     await people.click({ button: "right" });
     const menu = page.getByRole("menu", { name: "People" });
     await menu.getByRole("menuitem", { name: "Paste 1 File" }).click();
@@ -55,7 +55,7 @@ test("Ctrl+V into the folder the files came from copies nothing and says why", a
   await page.goto("/");
   await copyCover(page);
 
-  await page.getByRole("treeitem", { name: /^Pictures / }).click();
+  await page.getByRole("treeitem", { name: /^Pictures$/ }).click();
   await page.keyboard.press("Control+v");
   await expect(said(page, "Already in Pictures.")).toBeVisible();
   await expect(said(page, "The file on the clipboard is Pictures’ own.")).toBeVisible();
@@ -66,7 +66,7 @@ test("Ctrl+V with nothing copied says the clipboard holds no files, and the line
 }) => {
   await page.setViewportSize({ width: 1440, height: 860 });
   await page.goto("/");
-  await page.getByRole("treeitem", { name: /^Pictures / }).click();
+  await page.getByRole("treeitem", { name: /^Pictures$/ }).click();
   await page.keyboard.press("Control+v");
   await expect(said(page, "The clipboard holds no files.")).toBeVisible();
   await page.keyboard.press("ArrowDown");

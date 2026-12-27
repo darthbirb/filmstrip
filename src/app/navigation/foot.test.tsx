@@ -34,6 +34,7 @@ const SOURCES: SourceSummary[] = [
     reachable: true,
     itemCount: 41_236,
     rootCount: 0,
+    childCount: 0,
     totalBytes: 0,
     trashCount: 0,
     favorite: false,
@@ -49,6 +50,7 @@ const SOURCES: SourceSummary[] = [
     reachable: true,
     itemCount: 3,
     rootCount: 3,
+    childCount: 0,
     totalBytes: 0,
     trashCount: 0,
     favorite: false,
@@ -346,8 +348,8 @@ test("the Sorting Box's header names a sorting source that is away, and keeps it
   await expect.element(screen.getByText("5 waiting, Camera offline")).toBeVisible();
   const away = screen.getByText("Camera offline", { exact: true }).element();
   expect(getComputedStyle(away).fontFamily).toMatch(/^"?Archivo/);
-  // Its row keeps both figures from the index: only one of its sources is away.
-  expect(sortingRow([...SOURCES, camera])).toMatchObject({ count: 5, total: 5 });
+  // Its row keeps its figure from the index: only one of its sources is away.
+  expect(sortingRow([...SOURCES, camera])).toMatchObject({ waiting: 5 });
 });
 
 test("a walk shows above the baseline while it runs, and leaves when it ends", async () => {
@@ -370,24 +372,27 @@ test("a walk shows above the baseline while it runs, and leaves when it ends", a
 const badgeOf = (button: { element: () => Element }) =>
   button.element().querySelector(".rounded-mark-badge");
 
-test("the folded rail keeps the app's own places, each carrying its count", async () => {
+test("the folded rail keeps the app's own places, the Sorting Box with what waits in it", async () => {
   const screen = await render(<Rail />);
   const sorting = screen.getByRole("button", { name: "Sorting Box" });
   await expect.element(sorting).toBeVisible();
   expect(badgeOf(sorting)?.textContent).toBe("3");
-  expect(badgeOf(screen.getByRole("button", { name: "Trash" }))?.textContent).toBe("12");
+  expect(badgeOf(screen.getByRole("button", { name: "Trash" }))).toBeNull();
 
   await sorting.click();
   expect(getPlace()?.kind).toBe("sorting");
   await expect.element(sorting).toHaveAttribute("aria-current", "true");
 });
 
-test("with nothing thrown away, the Trash wears no badge", async () => {
-  await holding(SOURCES, { ...TOTALS, trash: { count: 0, bytes: 0 } });
+test("with nothing waiting, the Sorting Box wears no badge", async () => {
+  await holding(
+    SOURCES.map((source) => ({ ...source, itemCount: 0 })),
+    TOTALS,
+  );
   const screen = await render(<Rail />);
-  await expect.element(screen.getByRole("button", { name: "Trash" })).toBeVisible();
-  expect(badgeOf(screen.getByRole("button", { name: "Sorting Box" }))?.textContent).toBe("3");
-  expect(badgeOf(screen.getByRole("button", { name: "Trash" }))).toBeNull();
+  const sorting = screen.getByRole("button", { name: "Sorting Box" });
+  await expect.element(sorting).toBeVisible();
+  expect(badgeOf(sorting)).toBeNull();
 });
 
 test("a refusal stacks above the walk, and dismissing it leaves the walk alone", async () => {

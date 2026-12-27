@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { heldBy } from "../../dev/menu-facts";
 import { recording } from "../../dev/recording";
 import type { Progress } from "../../ipc/bindings/Progress";
 import { listSources, undoLast } from "../../ipc/commands";
@@ -90,7 +91,7 @@ async function renderAll() {
       <Drops />
     </>,
   );
-  await expect.element(row("People 0 of 0")).toBeVisible();
+  await expect.element(row("People")).toBeVisible();
 }
 
 const row = (name: string | RegExp) => page.getByRole("treeitem", { name, exact: true });
@@ -112,7 +113,7 @@ const ghost = (text: string) => page.getByText(text, { exact: true });
 
 test("files from Explorer over a folder's row say where they go, and letting go copies them there", async () => {
   await renderAll();
-  const people = row("People 0 of 0").element();
+  const people = row("People").element();
   await carryOver(DOWNLOADS, people);
   await expect.element(ghost("Copy 2 files to People")).toBeVisible();
   await expect.poll(() => people.className).toContain("inset-ring-move-ink");
@@ -127,17 +128,17 @@ test("files from Explorer over a folder's row say where they go, and letting go 
       });
   });
   await expect.element(page.getByText("Copied 2 files to People.")).toBeVisible();
-  await expect.element(row("People 2 of 2")).toBeVisible();
+  await expect.poll(() => heldBy("People")).toMatch(/^2 files/);
   await expect.poll(() => document.body.textContent).not.toContain("Copy 2 files to People");
 });
 
 test("a row that will not take them says why, and letting go there copies nothing", async () => {
   await renderAll();
   const cases: [string[], string | RegExp, string][] = [
-    [DOWNLOADS, /^Trash /, "Only Delete sends to the Trash"],
+    [DOWNLOADS, /^Trash$/, "Only Delete sends to the Trash"],
     [DOWNLOADS, "Archive offline", "Archive is offline"],
-    [["D:\\Pictures\\Trips\\Cairo\\pyramid.jpg"], "Cairo 3 of 3", "Already in Cairo"],
-    [["D:\\Pictures\\Trips"], "Cairo 3 of 3", "Trips cannot go inside itself"],
+    [["D:\\Pictures\\Trips\\Cairo\\pyramid.jpg"], "Cairo", "Already in Cairo"],
+    [["D:\\Pictures\\Trips"], "Cairo", "Trips cannot go inside itself"],
   ];
   await recording(async (calls) => {
     for (const [paths, name, why] of cases) {
@@ -145,6 +146,7 @@ test("a row that will not take them says why, and letting go there copies nothin
       await carryOver(paths, at);
       await expect.element(ghost(why)).toBeVisible();
       expect(at.className).not.toContain("inset-ring-move-ink");
+      expect(getComputedStyle(at.firstElementChild as Element).opacity).toBe("0.55");
       await emit("tauri://drag-drop", { paths, position: over(at) });
     }
     expect(calls.some(([cmd]) => cmd === "drop_files")).toBe(false);
@@ -175,7 +177,7 @@ test("resting near the tree's foot or top scrolls it, a row's height a second, a
       <Drops />
     </>,
   );
-  await expect.element(row("People 0 of 0")).toBeInTheDocument();
+  await expect.element(row("People")).toBeInTheDocument();
   const scroller = document.querySelector("nav");
   if (!scroller) throw new Error("no tree");
   const box = scroller.getBoundingClientRect();
@@ -286,7 +288,7 @@ test("with several sorting sources a drop on the Sorting Box asks which, as a pa
       openFolders([1, 4]);
       render(<PickHost />);
       await renderAll();
-      const sorting = row(/^Sorting Box /).element();
+      const sorting = row(/^Sorting Box/).element();
       await carryOver(DOWNLOADS, sorting);
       await emit("tauri://drag-drop", { paths: DOWNLOADS, position: over(sorting) });
       const pick = page.getByRole("menu", { name: /^Copy 2 \w+ Into$/ });

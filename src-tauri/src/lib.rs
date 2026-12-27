@@ -80,7 +80,7 @@ pub fn run() {
             commands::browse::folder_children,
             commands::browse::list_folders,
             commands::browse::folder_items,
-            commands::browse::folder_branch_files,
+            commands::browse::folder_holds,
             commands::browse::sorting_items,
             commands::trash::trash_listing,
             commands::browse::library_totals,

@@ -5,7 +5,7 @@ use tauri::State;
 
 use super::{AppState, run, thumb_of, with_thumbnails};
 use crate::db::details::{self, FolderDetail};
-use crate::db::folders::{self, FolderEntry, FolderNode};
+use crate::db::folders::{self, FolderEntry, FolderHolds, FolderNode};
 use crate::db::items::{self, ItemRow, Sort};
 use crate::error::Result;
 
@@ -15,6 +15,12 @@ pub async fn folder_children(
     folder_id: i64,
 ) -> Result<Vec<FolderNode>> {
     run(&state, move |conn| folders::children(conn, folder_id)).await
+}
+
+/// What a folder's menu opens with: read alone, once it is open, since summing sizes takes a walk.
+#[tauri::command]
+pub async fn folder_holds(state: State<'_, AppState>, folder_id: i64) -> Result<FolderHolds> {
+    run(&state, move |conn| folders::holds(conn, folder_id)).await
 }
 
 /// Every live folder in the library, for a picker that shows the whole tree and filters it.
@@ -37,15 +43,6 @@ pub async fn folder_items(
         ))
     })
     .await
-}
-
-/// Every file at or below a folder with only what the selection bar reads, since none is drawn.
-#[tauri::command]
-pub async fn folder_branch_files(
-    state: State<'_, AppState>,
-    folder_id: i64,
-) -> Result<Vec<items::BranchFile>> {
-    run(&state, move |conn| items::branch_files(conn, folder_id)).await
 }
 
 #[tauri::command]

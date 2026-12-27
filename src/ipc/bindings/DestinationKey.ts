@@ -2,8 +2,8 @@
 import type { Crumb } from "./Crumb";
 
 /**
- * A digit bound to a folder, as navigation, Settings and a press read it: the way down to the
- * folder, the files directly in it, and whether it is gone or its source is away.
+ * A digit bound to a folder, as Settings and a press read it: the way down to the folder, and
+ * whether it is gone or its source is away.
  */
 export type DestinationKey = { 
 /**
@@ -13,11 +13,7 @@ key: string, folderId: number, sourceId: number,
 /**
  * From the source's own folder, by the source's title, down to the folder, gone or not.
  */
-path: Array<Crumb>, itemCount: number, 
-/**
- * Every live file at or below it.
- */
-allCount: number, 
+path: Array<Crumb>, 
 /**
  * Retired by a delete or a walk; the key stays, since an undo can bring the folder back.
  */

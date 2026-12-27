@@ -267,7 +267,7 @@ test("the way back from a search names Esc until something is checked, which Esc
 
 test("a folder's row has F2 and no key for its Delete or its Paste", async () => {
   await opened();
-  expect(await keysOn(page.getByRole("treeitem", { name: /^Cairo / }))).toEqual({ Rename: "F2" });
+  expect(await keysOn(page.getByRole("treeitem", { name: /^Cairo$/ }))).toEqual({ Rename: "F2" });
 });
 
 /** Every tooltip on the page as the pointer would find it. */

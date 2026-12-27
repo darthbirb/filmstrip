@@ -1,10 +1,10 @@
 import { emit } from "@tauri-apps/api/event";
 import type { AddOutcome } from "../../ipc/bindings/AddOutcome";
-import type { BranchFile } from "../../ipc/bindings/BranchFile";
 import type { Crumb } from "../../ipc/bindings/Crumb";
 import type { DestinationKey } from "../../ipc/bindings/DestinationKey";
 import type { FavouritePlace } from "../../ipc/bindings/FavouritePlace";
 import type { FolderEntry } from "../../ipc/bindings/FolderEntry";
+import type { FolderHolds } from "../../ipc/bindings/FolderHolds";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import type { ItemsMoved } from "../../ipc/bindings/ItemsMoved";
 import type { LibraryTotals } from "../../ipc/bindings/LibraryTotals";
@@ -19,7 +19,6 @@ import { MOVE_STEP_MS, sendProgress } from "./jobs";
 import { record, type Step } from "./journal";
 import {
   attach,
-  branch,
   crumbs,
   detach,
   detail,
@@ -289,19 +288,23 @@ export const commands: Handlers = {
     [
       ...SOURCES.filter((one) => one.favorite).map((one) => ({
         folderId: one.rootFolderId,
-        itemCount: ITEMS[one.rootFolderId]?.length ?? 0,
+        childCount: one.childCount,
+        itemCount: one.rootCount,
       })),
       ...[...parents().keys()].flatMap((id) => {
         const node = live(id)?.node;
-        return node?.favorite ? [{ folderId: id, itemCount: node.itemCount }] : [];
+        return node?.favorite
+          ? [{ folderId: id, childCount: node.childCount, itemCount: node.itemCount }]
+          : [];
       }),
     ]
-      .map(({ folderId, itemCount }) => {
+      .map(({ folderId, childCount, itemCount }) => {
         const { folders, home } = crumbs(folderId);
         return {
           folderId,
           sourceId: home?.id ?? 0,
           path: folders,
+          childCount,
           itemCount,
           allCount: under(folderId).length,
           reachable: home?.reachable ?? false,
@@ -328,9 +331,7 @@ export const commands: Handlers = {
             reachable: !!home?.reachable,
           });
         }
-        const itemCount = node ? node.itemCount : (ITEMS[held.folderId]?.length ?? 0);
-        const allCount = gone ? 0 : under(held.folderId).length;
-        return { key, ...held, itemCount: gone ? 0 : itemCount, allCount, gone };
+        return { key, ...held, gone };
       }),
   set_destination_key: ({ key, folderId }) => {
     const [digit, id] = [key as string, folderId as number];
@@ -368,13 +369,16 @@ export const commands: Handlers = {
     })),
   ],
   folder_items: ({ folderId, sort }) => sorted(ITEMS[folderId as number] ?? [], sort),
-  folder_branch_files: ({ folderId }): BranchFile[] =>
-    branch(folderId as number).map(({ id, folderId, sizeBytes, favorite }) => ({
-      id,
-      folderId,
-      sizeBytes,
-      favorite,
-    })),
+  folder_holds: ({ folderId }): FolderHolds => {
+    const id = folderId as number;
+    const all = under(id);
+    return {
+      folders: FOLDERS[id]?.length ?? 0,
+      files: ITEMS[id]?.length ?? 0,
+      allFiles: all.length,
+      allBytes: all.reduce((sum, item) => sum + item.sizeBytes, 0),
+    };
+  },
   library_totals: (): LibraryTotals => {
     const tally = (rows: readonly ItemRow[]): Tally => ({
       count: rows.length,

@@ -8,12 +8,12 @@ import {
   useState,
 } from "react";
 
-import { CountPill, countLabel } from "./Count";
+import { formatCount } from "../lib/format";
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
-import { KeyChip } from "./KeyChip";
 import { type HeadedMenu, useContextMenu } from "./Menu";
 import { PushDown } from "./PushDown";
+import { wholeWhenCut } from "./tooltip";
 
 export type TreeRow = {
   id: string;
@@ -23,17 +23,16 @@ export type TreeRow = {
   expandable: boolean;
   expanded?: boolean;
   glyph?: GlyphName;
-  /** How many items the row's own place holds; none at all shows no pill. */
-  count?: number;
-  /** How many lie at or below it, where that differs from its own: the pill reads both. */
-  total?: number;
-  /** The destination key bound to the row's folder, drawn beside the count. */
-  key?: string;
+  /** A bar across the whole panel, which stays at the top while the rows under it scroll. */
+  heading?: boolean;
+  /** How many files wait there; none at all shows no figure. */
+  waiting?: number;
   /** Quieter words right after the name, as a favourite says which folder it is in. */
   note?: string;
-  /** Muted words at the row's end, where a count would be: why the row is muted. */
-  detail?: string;
-  muted?: boolean;
+  /** Its drive cannot be read: the row is quiet and says so. */
+  offline?: boolean;
+  /** Under a source that is away: as quiet as its heading, which says why. */
+  quiet?: boolean;
   /** Set apart from the rows above it by a rule. */
   separated?: boolean;
   /** Where you are too, as a favourite's row is beside its own: drawn as the selected row is. */
@@ -55,8 +54,10 @@ type Props = {
   renaming?: Renaming | null;
   /** F2 on a row: its name becomes a field, where the row can be renamed. */
   onRename?: (id: string) => void;
-  /** The row a dragged ghost rests on and that will take it: lifted inside a blue ring. */
+  /** The row a dragged ghost rests on and that will take it: tinted inside a blue ring. */
   accepting?: string | null;
+  /** The row a dragged ghost rests on that will not take it: faded. */
+  refusing?: string | null;
 };
 
 export type Renaming = {
@@ -70,6 +71,25 @@ export type Renaming = {
   fresh?: boolean;
 };
 
+const RULE = "mx-3.5 my-2 h-(--outline) shrink-0 rounded-full bg-rule";
+
+type Placed = { row: TreeRow; index: number };
+
+/** The rows before any heading, then each heading with the rows under it. */
+function sectioned(rows: readonly TreeRow[]) {
+  const sections: { heading?: Placed; rows: Placed[] }[] = [];
+  rows.forEach((row, index) => {
+    if (row.heading) sections.push({ heading: { row, index }, rows: [] });
+    else {
+      if (sections.length === 0) sections.push({ rows: [] });
+      sections.at(-1)?.rows.push({ row, index });
+    }
+  });
+  return sections;
+}
+
+const show = (element: Element | null | undefined) => element?.scrollIntoView({ block: "nearest" });
+
 /** An ARIA tree: one tab stop, arrows to move, Right and Left to open and close, Enter to go. */
 export function Tree({
   label,
@@ -82,6 +102,7 @@ export function Tree({
   renaming,
   onRename,
   accepting,
+  refusing,
 }: Props) {
   const [focusId, setFocusId] = useState<string | null>(null);
   const context = useContextMenu();
@@ -93,7 +114,8 @@ export function Tree({
   const focus = (id: string | undefined) => {
     if (id === undefined) return;
     setFocusId(id);
-    elements.current.get(id)?.focus();
+    elements.current.get(id)?.focus({ preventScroll: true });
+    show(elements.current.get(id));
   };
 
   const parentOf = (index: number) => {
@@ -104,7 +126,17 @@ export function Tree({
     return undefined;
   };
 
-  const toggle = (row: TreeRow) => (row.expanded ? onCollapse(row.id) : onExpand(row.id));
+  // A heading that was stuck goes out of sight above the rows that were under it once they go.
+  const toggled = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (toggled.current !== null) show(elements.current.get(toggled.current));
+    toggled.current = null;
+  });
+  const toggle = (row: TreeRow) => {
+    toggled.current = row.id;
+    if (row.expanded) onCollapse(row.id);
+    else onExpand(row.id);
+  };
 
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const row = rows[index];
@@ -124,11 +156,11 @@ export function Tree({
         focus(rows.at(-1)?.id);
         break;
       case "ArrowRight":
-        if (row.expandable && !row.expanded) onExpand(row.id);
+        if (row.expandable && !row.expanded) toggle(row);
         else if (row.expanded && next && next.level > row.level) focus(next.id);
         break;
       case "ArrowLeft":
-        if (row.expanded) onCollapse(row.id);
+        if (row.expanded) toggle(row);
         else if (row.level > 1) focus(parentOf(index));
         break;
       case "Enter":
@@ -145,144 +177,188 @@ export function Tree({
     event.preventDefault();
   };
 
-  return (
-    <div role="tree" aria-label={label} className="flex flex-col gap-row-gap py-2">
-      {rows.map((row, index) => {
-        const selected = row.id === selectedId || Boolean(row.here);
-        const tone =
-          row.id === accepting
-            ? "bg-wash text-fg inset-ring-2 inset-ring-move-ink"
-            : selected
-              ? "ground-chosen font-extrabold text-fg"
-              : row.disabled
-                ? "text-fg-dim"
-                : `${row.muted ? "text-fg-dim" : "text-fg-mid"} hover:bg-wash hover:text-fg`;
-        const quiet = selected ? "text-fg" : "text-fg-dim";
-        const faint = (row.muted || row.disabled) && !selected;
-        const ink =
-          row.id === accepting
-            ? "text-fg"
-            : faint
-              ? "text-fg-faint"
-              : row.glyph === "star"
-                ? "text-favourite-ink"
-                : quiet;
-        return (
-          <Fragment key={row.id}>
-            {row.separated && (
-              <span aria-hidden="true" className="mx-row-inset my-1.5 h-px shrink-0 bg-rule" />
-            )}
-            <div
-              ref={(element) => {
-                if (element) elements.current.set(row.id, element);
-                else elements.current.delete(row.id);
-              }}
-              role="treeitem"
-              // Where a drag finds which row it rests on.
-              data-row={row.id}
-              // Named explicitly, so the count is read in words rather than as its slash.
-              aria-label={[
-                row.label,
-                row.count === undefined ? null : countLabel({ own: row.count, all: row.total }),
-                row.detail,
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              aria-description={row.note}
-              aria-level={row.level}
-              aria-expanded={row.expandable ? Boolean(row.expanded) : undefined}
-              aria-selected={row.id === selectedId}
-              aria-current={row.here ? "location" : undefined}
-              aria-disabled={row.disabled}
-              tabIndex={row.disabled ? undefined : row.id === tabStop ? 0 : -1}
-              onClick={(event) => {
-                if (row.disabled) return;
-                setFocusId(row.id);
-                const onChevron = (event.target as Element).closest("[data-chevron]");
-                if (onChevron && row.expandable) toggle(row);
-                else onSelect(row.id);
-              }}
-              onDoubleClick={() => {
-                if (row.expandable) toggle(row);
-              }}
-              onKeyDown={(event) => onKeyDown(event, index)}
-              onContextMenu={(event) => {
-                if (!menuFor || row.disabled) return;
-                const focused = document.activeElement === event.currentTarget;
-                context.open(event, row.label, menuFor(row.id, focused));
-              }}
-              className={`focus-ring-inset mx-row-inset flex h-row shrink-0 cursor-default items-center gap-2 rounded-control pr-2 pl-1 text-row transition-colors duration-(--motion-quick) motion-reduce:transition-none ${tone}`}
-            >
-              <span
-                aria-hidden="true"
-                className="shrink-0"
-                style={{ width: `calc(var(--spacing-indent) * ${row.level - 1})` }}
+  /** `depth` is how far in it stands; `under`, whether a heading can lie over it. */
+  const drawn = ({ row, index }: Placed, depth: number, under: boolean) => {
+    const selected = row.id === selectedId || Boolean(row.here);
+    const lit = row.id === accepting;
+    const refused = row.id === refusing;
+    const away = row.offline || row.quiet;
+    const quiet = selected || lit ? "text-fg" : "text-fg-dim";
+    const tone = lit
+      ? "bg-drop text-fg inset-ring-2 inset-ring-move-ink"
+      : selected
+        ? "ground-chosen font-extrabold text-fg"
+        : row.disabled
+          ? "text-fg-dim"
+          : `${away ? "text-fg-dim" : "text-fg"} ${refused ? "" : "hover:bg-wash hover:text-fg"} ${row.heading ? "bg-ground" : ""}`;
+    const ink = lit
+      ? "text-fg"
+      : (row.offline || row.disabled) && !selected
+        ? "text-fg-faint"
+        : row.glyph === "star"
+          ? "text-favourite-ink"
+          : quiet;
+    const indent = depth > 0 && (
+      <span
+        aria-hidden="true"
+        className="-mr-2.25 min-w-0"
+        style={{ width: `calc(var(--spacing-indent) * ${depth})` }}
+      />
+    );
+    const chevron = "-mx-0.75 grid size-chevron shrink-0 place-items-center";
+    const glyph = (name: GlyphName) => (
+      // Filled, so a row reads as a thing; a control's outlined glyph reads as an action.
+      <Glyph name={name} filled className={`text-icon ${ink}`} />
+    );
+    return (
+      <Fragment key={row.id}>
+        {row.separated && <span aria-hidden="true" data-rule className={RULE} />}
+        <div
+          ref={(element) => {
+            if (element) elements.current.set(row.id, element);
+            else elements.current.delete(row.id);
+          }}
+          role="treeitem"
+          // Where a drag finds which row it rests on, and the heading that may lie over the others.
+          data-row={row.id}
+          data-heading={row.heading || undefined}
+          aria-label={[
+            row.label,
+            row.waiting ? `${formatCount(row.waiting)} waiting` : null,
+            row.offline ? "offline" : null,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          aria-description={row.note}
+          aria-level={row.level}
+          aria-expanded={row.expandable ? Boolean(row.expanded) : undefined}
+          aria-selected={row.id === selectedId}
+          aria-current={row.here ? "location" : undefined}
+          aria-disabled={row.disabled}
+          tabIndex={row.disabled ? undefined : row.id === tabStop ? 0 : -1}
+          onFocus={(event) => {
+            const { currentTarget: at, target } = event;
+            if (target === at && at.matches(":focus-visible")) show(at);
+          }}
+          onClick={(event) => {
+            if (row.disabled) return;
+            setFocusId(row.id);
+            const onChevron = (event.target as Element).closest("[data-chevron]");
+            if (onChevron && row.expandable) toggle(row);
+            else onSelect(row.id);
+          }}
+          onDoubleClick={() => {
+            if (row.expandable) toggle(row);
+          }}
+          onKeyDown={(event) => onKeyDown(event, index)}
+          onContextMenu={(event) => {
+            if (!menuFor || row.disabled) return;
+            const focused = document.activeElement === event.currentTarget;
+            context.open(event, row.label, menuFor(row.id, focused));
+          }}
+          className={`focus-ring-inset flex shrink-0 cursor-default items-center gap-2.25 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${
+            row.heading
+              ? "sticky top-0 z-1 h-source border-line border-y-(length:--outline) px-4.25 text-source [--ring-in:var(--outline)]"
+              : `mx-row-inset h-row rounded-control px-2.25 text-row ${under ? "scroll-mt-source" : ""}`
+          } ${refused ? "*:opacity-(--refused)" : ""} ${tone}`}
+        >
+          {indent}
+          <span
+            data-chevron
+            aria-hidden="true"
+            className={`${chevron} rounded-badge ${quiet} ${row.expandable && !refused ? "hover:ground-chosen" : ""}`}
+          >
+            {row.expandable && (
+              <Glyph
+                name="chevronRight"
+                className={`text-glyph-small transition-[rotate] duration-(--motion-quick) ease-out motion-reduce:transition-none ${row.expanded ? "rotate-90" : ""}`}
               />
-              <span
-                data-chevron
-                aria-hidden="true"
-                className={`flex size-chevron shrink-0 items-center justify-center ${quiet}`}
-              >
-                {row.expandable && (
-                  <Glyph
-                    name={row.expanded ? "chevronDown" : "chevronRight"}
-                    className="text-glyph"
-                  />
-                )}
-              </span>
-              {/* Filled, so a row reads as a thing; a control's outlined glyph reads as an action. */}
-              {row.glyph && <Glyph name={row.glyph} filled className={`text-icon ${ink}`} />}
-              {renaming?.id === row.id ? (
-                <NameField
-                  id={row.id}
-                  name={row.label}
-                  renaming={renaming}
-                  // A draft row that was never made has no row left; its parent has.
-                  onDone={() => {
-                    const to =
-                      elements.current.get(row.id) ?? elements.current.get(parentOf(index) ?? "");
-                    to?.focus();
-                  }}
-                />
-              ) : row.note ? (
-                <span className="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden whitespace-nowrap">
-                  <span className="truncate">{row.label}</span>
-                  <span className={`shrink-0 text-small ${quiet}`}>{row.note}</span>
-                </span>
-              ) : (
-                <span className="min-w-0 flex-1 truncate">{row.label}</span>
-              )}
-              {row.key !== undefined && <KeyChip digit={row.key} />}
-              {row.count !== undefined && <CountPill own={row.count} all={row.total} />}
-              {row.detail && (
-                <span
-                  className={`shrink-0 text-small tabular-nums ${selected ? "text-fg" : "text-fg-dim"}`}
-                >
-                  {row.detail}
-                </span>
-              )}
-            </div>
-            {renaming?.id === row.id && (
-              // Tight under its row: the tree's own gap would open before the reason does.
-              <PushDown open={Boolean(renaming.taken)} className="mx-row-inset -mt-row-gap">
-                {/* Under the name, so the reason reads as the field's own. */}
-                <p className="m-0 flex gap-2 pr-2 pb-1 pl-1 text-fg-dim text-small">
-                  <span
-                    aria-hidden="true"
-                    className="shrink-0"
-                    style={{ width: `calc(var(--spacing-indent) * ${row.level - 1})` }}
-                  />
-                  <span aria-hidden="true" className="size-chevron shrink-0" />
-                  {row.glyph && (
-                    <Glyph name={row.glyph} filled className="invisible shrink-0 text-icon" />
-                  )}
-                  <span id={`${row.id}-taken`} className="min-w-0 flex-1 px-1.5">
-                    {renaming.taken}
-                  </span>
-                </p>
-              </PushDown>
             )}
-          </Fragment>
+          </span>
+          {row.glyph &&
+            (row.offline ? (
+              <>
+                <span className="grid shrink-0 @max-offline:hidden">{glyph(row.glyph)}</span>
+                <span className="hidden shrink-0 @max-offline:grid">{glyph("unplugged")}</span>
+              </>
+            ) : (
+              glyph(row.glyph)
+            ))}
+          {renaming?.id === row.id ? (
+            <NameField
+              id={row.id}
+              name={row.label}
+              renaming={renaming}
+              // A draft row that was never made has no row left; its parent has.
+              onDone={() => focus(elements.current.has(row.id) ? row.id : parentOf(index))}
+            />
+          ) : (
+            <span
+              // The Sorting Box's gives way before its count, which short of a digit is another figure.
+              className={`truncate ${row.note ? "min-w-0" : `flex-1 ${row.waiting ? "min-w-0" : "min-w-row-name-min"}`}`}
+              {...wholeWhenCut(row.label)}
+            >
+              {row.label}
+            </span>
+          )}
+          {row.note && renaming?.id !== row.id && (
+            <span className={`min-w-0 flex-1 truncate text-small ${quiet}`}>{row.note}</span>
+          )}
+          {Boolean(row.waiting) && (
+            <span className={`shrink-0 text-small tabular-nums ${quiet}`}>
+              {formatCount(row.waiting ?? 0)}
+            </span>
+          )}
+          {row.offline && (
+            <span className={`shrink-0 text-small @max-offline:hidden ${quiet}`}>offline</span>
+          )}
+        </div>
+        {renaming?.id === row.id && (
+          // Tight under its row: the tree's own gap would open before the reason does.
+          <PushDown open={Boolean(renaming.taken)} className="mx-row-inset -mt-row-gap">
+            {/* Under the name, so the reason reads as the field's own. */}
+            <p className="m-0 flex gap-2.25 px-2.25 pb-1 text-fg-dim text-small">
+              {indent}
+              <span aria-hidden="true" className={chevron} />
+              {row.glyph && (
+                <Glyph name={row.glyph} filled className="invisible shrink-0 text-icon" />
+              )}
+              <span
+                id={`${row.id}-taken`}
+                className="wrap-anywhere min-w-row-name-min flex-1 px-1.5"
+              >
+                {renaming.taken}
+              </span>
+            </p>
+          </PushDown>
+        )}
+      </Fragment>
+    );
+  };
+
+  return (
+    <div role="tree" aria-label={label} className="@container flex flex-col">
+      {sectioned(rows).map(({ heading, rows: held }, at, all) => {
+        const first = (heading?.row.level ?? 0) + 1;
+        return (
+          // The heading stays only as long as its own box is in sight, so the next pushes it out.
+          <div
+            key={heading?.row.id ?? "own"}
+            role="presentation"
+            className={`flex flex-col ${at > 0 && all[at - 1]?.heading ? "-mt-(--outline)" : ""}`}
+          >
+            {heading && drawn(heading, 0, false)}
+            {held.length > 0 && (
+              <div
+                role="presentation"
+                className={`flex flex-col gap-row-gap ${heading ? "py-2" : "pt-0.5 pb-2"}`}
+              >
+                {held.map((placed) =>
+                  drawn(placed, placed.row.level - first, heading !== undefined),
+                )}
+              </div>
+            )}
+          </div>
         );
       })}
       {context.menu}
@@ -294,9 +370,9 @@ export function Tree({
 export function TreeNote({ children }: { children: ReactNode }) {
   return (
     // Over the tree's own foot, so the rule lies where the first of those rows will have it.
-    <div className="-mt-2 flex flex-col gap-row-gap pt-row-gap pb-2">
-      <span aria-hidden="true" className="mx-row-inset my-1.5 h-px shrink-0 bg-rule" />
-      <p className="mx-row-inset my-0 px-2 py-1 text-fg-dim text-small">{children}</p>
+    <div className="-mt-2 flex flex-col pb-2">
+      <span aria-hidden="true" data-rule className={RULE} />
+      <p className="mx-row-inset my-0 px-2.25 py-1 text-fg-dim text-small">{children}</p>
     </div>
   );
 }
@@ -322,7 +398,7 @@ function NameField({
   const taken = renaming.taken ?? null;
   useEffect(() => {
     field.current?.select();
-    field.current?.scrollIntoView({ block: "nearest" });
+    show(field.current?.closest("[data-row]"));
   }, []);
   // The answer to Enter came back taken: the keyboard is where the name gets mended.
   useEffect(() => {
@@ -380,7 +456,7 @@ function NameField({
           cancel();
         }
       }}
-      className="field focus-ring-field h-chip min-w-0 flex-1 rounded-nested px-1.5 text-fg selection:bg-fg-mid selection:text-panel"
+      className="field focus-ring-field h-chip min-w-row-name-min flex-1 rounded-nested px-1.5 text-fg selection:bg-fg-mid selection:text-panel"
     />
   );
 }

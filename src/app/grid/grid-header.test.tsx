@@ -1,9 +1,10 @@
 import { flushSync } from "react-dom";
-import { beforeEach, expect, test } from "vitest";
+import { beforeAll, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { withoutGlyphs } from "../../dev/words";
+import { createFolder } from "../../ipc/commands";
 import { loadIndex, resetIndex } from "../navigation/index-store";
 import { getPlace, type Place, setPlace } from "../place";
 import { getPreferences, updatePreferences } from "../preferences";
@@ -11,8 +12,8 @@ import { resetSearches, runSearch } from "../search/results";
 import { resetFolderDetail } from "./folder-detail";
 import { GridHeader } from "./GridHeader";
 
-// Against the dev mock: Trips (4) in Pictures (1) holds Cairo (6), whose figures are 3 and 3. The
-// index asks by id, so a path may call them what a test needs.
+// Against the dev mock: Trips (4) in Pictures (1) holds Cairo (6), whose three files
+// gain a folder beside them here. The index asks by id, so a path may call them what a test needs.
 
 const at = (...titles: string[]): Place => ({
   kind: "folder",
@@ -32,6 +33,10 @@ const WIDE = 46;
 const SPLIT = 28.5;
 const NARROW = 23;
 const LEAST = 14.5;
+
+beforeAll(async () => {
+  await createFolder(6, "Day 1");
+});
 
 beforeEach(async () => {
   await page.viewport(1200, 800);

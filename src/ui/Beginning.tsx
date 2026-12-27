@@ -84,7 +84,7 @@ type FaceProps = Omit<Props, "ways"> & {
 function Face({ glyph, title, lead, short, ways, waiting, cut }: FaceProps) {
   return (
     <div
-      className={`flex w-full flex-col items-center gap-2 px-6 text-center ${cut ? "" : "py-4"}`}
+      className={`flex w-full flex-col items-center gap-2 text-center ${cut ? "px-2" : "px-6 py-4"}`}
     >
       {!cut && <Glyph name={glyph} className="text-fg-faint text-glyph-large" />}
       <p className="m-0 text-empty text-fg">{title}</p>
