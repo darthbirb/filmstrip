@@ -28,6 +28,9 @@ test("a line that gives way measures the uprights it is drawn with", async () =>
       <Figures parts={texts[0] ?? []} />
     </p>,
   );
+  // Measured before the font is in, it would be another font's width.
+  await document.fonts.load("500 16px Archivo", "1,204 files");
+  await document.fonts.ready;
   const needs = (wide.container.firstElementChild as Element).getBoundingClientRect().width;
   const shown = async (width: number) => {
     const screen = await render(
