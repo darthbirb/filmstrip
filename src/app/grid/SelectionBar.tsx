@@ -5,6 +5,7 @@ import { Button } from "../../ui/Button";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Menu, type MenuAction } from "../../ui/Menu";
 import { PushDown } from "../../ui/PushDown";
+import { Still } from "../../ui/Still";
 import { type Drawn, useShed } from "../../ui/shed";
 import { escapeKey } from "../escape";
 import { exportChecked } from "../export/export";
@@ -58,8 +59,8 @@ const gridOf = (bar: HTMLElement) => bar.closest(".push-down")?.previousElementS
 /** Against Tag… while it is on the bar, else against More, which holds it; half the grid tall. */
 function sheetPlace(bar: HTMLElement | null): Sheet {
   const anchor =
-    bar?.querySelector<HTMLElement>(':scope > [data-piece="tag"] > button') ??
-    bar?.querySelector<HTMLElement>(':scope > button[aria-label="More"]');
+    bar?.querySelector<HTMLElement>(':scope > [data-piece="tag"] button') ??
+    bar?.querySelector<HTMLElement>(':scope > [data-still] > button[aria-label="More"]');
   if (!bar || !anchor) return null;
   const grid = gridOf(bar);
   return { anchor, maxHeight: grid ? grid.clientHeight / 2 : undefined };
@@ -131,16 +132,19 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       id: "tag",
       group: 1,
       node: (
-        <Button
-          glyph="tag"
-          kind="tag"
-          expanded={sheet !== null && sheet.anchor.closest('[data-piece="tag"]') !== null}
-          onClick={() => {
-            if (!sheet) openSheet();
-          }}
-        >
-          Tag…
-        </Button>
+        <Still>
+          <Button
+            glyph="tag"
+            kind="tag"
+            opens="dialog"
+            expanded={sheet !== null && sheet.anchor.closest('[data-piece="tag"]') !== null}
+            onClick={() => {
+              if (!sheet) openSheet();
+            }}
+          >
+            Tag…
+          </Button>
+        </Still>
       ),
       action: { id: "tag", label: "Tag…", glyph: "tag", onSelect: openSheet },
     },
@@ -187,9 +191,11 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       id: "export",
       group: 1,
       node: (
-        <Button glyph="zip" onClick={run.export}>
-          Export…
-        </Button>
+        <Still>
+          <Button glyph="zip" onClick={run.export}>
+            Export…
+          </Button>
+        </Still>
       ),
       action: { id: "export", label: "Export…", glyph: "zip", onSelect: run.export },
     },

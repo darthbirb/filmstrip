@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
@@ -33,9 +33,12 @@ const motion = (value: "reduce" | "no-preference") =>
     features: [{ name: "prefers-reduced-motion", value }],
   });
 
+/** The pointer in the corner, which every control here is drawn clear of. */
+const away = () => userEvent.hover(document.body, { position: { x: 1, y: 1 }, force: true });
+
+beforeEach(away);
 afterEach(async () => {
   delete root.dataset.theme;
-  await userEvent.unhover(document.body);
   await motion("no-preference");
 });
 
@@ -194,7 +197,31 @@ test("the edge it moves away from still holds the pointer, and still takes the c
   }
 });
 
-test("under reduced motion it stays where it is, and its colour still answers", async () => {
+test("what has a menu open stays lifted once the pointer has gone, and still goes down when pressed", async () => {
+  await render(
+    <div style={{ display: "flex", gap: 20, padding: 40 }}>
+      <Dropdown label="Sort" options={[{ value: "a", label: "Name" }]} value="a" onChange={none} />
+      <Menu label="More" glyph="more" groups={[[{ id: "a", label: "Rename", onSelect: none }]]} />
+      <Button opens="dialog" expanded onClick={none}>
+        Tag…
+      </Button>
+    </div>,
+  );
+  for (const name of ["Sort: Name", "More", "Tag…"]) {
+    const control = named(name);
+    const element = control.element();
+    if (name !== "Tag…") await userEvent.click(control);
+    await away();
+    await settled();
+    expect(movedBy(element), name).toEqual([-1, -1]);
+    const down: unknown[] = [];
+    element.addEventListener("pointerup", () => down.push(movedBy(element), cast(element).shadow));
+    await userEvent.click(control, { delay: 150 });
+    expect(down, name).toEqual([[2, 2], deep(0)]);
+  }
+});
+
+test("under reduced motion it lifts and goes down at once", async () => {
   await motion("reduce");
   await render(pressable);
   for (const kind of EVERY_KIND) {
@@ -205,9 +232,18 @@ test("under reduced motion it stays where it is, and its colour still answers", 
     await expect
       .poll(() => getComputedStyle(element).backgroundColor, { message: kind })
       .not.toBe(rest);
-    expect(movedBy(element), kind).toEqual([0, 0]);
-    expect(getComputedStyle(element).transitionDuration).toBe("0s");
+    expect(movedBy(element), kind).toEqual([-1, -1]);
+    expect(cast(element).shadow, kind).toBe(deep(3));
+    expect(getComputedStyle(element).transitionProperty).toBe("none");
   }
+  const button = named("Button plain").element();
+  const down: unknown[] = [];
+  button.addEventListener("pointerdown", () =>
+    requestAnimationFrame(() => down.push(movedBy(button), cast(button).shadow)),
+  );
+  await userEvent.click(button, { delay: 150 });
+  expect(down).toEqual([[2, 2], deep(0)]);
+  expect(document.getAnimations()).toEqual([]);
 });
 
 test.each(THEMES)(
@@ -219,7 +255,7 @@ test.each(THEMES)(
       for (const shape of ["Button", "Glyph", "Chip"]) {
         const control = named(`${shape} ${kind}`);
         const element = control.element();
-        await userEvent.unhover(document.body);
+        await away();
         await settled();
         const { backgroundColor } = getComputedStyle(element);
         expect(backgroundColor, `${shape} ${kind} in ${theme}`).toBe(computed(kind));
@@ -282,6 +318,19 @@ test("a count, a fact and a tag that cannot be pressed are flat", async () => {
   expect(all.length).toBeGreaterThan(8);
   for (const element of all) {
     expect(cast(element), element.outerHTML).toEqual({ outline: undefined, shadow: undefined });
+  }
+});
+
+test("a folder card's count stands on a ground of its own, in every theme", async () => {
+  await render(pressable);
+  const card = named("Trips").element();
+  const pill = [...card.querySelectorAll("span")].find((one) => one.matches(".tabular-nums"));
+  for (const theme of THEMES) {
+    root.dataset.theme = theme;
+    await settled();
+    const on = getComputedStyle(card).backgroundColor;
+    expect(getComputedStyle(pill as Element).backgroundColor, theme).toBe(computed("ground"));
+    expect(computed("ground"), theme).not.toBe(on);
   }
 });
 

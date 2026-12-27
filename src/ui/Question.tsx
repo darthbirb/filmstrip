@@ -123,6 +123,7 @@ export function Question({
     <Button
       ref={shown ? foldButton : undefined}
       kind="move"
+      opens="menu"
       expanded={menu !== null}
       detail={<Glyph name="chevronDown" className="text-glyph-small" />}
       onClick={() => setMenu(foldButton.current)}

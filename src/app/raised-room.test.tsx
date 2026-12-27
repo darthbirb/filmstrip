@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { type Locator, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { settled } from "../dev/places";
 import { folderItems, undoLast } from "../ipc/commands";
 import { App } from "./App";
 import { setBandOpen } from "./grid/folder-detail";
@@ -43,10 +44,6 @@ beforeEach(async () => {
 
 const px = (name: string) =>
   Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
-
-const none = () => undefined;
-const settled = () =>
-  Promise.all(document.getAnimations().map((animation) => animation.finished.catch(none)));
 
 /** Half a pixel lost to a hairline shows on no screen. */
 const SLACK = 0.6;
@@ -126,6 +123,26 @@ test("nothing in the window cuts off a raised control's shadow or ring", async (
   await expectRoom(button("Add Tag…"));
 });
 
+test("nor the ring of a step in the folder band's Path", async () => {
+  await opened();
+  setBandOpen(true);
+  await expectRoom(button("Add Label…"));
+  const step = page
+    .getByRole("definition")
+    .getByRole("button", { name: "Trips", exact: true })
+    .first()
+    .element() as HTMLElement;
+  await userEvent.keyboard("{Shift}");
+  step.focus();
+  expect(step.matches(":focus-visible")).toBe(true);
+  const { outlineOffset, outlineWidth } = getComputedStyle(step);
+  const reach = Number.parseFloat(outlineOffset) + Number.parseFloat(outlineWidth);
+  const band = step.closest(".overflow-y-auto") as HTMLElement;
+  expect(step.getBoundingClientRect().top - reach).toBeGreaterThanOrEqual(
+    band.getBoundingClientRect().top,
+  );
+});
+
 test("nor in the ticked bar, its tag sheet or its More", async () => {
   await opened();
   await check("sphinx.jpg");
@@ -142,12 +159,23 @@ test("nor in any section of Settings", async () => {
   await button("Settings").click();
   const dialog = page.getByRole("dialog", { name: "Settings" });
   await expect.element(dialog).toBeVisible();
-  const sections = dialog.element().querySelectorAll<HTMLElement>("nav button, [role=tab]");
-  expect(sections.length).toBeGreaterThan(4);
-  for (const section of sections) {
-    section.click();
-    await new Promise((resolve) => setTimeout(resolve, 150));
+  // What each section draws once what it lists has been read.
+  const read: Record<string, Locator> = {
+    Appearance: button(/^Theme/),
+    Sources: button(/^Move Its Files To/),
+    "Destination Keys": button("Choose Folder…").first(),
+    Tags: button("More for egypt"),
+    Backups: button(/^Backups to Keep/),
+    Trash: dialog.getByText(/^Deleted files go to the Windows Recycle Bin/),
+  };
+  const sections = [...dialog.element().querySelectorAll<HTMLElement>("nav button")];
+  expect(sections.map((section) => section.querySelector(".truncate")?.textContent)).toEqual(
+    Object.keys(read),
+  );
+  for (const [name, shown] of Object.entries(read)) {
+    await dialog.getByRole("navigation").getByRole("button", { name }).click();
+    await expect.element(shown).toBeVisible();
     await settled();
-    expect(cutOff(dialog.element()), section.textContent ?? "").toEqual([]);
+    expect(cutOff(dialog.element()), name).toEqual([]);
   }
 });

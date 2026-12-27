@@ -13,6 +13,7 @@ import { Dropdown } from "./Dropdown";
 import { Glyph } from "./Glyph";
 import { GLYPHS } from "./glyphs";
 import { Line } from "./Line";
+import { restingBox } from "./Still";
 import { THUMB_FRAME, ThumbFace } from "./Thumb";
 
 /** The codepoint Phosphor's own stylesheet gives an icon in one family. */
@@ -138,7 +139,7 @@ test("an open menu sits just under its button, lined up with the edge it is give
   const screen = await render(<Choice onChange={() => undefined} align="end" />);
   const button = screen.getByRole("button", { name: "Layout: Rows" });
   await button.click();
-  const below = button.element().getBoundingClientRect();
+  const below = restingBox(button.element() as HTMLElement);
   const list = screen.getByRole("listbox", { name: "Layout" }).element();
   const menu = (list.closest("[popover]") as HTMLElement).getBoundingClientRect();
   expect(menu.top).toBeGreaterThanOrEqual(below.bottom);

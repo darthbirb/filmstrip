@@ -16,6 +16,8 @@ type Props = {
   /** For a button a row offers: a chip high, in `small`. */
   small?: boolean;
   expanded?: boolean;
+  /** What it opens and shuts, which it stays lifted for while `expanded`. */
+  opens?: "dialog" | "menu";
   /** Flat and out of reach while what it starts is already asking. */
   disabled?: boolean;
   /** A tooltip, for a button whose key is worth knowing. */
@@ -45,6 +47,7 @@ export function Button({
   kind = "plain",
   small = false,
   expanded,
+  opens,
   disabled = false,
   title,
   shortcut,
@@ -56,6 +59,7 @@ export function Button({
       ref={ref}
       type="button"
       {...tooltip(title, shortcut)}
+      aria-haspopup={opens}
       aria-expanded={expanded}
       disabled={disabled}
       onClick={onClick}

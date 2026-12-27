@@ -472,6 +472,25 @@
   }
 }
 
+/* With `raise`, on a tag or a label: outlined at rest, its shadow only under the pointer. */
+@utility raise-chip {
+  --at-rest: 0px;
+  --at-hover: var(--raise);
+  --at-press: var(--lift);
+}
+
+/* A button that is one part of such a chip: it reaches as far as the chip moves, so a click at its
+   edge still lands on it. */
+@utility raise-part {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: calc(var(--lift) * -1);
+  }
+}
+
 /* What can be pressed: an outline and a hard shadow, lifting under the pointer and going down onto
    the shadow. The outline is drawn inside, so neither takes room. DESIGN.md "Elevation & Depth". */
 @utility raise {
@@ -493,48 +512,28 @@
     transition: none;
   }
 
-  /* Its ::after keeps the resting place under the pointer: without it an edge moves off, and back. */
-  @media (prefers-reduced-motion: no-preference) {
-    &:where(:not(:disabled)):hover,
-    &[aria-haspopup][aria-expanded="true"],
-    &:has(+ :popover-open) {
-      --depth: var(--at-hover, calc(var(--raise) + var(--lift)));
-      --reach: 0 calc(var(--lift) * -1) calc(var(--lift) * -1) 0;
-      transform: translate(calc(var(--lift) * -1), calc(var(--lift) * -1));
-    }
-
-    &:where(:not(:disabled)):active {
-      --depth: 0px;
-      --reach: calc(var(--at-press, var(--raise)) * -1) 0 0 calc(var(--at-press, var(--raise)) * -1);
-      transform: translate(var(--at-press, var(--raise)), var(--at-press, var(--raise)));
-      transition-duration: var(--motion-press);
-    }
-
-    &:where(:not(:disabled)):is(:hover, :active)::after {
-      content: "";
-      position: absolute;
-      z-index: -1;
-      inset: var(--reach);
-    }
+  /* Its ::after keeps the resting place under the pointer: without it an edge moves off, and back.
+     Each state here weighs the same as the press after it, or a press would not show in it. */
+  &:where(:not(:disabled)):hover,
+  &:where([aria-haspopup])[aria-expanded="true"],
+  &:has(+ :popover-open) {
+    --depth: var(--at-hover, calc(var(--raise) + var(--lift)));
+    --reach: 0 calc(var(--lift) * -1) calc(var(--lift) * -1) 0;
+    transform: translate(calc(var(--lift) * -1), calc(var(--lift) * -1));
   }
-}
 
-/* With `raise`, on a tag or a label: outlined at rest, its shadow only under the pointer. */
-@utility raise-chip {
-  --at-rest: 0px;
-  --at-hover: var(--raise);
-  --at-press: var(--lift);
-}
+  &:where(:not(:disabled)):active {
+    --depth: 0px;
+    --reach: calc(var(--at-press, var(--raise)) * -1) 0 0 calc(var(--at-press, var(--raise)) * -1);
+    transform: translate(var(--at-press, var(--raise)), var(--at-press, var(--raise)));
+    transition-duration: var(--motion-press);
+  }
 
-/* A button that is one part of such a chip: it reaches as far as the chip moves, so a click at its
-   edge still lands on it. */
-@utility raise-part {
-  position: relative;
-
-  &::after {
+  &:where(:not(:disabled)):is(:hover, :active)::after {
     content: "";
     position: absolute;
-    inset: calc(var(--lift) * -1);
+    z-index: -1;
+    inset: var(--reach);
   }
 }
 
@@ -623,11 +622,12 @@
   --color-fg-dim: var(--color-fg-mid);
 }
 
-/* Dark in every theme, so the ring of what sits on it is too; a menu opened from it is not on it. */
+/* Dark in every theme, so the ring of what sits on it is too; a menu opened from it is not on it,
+   and would take the colour from the still box it is in. */
 @utility glass {
   background-color: var(--color-veil);
 
-  & :not([popover], [popover] *) {
+  & :not([popover], [popover] *, [data-still]) {
     --color-focus: var(--color-focus-on-veil);
   }
 }

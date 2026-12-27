@@ -55,7 +55,7 @@ export function FolderCard({
         <span className="flex min-w-0 flex-1 flex-col gap-0.75 pr-6">
           <span className="flex min-w-0 items-center gap-1.5 text-fg text-row">
             <span className="truncate font-extrabold">{title}</span>
-            <CountPill own={own} all={count} />
+            <CountPill own={own} all={count} tone="sunk" />
           </span>
           {above.length > 0 && (
             <span className="truncate text-fg-dim text-small">in {above.join(" › ")}</span>

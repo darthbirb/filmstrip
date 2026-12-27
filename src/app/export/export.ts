@@ -108,8 +108,8 @@ export function exportChecked(itemIds: readonly number[]) {
     anchor: () => {
       const bar = document.querySelector('[role="toolbar"][aria-label="Selection"]');
       return (
-        bar?.querySelector<HTMLElement>(':scope > [data-piece="export"] > button') ??
-        bar?.querySelector<HTMLElement>(':scope > button[aria-label="More"]') ??
+        bar?.querySelector<HTMLElement>(':scope > [data-piece="export"] button') ??
+        bar?.querySelector<HTMLElement>(':scope > [data-still] > button[aria-label="More"]') ??
         null
       );
     },

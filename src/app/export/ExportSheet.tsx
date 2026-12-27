@@ -6,6 +6,7 @@ import { focusOwner } from "../../ui/focus-back";
 import { Glyph } from "../../ui/Glyph";
 import { keepEscape, SURFACE } from "../../ui/Menu";
 import { Segmented } from "../../ui/Segmented";
+import { anchorTo } from "../../ui/Still";
 import { Figures } from "../../ui/Upright";
 import { getPreferences } from "../preferences";
 import { openSheet, type Sheet, skippedNote, startSheet, useSheet } from "./export";
@@ -37,12 +38,10 @@ export function ExportSheet({ sheet }: { sheet: Sheet }) {
   useLayoutEffect(() => {
     const element = surface.current;
     if (!element) return;
-    anchor.style.setProperty("anchor-name", name);
+    const loose = anchorTo(anchor, name);
     if (!element.matches(":popover-open")) element.showPopover();
     go.current?.focus();
-    return () => {
-      anchor.style.removeProperty("anchor-name");
-    };
+    return loose;
   }, [anchor, name]);
 
   // The sheet goes with what it hangs from.

@@ -577,7 +577,7 @@ neutral in all three, never tinted.
 | `line-off` | The outline of a button that cannot be pressed now. |
 | `line-strong` | An outline that has to be seen: an unticked checkbox, the search field while it has the caret, a tile under the pointer, the dashes round a pill that adds; and a splitter's grip. |
 | `fg`, `fg-mid`, `fg-dim` | Ink: titles and body; a control's label at rest; counts and captions. |
-| `fg-faint` | Glyphs and separators alone: a chevron between steps, a disabled glyph, an offline source's glyph, an unfocused window's caption glyphs, an empty place's glyph. Never text, not even a placeholder, a hint, a zero or a row that cannot be picked: those are `fg-dim`, since it is under 4.5:1. |
+| `fg-faint` | Glyphs and separators alone: a chevron between steps, the foot's glyph while the index cannot be opened, an offline source's glyph, an unfocused window's caption glyphs, an empty place's glyph. Never text, not even a placeholder, a hint, a zero or a row that cannot be picked: those are `fg-dim`, since it is under 4.5:1. |
 | `focus` | Where the keyboard is, and only that: a 3px blue ring, 3px clear of the element and 1px clear of a field. On the glass over a picture it is `focus-on-veil`. |
 | `add`, `add-ink` | A button that adds a source or a folder. |
 | `favourite`, `favourite-ink` | A favourite's button; the star of one in navigation. |
@@ -784,10 +784,12 @@ volume column. Menus and the dialog sit in the browser's top layer, so nothing c
 **The hard one says a thing can be pressed.** `raise` draws both parts of it: an `--outline` (2px) in
 `line` inside the edge, and a shadow of the same black, `--raise` (2px) down and to the right, with no
 blur. Under the pointer the control lifts by `--lift` (1px) and the shadow deepens by as much, so its
-far edge stays where it was; pressed, it goes down onto the shadow in `--motion-press` (40ms). While
-what it opened is open it stays lifted. A button that cannot be pressed now lies flat: no fill, no
-shadow, a `line-off` outline and its words in `fg-dim`. None of it takes room or moves what stands
-beside it. Under reduced motion nothing moves, and the colours still change.
+far edge stays where it was; pressed, it goes down onto the shadow in `--motion-press` (40ms). While a
+menu, a dropdown's choices, the tag sheet or a question's folded answers are open, the button they
+came from stays lifted; Move to… and Export… settle back. What opens stands against the button's place
+at rest and keeps still while it moves. A button that cannot be pressed now lies flat: no fill, no
+shadow, a `line-off` outline, its words and its glyph in `fg-dim`. None of it takes room or moves what
+stands beside it. Under reduced motion it lifts and goes down at once.
 
 **Nothing else is raised.** A count, a heading, a message, a plain fact and a tag that cannot be
 pressed are flat. So is a row, in navigation, a menu or a list, and what acts at a row's end or puts a
@@ -865,9 +867,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `fg-mid` and the slash `fg-dim`, on a selected row `fg-mid` too; on a row that cannot be picked,
   figures and slash `fg-dim`. A folded row and the same row opened show the same pill. Every row
   carries one, the Sorting Box and the Trash included; an offline source shows its word instead.
-  Move to…'s tree rows and a matched folder's card carry it too, but the row the file is in says
-  current in its place; Settings' key rows and No Pictures Here print the same figures as text. The
-  folded rail's badges keep one figure.
+  Move to…'s tree rows carry it too, but the row the file is in says current in its place; so does a
+  matched folder's card, on `ground` since the card is `raised` itself. Settings' key rows and No
+  Pictures Here print the same figures as text. The folded rail's badges keep one figure.
 - **Rail button.** A folded panel's place: a `control` square holding a filled glyph, `chosen` with
   `fg` ink when it is where you are, a `wash` under the pointer otherwise. Its count rides the
   glyph's top-right corner as a `mark-badge` plate of `fg-mid` with `micro` figures in `panel`,
@@ -1224,12 +1226,12 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   in `fg-faint` and the count skipped in `small` `fg-dim`; a rule; then Export, focused, and a
   Cancel.
 - **Set chip.** A tag across a set of files: the chip's own shape with "3 of 5" after the name in
-  `key` `fg-dim` tabular figures when only some of the set carry it, and nothing when all do. It
-  never searches, so it is flat. The set's own take the lighter ground and show a + before the × under
-  the pointer or the keyboard, `chip-remove` circles that turn `raised` under the pointer: + adds it to
-  the rest, × takes it off every file that holds it. What a folder gives is on the `wash` with neither. A
-  chip gathered under From N Folders takes a keyboard stop, and its tooltip, on focus as under the
-  pointer, names the folders it comes from in `small` on `card`.
+  `key` tabular figures, in the chip's own ink, when only some of the set carry it, and nothing when
+  all do. It never searches, so it is flat. The set's own take the lighter ground and show a + before
+  the × under the pointer or the keyboard, `chip-remove` circles that turn `raised` under the
+  pointer: + adds it to the rest, × takes it off every file that holds it. What a folder gives is on
+  the `wash` with neither. A chip gathered under From N Folders takes a keyboard stop, and its
+  tooltip, on focus as under the pointer, names the folders it comes from in `small` on `card`.
 - **Label field.** Add Label… is the pill that adds, at the `nested` corner; it becomes a label in its
   own two halves in the one outline, "key" and "value"
   for placeholders, each offered what the library has in the tag field's list with "on 2 folders"

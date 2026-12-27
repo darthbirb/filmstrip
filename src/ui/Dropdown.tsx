@@ -4,6 +4,7 @@ import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { KINDS } from "./kinds";
 import { IN_WINDOW, keepEscape } from "./Menu";
+import { Still } from "./Still";
 
 type Option<T extends string> = { value: T; label: string; glyph?: GlyphName };
 
@@ -59,7 +60,7 @@ export function Dropdown<T extends string>({
 }: Props<T>) {
   const id = useId();
   const listId = `${id}-list`;
-  // The menu sits in the top layer, so nothing clips it; anchor positioning ties it to the button.
+  // The menu sits in the top layer, so nothing clips it; anchor positioning ties it to the box.
   const anchor = `--dropdown-${id.replace(/[^\w-]/g, "")}`;
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -98,7 +99,7 @@ export function Dropdown<T extends string>({
   };
 
   return (
-    <>
+    <Still anchor={anchor} tall={plate !== undefined}>
       <button
         ref={trigger}
         type="button"
@@ -112,7 +113,6 @@ export function Dropdown<T extends string>({
           event.preventDefault();
           if (!menu.current?.matches(":popover-open")) menu.current?.showPopover();
         }}
-        style={{ anchorName: anchor } as CSSProperties}
         className={
           plate
             ? `${TRIGGER.plate} ${plate.active ? "text-on-veil" : "text-on-veil-mid hover:text-on-veil"}`
@@ -214,6 +214,6 @@ export function Dropdown<T extends string>({
           </>
         )}
       </div>
-    </>
+    </Still>
   );
 }

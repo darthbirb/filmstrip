@@ -785,7 +785,7 @@ The order is one for every place, and a header with nothing for a step to take p
 measured against a hidden copy of the whole header, as the selection bar's is, so a short name keeps
 what a long one has to give up.
 
-**The foot says what the library holds and what it weighs**: `41,236 files · 312 GB`. A count says
+**The foot says what the library holds and what it weighs**: 41,236 files | 312 GB. A count says
 how many, not how much, and a library of videos and one of phone pictures read the same; the size is
 what tells someone their drive is filling. The source count is in the totals a click on it opens, by
 kind, since pictures and videos differ in size by orders of magnitude: a question asked while
@@ -2854,6 +2854,11 @@ and the shadow are both box shadows and the lift is a `transform`, so neither ch
 or moves its neighbours, and the headers and bars that measure what fits need not know about them. A
 control that moves under the pointer can move out from under it, and then flicker between the two: an
 unseen box behind it keeps the resting edge pressable while it is up or down.
+
+**What opens from a raised button stands against a box that keeps still.** The browser follows an
+anchor through its `transform`, so a menu tied to the button itself would slide with every lift and
+press, and under a pointer on its way into it. `Still` is a box round the button that carries the
+anchor's name in its place, and a menu placed by measuring takes the button's place at rest.
 
 **The ring stands clear of the shadow.** The shadow reaches 2px beyond a control, so a ring 2px away
 would touch it; 3px leaves the ground showing between the two on every fill. A field has no shadow and
