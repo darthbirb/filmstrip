@@ -482,7 +482,7 @@ function Volume({ volume, muted, shortcut, onMute }: VolumeProps) {
         onClick={onMute}
       />
       {open && (
-        <span className="absolute bottom-full left-1/2 -translate-x-1/2 pb-1">
+        <span className="absolute bottom-full left-1/2 -translate-x-1/2 pb-tile-gap">
           <span
             role="slider"
             tabIndex={-1}

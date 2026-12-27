@@ -2,12 +2,27 @@
 
 export const SURFACE = "overlay inset-auto m-0 flex-col gap-px p-1.5 open:flex";
 
-/** One thing that can be chosen, whatever it is chosen from. */
-export const OPTION =
-  "focus-ring-inset focus-visible:ground-chosen flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left font-semibold text-ui hover:ground-chosen";
+/**
+ * Against the button it opens from, at the button's start or its end, growing from there. The far
+ * sides' margins are its shadow's: the browser counts them when it decides whether it fits.
+ */
+export const UNDER = {
+  start: "mt-tile-gap mr-(--drop) mb-(--drop) origin-top-left",
+  end: "mt-tile-gap mb-(--drop) ml-(--drop) origin-top-right",
+};
+export const OVER = {
+  start: "mt-(--drop) mr-(--drop) mb-tile-gap origin-bottom-left",
+  end: "mt-(--drop) mb-tile-gap ml-(--drop) origin-bottom-right",
+};
 
-/** The choice already made. */
-export const CHOSEN = "ground-chosen font-extrabold";
+const ROW =
+  "focus-ring-inset focus-visible:ground-chosen flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left text-ui hover:ground-chosen";
+
+/** One thing that can be chosen, whatever it is chosen from. */
+export const OPTION = `${ROW} font-semibold`;
+
+/** The choice already made, which ends in `Tick`. */
+export const CHOSEN = `${ROW} ground-chosen font-extrabold`;
 
 export const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-fg text-heading";
 

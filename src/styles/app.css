@@ -293,6 +293,10 @@
   --text-heading: 0.9375rem;
   --text-heading--line-height: 1.25rem;
   --text-heading--font-weight: 800;
+  /* A source, heading the folders in it. */
+  --text-source: 0.90625rem;
+  --text-source--line-height: 1.25rem;
+  --text-source--font-weight: 800;
   --text-row: 0.875rem;
   --text-row--line-height: 1.25rem;
   --text-row--font-weight: 600;
@@ -404,7 +408,7 @@
    does. DESIGN.md "Components". */
 @position-try --slide {
   inset-block: auto var(--drop);
-  margin: 0;
+  margin-block: 0;
 }
 
 /* A box arriving under the row above it: it grows, lifts and fades as one move, and at rest it is
@@ -553,14 +557,54 @@
   background-color: var(--color-card);
   color: var(--color-fg);
   box-shadow: var(--drop) var(--drop) 0 var(--color-line);
-  transition: opacity var(--motion-quick) var(--ease-out);
+  --small: 0.96;
+  --for: var(--motion-quick);
+  opacity: 0;
+  scale: var(--small);
+  pointer-events: none;
+  transition:
+    opacity var(--for) var(--ease-out),
+    scale var(--for) var(--ease-out),
+    display var(--for) allow-discrete,
+    overlay var(--for) allow-discrete;
 
-  @starting-style {
-    opacity: 0;
+  dialog& {
+    --small: 0.97;
+    --for: var(--motion-size);
+
+    &::backdrop {
+      opacity: 0;
+      transition:
+        opacity var(--for) var(--ease-out),
+        display var(--for) allow-discrete,
+        overlay var(--for) allow-discrete;
+    }
+
+    &[open]::backdrop {
+      opacity: 1;
+
+      @starting-style {
+        opacity: 0;
+      }
+    }
+  }
+
+  &:is([open], :popover-open) {
+    opacity: 1;
+    scale: none;
+    pointer-events: auto;
+
+    @starting-style {
+      opacity: 0;
+      scale: var(--small);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    transition: none;
+    &,
+    dialog&::backdrop {
+      transition: none;
+    }
   }
 }
 

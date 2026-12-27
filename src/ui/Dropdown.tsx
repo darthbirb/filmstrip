@@ -5,7 +5,8 @@ import type { GlyphName } from "./glyphs";
 import { KINDS, MARKS } from "./kinds";
 import { IN_WINDOW, keepEscape } from "./Menu";
 import { Still } from "./Still";
-import { CHOSEN, OPTION, RULE, SURFACE } from "./surface";
+import { CHOSEN, OPTION, OVER, RULE, SURFACE, UNDER } from "./surface";
+import { Tick } from "./Tick";
 
 type Option<T extends string> = { value: T; label: string; glyph?: GlyphName };
 
@@ -162,7 +163,7 @@ export function Dropdown<T extends string>({
                 positionTryFallbacks: IN_WINDOW,
               }) as CSSProperties
         }
-        className={`max-h-[calc(100dvh-2*var(--drop))] ${SURFACE} ${plate ? "-mr-tile-gap mb-tile-gap" : "mt-tile-gap"}`}
+        className={`max-h-[calc(100dvh-2*var(--drop))] ${SURFACE} ${plate ? `-mr-tile-gap ${OVER.end}` : UNDER[align]}`}
       >
         <div
           id={listId}
@@ -181,12 +182,13 @@ export function Dropdown<T extends string>({
                 aria-selected={selected}
                 tabIndex={-1}
                 onClick={() => choose(option.value)}
-                className={`${OPTION} ${selected ? CHOSEN : ""}`}
+                className={selected ? CHOSEN : OPTION}
               >
                 {option.glyph && (
                   <Glyph name={option.glyph} className={`text-glyph ${MARKS.plain}`} />
                 )}
                 {option.label}
+                {selected && <Tick />}
               </button>
             );
           })}

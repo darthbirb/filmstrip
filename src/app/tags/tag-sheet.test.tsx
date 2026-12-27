@@ -266,13 +266,30 @@ test("the sheet keeps its place while Tag… lifts, goes down and settles", asyn
   await userEvent.hover(field(3));
   await settled();
   expect(tagButton().element().getBoundingClientRect().left).toBe(rest.left - 1);
-  const { left, top } = sheet(3).element().getBoundingClientRect();
-  expect(left).toBe(rest.left);
+  const { offsetLeft, offsetTop } = sheet(3).element() as HTMLElement;
+  expect(sheet(3).element().getBoundingClientRect().left).toBe(rest.left);
   await userEvent.hover(tagButton());
   await settled();
   await userEvent.click(tagButton(), { delay: 100 });
   await expect.element(sheet(3)).not.toBeInTheDocument();
-  expect(places()).toEqual([`${left}, ${top}`]);
+  expect(places()).toEqual([`${offsetLeft}, ${offsetTop}`]);
+});
+
+test("Tag… pressed while the sheet fades out opens it again", async () => {
+  await openOnAll();
+  const first = sheet(3).element();
+  document.documentElement.style.setProperty("--motion-quick", "60s");
+  try {
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => first.matches(":popover-open")).toBe(false);
+    expect(first.isConnected).toBe(true);
+    await expect.element(tagButton()).toHaveAttribute("aria-expanded", "false");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(field(3)).toHaveFocus();
+    expect(first.isConnected).toBe(false);
+  } finally {
+    document.documentElement.style.removeProperty("--motion-quick");
+  }
 });
 
 test("once the sheet against More has closed, More's own menu still opens against More", async () => {
@@ -284,6 +301,7 @@ test("once the sheet against More has closed, More's own menu still opens agains
     await userEvent.click(more());
     const menu = page.getByRole("menu", { name: "More" });
     await expect.element(menu).toBeVisible();
+    await settled();
     const drawn = menu.element().getBoundingClientRect();
     const box = (more().element().parentElement as HTMLElement).getBoundingClientRect();
     return [drawn.left - box.left, drawn.bottom - box.top];
@@ -298,20 +316,21 @@ test("once the sheet against More has closed, More's own menu still opens agains
 });
 
 test("a chip's × can be clicked as soon as it shows, while the bar's buttons still move", async () => {
-  document.documentElement.style.setProperty("--motion-quick", "10s");
-  try {
-    await openOnAll();
-    await userEvent.type(field(3), "dawn{Enter}");
-    await expect.poll(own).toEqual(["dawn"]);
-    await userEvent.hover(sheet(3).getByRole("button", { name: "dawn", exact: true }));
-    expect(tagButton().element().getAnimations().length).toBeGreaterThan(0);
-    await userEvent.click(sheet(3).getByRole("button", { name: "Remove from 3 Files" }), {
-      timeout: 2000,
-    });
-    await expect.poll(own).toEqual([]);
-  } finally {
-    document.documentElement.style.removeProperty("--motion-quick");
-  }
+  await renderGrid();
+  await userEvent.click(box("felucca.mp4"));
+  checkAll();
+  await expect.element(tagButton()).toBeVisible();
+  // The bar alone is slow: a sheet still growing is not yet where it can be clicked.
+  (bar().element() as HTMLElement).style.setProperty("--motion-quick", "10s");
+  await userEvent.click(tagButton());
+  await userEvent.type(field(3), "dawn{Enter}");
+  await expect.poll(own).toEqual(["dawn"]);
+  await userEvent.hover(sheet(3).getByRole("button", { name: "dawn", exact: true }));
+  expect(tagButton().element().getAnimations().length).toBeGreaterThan(0);
+  await userEvent.click(sheet(3).getByRole("button", { name: "Remove from 3 Files" }), {
+    timeout: 2000,
+  });
+  await expect.poll(own).toEqual([]);
 });
 
 test("while it is open the sheet follows Tag… into More, and stays half the grid's height", async () => {
@@ -401,7 +420,7 @@ async function sheetOver(itemIds: readonly number[]) {
   const anchor = document.createElement("button");
   document.body.append(anchor);
   const over = (ids: readonly number[]) => (
-    <TagSheet itemIds={ids} anchor={anchor} onClose={() => undefined} />
+    <TagSheet itemIds={ids} anchor={anchor} onClose={() => undefined} onGone={() => undefined} />
   );
   const screen = await render(over(itemIds));
   return {

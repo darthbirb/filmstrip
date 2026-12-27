@@ -2865,6 +2865,10 @@ is the one thing besides a control that stands off the page. Its outline is a bo
 shadow, as a control's is: Settings' rail and a menu's facts fill it to the edge, and an inner shadow is
 painted under what is inside.
 
+**The picker is held by the edge next to its button.** It grows and shrinks as sources open and words are
+typed, so a place worked out once from its size would run it off the window or over the button. One that
+opened upward is held by its foot, and either way it is no taller than the room on its side.
+
 **The picker's sources are headings, and have no counts.** Where a file goes is chosen by name, and two
 figures a row were the widest thing in a narrow list. The source stays in sight over its folders, so a
 long tree always says which drive it is on, and since a source is a place to send something it is still
@@ -2928,10 +2932,6 @@ ground is black for the same reason, and the bars round it stay the theme's.
   field that has the caret: the drawings settle the look, and when a ring shows was settled before them.
 - **A menu's option keeps the ring for the keyboard**, inside its edge, where the drawings light its
   ground alone: the pointer lights the same ground, and could be resting on another.
-- **A dropdown's chosen option has no tick**, where the drawings end it in one: its ground and its
-  weight say it, as everywhere else.
-- **What opens over the window fades in and does not grow**, where the drawings do both: it is placed by
-  measuring its box, and a box still growing measures short.
 - **Settings keeps the captions over its sections**, App and Library.
 
 **Its fonts ship inside the app**, since the content security policy forbids fetching one: Archivo in

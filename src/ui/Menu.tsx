@@ -17,9 +17,11 @@ import type { GlyphName } from "./glyphs";
 import { KeyChip } from "./KeyChip";
 import { KINDS, type Kind, MARKS } from "./kinds";
 import { restingBox, Still } from "./Still";
-import { CHOSEN, HEADING, OPTION, RULE, SURFACE } from "./surface";
+import { CHOSEN, HEADING, OPTION, RULE, SURFACE, UNDER } from "./surface";
+import { Tick } from "./Tick";
 import { type Key, spokenKey } from "./tooltip";
 import { Figures, type Wording } from "./Upright";
+import { whenFaded } from "./when-faded";
 
 export type MenuAction = {
   id: string;
@@ -112,7 +114,7 @@ function MenuList({
           aria-keyshortcuts={action.shortcut ? spokenKey(action.shortcut) : undefined}
           onClick={() => onChoose(action)}
           onKeyDown={(event) => moveWithin(menu, event)}
-          className={`${OPTION} ${action.chosen ? CHOSEN : ""}`}
+          className={action.chosen ? CHOSEN : OPTION}
         >
           {action.chip !== undefined && <KeyChip digit={action.chip} />}
           {action.glyph && (
@@ -141,6 +143,7 @@ function MenuList({
               {action.shortcut}
             </span>
           )}
+          {action.chosen && <Tick />}
         </button>
       ))}
     </Fragment>
@@ -261,7 +264,7 @@ export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: P
             positionTryFallbacks: IN_WINDOW,
           } as CSSProperties
         }
-        className={`mt-tile-gap max-h-[calc(100dvh-2*var(--drop))] w-menu ${SURFACE}`}
+        className={`max-h-[calc(100dvh-2*var(--drop))] w-menu ${UNDER[align]} ${SURFACE}`}
       >
         <MenuList
           menu={menu}
@@ -296,7 +299,7 @@ export function ContextMenu({ label, heading, facts, groups, anchor, onClose }: 
   const menu = useRef<HTMLDivElement>(null);
   // Where the focus goes back to: the element the keyboard opened it on, or wherever it was.
   const back = useRef<HTMLElement | null>(null);
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const [at, setAt] = useState<CSSProperties | null>(null);
 
   useLayoutEffect(() => {
     const element = menu.current;
@@ -305,7 +308,7 @@ export function ContextMenu({ label, heading, facts, groups, anchor, onClose }: 
       "element" in anchor ? anchor.element : (document.activeElement as HTMLElement | null);
     const show = () => {
       if (!element.matches(":popover-open")) element.showPopover();
-      setAt(placement(anchor, element.getBoundingClientRect()));
+      setAt(placement(anchor, element));
     };
     if (!("held" in anchor && anchor.held)) return show();
     // Opened on press (Linux, macOS), the release would light-dismiss it: show once that is over.
@@ -330,7 +333,7 @@ export function ContextMenu({ label, heading, facts, groups, anchor, onClose }: 
     const inside = menu.current?.contains(document.activeElement);
     if (inside || document.activeElement === document.body)
       back.current?.focus({ preventScroll: true });
-    onClose();
+    whenFaded(menu.current, onClose);
   };
 
   // Back first, so a verb that takes the focus somewhere of its own, as Rename does, keeps it.
@@ -360,33 +363,47 @@ export function ContextMenu({ label, heading, facts, groups, anchor, onClose }: 
   );
 }
 
-/** Where a menu of this size goes against its anchor, kept clear of the window's edges with its shadow. */
-export function placement(anchor: MenuAnchor, size: DOMRect) {
+/**
+ * Where a menu goes against its anchor, clear of the window's edges with its shadow, and the point
+ * it grows from. It is held by the edge next to its anchor, so one opened above grows upward. One
+ * that `shrinks` keeps to the room on its side of an element, and so never covers it.
+ */
+export function placement(
+  anchor: MenuAnchor,
+  // Not the box on screen, which is still growing.
+  { offsetWidth: width, offsetHeight: height }: HTMLElement,
+  shrinks = false,
+): CSSProperties {
   const root = getComputedStyle(document.documentElement);
   const read = (name: string) => Number.parseFloat(root.getPropertyValue(name));
   const rem = Number.parseFloat(root.fontSize);
   const inset = read("--spacing-tile-inset") * rem;
-  const most = {
-    right: window.innerWidth - inset - read("--drop"),
-    bottom: window.innerHeight - inset - read("--drop"),
-  };
-  let left: number;
-  let top: number;
-  if ("element" in anchor) {
-    const box = restingBox(anchor.element);
-    // Measured from where the ring ends, not the element: its width, its gap, then a tile-gap.
-    const clear = read("--focus-width") + read("--focus-gap") + read("--spacing-tile-gap") * rem;
-    left = anchor.align === "end" ? box.right - size.width : box.left;
-    top = box.bottom + clear;
-    if (top + size.height > most.bottom) top = box.top - clear - size.height;
-  } else {
-    left = anchor.x;
-    top = anchor.y;
-    if (top + size.height > most.bottom) top = anchor.y - size.height;
+  const right = window.innerWidth - inset - read("--drop");
+  const bottom = window.innerHeight - inset - read("--drop");
+
+  const hung = "element" in anchor;
+  const box = hung ? restingBox(anchor.element) : new DOMRect(anchor.x, anchor.y);
+  // Measured from where the ring ends, not the element: its width, its gap, then a tile-gap.
+  const clear = hung
+    ? read("--focus-width") + read("--focus-gap") + read("--spacing-tile-gap") * rem
+    : 0;
+  const atEnd = hung && anchor.align === "end";
+  const met = atEnd ? box.right : box.left;
+  const left = Math.max(inset, Math.min(atEnd ? met - width : met, right - width));
+
+  const under = Math.max(inset, box.bottom + clear);
+  const over = Math.min(bottom, box.top - clear);
+  const room = { under: bottom - under, over: over - inset };
+  const across = `${met - left}px`;
+  if (height > room.under && height > room.over && !(shrinks && hung)) {
+    return { left, top: inset, transformOrigin: across };
   }
+  const upward = height > room.under && room.over > room.under;
   return {
-    left: Math.max(inset, Math.min(left, most.right - size.width)),
-    top: Math.max(inset, Math.min(top, most.bottom - size.height)),
+    left,
+    ...(upward ? { bottom: window.innerHeight - over } : { top: under }),
+    transformOrigin: `${across} ${upward ? "bottom" : "top"}`,
+    maxHeight: shrinks ? (upward ? room.over : room.under) : undefined,
   };
 }
 

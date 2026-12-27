@@ -1,7 +1,9 @@
-import { expect, test, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { afterEach, expect, test, vi } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { settled } from "../dev/places";
+import { Dropdown } from "./Dropdown";
 import type { Kind } from "./kinds";
 import { Menu, type MenuFacts, type MenuGroups, useContextMenu } from "./Menu";
 
@@ -50,6 +52,7 @@ async function openByKeyboard(screen: Awaited<ReturnType<typeof render>>) {
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
   const menu = screen.getByRole("menu", { name: "Thing" });
   await expect.element(menu).toBeVisible();
+  await settled();
   return { thing: thing.element().getBoundingClientRect(), menu };
 }
 
@@ -71,6 +74,7 @@ test("the ⋯ menu wears the same shape", async () => {
   await screen.getByRole("button", { name: "More" }).click();
   const menu = screen.getByRole("menu", { name: "More" });
   await expect.element(menu).toBeVisible();
+  await settled();
   expect(menu.element().getBoundingClientRect().width).toBeCloseTo(14 * rem(), 0);
   expect(getComputedStyle(menu.element()).backgroundColor).toBe(hexToRgb(token("--color-card")));
 });
@@ -82,6 +86,7 @@ test("a right-click opens the menu where the pointer is", async () => {
   await thing.click({ button: "right" });
   const menu = screen.getByRole("menu", { name: "Thing" });
   await expect.element(menu).toBeVisible();
+  await settled();
   const box = thing.element().getBoundingClientRect();
   const opened = menu.element().getBoundingClientRect();
   // Playwright clicks the middle of the element.
@@ -291,4 +296,169 @@ test("a long label with quieter words is cut at the row's edge rather than spill
     row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight);
   expect(label?.getBoundingClientRect().right).toBeLessThanOrEqual(inner + 0.5);
   expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+});
+
+const root = document.documentElement;
+type Emulating = { send: (method: string, params: object) => Promise<unknown> };
+const motion = (value: "reduce" | "no-preference") =>
+  (cdp() as unknown as Emulating).send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value }],
+  });
+afterEach(async () => {
+  root.style.removeProperty("--motion-quick");
+  await motion("no-preference");
+});
+
+const moving = (element: Element) =>
+  element
+    .getAnimations()
+    .map((animation) => (animation as CSSTransition).transitionProperty)
+    .filter((property) => ["opacity", "scale"].includes(property))
+    .sort();
+const end = (element: Element) => {
+  for (const animation of element.getAnimations()) animation.finish();
+};
+
+test("a menu fades and grows in from where it was asked for, and fades out before it goes", async () => {
+  root.style.setProperty("--motion-quick", "60s");
+  const screen = await render(<Surface groups={rows()} />);
+  const thing = screen.getByRole("button", { name: "thing" });
+  await thing.click({ button: "right" });
+  const menu = screen.getByRole("menu", { name: "Thing" });
+  await expect.element(menu).toBeInTheDocument();
+  const element = menu.element() as HTMLElement;
+  expect(moving(element)).toEqual(["opacity", "scale"]);
+  expect(Number(getComputedStyle(element).scale)).toBeLessThan(1);
+  expect(getComputedStyle(element).transformOrigin).toBe("0px 0px");
+  end(element);
+
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => element.matches(":popover-open")).toBe(false);
+  await expect.element(thing).toHaveFocus();
+  expect(moving(element)).toEqual(["opacity", "scale"]);
+  expect(getComputedStyle(element).display).toBe("flex");
+  // What is on its way out takes no click meant for what is under it.
+  expect(getComputedStyle(element).pointerEvents).toBe("none");
+  end(element);
+  await expect.element(menu).not.toBeInTheDocument();
+});
+
+test("a menu asked for again while it fades out stays", async () => {
+  root.style.setProperty("--motion-quick", "60s");
+  const screen = await render(<Surface groups={rows()} />);
+  const thing = screen.getByRole("button", { name: "thing" });
+  await thing.click({ button: "right" });
+  const menu = screen.getByRole("menu", { name: "Thing" });
+  await expect.element(menu).toBeInTheDocument();
+  const element = menu.element();
+  end(element);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => element.matches(":popover-open")).toBe(false);
+
+  await thing.click({ button: "right" });
+  await expect.poll(() => menu.element().matches(":popover-open")).toBe(true);
+  end(menu.element());
+  await settled();
+  expect(menu.element().matches(":popover-open")).toBe(true);
+});
+
+test("under reduced motion a menu is there and gone at once", async () => {
+  await motion("reduce");
+  root.style.setProperty("--motion-quick", "60s");
+  const screen = await render(<Surface groups={rows()} />);
+  await screen.getByRole("button", { name: "thing" }).click({ button: "right" });
+  const menu = screen.getByRole("menu", { name: "Thing" });
+  await expect.element(menu).toBeVisible();
+  const element = menu.element();
+  expect(element.getAnimations()).toHaveLength(0);
+  expect(getComputedStyle(element).opacity).toBe("1");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+});
+
+const ORDER = [
+  { value: "name", label: "Name" },
+  { value: "date", label: "Date" },
+  { value: "size", label: "Size" },
+];
+
+test("the choice already made is the bold one and ends in a tick, in a dropdown and in a menu", async () => {
+  await render(
+    <div style={{ display: "flex", gap: 300, padding: 40 }}>
+      <Dropdown label="Sort" options={ORDER} value="date" onChange={() => {}} />
+      <Menu
+        label="More"
+        glyph="more"
+        align="start"
+        groups={[
+          ORDER.map(({ value, label }) => ({
+            id: value,
+            label,
+            chosen: value === "date",
+            onSelect: () => {},
+          })),
+        ]}
+      />
+    </div>,
+  );
+  for (const [button, role] of [
+    [/^Sort/, "option"],
+    ["More", "menuitem"],
+  ] as const) {
+    await page.getByRole("button", { name: button }).click();
+    const all = page.getByRole(role);
+    await expect.element(all.first()).toBeVisible();
+    // The option under the pointer has the same ground, and still neither the weight nor the tick.
+    await userEvent.hover(all.first());
+    const told = all.elements().map((one) => ({
+      weight: getComputedStyle(one).fontWeight,
+      tick: one.querySelector('[data-icon="check"]') !== null,
+    }));
+    expect(told).toEqual([
+      { weight: "600", tick: false },
+      { weight: "800", tick: true },
+      { weight: "600", tick: false },
+    ]);
+    const [, chosen] = all.elements();
+    await settled();
+    const tick = chosen?.querySelector('[data-icon="check"]')?.getBoundingClientRect();
+    const row = chosen?.getBoundingClientRect();
+    expect((row?.right ?? 0) - (tick?.right ?? 0)).toBeCloseTo(0.5 * rem(), 0);
+    await userEvent.keyboard("{Escape}");
+  }
+});
+
+test("a menu that only just fits under its button opens over it, since its shadow would not", async () => {
+  await page.viewport(800, 480);
+  const hung = (top: number) => (
+    <div style={{ position: "fixed", left: 40, top }}>
+      <Dropdown label="Sort" options={ORDER} value="date" onChange={() => {}} />
+    </div>
+  );
+  const screen = await render(hung(40));
+  const button = page.getByRole("button", { name: /^Sort/ });
+  await button.click();
+  const list = page.getByRole("listbox", { name: "Sort" });
+  await expect.element(list).toBeVisible();
+  const menu = list.element().closest("[popover]") as HTMLElement;
+  await settled();
+  const [height, foot] = [menu.offsetHeight, menu.getBoundingClientRect().bottom - 40];
+  await userEvent.keyboard("{Escape}");
+
+  // The lowest its button can be with the shadow in the window, then a pixel under that.
+  for (const [top, under] of [
+    [480 - 4 - foot, true],
+    [480 - 4 - foot + 1, false],
+  ] as const) {
+    await settled();
+    await screen.rerender(hung(top));
+    await button.click();
+    await expect.poll(() => menu.matches(":popover-open")).toBe(true);
+    await settled();
+    const box = menu.getBoundingClientRect();
+    expect(box.height).toBeCloseTo(height, 0);
+    expect(box.top > top, `from ${top}`).toBe(under);
+    expect(box.bottom + 4).toBeLessThanOrEqual(480);
+    await userEvent.keyboard("{Escape}");
+  }
 });

@@ -15,8 +15,8 @@ export function watchPlaces() {
   const look = () => {
     const open = onTop();
     if (open && getComputedStyle(open).visibility === "visible") {
-      const { left, top } = open.getBoundingClientRect();
-      places.add(`${left}, ${top}`);
+      // Its place in the layout: on screen it is still growing.
+      places.add(`${open.offsetLeft}, ${open.offsetTop}`);
     }
     if (live) requestAnimationFrame(look);
   };

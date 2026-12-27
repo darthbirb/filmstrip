@@ -60,6 +60,11 @@ export function openMovePicker(next: MoveRequest | null) {
   for (const listener of listeners) listener();
 }
 
+/** Once it has faded out, unless another was asked for meanwhile. */
+function closed(one: MoveRequest) {
+  if (request === one) openMovePicker(null);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
@@ -187,7 +192,7 @@ function MovePicker({ request }: { request: MoveRequest }) {
         const from = { folderId: request.folderId, path: pathOf(byId, request.folderId) };
         void moveFolderTo(request.folder, to, from);
       }}
-      onClose={() => openMovePicker(null)}
+      onClose={() => closed(request)}
     />
   );
 }

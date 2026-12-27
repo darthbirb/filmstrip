@@ -1,4 +1,11 @@
-import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type MouseEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type { Theme } from "../../ipc/bindings/Theme";
 import { Band } from "../../ui/Band";
@@ -7,8 +14,8 @@ import { NothingMatches } from "../../ui/EmptyState";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import type { GlyphName } from "../../ui/glyphs";
-import { MARKS } from "../../ui/kinds";
 import { wholeWhenCut } from "../../ui/tooltip";
+import { whenFaded } from "../../ui/when-faded";
 import { DEFAULT_LAYOUT, type LayoutMode } from "../grid/layout";
 import { whileFree } from "../key-free";
 import { setNews, useNews } from "../navigation/foot-slot";
@@ -155,16 +162,34 @@ type Props = {
   asking?: number;
 };
 
+type Drawn = Pick<Props, "section" | "asking"> & { opened: number; closing: boolean };
+
+/** Whether a click was outside the box of what heard it, as one on a dialog's backdrop is. */
+function beyond({ clientX: x, clientY: y, currentTarget }: MouseEvent<HTMLElement>) {
+  const { left, top, right, bottom } = currentTarget.getBoundingClientRect();
+  return x < left || x >= right || y < top || y >= bottom;
+}
+
 /** A dialog over the window. Every control writes as it is touched, so nothing needs saving. */
 export function Settings({ open, onClose, section, asking }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // Kept as it was once closed, until it has faded out, and drawn afresh when it opens again.
+  const [drawn, setDrawn] = useState<Drawn | null>(null);
+  if (open && (!drawn || drawn.closing || drawn.section !== section || drawn.asking !== asking)) {
+    const opened = (drawn?.opened ?? 0) + (drawn?.closing === false ? 0 : 1);
+    setDrawn({ section, asking, opened, closing: false });
+  } else if (!open && drawn && !drawn.closing) {
+    setDrawn({ ...drawn, closing: true });
+  }
 
   // Before any effect inside it runs, so a row that takes the focus on opening keeps it.
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
     if (open && !element.open) element.showModal();
-    if (!open && element.open) element.close();
+    if (open) return;
+    if (element.open) element.close();
+    whenFaded(element, () => setDrawn(null));
   }, [open]);
 
   return (
@@ -176,13 +201,15 @@ export function Settings({ open, onClose, section, asking }: Props) {
       onCancel={(event) => {
         if (settingsHeld()) event.preventDefault();
       }}
-      // A click on the backdrop lands on the dialog itself, never on the panel inside it.
+      // A click on the backdrop lands on the dialog itself, and so does one on its outline.
       onClick={(event) => {
-        if (event.target === event.currentTarget && !settingsHeld()) onClose();
+        if (event.target === event.currentTarget && beyond(event) && !settingsHeld()) onClose();
       }}
       className="overlay m-auto h-dialog-height w-dialog overflow-hidden p-0 backdrop:bg-scrim"
     >
-      {open && <Body onClose={onClose} section={section} asking={asking} />}
+      {drawn && (
+        <Body key={drawn.opened} onClose={onClose} section={drawn.section} asking={drawn.asking} />
+      )}
     </dialog>
   );
 }
@@ -264,7 +291,7 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
                     <Glyph
                       name={section.glyph}
                       filled
-                      className={`text-glyph ${held ? "text-fg-dim" : MARKS.plain}`}
+                      className={`text-glyph ${current ? "" : "text-fg-dim"}`}
                     />
                     <span className="min-w-0 flex-1 truncate" {...wholeWhenCut(section.title)}>
                       {section.title}

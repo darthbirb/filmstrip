@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { settled } from "../../dev/places";
 import { folderItems } from "../../ipc/commands";
 import { Pane } from "../pane/Pane";
 import { PaneDetailProvider } from "../pane/pane-detail";
@@ -104,7 +105,7 @@ test("the menu lists the five keys, and a key picked starts the way it reads fir
     menu
       .getByRole("option")
       .elements()
-      .map((option) => option.textContent),
+      .map((option) => option.firstChild?.textContent),
   ).toEqual(["Date Taken", "Date Added", "Size", "Length", "Random"]);
   expect(screen.getByRole("button", { name: /Shuffle/ }).elements()).toHaveLength(0);
 
@@ -127,6 +128,7 @@ test("with files checked, Escape closes the list first though a click on its edg
   await sortButton(screen).click();
   const list = screen.getByRole("listbox", { name: "Sort" }).element().parentElement;
   if (!list) throw new Error("the Sort list has no surface");
+  await settled();
   const edge = list.getBoundingClientRect();
   await userEvent.click(list, { position: { x: edge.width / 2, y: edge.height - 6 } });
   expect(list.contains(document.activeElement)).toBe(false);

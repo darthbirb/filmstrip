@@ -3,7 +3,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { type Kind, MARKS } from "./kinds";
-import { OPTION, SURFACE } from "./surface";
+import { OPTION, SURFACE, UNDER } from "./surface";
 
 /**
  * One row: what a pick writes, how the row says it, how much uses it already, and what picking it
@@ -59,7 +59,7 @@ export function OfferList({ id, anchor, label, rows, lit, onPick }: Props) {
           positionTryFallbacks: "flip-block, flip-inline, flip-block flip-inline",
         } as CSSProperties
       }
-      className={`mt-tile-gap w-offers ${SURFACE}`}
+      className={`w-offers not-open:transition-none ${UNDER.start} ${SURFACE}`}
     >
       {rows.map((row, at) => (
         <div

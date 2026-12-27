@@ -47,7 +47,7 @@ test("the tile size is one of four named steps, and the grid follows the one cho
 
   await screen.getByRole("button", { name: "Tile Size: Medium" }).click();
   const steps = screen.getByRole("listbox", { name: "Tile Size" }).getByRole("option");
-  expect(steps.elements().map((step) => step.textContent)).toEqual([
+  expect(steps.elements().map((step) => step.firstChild?.textContent)).toEqual([
     "Small",
     "Medium",
     "Large",

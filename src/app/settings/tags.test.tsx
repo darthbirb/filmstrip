@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 
 import { failRedo, failUndo } from "../../dev/mock";
 import { UNUSED } from "../../dev/mock/library";
+import { settled } from "../../dev/places";
 import { type Held, holding, recording, theMock } from "../../dev/recording";
 import { rowKeys, withoutGlyphs } from "../../dev/words";
 import {
@@ -494,6 +495,7 @@ test("at the window's least the counts keep their columns and a long name ends i
     await page.viewport(640, 480);
     await opened();
     await expect.poll(() => row(long)).not.toBeNull();
+    await settled();
     const line = row(long) as HTMLElement;
     const chip = line.querySelector("[data-chip]") as HTMLElement;
     const [files, folders] = [...line.children].slice(1, 3) as HTMLElement[];

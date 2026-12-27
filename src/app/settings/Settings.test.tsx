@@ -2,7 +2,7 @@ import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { settled } from "../../dev/places";
@@ -88,7 +88,7 @@ test("the theme is one of four, Dark until another is chosen, and the page wears
   const screen = await render(<Harness />);
   await screen.getByRole("button", { name: "Theme: Dark" }).click();
   const themes = screen.getByRole("listbox", { name: "Theme" }).getByRole("option");
-  expect(themes.elements().map((option) => option.textContent)).toEqual([
+  expect(themes.elements().map((option) => option.firstChild?.textContent)).toEqual([
     "System",
     "Dark",
     "Light",
@@ -105,7 +105,7 @@ test("the interface size is one of five named steps, and choosing one scales eve
   const screen = await render(<Harness />);
   await screen.getByRole("button", { name: "Interface Size: 100%" }).click();
   const sizes = screen.getByRole("listbox", { name: "Interface Size" }).getByRole("option");
-  expect(sizes.elements().map((option) => option.textContent)).toEqual([
+  expect(sizes.elements().map((option) => option.firstChild?.textContent)).toEqual([
     "80%",
     "100%",
     "125%",
@@ -132,6 +132,109 @@ test("Settings is modal, and Escape or a click on the backdrop puts it away", as
   await expect.element(dialog).toBeVisible();
   await userEvent.click(dialog, { position: { x: -40, y: -40 } });
   await expect.poll(() => element.open).toBe(false);
+});
+
+test("a click on the outline is a click on Settings, and leaves it open", async () => {
+  await page.viewport(1100, 700);
+  const screen = await render(<Harness />);
+  const dialog = screen.getByRole("dialog", { name: "Settings" });
+  await expect.element(dialog).toBeVisible();
+  await settled();
+  const element = dialog.element() as HTMLDialogElement;
+  const { left, top, right, height } = element.getBoundingClientRect();
+  const heard: EventTarget[] = [];
+  element.addEventListener("click", (event) => event.target && heard.push(event.target));
+  for (const x of [left + 1, right - 1]) {
+    // Positions count from inside the outline.
+    await userEvent.click(dialog, { position: { x: x - left - 2, y: height / 2 } });
+    expect(document.elementFromPoint(x, top + height / 2)).toBe(element);
+  }
+  expect(heard).toEqual([element, element]);
+  expect(element.open).toBe(true);
+});
+
+test("Settings and its scrim fade in and out together, and it keeps what it shows until it is gone", async () => {
+  await page.viewport(1100, 700);
+  document.documentElement.style.setProperty("--motion-size", "60s");
+  try {
+    const screen = await render(<Harness />);
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    await expect.element(dialog).toBeInTheDocument();
+    const element = dialog.element() as HTMLDialogElement;
+    const moving = () =>
+      element
+        .getAnimations({ subtree: true })
+        .filter(({ effect }) => (effect as KeyframeEffect).target === element)
+        .map((animation) => {
+          const { transitionProperty, effect } = animation as CSSTransition;
+          return `${(effect as KeyframeEffect).pseudoElement ?? ""} ${transitionProperty}`.trim();
+        });
+    const both = ["opacity", "scale", "::backdrop opacity"];
+    expect(moving()).toEqual(expect.arrayContaining(both));
+    const end = () => {
+      for (const animation of element.getAnimations({ subtree: true })) animation.finish();
+    };
+    end();
+    await screen.getByRole("button", { name: "Sources" }).click();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => element.open).toBe(false);
+    await expect.poll(moving).toEqual(expect.arrayContaining(both));
+    expect(element.querySelector("h3")?.textContent).toBe("Sources");
+    end();
+    await expect.poll(() => element.childElementCount).toBe(0);
+
+    // Opened again, it starts from its first section.
+    await screen.getByRole("button", { name: "Open settings" }).click();
+    await expect.poll(() => element.querySelector("h3")?.textContent).toBe("Appearance");
+    end();
+  } finally {
+    document.documentElement.style.removeProperty("--motion-size");
+  }
+});
+
+test("under reduced motion Settings and its scrim are there and gone at once", async () => {
+  type Emulating = { send: (method: string, params: object) => Promise<unknown> };
+  const motion = (value: "reduce" | "no-preference") =>
+    (cdp() as unknown as Emulating).send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value }],
+    });
+  await motion("reduce");
+  document.documentElement.style.setProperty("--motion-size", "60s");
+  try {
+    const screen = await render(<Harness />);
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    await expect.element(dialog).toBeVisible();
+    const element = dialog.element() as HTMLDialogElement;
+    const moving = () =>
+      element
+        .getAnimations({ subtree: true })
+        .filter(({ effect }) => (effect as KeyframeEffect).target === element);
+    expect(moving()).toHaveLength(0);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => element.childElementCount).toBe(0);
+    expect(moving()).toHaveLength(0);
+  } finally {
+    document.documentElement.style.removeProperty("--motion-size");
+    await motion("no-preference");
+  }
+});
+
+test("a section's icon is quiet until it is the one shown, and then as strong as its name", async () => {
+  const screen = await render(<Harness />);
+  const sections = screen.getByRole("navigation", { name: "Sections" }).getByRole("button");
+  await expect.element(sections.first()).toBeVisible();
+  await settled();
+  const root = getComputedStyle(document.documentElement);
+  const probe = document.body.appendChild(document.createElement("i"));
+  const ink = (role: string) => {
+    probe.style.color = root.getPropertyValue(`--color-${role}`);
+    return getComputedStyle(probe).color;
+  };
+  const inks = sections
+    .elements()
+    .map((one) => getComputedStyle(one.querySelector("[data-icon]") as Element).color);
+  expect(inks).toEqual([ink("fg"), ...inks.slice(1).map(() => ink("fg-dim"))]);
+  probe.remove();
 });
 
 test("Escape in an open menu closes the menu and leaves Settings open", async () => {

@@ -103,7 +103,7 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
             positionTryFallbacks: "flip-inline",
           } as CSSProperties
         }
-        className={`ml-tile-gap w-menu ${SURFACE}`}
+        className={`mr-(--drop) mb-(--drop) ml-tile-gap w-menu origin-top-left ${SURFACE}`}
       >
         <p className={HEADING}>
           <span className="truncate">Cover for {title}</span>

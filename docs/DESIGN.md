@@ -80,6 +80,11 @@ typography:
     fontSize: 0.9375rem
     lineHeight: 1.25rem
     fontWeight: 800
+  source:
+    fontFamily: Archivo
+    fontSize: 0.90625rem
+    lineHeight: 1.25rem
+    fontWeight: 800
   row:
     fontFamily: Archivo
     fontSize: 0.875rem
@@ -467,7 +472,7 @@ components:
     backgroundColor: "{colors.ground}"
     textColor: "{colors.fg}"
     borderColor: "{colors.line}"
-    typography: "{typography.heading}"
+    typography: "{typography.source}"
     height: "{spacing.source}"
   tally-row:
     textColor: "{colors.fg-dim}"
@@ -670,8 +675,9 @@ bold family on a control, where it names an action. All ship inside the app and 
 | `title` | 21 on 28, 800, tight | The place the grid shows. |
 | `dialog` | 19 on 26, 800 | Settings' own name, and the name of the section it shows. |
 | `empty` | 17 on 24, 800 | An empty place's line. |
-| `heading` | 15 on 20, 800 | A panel's name, a menu's or a sheet's heading, a source's in a picker. |
-| `row` | 14 on 20, 600 | A navigation row, 800 when it is the open one; a step back in the breadcrumb. |
+| `heading` | 15 on 20, 800 | A panel's name, a menu's or a sheet's heading. |
+| `source` | 14.5 on 20, 800 | A source's name, heading its folders in a picker. |
+| `row` | 14 on 20, 600 | A navigation row, 800 when it is the open one; a folder in a picker; a step back in the breadcrumb. |
 | `ui` | 13 on 20 | The working size: prose and a fact's value at 500, a menu's row at 600, a button at 700. |
 | `small` | 12 on 16, 600 | A count, a chip, a video's length. |
 | `eyebrow` | 12 on 16, 700 | A fact's term, a group of settings, a table's heading row, the in-pane plate. |
@@ -811,8 +817,9 @@ measured, never a breakpoint. DECISIONS.md "The interface size" has the reasonin
   with no shape to draw stands in at that floor.
 - **Settings** is `dialog` wide and `dialog-height` tall, never more than the window, with a
   `dialog-rail`-wide rail of sections, never more than half of it.
-- **What opens from a button** is a `tile-gap` from it. A menu or a picker placed at a point stays a
-  `tile-inset` inside the window, its shadow included.
+- **What opens from a button** is a `tile-gap` from it, and on the other side of the button when it
+  would not fit where it is with its shadow. A menu or a picker placed at a point stays a `tile-inset`
+  inside the window, its shadow included.
 
 ## Elevation & Depth
 
@@ -824,7 +831,13 @@ the right, with no blur.
 at the `overlay` corner, on a shadow `--drop` (4px) deep: a menu, a dropdown's list, suggestions, the
 picker, a sheet, the totals and Settings. The outline is a border, so what fills the box to its
 edges, as Settings' rail does, never covers it. These sit in the browser's top layer, so nothing
-clips them, and fade in over `--motion-quick` where they stand. A tooltip has the outline and no shadow.
+clips them. A tooltip has the outline and no shadow.
+
+**They fade and grow as they open, and go the way they came.** A menu, a list, a picker or a sheet
+starts at 0.96 of its size over `--motion-quick`, from the corner nearest what it opened from; Settings
+at 0.97 over `--motion-size`, from its middle, its `scrim` fading with it. On its way out it keeps what
+it held and takes no click. A list that follows typing, suggestions or a tag field's offers, goes at
+once: it comes and goes between two letters.
 
 **A soft shadow is left where the new look has not reached**: `shadow-overlay`, under a folded panel
 opened over the grid at `--z-overlay`, a video's volume column, the drag ghost, the search field's
@@ -933,8 +946,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   stands alone; the tooltip then gives the whole line. Folded, it keeps its glyph alone, the line
   in its tooltip. While the index cannot be opened it says nothing: its glyph alone in `fg-faint`,
   and it does not open. Its totals open as tallies a `tile-gap` above the foot and whatever line
-  stands on it, left edges met, flipping below only without room; folded, a `tile-gap` beside the
-  rail, bottoms met.
+  stands on it and a `tile-gap` in from its left edge, which is the window's, flipping below only
+  without room; folded, a `tile-gap` beside the rail and up from the window's foot.
 - **Tallies.** Figures under a heading in the menu's surface and width: the `heading`
   `chip` tall, then rows `chip` tall, each a name in `ui` `fg-dim`, its count right-aligned in
   tabular `fg-mid`, `fg` for the figure the rest add up to, and a quiet trail in `small` `fg-dim`,
@@ -1064,7 +1077,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   grid's height and scrolls past that.
 - **Dropdown.** One named choice: a plain button naming what it is on, a caret after it that turns
   over while it is open, opening the menu's surface beneath it with an option for every choice.
-  The chosen one is on `chosen` at 800, the rest at 600. The keyboard opens it with the arrows and Esc
+  The chosen one is on `chosen` at 800 and ends in the `done` glyph in `fg-dim`, which is `fg-mid`
+  there; the rest are at 600. The keyboard opens it with the arrows and Esc
   puts it away. One act among the choices follows them after a `rule`, its glyph in `fg-mid` and a
   hint at its end in `key` `fg-dim`, as Clear Cover follows the cover picker's pictures. The tile
   size is one, with the grid glyph before its step. A menu with no room above or below its button
@@ -1147,7 +1161,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   left edges met, flipping above when there is no room below and sliding along the window's edge
   rather than shrinking. From the grid's ground, which is too large to hang off, it opens a
   `tile-gap` inside the grid's top-left corner. A dropdown offers a choice and marks the one taken;
-  a menu marks nothing, because every row in it is a thing to do rather than a thing to be.
+  a menu's rows are things to do, and it marks none, but where they are a choice, as the keys a folder
+  can have are, the one it has is marked as a dropdown's is.
 - **Menu facts.** What a menu's subject is and holds, in a block over its first option: `panel` to the
   outline on three sides, an `--outline` of `line` under it. The name in `heading` after its filled
   glyph, `icon` in `fg-dim`, and cut before the one word at its end, as Source, in `small` `fg-dim`;
@@ -1162,17 +1177,19 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Picker.** A place to send something: the menu's surface and width, opened against what asked for
   it, with a filter field on `ground` at its head, Recent under an `eyebrow` heading, then the sources.
   **Each source is a heading that can be picked**: a `source`-tall bar of `ground` across the whole
-  list between two `line`s, its name in `heading`. It stays at the top while its folders scroll under
+  list between two `line`s, its name in `source`. It stays at the top while its folders scroll under
   it, until the next one pushes it out, and two with nothing between them share a
   line, as the last shares the menu's outline. A folder is
-  `control` tall; one straight in a source takes no indent, and each level under that a `chevron`, the
-  chevron's own square kept on every row. Both hold a filled glyph in `fg-mid`, the name, and quieter
+  `control` tall in `row`; one straight in a source takes no indent, and each level under that a
+  `chevron`, the chevron's own square kept on every row. Both hold a filled glyph in `fg-dim`, the name, and quieter
   words at the end in `small`: a folder's parent where the tree does not say it, or "current" on the
   one the file is in, drawn in `fg-dim` and never picked. None has a count. A sorting source's name,
   after the Sorting Box or a folder in one, is cut before the row's name is. Moving a
   folder, its own branch is drawn as the current one is. The field keeps the focus; the arrows move the
   `chosen` row through sources and folders alike and keep it in sight, Enter picks it, Right and Left
-  open and shut it.
+  open and shut it. A source that is shut stays in sight too. As its rows come and go the edge next to
+  what asked for it keeps its place: it grows away from its button, and scrolls once it is a
+  `tile-inset` from the window's edge.
 - **Full screen.** The pane takes the frame below the bar, keeping its header, picture and
   filmstrip and losing only the columns beside it. Its control is a glyph button at the header's
   left end, an arrow pointing along the edge that moves: left going in, right coming out, where it
@@ -1328,7 +1345,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Settings.** The `overlay` surface over the `scrim`, in two parts with an `--outline` of `line`
   between them. On `panel`, the rail: Settings in `dialog`, a filter field on `ground`, then the
   sections as flat `row`-tall rows in `row` type grouped under `eyebrow` captions, a filled glyph
-  before each, the `wash` under the pointer and the one shown on `chosen` at 800. Beside it the
+  in `fg-dim` before each, the `wash` under the pointer and the one shown on `chosen` at 800, its glyph
+  in `fg`. Beside it the
   section under its own name in `dialog`, the close button in the corner across from it, its settings
   as rows in a `panel` group, each a label and its control, scrolling under the name. A section whose
   body is its own, as Sources is, can close with a caption of its own over such rows. Sources' rows
@@ -1468,12 +1486,13 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   indexing line are the same shape, and the folder's band will be.
 
 **Three durations, and what moves is a box changing size.** `--motion-size` (180ms) is every box
-that changes size: a panel folding, a push-down, the pane growing to full screen. `--motion-swap`
+that changes size: a panel folding, a push-down, the pane growing to full screen, Settings and its
+`scrim` coming and going. `--motion-swap`
 (220ms) is content cross-fading *under* a size change — the longer of the two, so the box settles
 before the fade finishes rather than under it. The one fade with no size change is a theme giving
 way to another, the whole window at once. `--motion-quick` (120ms) is a colour, a chevron
-turning, a frame's opacity, and what opens over the window fading in. All three take `--ease-out`,
-and all three go to zero under reduced motion.
+turning, a frame's opacity, and anything else that opens over the window coming and going.
+All three take `--ease-out`, and all three go to zero under reduced motion.
 `--hold` (600ms) is a wait, not a motion: how long a dragged ghost rests on a closed row before the
 row opens, kept to drop targets that open to take a drop, and left as it is under reduced motion.
 `--linger` (1500ms) is the other wait: how long a playing video's plate stays up once the pointer
@@ -1493,7 +1512,7 @@ scrolls smoothly, the splitter follows the pointer exactly, and nothing animates
 - **Don't** use a fill as ink. Words and marks on a panel take the `-ink` of their colour.
 - **Don't** let what lies over a picture follow the theme.
 - **Don't** write on a tile beyond the in-pane plate, a video's length and its *No Preview*.
-- **Don't** animate what the keyboard does, or anything repeated all day, beyond the fade of what opens.
+- **Don't** animate what the keyboard does, or anything repeated all day, beyond what opens coming and going.
 - **Don't** show sample data on a surface. A surface shows only what it knows.
 
 ## Keeping this file true

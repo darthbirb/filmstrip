@@ -5,7 +5,7 @@ import type { SuggestionKind } from "../../ipc/bindings/SuggestionKind";
 import { Glyph } from "../../ui/Glyph";
 import type { GlyphName } from "../../ui/glyphs";
 import { MARKS } from "../../ui/kinds";
-import { OPTION, RULE, SURFACE } from "../../ui/surface";
+import { OPTION, RULE, SURFACE, UNDER } from "../../ui/surface";
 import { TermChip } from "../../ui/TermChip";
 
 const KINDS: Record<SuggestionKind, { glyph: GlyphName; filled?: boolean; word: string }> = {
@@ -69,7 +69,7 @@ export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
           width: "anchor-size(width)",
         } as CSSProperties
       }
-      className={`mt-tile-gap ${SURFACE}`}
+      className={`${UNDER.start} ${SURFACE}`}
     >
       {rows.map((row, index) => (
         <Fragment key={`${row.kind} ${row.text}`}>

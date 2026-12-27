@@ -1,10 +1,17 @@
-import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
-import { MARKS } from "./kinds";
 import { type MenuAnchor, placement } from "./Menu";
 import { SUBHEADING, SURFACE } from "./surface";
+import { whenFaded } from "./when-faded";
 
 export type PickerRow = {
   id: number;
@@ -64,7 +71,7 @@ export function Picker({
   const surface = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const back = useRef<HTMLElement | null>(null);
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const [at, setAt] = useState<CSSProperties | null>(null);
   const [active, setActive] = useState(0);
   const listId = useId();
 
@@ -83,7 +90,7 @@ export function Picker({
     if (!element) return;
     back.current = "element" in anchor ? anchor.element : null;
     if (!element.matches(":popover-open")) element.showPopover();
-    setAt(placement(anchor, element.getBoundingClientRect()));
+    setAt(placement(anchor, element, true));
   }, [anchor]);
 
   // Hidden until it is placed, and a hidden field cannot take the focus.
@@ -91,9 +98,22 @@ export function Picker({
     if (at) field.current?.focus({ preventScroll: true });
   }, [at]);
 
+  const show = (id: string | undefined) => {
+    if (id) document.getElementById(id)?.scrollIntoView({ block: "nearest" });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a filter can leave the same row lit in another place.
+  useLayoutEffect(() => show(lit), [lit, filter]);
+
+  // The rows under one that was shut take its place on screen, and it goes out of sight with them.
+  const toggled = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
-    if (lit) document.getElementById(lit)?.scrollIntoView({ block: "nearest" });
-  }, [lit]);
+    show(toggled.current);
+    toggled.current = undefined;
+  });
+  const toggle = ({ row, key }: Keyed) => {
+    toggled.current = `${listId}-${key}`;
+    onToggle(row.id);
+  };
 
   const pick = (id: number) => {
     back.current?.focus({ preventScroll: true });
@@ -115,7 +135,7 @@ export function Picker({
         (event.key === "ArrowLeft" && current.row.expanded))
     ) {
       event.preventDefault();
-      onToggle(current.row.id);
+      toggle(current);
     } else if (event.key === "Escape") {
       // Escape closes the picker and nothing else: full screen listens on the window.
       event.stopPropagation();
@@ -141,8 +161,8 @@ export function Picker({
         }}
         className={`flex shrink-0 cursor-default items-center gap-2 pr-2 ${
           source
-            ? `sticky top-0 h-source border-line ${source.last ? "border-t-(length:--outline)" : "border-y-(length:--outline)"} pl-2.5 text-heading`
-            : "mx-1.5 h-control scroll-mt-source rounded-nested font-semibold text-ui"
+            ? `sticky top-0 h-source border-line ${source.last ? "border-t-(length:--outline)" : "border-y-(length:--outline)"} pl-2.5 text-source`
+            : "mx-1.5 h-control scroll-mt-source rounded-nested text-row"
         } ${row.disabled ? `text-fg-dim ${rest}` : `hover:ground-chosen ${chosen ? "ground-chosen" : rest}`}`}
         style={
           source
@@ -155,7 +175,7 @@ export function Picker({
           onClick={(event) => {
             if (row.expanded === undefined) return;
             event.stopPropagation();
-            onToggle(row.id);
+            toggle({ row, key });
           }}
           aria-hidden
         >
@@ -163,11 +183,7 @@ export function Picker({
             <Glyph name={row.expanded ? "chevronDown" : "chevronRight"} />
           )}
         </span>
-        <Glyph
-          name={row.glyph}
-          filled
-          className={`shrink-0 text-glyph ${row.disabled ? "" : MARKS.plain}`}
-        />
+        <Glyph name={row.glyph} filled className="shrink-0 text-fg-dim text-glyph" />
         <span className={`min-w-0 truncate ${row.yields ? "" : "flex-1"}`}>{row.label}</span>
         {row.detail && (
           <span
@@ -189,7 +205,7 @@ export function Picker({
       onToggle={(event) => {
         if (event.newState !== "closed") return;
         if (surface.current?.contains(document.activeElement)) back.current?.focus();
-        onClose();
+        whenFaded(surface.current, onClose);
       }}
       style={at ? { position: "fixed", ...at } : { position: "fixed", visibility: "hidden" }}
       className={`max-h-[calc(100dvh-2*var(--spacing-tile-inset)-var(--drop))] w-menu ${SURFACE}`}

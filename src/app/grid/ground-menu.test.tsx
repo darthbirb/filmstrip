@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { settled } from "../../dev/places";
 import { recording } from "../../dev/recording";
 import { rowKeys } from "../../dev/words";
 import { clipboardFiles, copyItems, folderItems, undoLast } from "../../ipc/commands";
@@ -87,6 +88,8 @@ function read() {
 /** A right-click on the grid's own ground, under the last row of tiles, by default in its corner. */
 async function rightClickGround(position?: { x: number; y: number }) {
   const at = grid();
+  // The grid is found by its words, and a menu that has faded out leaves them a moment later.
+  await expect.poll(() => at.querySelector("[role=menu]")).toBeNull();
   await userEvent.click(at, {
     button: "right",
     position: position ?? { x: at.clientWidth - 24, y: at.clientHeight - 24 },
@@ -289,11 +292,13 @@ test("a right-click on the ground menu's own heading leaves the menu where it is
   await expect.element(page.getByRole("button", { name: "pyramid.jpg" })).toBeVisible();
   await rightClickGround({ x: 300, y: 320 });
   await expect.element(menu()).toBeVisible();
+  await settled();
   const before = menu().element().getBoundingClientRect();
   const heading = menu().element().querySelector("p");
   if (!heading) throw new Error("no heading");
   await userEvent.click(heading, { button: "right", position: { x: 12, y: 6 } });
   await expect.element(menu()).toBeVisible();
+  await settled();
   const after = menu().element().getBoundingClientRect();
   expect([after.left, after.top]).toEqual([before.left, before.top]);
 });

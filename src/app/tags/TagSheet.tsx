@@ -6,8 +6,9 @@ import { Files, files, formatCount } from "../../lib/format";
 import { keepEscape } from "../../ui/Menu";
 import { SetChip } from "../../ui/SetChip";
 import { anchorTo } from "../../ui/Still";
-import { HEADING, RULE, SUBHEADING, SURFACE } from "../../ui/surface";
+import { HEADING, OVER, RULE, SUBHEADING, SURFACE } from "../../ui/surface";
 import { StandingTagField } from "../../ui/TagField";
+import { whenFaded } from "../../ui/when-faded";
 import { sayFailed, unasked } from "../failure";
 import { libraryChanged, whenLibraryChanges } from "../library";
 import { overlapping } from "../overlapping";
@@ -37,6 +38,8 @@ type Props = {
   /** Its tallest, past which it scrolls: half the grid's height. */
   maxHeight?: number;
   onClose: () => void;
+  /** Once it has faded out too, and need not be drawn. */
+  onGone: () => void;
 };
 
 /** What a sheet that has closed reads: nothing. */
@@ -46,7 +49,7 @@ const ENDED = async () => true;
  * Tag…: what a set of checked files carries and whose each tag is, with the shared tag field to
  * add one to all of them. Each add and remove is one batch, with the Line. Artboards › Tagging a set.
  */
-export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
+export function TagSheet({ itemIds, anchor, maxHeight, onClose, onGone }: Props) {
   const id = useId();
   const name = `--tag-sheet-${id.replace(/[^\w-]/g, "")}`;
   const sheet = useRef<HTMLDivElement>(null);
@@ -182,6 +185,7 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
         )
           anchor.focus({ preventScroll: true });
         onClose();
+        whenFaded(sheet.current, onGone);
       }}
       onKeyDown={keepEscape}
       style={
@@ -193,7 +197,7 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
           maxHeight,
         } as CSSProperties
       }
-      className={`mb-tile-gap w-menu overflow-y-auto ${SURFACE}`}
+      className={`w-menu overflow-y-auto ${OVER.start} ${SURFACE}`}
     >
       <p className={`${HEADING} truncate`}>{Files(itemIds.length)}</p>
       <div className="flex flex-wrap gap-1 px-2 pt-0.5 pb-2">
