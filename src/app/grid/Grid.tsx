@@ -194,7 +194,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
         ? { x: box.left + gap, y: box.top + gap }
         : { x: event.clientX, y: event.clientY };
     const menu = groundMenu(place, at);
-    ground.open(event, menu.heading ?? "", menu, at);
+    ground.open(event, menu.facts?.name ?? "", menu, at);
   };
 
   const tiles: ReactElement[] = [];
@@ -297,7 +297,6 @@ export function Grid({ mode }: { mode: LayoutMode }) {
                   <FolderCard
                     key={folder.id}
                     title={folder.title}
-                    own={folder.ownCount}
                     count={folder.count}
                     above={saidPath(folder.path, folder.sourceId, sources ?? []).slice(0, -1)}
                     matched={folder.matched}
@@ -311,8 +310,12 @@ export function Grid({ mode }: { mode: LayoutMode }) {
                         sourceId: folder.sourceId,
                         path: folder.path,
                       };
-                      const menu = placeMenu(at, fromFocus);
-                      ground.open(event, menu.heading ?? "", menu);
+                      const menu = placeMenu(at, fromFocus, {
+                        folders: folder.childCount,
+                        files: folder.ownCount,
+                        allFiles: folder.count,
+                      });
+                      ground.open(event, folder.title, menu);
                     }}
                     onScope={() => void scopeTo(folder.path.map((crumb) => crumb.title))}
                   />

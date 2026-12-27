@@ -7,7 +7,6 @@ import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
 import { Chip, KeyOnlyChip, Stat } from "./Chip";
 import { AddPill, ChipButton } from "./ChipButton";
-import { CountPill } from "./Count";
 import { Dropdown } from "./Dropdown";
 import { FolderCard } from "./FolderCard";
 import { GlyphButton } from "./GlyphButton";
@@ -113,7 +112,6 @@ const pressable = (
     </span>
     <FolderCard
       title="Trips"
-      own={3}
       count={9}
       above={["Pictures"]}
       matched={{ kind: "name", value: "trips" }}
@@ -302,10 +300,9 @@ test("what cannot be pressed now lies flat, with no fill and a faint outline", a
   }
 });
 
-test("a count, a fact and a tag that cannot be pressed are flat", async () => {
+test("a fact and a tag that cannot be pressed are flat", async () => {
   const screen = await render(
     <>
-      <CountPill own={3} all={9} />
       <Stat>1920 × 1080</Stat>
       <Chip value="trips" />
       <Chip value="dahab" inherited />
@@ -315,22 +312,9 @@ test("a count, a fact and a tag that cannot be pressed are flat", async () => {
     </>,
   );
   const all = [...screen.container.querySelectorAll("*")];
-  expect(all.length).toBeGreaterThan(8);
+  expect(all.length).toBeGreaterThan(7);
   for (const element of all) {
     expect(cast(element), element.outerHTML).toEqual({ outline: undefined, shadow: undefined });
-  }
-});
-
-test("a folder card's count stands on a ground of its own, in every theme", async () => {
-  await render(pressable);
-  const card = named("Trips").element();
-  const pill = [...card.querySelectorAll("span")].find((one) => one.matches(".tabular-nums"));
-  for (const theme of THEMES) {
-    root.dataset.theme = theme;
-    await settled();
-    const on = getComputedStyle(card).backgroundColor;
-    expect(getComputedStyle(pill as Element).backgroundColor, theme).toBe(computed("ground"));
-    expect(computed("ground"), theme).not.toBe(on);
   }
 });
 

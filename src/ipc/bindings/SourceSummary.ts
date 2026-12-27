@@ -12,7 +12,11 @@ reachable: boolean,
 /**
  * Every live file in it, and those directly in its own folder.
  */
-itemCount: number, rootCount: number, totalBytes: number, 
+itemCount: number, rootCount: number, 
+/**
+ * The folders directly in its own folder.
+ */
+childCount: number, totalBytes: number, 
 /**
  * Its files in the Trash, which stay in the Recycle Bin when it is removed.
  */

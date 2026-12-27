@@ -234,6 +234,15 @@ pub fn own_count(conn: &Connection, folder_id: i64) -> Result<i64> {
     )?)
 }
 
+/// The live folders directly in one folder.
+pub fn child_count(conn: &Connection, folder_id: i64) -> Result<i64> {
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM folder WHERE parent_id = ?1 AND deleted_at IS NULL",
+        params![folder_id],
+        |r| r.get(0),
+    )?)
+}
+
 /// The live files at or below one folder.
 pub fn subtree_count(conn: &Connection, folder_id: i64) -> Result<i64> {
     Ok(conn.query_row(
@@ -248,6 +257,40 @@ pub fn subtree_count(conn: &Connection, folder_id: i64) -> Result<i64> {
         params![folder_id],
         |r| r.get(0),
     )?)
+}
+
+/// What a folder holds, all of one reading: what is straight in it, then every file at or below it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FolderHolds {
+    pub folders: i64,
+    pub files: i64,
+    pub all_files: i64,
+    pub all_bytes: i64,
+}
+
+const HOLDS: &str = "WITH RECURSIVE below(id) AS (
+         SELECT ?1
+       UNION ALL
+         SELECT f.id FROM folder f JOIN below b ON f.parent_id = b.id
+          WHERE f.deleted_at IS NULL
+     )
+     SELECT (SELECT COUNT(*) FROM folder WHERE parent_id = ?1 AND deleted_at IS NULL),
+            COALESCE(SUM(i.folder_id = ?1), 0), COUNT(*), COALESCE(SUM(i.size_bytes), 0)
+       FROM below b CROSS JOIN item i ON i.folder_id = b.id
+      WHERE i.deleted_at IS NULL";
+
+/// Read off the index, so a folder whose source is away answers as it was last seen.
+pub fn holds(conn: &Connection, folder_id: i64) -> Result<FolderHolds> {
+    Ok(conn.query_row(HOLDS, params![folder_id], |r| {
+        Ok(FolderHolds {
+            folders: r.get(0)?,
+            files: r.get(1)?,
+            all_files: r.get(2)?,
+            all_bytes: r.get(3)?,
+        })
+    })?)
 }
 
 /// Marks a folder a favourite, or not. Nothing on disk changes, so it is not journalled, as a
@@ -271,17 +314,32 @@ pub fn is_favorite(conn: &Connection, folder_id: i64) -> Result<bool> {
         .unwrap_or(false))
 }
 
-/// Every live favourite folder, with the files directly in it. A retired folder keeps its flag,
-/// so undoing its delete brings it back as a favourite.
-pub fn favourites(conn: &Connection) -> Result<Vec<(i64, i64)>> {
+/// A live favourite folder, with the folders and the files directly in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Favourite {
+    pub id: i64,
+    pub child_count: i64,
+    pub item_count: i64,
+}
+
+/// Every live favourite folder. A retired one keeps its flag, so undoing its delete brings it back
+/// as a favourite.
+pub fn favourites(conn: &Connection) -> Result<Vec<Favourite>> {
     let mut stmt = conn.prepare(
         "SELECT f.id,
+                (SELECT COUNT(*) FROM folder c WHERE c.parent_id = f.id AND c.deleted_at IS NULL),
                 (SELECT COUNT(*) FROM item i WHERE i.folder_id = f.id AND i.deleted_at IS NULL)
            FROM folder f
           WHERE f.favorite = 1 AND f.deleted_at IS NULL",
     )?;
     let rows = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .query_map([], |r| {
+            Ok(Favourite {
+                id: r.get(0)?,
+                child_count: r.get(1)?,
+                item_count: r.get(2)?,
+            })
+        })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(rows)
 }
@@ -796,6 +854,94 @@ mod tests {
                 (ana, 1, 1),
                 (cairo, 1, 1)
             ]
+        );
+    }
+
+    #[test]
+    fn a_folder_holds_what_is_straight_in_it_and_everything_below_with_its_size() {
+        let (conn, [root, trips, cairo, people, _]) = counted();
+        let old = create(&conn, trips, "Old").unwrap();
+        file(&conn, old, "old.jpg");
+        trash_subtree(&conn, old).unwrap();
+        conn.execute("UPDATE item SET size_bytes = id * 10", [])
+            .unwrap();
+        let sizes = |folder_ids: &[i64]| -> i64 {
+            folder_ids
+                .iter()
+                .map(|id| {
+                    conn.query_row(
+                        "SELECT SUM(size_bytes) FROM item WHERE folder_id = ?1 AND deleted_at IS NULL",
+                        [id],
+                        |r| r.get::<_, i64>(0),
+                    )
+                    .unwrap()
+                })
+                .sum()
+        };
+
+        let read = |id| {
+            let held = holds(&conn, id).unwrap();
+            (held.folders, held.files, held.all_files, held.all_bytes)
+        };
+        assert_eq!(
+            read(trips),
+            (1, 2, 3, sizes(&[trips, cairo])),
+            "neither the trashed file nor the trashed folder counts"
+        );
+        assert_eq!(read(cairo), (0, 1, 1, sizes(&[cairo])));
+        assert_eq!(
+            read(people).1,
+            0,
+            "a folder of folders has no files of its own"
+        );
+        assert_eq!((read(root).0, read(root).2), (2, 5));
+        let empty = create(&conn, root, "Empty").unwrap();
+        assert_eq!(read(empty), (0, 0, 0, 0));
+    }
+
+    #[test]
+    fn what_a_folder_holds_is_found_through_the_indexes_and_never_by_a_scan() {
+        let (conn, [_, trips, ..]) = counted();
+        let plan: Vec<String> = conn
+            .prepare(&format!("EXPLAIN QUERY PLAN {HOLDS}"))
+            .unwrap()
+            .query_map([trips], |r| r.get(3))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("idx_item_folder (folder_id=?)")),
+            "{plan:?}"
+        );
+        for table in ["f", "i", "folder", "item"] {
+            assert!(!plan.contains(&format!("SCAN {table}")), "{plan:?}");
+        }
+    }
+
+    #[test]
+    fn a_folder_of_thirty_thousand_files_adds_up_through_every_level() {
+        let (conn, root) = library();
+        let tx = crate::db::begin(&conn).unwrap();
+        let mut at = Vec::new();
+        let mut parent = root;
+        for depth in 0..6 {
+            parent = create(&tx, parent, &format!("level {depth}")).unwrap();
+            at.push(parent);
+        }
+        for n in 0..30_000 {
+            file(&tx, at[n % at.len()], &format!("IMG_{n:05}.jpg"));
+        }
+        tx.commit().unwrap();
+
+        assert_eq!(
+            holds(&conn, at[0]).unwrap(),
+            FolderHolds {
+                folders: 1,
+                files: 5_000,
+                all_files: 30_000,
+                all_bytes: 30_000
+            }
         );
     }
 

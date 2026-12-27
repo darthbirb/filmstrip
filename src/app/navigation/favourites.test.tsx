@@ -40,32 +40,32 @@ const rows = (screen: Screen) =>
 
 test("Favourite on a folder's menu gives it a row of its own, between the app's places and the sources", async () => {
   const screen = await render(<Navigation />);
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowRight}");
-  await choose(screen, "Trips 2 of 5", "Trips", "Favourite");
+  await choose(screen, "Trips", "Trips", "Favourite");
 
   await expect
     .poll(() => rows(screen))
     .toEqual([
-      "Sorting Box 3 of 3",
-      "Trash 0 of 0",
-      "Trips 2 of 5",
-      "Pictures 1 of 6",
-      "People 0 of 0",
-      "Trips 2 of 5",
+      "Sorting Box 3 waiting",
+      "Trash",
+      "Trips",
+      "Pictures",
+      "People",
+      "Trips",
       "Archive offline",
     ]);
   const favourite = screen.getByRole("treeitem").elements()[2];
-  // Its parent says which Trips; a rule stands above the group, and another above the sources.
+  // Its parent says which Trips; a rule stands above the group.
   expect(favourite?.getAttribute("aria-description")).toBe("Pictures");
   expect(favourite?.previousElementSibling?.getAttribute("aria-hidden")).toBe("true");
 
   // The same menu on the favourite's own row, reading what pressing it now does.
-  await screen.getByRole("treeitem", { name: "Trips 2 of 5", exact: true }).nth(0).click({
+  await screen.getByRole("treeitem", { name: "Trips", exact: true }).nth(0).click({
     button: "right",
   });
   await screen.getByRole("menuitem", { name: "Remove Favourite" }).click();
-  await expect.poll(() => rows(screen).filter((row) => row === "Trips 2 of 5")).toHaveLength(1);
+  await expect.poll(() => rows(screen).filter((row) => row === "Trips")).toHaveLength(1);
 });
 
 test("choosing a favourite goes there, and both of its rows are chosen without the tree opening", async () => {
@@ -73,7 +73,7 @@ test("choosing a favourite goes there, and both of its rows are chosen without t
   resetIndex();
   await loadIndex();
   const screen = await render(<Navigation />);
-  const favourite = screen.getByRole("treeitem", { name: "Cairo 3 of 3" });
+  const favourite = screen.getByRole("treeitem", { name: "Cairo" });
   await favourite.click();
 
   const place = getPlace();
@@ -83,15 +83,15 @@ test("choosing a favourite goes there, and both of its rows are chosen without t
     "Cairo",
   ]);
   await expect.element(favourite).toHaveAttribute("aria-current", "location");
-  expect(rows(screen)).not.toContain("People 0 of 0");
+  expect(rows(screen)).not.toContain("People");
 
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowRight}");
-  await screen.getByRole("treeitem", { name: "Trips 2 of 5", exact: true }).click();
+  await screen.getByRole("treeitem", { name: "Trips", exact: true }).click();
   await userEvent.keyboard("{ArrowRight}");
-  await screen.getByRole("treeitem", { name: "Cairo 3 of 3" }).nth(1).click();
+  await screen.getByRole("treeitem", { name: "Cairo" }).nth(1).click();
   await expect
-    .element(screen.getByRole("treeitem", { name: "Cairo 3 of 3" }).nth(0))
+    .element(screen.getByRole("treeitem", { name: "Cairo" }).nth(0))
     .toHaveAttribute("aria-current", "location");
 });
 
@@ -101,7 +101,7 @@ test("a source's favourite names no parent and counts itself, and one that is aw
   resetIndex();
   await loadIndex();
   const screen = await render(<Navigation />);
-  await expect.poll(() => rows(screen).slice(2, 4)).toEqual(["Archive offline", "Pictures 1 of 6"]);
+  await expect.poll(() => rows(screen).slice(2, 4)).toEqual(["Archive offline", "Pictures"]);
   const archive = screen.getByRole("treeitem").elements()[2];
   expect(archive?.getAttribute("aria-description")).toBeNull();
 });
@@ -111,7 +111,7 @@ test("a sorting source's folder kept as a favourite is unstarred from its own ro
   resetIndex();
   await loadIndex();
   const screen = await render(<Navigation />);
-  const row = screen.getByRole("treeitem", { name: /^Incoming / });
+  const row = screen.getByRole("treeitem", { name: /^Incoming$/ });
   await expect.element(row).toBeVisible();
   await row.click({ button: "right" });
   const menu = screen.getByRole("menu", { name: "Incoming" });
@@ -130,16 +130,14 @@ test("a favourite deleted leaves the group, and undoing the delete brings it bac
       <DeleteQuestion />
     </>,
   );
-  await expect
-    .element(screen.getByRole("treeitem", { name: "People 0 of 0", exact: true }))
-    .toBeVisible();
-  await choose(screen, "People 0 of 0", "People", "Delete");
-  await expect.poll(() => rows(screen)).not.toContain("People 0 of 0");
+  await expect.element(screen.getByRole("treeitem", { name: "People", exact: true })).toBeVisible();
+  await choose(screen, "People", "People", "Delete");
+  await expect.poll(() => rows(screen)).not.toContain("People");
 
   await undoLast();
   resetIndex();
   await loadIndex();
-  await expect.poll(() => rows(screen)).toContain("People 0 of 0");
+  await expect.poll(() => rows(screen)).toContain("People");
 });
 
 test("folded, navigation keeps the app's own places and no favourites", async () => {

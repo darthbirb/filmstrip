@@ -7,10 +7,12 @@ import { render } from "vitest-browser-react";
 import { kindsAdded } from "../../dev/kinds-added";
 import { recording } from "../../dev/recording";
 import type { Progress } from "../../ipc/bindings/Progress";
+import { removeDestinationKey, setDestinationKey } from "../../ipc/commands";
 import { getPlace, setPlace } from "../place";
 import { Breadcrumb } from "./Breadcrumb";
 import { getIndex, loadIndex, resetIndex, startIndex } from "./index-store";
 import { Navigation } from "./Navigation";
+import { openFolders } from "./open-folders";
 import { getRefused, setRefused } from "./refusal-store";
 
 // Against the dev mock: Pictures holds People and Trips › Cairo; Incoming is a sorting source
@@ -44,45 +46,44 @@ beforeEach(async () => {
 
 test("shows the Sorting Box with its count, every library source, and the Trash", async () => {
   const screen = await render(<Navigation />);
-  await expect.element(screen.getByRole("treeitem", { name: "Sorting Box 3 of 3" })).toBeVisible();
-  await expect.element(screen.getByRole("treeitem", { name: "Pictures 1 of 6" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("treeitem", { name: "Sorting Box 3 waiting" }))
+    .toBeVisible();
+  await expect.element(screen.getByRole("treeitem", { name: "Pictures" })).toBeVisible();
   await expect.element(screen.getByRole("treeitem", { name: "Archive offline" })).toBeVisible();
-  await expect.element(screen.getByRole("treeitem", { name: "Trash 0 of 0" })).toBeVisible();
+  await expect.element(screen.getByRole("treeitem", { name: "Trash" })).toBeVisible();
 });
 
-test("the app's own two places sit together at the top, above a rule, then the sources", async () => {
+test("the app's own two places sit together at the top, and each source heads its folders under them", async () => {
   const screen = await render(<Navigation />);
-  const trash = screen.getByRole("treeitem", { name: "Trash 0 of 0" });
-  await expect.element(trash).toBeVisible();
+  await expect.element(screen.getByRole("treeitem", { name: "Trash" })).toBeVisible();
   const order = screen
     .getByRole("treeitem")
     .elements()
     .map((item) => item.querySelector(".truncate")?.textContent);
   expect(order).toEqual(["Sorting Box", "Trash", "Pictures", "Archive"]);
-
-  const rule = trash.element().nextElementSibling as HTMLElement;
-  expect(rule.getAttribute("role")).toBeNull();
-  expect(rule.getBoundingClientRect().height).toBe(1);
-  expect(rule.nextElementSibling?.getAttribute("role")).toBe("treeitem");
+  const headings = [...document.querySelectorAll("[data-heading]")];
+  expect(headings.map((one) => one.querySelector(".truncate")?.textContent)).toEqual([
+    "Pictures",
+    "Archive",
+  ]);
 });
 
 test("a source opens in place, and choosing a folder goes there", async () => {
   const screen = await render(<Navigation />);
   const row = (name: string) => screen.getByRole("treeitem", { name });
-  await expect
-    .poll(() => row("Pictures 1 of 6").element().getAttribute("aria-expanded"))
-    .toBe("false");
+  await expect.poll(() => row("Pictures").element().getAttribute("aria-expanded")).toBe("false");
 
-  await row("Pictures 1 of 6").click();
+  await row("Pictures").click();
   await userEvent.keyboard("{ArrowRight}");
-  await row("Trips 2 of 5").click();
+  await row("Trips").click();
   expect(titles()).toEqual(["Pictures", "Trips"]);
   await userEvent.keyboard("{ArrowRight}");
-  await row("Cairo 3 of 3").click();
+  await row("Cairo").click();
   expect(titles()).toEqual(["Pictures", "Trips", "Cairo"]);
-  await expect.element(row("Cairo 3 of 3")).toHaveAttribute("aria-selected", "true");
+  await expect.element(row("Cairo")).toHaveAttribute("aria-selected", "true");
 
-  await row("Sorting Box 3 of 3").click();
+  await row("Sorting Box 3 waiting").click();
   expect(titles()).toBe("sorting");
 });
 
@@ -90,19 +91,19 @@ test("a folder open inside another keeps its rows when background work goes quie
   await startIndex();
   const screen = await render(<Navigation />);
   const row = (name: string) => screen.getByRole("treeitem", { name });
-  await row("Pictures 1 of 6").click();
+  await row("Pictures").click();
   await userEvent.keyboard("{ArrowRight}");
-  await row("Trips 2 of 5").click();
+  await row("Trips").click();
   await userEvent.keyboard("{ArrowRight}");
-  await expect.element(row("Cairo 3 of 3")).toBeVisible();
+  await expect.element(row("Cairo")).toBeVisible();
 
   const before = getIndex();
   await emit("job-progress", { ...IDLE, phase: "walking", walks: 1 });
   await emit("job-progress", IDLE);
   await expect.poll(() => getIndex() !== before).toBe(true);
   await screen.rerender(<Navigation />);
-  await expect.element(row("Trips 2 of 5")).toHaveAttribute("aria-expanded", "true");
-  expect(row("Cairo 3 of 3").query()).not.toBeNull();
+  await expect.element(row("Trips")).toHaveAttribute("aria-expanded", "true");
+  expect(row("Cairo").query()).not.toBeNull();
 });
 
 test("progress reads the library again only once the work goes quiet", async () => {
@@ -118,54 +119,27 @@ test("progress reads the library again only once the work goes quiet", async () 
   });
 });
 
-test("every place ends in a count pill of two figures, and only an offline source has none", async () => {
+test("a row is its name alone, a key bound to its folder or not; the Sorting Box counts what waits", async () => {
+  await setDestinationKey("2", 6);
+  await loadIndex();
+  openFolders([1, 4]);
   const screen = await render(<Navigation />);
-  const row = (name: string) => screen.getByRole("treeitem", { name });
-  const pill = (name: string) => row(name).element().querySelector(".rounded-badge");
-  const shown = (name: string) => pill(name)?.querySelector("[aria-hidden]")?.textContent;
-  await expect.element(row("Sorting Box 3 of 3")).toBeVisible();
-
-  expect(shown("Sorting Box 3 of 3")).toBe("3/3");
-  expect(pill("Sorting Box 3 of 3")?.getBoundingClientRect().height).toBe(20);
-  expect(shown("Trash 0 of 0")).toBe("0/0");
-  // An offline source keeps its word where the pill would be, and shows no count it cannot stand behind.
-  expect(pill("Archive offline")).toBeNull();
-
-  await row("Pictures 1 of 6").click();
-  await userEvent.keyboard("{ArrowRight}");
-  await expect.element(row("Trips 2 of 5")).toBeVisible();
-  expect(shown("People 0 of 0")).toBe("0/0");
-});
-
-test("a pill reads its own files, then everything at or below it, even where they agree", async () => {
-  const screen = await render(<Navigation />);
-  const row = (name: string) => screen.getByRole("treeitem", { name });
-  const shown = (name: string) =>
-    row(name).element().querySelector(".rounded-badge [aria-hidden]")?.textContent;
-  await row("Pictures 1 of 6").click();
-  await userEvent.keyboard("{ArrowRight}");
-  await row("Trips 2 of 5").click();
-  await userEvent.keyboard("{ArrowRight}");
-  await expect.element(row("Cairo 3 of 3")).toBeVisible();
-
-  expect(shown("Pictures 1 of 6")).toBe("1/6");
-  expect(shown("Cairo 3 of 3")).toBe("3/3");
-  // Folded shut or opened, a row's pill is the folder's, not what the tree shows of it.
-  await row("Trips 2 of 5").click();
-  await userEvent.keyboard("{ArrowLeft}");
-  await expect.element(row("Cairo 3 of 3")).not.toBeInTheDocument();
-  expect(shown("Trips 2 of 5")).toBe("2/5");
-  expect(row("Cairo 3 of 3").elements()).toHaveLength(0);
-
-  // At rest the slash is fg-dim, a step under the figures; on the chosen row it takes the figures' ink.
-  const ink = (name: string, part: string) =>
-    getComputedStyle(row(name).element().querySelector(part) as Element).color;
-  const slash = (name: string) => ink(name, ".rounded-badge [aria-hidden] span");
-  const figures = (name: string) => ink(name, ".rounded-badge [aria-hidden]");
-  expect(slash("Pictures 1 of 6")).toBe("rgb(168, 168, 168)");
-  expect(figures("Pictures 1 of 6")).toBe("rgb(206, 206, 206)");
-  expect(slash("Trips 2 of 5")).toBe("rgb(206, 206, 206)");
-  expect(figures("Trips 2 of 5")).toBe("rgb(206, 206, 206)");
+  await expect.element(screen.getByRole("treeitem", { name: "Cairo" })).toBeVisible();
+  const said = (row: Element) =>
+    [...row.querySelectorAll(":scope > span:not([aria-hidden])")]
+      .filter((part) => !part.querySelector("[data-icon]") && !part.matches("[data-icon]"))
+      .map((part) => part.textContent);
+  const rows = screen.getByRole("treeitem").elements();
+  expect(rows.map(said)).toEqual([
+    ["Sorting Box", "3"],
+    ["Trash"],
+    ["Pictures"],
+    ["People"],
+    ["Trips"],
+    ["Cairo"],
+    ["Archive", "offline"],
+  ]);
+  await removeDestinationKey("2");
 });
 
 test("the breadcrumb goes back up to any folder on the path", async () => {
@@ -192,7 +166,7 @@ test("the Sorting Box's way in is its row's menu, and the tree holds nothing els
       <button type="button">After</button>
     </>,
   );
-  const row = screen.getByRole("treeitem", { name: "Sorting Box 3 of 3" });
+  const row = screen.getByRole("treeitem", { name: "Sorting Box 3 waiting" });
   await expect.element(row).toBeVisible();
 
   const tree = screen.getByRole("tree").element();
@@ -211,7 +185,7 @@ test("the Sorting Box's way in is its row's menu, and the tree holds nothing els
 
 test("a refused folder says so and changes nothing, and a second refusal replaces the first", async () => {
   const screen = await render(<Navigation />);
-  await expect.element(screen.getByRole("treeitem", { name: "Pictures 1 of 6" })).toBeVisible();
+  await expect.element(screen.getByRole("treeitem", { name: "Pictures" })).toBeVisible();
 
   setRefused({ why: "inside", clash: "Pictures", path: "C:UsersadaPicturesTrips" });
   expect(getRefused()?.why).toBe("inside");

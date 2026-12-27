@@ -53,11 +53,6 @@ type Props = {
   onClose: () => void;
 };
 
-/**
- * A place to send something, picked from a filtered list: a menu with a field at its head, opened
- * against what asked for it. Typing filters, the arrows move, Enter picks and Right and Left open
- * and shut a row. DESIGN.md "Components".
- */
 /** The least height a picker is of use at: its field, and a source with two of its folders. */
 function least(surface: HTMLElement, list: HTMLElement) {
   return (
@@ -69,6 +64,11 @@ function least(surface: HTMLElement, list: HTMLElement) {
   );
 }
 
+/**
+ * A place to send something, picked from a filtered list: a menu with a field at its head, opened
+ * against what asked for it. Typing filters, the arrows move, Enter picks and Right and Left open
+ * and shut a row. DESIGN.md "Components".
+ */
 export function Picker({
   label,
   placeholder,

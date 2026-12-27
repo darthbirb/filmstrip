@@ -24,6 +24,7 @@ function source(id: number, title: string, trashCount: number, reachable = true)
     reachable,
     itemCount: 4,
     rootCount: 0,
+    childCount: 0,
     totalBytes: 0,
     trashCount,
     favorite: false,

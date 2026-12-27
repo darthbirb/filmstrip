@@ -74,7 +74,7 @@
   --pane-set: 12;
 
   /* Panel widths in rem; the frame reads them to decide what fits. */
-  --frame-nav: 15rem;
+  --frame-nav: 15.625rem;
   --frame-nav-min: 10rem;
   --frame-nav-max: 24rem;
   --frame-pane: 20rem;
@@ -195,6 +195,8 @@
   --container-badge: 7rem;
   /* A tile narrower than this leaves out what it cannot do, which would crowd its length. */
   --container-note: 10rem;
+  /* A panel narrower than this says a source is offline with its glyph alone. */
+  --container-offline: 12.5rem;
   /* The name beside the mark, the search field at its least and the caption buttons. A window bar
      narrower than this keeps the mark alone. */
   --container-bar-name: 24.25rem;
@@ -206,7 +208,8 @@
   --spacing-caption-button: 2.875rem;
   --spacing-mark: 1.125rem;
   --spacing-toolbar: 2.75rem;
-  --spacing-rail: 2.75rem;
+  --spacing-rail: 3.625rem;
+  --spacing-rail-button: 2.375rem;
   /* The panel's baseline, which the indexing line grows above without moving it. */
   --spacing-foot: 2.25rem;
   --spacing-progress: 0.1875rem;
@@ -221,10 +224,12 @@
   --spacing-bar-search-min: 5rem;
   /* The shortest the grid's header cuts the name of the place it shows. */
   --spacing-header-name-min: 4.5rem;
-  --spacing-row: 2.125rem;
+  --spacing-row: 2.25rem;
   --spacing-row-inset: 0.5rem;
   --spacing-row-gap: 0.1875rem;
-  --spacing-indent: 1.75rem;
+  --spacing-indent: 1.125rem;
+  /* The least of its name a folder's row keeps: its indent gives way first. */
+  --spacing-row-name-min: 3rem;
   --spacing-chevron: 1.25rem;
   --spacing-control: 2rem;
   /* A video's volume column, as tall as the speed list's four options. */
@@ -233,7 +238,7 @@
   /* The × a chip shows to take it off, inside the chip's own height. */
   --spacing-chip-remove: 1.125rem;
   --spacing-badge: 1.25rem;
-  --spacing-mark-badge: 0.875rem;
+  --spacing-mark-badge: 1rem;
   --spacing-tile-gap: 0.375rem;
   --spacing-tile-inset: 0.5rem;
   /* A heading over a run of tiles, as each day is in the Trash. */
@@ -310,7 +315,7 @@
   --text-eyebrow--line-height: 1rem;
   --text-eyebrow--font-weight: 700;
   /* Smaller than any line of prose: only a count that rides a glyph. */
-  --text-micro: 0.625rem;
+  --text-micro: 0.6875rem;
   --text-micro--line-height: 1;
   --text-micro--font-weight: 700;
   /* A key and the short tail of a line, on a line of their own height. */
@@ -327,6 +332,9 @@
   --text-glyph--line-height: 1;
   --text-icon: 1.125rem;
   --text-icon--line-height: 1;
+  /* A place in the folded rail. */
+  --text-glyph-rail: 1.25rem;
+  --text-glyph-rail--line-height: 1;
   --text-glyph-large: 2rem;
   --text-glyph-large--line-height: 1;
 }
@@ -477,10 +485,23 @@
   }
 }
 
+/* `--ring-in` takes it further in, past a line drawn along the element's own edge. */
 @utility focus-ring-inset {
   &:focus-visible {
     outline: var(--focus-width) solid var(--color-focus);
-    outline-offset: calc(var(--focus-width) * -1);
+    outline-offset: calc((var(--focus-width) + var(--ring-in, 0px)) * -1);
+  }
+}
+
+/* The scrollbar of a list that runs to its panel's edge: a column of its own behind a line. */
+@utility scroll-column {
+  &::-webkit-scrollbar {
+    width: calc(var(--scrollbar) + var(--outline));
+  }
+
+  &::-webkit-scrollbar-track {
+    margin: 0;
+    border-left: var(--outline) solid var(--color-line);
   }
 }
 

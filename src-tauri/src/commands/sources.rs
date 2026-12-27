@@ -39,6 +39,8 @@ pub struct SourceSummary {
     /// Every live file in it, and those directly in its own folder.
     pub item_count: i64,
     pub root_count: i64,
+    /// The folders directly in its own folder.
+    pub child_count: i64,
     pub total_bytes: i64,
     /// Its files in the Trash, which stay in the Recycle Bin when it is removed.
     pub trash_count: i64,
@@ -143,6 +145,7 @@ pub fn source_summaries(conn: &Connection) -> Result<Vec<SourceSummary>> {
                 reachable: Path::new(&source.root).is_dir(),
                 item_count,
                 root_count: folders::own_count(conn, root_folder_id)?,
+                child_count: folders::child_count(conn, root_folder_id)?,
                 total_bytes,
                 trash_count: sources::trashed_count(conn, source.id)?,
                 source,
@@ -337,6 +340,7 @@ mod tests {
         assert!(summary.reachable);
         assert_eq!((summary.item_count, summary.total_bytes), (2, 5));
         assert_eq!(summary.root_count, 0, "both files lie below its own folder");
+        assert_eq!(summary.child_count, 1);
 
         let [trips] = folders::children(&conn, summary.root_folder_id)
             .unwrap()

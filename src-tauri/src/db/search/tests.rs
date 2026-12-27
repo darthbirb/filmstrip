@@ -753,6 +753,7 @@ fn one_by_one(conn: &Connection, expr: &Expr) -> Vec<FolderMatch> {
             path: folders::ancestry(conn, found.id).unwrap(),
             count: folders::subtree_count(conn, found.id).unwrap(),
             own_count: folders::own_count(conn, found.id).unwrap(),
+            child_count: folders::child_count(conn, found.id).unwrap(),
             cover: None,
             cover_uuid: crate::db::details::cover(conn, found.id)
                 .unwrap()

@@ -1,0 +1,133 @@
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { page } from "vitest/browser";
+import { render } from "vitest-browser-react";
+
+import { settled } from "../../dev/places";
+import { createFolder, undoLast } from "../../ipc/commands";
+import { App } from "../App";
+import { type Place, setPlace } from "../place";
+import { updatePreferences } from "../preferences";
+import { loadIndex, resetIndex } from "./index-store";
+import { openFolders, setOpenFolders } from "./open-folders";
+
+// Against the dev mock: Pictures holds People and Trips, Trips holds Cairo, and Archive is away.
+
+const CAIRO: Place = {
+  kind: "folder",
+  sourceId: 1,
+  path: [
+    { id: 1, title: "Pictures" },
+    { id: 4, title: "Trips" },
+    { id: 6, title: "Cairo" },
+  ],
+};
+
+beforeEach(async () => {
+  while (await undoLast()) {}
+  updatePreferences({ widths: { nav: 10, pane: 20 }, hidden: undefined });
+  setPlace(CAIRO);
+  resetIndex();
+  await loadIndex();
+  setOpenFolders(new Set());
+  openFolders([1, 4]);
+});
+
+afterEach(() => {
+  updatePreferences({ widths: undefined, hidden: undefined });
+  document.documentElement.style.fontSize = "";
+});
+
+const box = (element: Element) => element.getBoundingClientRect();
+const nameIn = (row: Element) =>
+  [...row.querySelectorAll<HTMLElement>("span")].find(
+    (one) => one.textContent === row.getAttribute("aria-label")?.replace(/ offline| 3 waiting/, ""),
+  ) as HTMLElement;
+
+/** Every part of a row inside it, and every row inside a panel with nothing to scroll to sideways. */
+function expectContained(scroller: HTMLElement) {
+  expect(scroller.scrollWidth).toBe(scroller.clientWidth);
+  const right = box(scroller).left + scroller.clientWidth;
+  for (const row of scroller.querySelectorAll('[role="treeitem"]')) {
+    const name = row.getAttribute("aria-label") ?? "";
+    expect(box(row).right, name).toBeLessThanOrEqual(right);
+    for (const part of row.querySelectorAll("*")) {
+      expect(box(part).left, name).toBeGreaterThanOrEqual(box(row).left - 0.1);
+      expect(box(part).right, name).toBeLessThanOrEqual(box(row).right + 0.1);
+    }
+  }
+}
+
+test("in the narrowest panel a folder three deep still says its name, inside its row", async () => {
+  await page.viewport(1280, 720);
+  const screen = await render(<App />);
+  const tree = screen.getByRole("tree", { name: "Places" });
+  const cairo = tree.getByRole("treeitem", { name: "Cairo" });
+  await expect.element(cairo).toBeVisible();
+  await settled();
+  const scroller = tree.element().parentElement as HTMLElement;
+  expect(box(screen.getByRole("navigation", { name: "Navigation" }).element()).width).toBe(160);
+
+  const name = nameIn(cairo.element());
+  expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+  expectContained(scroller);
+});
+
+test("however deep it is, a folder keeps three rem of its name, and its indent gives way", async () => {
+  let parent = 6;
+  for (const name of ["Khan el-Khalili", "Rooftops at dusk", "The long way back", "Everything"])
+    parent = (await createFolder(parent, name)).folderId;
+  await loadIndex();
+  openFolders([1, 4, 6, parent - 3, parent - 2, parent - 1]);
+  await page.viewport(1280, 720);
+  const screen = await render(<App />);
+  const deepest = screen.getByRole("treeitem", { name: "Everything" });
+  await expect.element(deepest).toBeVisible();
+  await settled();
+  expect(box(nameIn(deepest.element())).width).toBeGreaterThanOrEqual(48);
+  expectContained(
+    screen.getByRole("tree", { name: "Places" }).element().parentElement as HTMLElement,
+  );
+});
+
+for (const [panel, width, said] of [
+  ["the narrowest panel", 10, false],
+  ["a panel as wide as it starts", 15.625, true],
+] as const) {
+  test(`in ${panel} a source that is away keeps its name, and ${said ? "says offline" : "its glyph says the rest"}`, async () => {
+    updatePreferences({ widths: { nav: width, pane: 20 } });
+    await page.viewport(1280, 720);
+    const screen = await render(<App />);
+    const archive = screen.getByRole("treeitem", { name: "Archive offline" });
+    await expect.element(archive).toBeVisible();
+    await settled();
+    const row = archive.element();
+    const name = nameIn(row);
+    expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+    const plug = row.querySelector('[data-icon="plugs"]');
+    expect(plug?.checkVisibility()).toBe(!said);
+    expect(archive.getByText("offline").element().checkVisibility()).toBe(said);
+  });
+}
+
+test("in a short window at twice the size, the folded rail scrolls and its foot is its own", async () => {
+  await page.viewport(640, 480);
+  document.documentElement.style.fontSize = "32px";
+  const screen = await render(<App />);
+  const folders = screen.getByRole("button", { name: "Show Folders" });
+  await expect.element(folders).toBeInTheDocument();
+  await settled();
+  const list = folders.element().parentElement as HTMLElement;
+  const foot = list.nextElementSibling as HTMLElement;
+  expect(box(foot).height).toBeGreaterThan(0);
+  expect(box(list).bottom).toBeLessThanOrEqual(box(foot).top);
+
+  expect(list.scrollWidth).toBe(list.clientWidth);
+  for (const button of list.querySelectorAll("button")) {
+    button.scrollIntoView({ block: "nearest" });
+    const { top, bottom, left, right } = box(button);
+    expect(top).toBeGreaterThanOrEqual(box(list).top - 0.5);
+    expect(bottom).toBeLessThanOrEqual(box(list).bottom + 0.5);
+    const middle = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    expect(button.contains(middle), button.getAttribute("aria-label") ?? "").toBe(true);
+  }
+});

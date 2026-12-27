@@ -11,6 +11,7 @@ import { fold } from "../../lib/queryTerm";
 import {
   crumbs,
   everyItem,
+  FOLDERS,
   type Handlers,
   ITEM_TAGS,
   ITEMS,
@@ -136,6 +137,7 @@ function searchFor(query: string, sort?: unknown): SearchOutcome {
       path: crumbs(id).folders,
       count: under(id).length,
       ownCount: ITEMS[id]?.length ?? 0,
+      childCount: FOLDERS[id]?.length ?? 0,
       cover: under(id)[0]?.thumb ?? null,
       matched: { kind: "name", value: title },
     }));

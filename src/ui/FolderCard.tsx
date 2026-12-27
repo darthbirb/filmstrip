@@ -1,15 +1,15 @@
 import type { MouseEvent } from "react";
 
 import type { Matched } from "../ipc/bindings/Matched";
-import { CountPill } from "./Count";
+import { files } from "../lib/format";
 import { Glyph } from "./Glyph";
 import { KINDS } from "./kinds";
 import { TermChip } from "./TermChip";
+import { Upright } from "./Upright";
 
 type Props = {
   title: string;
-  /** The files directly in it, and every file at or below it. */
-  own: number;
+  /** Every file at or below it. */
   count: number;
   /** The folders above it, its source's first. */
   above: readonly string[];
@@ -24,13 +24,12 @@ type Props = {
 };
 
 /**
- * A folder a search found: its cover, its name and count, where it is, and what it matched on,
+ * A folder a search found: its cover, its name, where it is and what it holds, and what it matched on,
  * key first. Two targets: the card is the folder, so a click goes into it; the glass is the
  * search, so a click asks again inside it. Artboards › A search is a place.
  */
 export function FolderCard({
   title,
-  own,
   count,
   above,
   matched,
@@ -53,13 +52,18 @@ export function FolderCard({
           {cover && <img src={cover} alt="" draggable={false} className="size-full object-cover" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.75 pr-6">
-          <span className="flex min-w-0 items-center gap-1.5 text-fg text-row">
-            <span className="truncate font-extrabold">{title}</span>
-            <CountPill own={own} all={count} tone="sunk" />
+          <span className="truncate font-extrabold text-fg text-row">{title}</span>
+          <span className="flex min-w-0 items-center text-fg-dim text-small">
+            {above.length > 0 && (
+              <>
+                <span className="truncate">in {above.join(" › ")}</span>
+                <span className="shrink-0">
+                  <Upright />
+                </span>
+              </>
+            )}
+            <span className="shrink-0 tabular-nums">{files(count)}</span>
           </span>
-          {above.length > 0 && (
-            <span className="truncate text-fg-dim text-small">in {above.join(" › ")}</span>
-          )}
           <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-fg-dim text-small">
             {matched.kind === "name" ? (
               <>

@@ -15,9 +15,9 @@ for (const width of [1440, 900]) {
     await page.setViewportSize({ width, height: 860 });
     await page.goto("/");
 
-    await page.getByRole("treeitem", { name: /^Pictures / }).click();
+    await page.getByRole("treeitem", { name: /^Pictures$/ }).click();
     await page.keyboard.press("ArrowRight");
-    const trips = page.getByRole("treeitem", { name: /^Trips / });
+    const trips = page.getByRole("treeitem", { name: /^Trips$/ });
     await trips.click({ button: "right" });
     await page
       .getByRole("menu", { name: "Trips" })

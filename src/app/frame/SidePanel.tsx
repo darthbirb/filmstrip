@@ -15,7 +15,7 @@ const COPY = {
     /** The rail's own way back to the tree, which must not answer to the unfold button's name. */
     tree: "Show Folders",
     flip: false,
-    edge: "border-r",
+    edge: "border-r-(length:--outline)",
   },
   pane: {
     label: "Pane",
@@ -24,7 +24,7 @@ const COPY = {
     hide: "Hide Pane",
     tree: undefined,
     flip: true,
-    edge: "border-l",
+    edge: "border-l-(length:--outline)",
   },
 } as const;
 
@@ -82,16 +82,17 @@ export function SidePanel({
   // What it keeps in the row, which a panel over the grid or filling the window no longer matches.
   const held = folded ? "var(--spacing-rail)" : own;
   const grows = layout.settled && !sizing;
+  const inside = (box: string) => `calc(${box} - var(--outline))`;
 
   useFloor(layout, side, faceRef, !folded && !full);
 
   const body = (
     <>
-      <div className="flex h-toolbar shrink-0 items-center justify-end gap-1.5 border-line border-b px-1.5">
+      <div
+        className={`flex h-toolbar shrink-0 items-center justify-end gap-1.5 ${side === "nav" ? "px-3" : "border-line border-b px-1.5"}`}
+      >
         {copy.caption && (
-          <span className="min-w-0 flex-1 truncate pl-1.5 text-fg text-heading">
-            {copy.caption}
-          </span>
+          <span className="min-w-0 flex-1 truncate text-fg text-heading">{copy.caption}</span>
         )}
         {header && <div className="min-w-0 flex-1">{header}</div>}
         {headerControl}
@@ -106,7 +107,11 @@ export function SidePanel({
         )}
       </div>
       {/* The panel is the picture's surround until it has the window, when that is black. */}
-      <div className={`min-h-0 flex-1 overflow-auto ${full ? "bg-stage" : ""}`}>{children}</div>
+      <div
+        className={`min-h-0 flex-1 ${side === "nav" ? "scroll-column overflow-y-auto overflow-x-hidden" : "overflow-auto"} ${full ? "bg-stage" : ""}`}
+      >
+        {children}
+      </div>
       {foot}
     </>
   );
@@ -114,7 +119,9 @@ export function SidePanel({
   const unfold = () => (open ? layout.close() : layout.show(side));
   const railColumn = (
     <>
-      <div className="grid h-toolbar w-full place-items-center border-line border-b">
+      <div
+        className={`grid h-toolbar w-full shrink-0 place-items-center ${side === "nav" ? "" : "border-line border-b"}`}
+      >
         <GlyphButton
           glyph="panel"
           flip={copy.flip}
@@ -124,9 +131,8 @@ export function SidePanel({
         />
       </div>
       {rail && (
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-2 p-1.5">
+        <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-4 overflow-y-auto overflow-x-hidden py-1.5">
           {rail}
-          <span aria-hidden="true" className="my-1.5 h-px w-full shrink-0 bg-rule" />
           {/* Without it the tree is simply gone until you unfold, which makes folding a trap. */}
           <RailButton glyph="tree" label={copy.tree ?? copy.show} pressed={open} onClick={unfold} />
         </div>
@@ -185,7 +191,7 @@ export function SidePanel({
         <Layer
           ref={faceRef}
           shown={!showRail}
-          width={full ? "100%" : own}
+          width={full ? "100%" : inside(own)}
           side={side}
           settled={layout.settled}
         >
@@ -193,7 +199,7 @@ export function SidePanel({
         </Layer>
         <Layer
           shown={showRail}
-          width="var(--spacing-rail)"
+          width={inside("var(--spacing-rail)")}
           side={side}
           settled={layout.settled}
           center
@@ -262,7 +268,8 @@ function useFloor(
   const setFloor = layout.setFloor;
   useEffect(() => {
     const face = faceRef.current;
-    if (!docked || !face) {
+    const box = face?.parentElement;
+    if (!docked || !face || !box) {
       setFloor(side, 0);
       return;
     }
@@ -275,7 +282,8 @@ function useFloor(
     const measure = () => {
       queued = 0;
       const rem = probe.getBoundingClientRect().width;
-      const panel = face.getBoundingClientRect().width;
+      const edge = box.offsetWidth - box.clientWidth;
+      const panel = face.getBoundingClientRect().width + edge;
       let needed = 0;
       for (const label of face.querySelectorAll("button .truncate")) {
         // Only a label with something cut off it has anything to say about the width.

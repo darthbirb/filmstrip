@@ -58,6 +58,7 @@ export function source(
     reachable: true,
     itemCount,
     rootCount: 0,
+    childCount: 0,
     totalBytes,
     trashCount: 0,
     favorite: false,
@@ -107,7 +108,7 @@ export function items(folderId: number, names: string[]): ItemRow[] {
 export const SOURCES: SourceSummary[] = [
   source(1, "D:\\Pictures", "Pictures", "library", 6),
   source(2, "D:\\Incoming", "Incoming", "sorting", 3),
-  { ...source(3, "E:\\Archive", "Archive", "library", 0), reachable: false },
+  { ...source(3, "E:\\Archive", "Archive", "library", 0), reachable: false, childCount: 1 },
 ];
 
 export const FOLDERS: Record<number, FolderNode[]> = {
@@ -293,7 +294,10 @@ export function recount() {
   // An offline source keeps the count it was last indexed with.
   for (const one of SOURCES.filter((source) => source.reachable)) {
     one.rootCount = ITEMS[one.rootFolderId]?.length ?? 0;
-    one.itemCount = under(one.rootFolderId).length;
+    one.childCount = FOLDERS[one.rootFolderId]?.length ?? 0;
+    const held = under(one.rootFolderId);
+    one.itemCount = held.length;
+    one.totalBytes = held.reduce((sum, item) => sum + item.sizeBytes, 0);
   }
 }
 

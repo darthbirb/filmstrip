@@ -76,9 +76,20 @@ function treeScroller() {
   return null;
 }
 
+/** Where the rows start to show: under the heading held at the scroller's top, or at the top itself. */
+function rowsTop(scroller: Element) {
+  const { top } = scroller.getBoundingClientRect();
+  for (const heading of scroller.querySelectorAll("[data-heading]")) {
+    const box = heading.getBoundingClientRect();
+    if (box.top <= top && box.bottom > top) return box.bottom;
+  }
+  return top;
+}
+
 /**
  * Near the tree's top or foot the tree scrolls, a row's height a second, for as long as the
- * pointer rests there; `moved` follows each step. Returns the way to stop it.
+ * pointer rests there; `moved` follows each step. The heading held at the top keeps still, since it
+ * takes a drop itself: the rows scroll from under it. Returns the way to stop it.
  */
 export function scrollTreeNear(at: () => { x: number; y: number }, moved: () => void) {
   const scroller = treeScroller();
@@ -94,7 +105,9 @@ export function scrollTreeNear(at: () => { x: number; y: number }, moved: () => 
     const edge = token("--spacing-row");
     const { x, y } = at();
     const inside = x >= box.left && x <= box.right;
-    const step = !inside ? 0 : y < box.top + edge ? -1 : y > box.bottom - edge ? 1 : 0;
+    const top = rowsTop(scroller);
+    const above = y < box.top || (y >= top && y < top + edge);
+    const step = !inside ? 0 : above ? -1 : y > box.bottom - edge ? 1 : 0;
     if (step === 0 || Math.sign(owed) === -step) owed = 0;
     if (step === 0) return;
     // Whole pixels only, so a frame's fraction is never rounded away at a high refresh rate.

@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 
 import { files, formatBytes, formatCount } from "../../lib/format";
-import { hereWords, inAllWords } from "../../ui/Count";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Menu, type MenuAction, type MenuGroups } from "../../ui/Menu";
@@ -77,7 +76,7 @@ function PlainHeader({
 
 /**
  * Every folder above as a quiet step back, the folder as the grid's title, the button that opens
- * its details, and its two counts in words. DECISIONS.md "A folder's details".
+ * its details, and its files counted in words. DECISIONS.md "A folder's details".
  */
 function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: HeaderFit }) {
   const { sources, children } = useIndex();
@@ -89,8 +88,8 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
   const parentId = parent?.id;
   const node = parent && children.get(parent.id)?.find((child) => child.id === here?.id);
   const figures = parent
-    ? node && { own: node.itemCount, all: node.allCount }
-    : source && { own: source.rootCount, all: source.itemCount };
+    ? node && { folders: node.childCount, own: node.itemCount, all: node.allCount }
+    : source && { folders: source.childCount, own: source.rootCount, all: source.itemCount };
   // A folder reached by a search may sit under one the tree has never opened.
   useEffect(() => {
     if (parentId !== undefined) ensureChildren([parentId]);
@@ -175,11 +174,11 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
           data-piece="count"
           className="shrink-0 whitespace-nowrap pl-2.5 text-fg-dim text-small tabular-nums"
         >
-          {hereWords(figures)}
-          {fit.all && (
+          {figures.folders === 0 ? files(figures.all) : `${formatCount(figures.own)} here`}
+          {figures.folders > 0 && fit.all && (
             <span data-piece="all">
               <Upright />
-              {inAllWords(figures)}
+              {formatCount(figures.all)} in all
             </span>
           )}
         </span>

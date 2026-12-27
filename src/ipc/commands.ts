@@ -5,7 +5,6 @@ import type { AskedFolder } from "./bindings/AskedFolder";
 import type { Backup } from "./bindings/Backup";
 import type { Batch } from "./bindings/Batch";
 import type { BinlessDrive } from "./bindings/BinlessDrive";
-import type { BranchFile } from "./bindings/BranchFile";
 import type { Carried } from "./bindings/Carried";
 import type { Contents } from "./bindings/Contents";
 import type { CopyStart } from "./bindings/CopyStart";
@@ -20,6 +19,7 @@ import type { FavouritePlace } from "./bindings/FavouritePlace";
 import type { FolderDeleted } from "./bindings/FolderDeleted";
 import type { FolderDetail } from "./bindings/FolderDetail";
 import type { FolderEntry } from "./bindings/FolderEntry";
+import type { FolderHolds } from "./bindings/FolderHolds";
 import type { FolderMade } from "./bindings/FolderMade";
 import type { FolderNode } from "./bindings/FolderNode";
 import type { FolderStatus } from "./bindings/FolderStatus";
@@ -230,8 +230,7 @@ export const removeDestinationKey = (key: string) =>
 export const folderItems = (folderId: number, sort: Sort = FIRST_SORT) =>
   invoke<ItemRow[]>("folder_items", { folderId, sort });
 
-export const folderBranchFiles = (folderId: number) =>
-  invoke<BranchFile[]>("folder_branch_files", { folderId });
+export const folderHolds = (folderId: number) => invoke<FolderHolds>("folder_holds", { folderId });
 
 export const itemTags = (itemId: number) => invoke<EffectiveTag[]>("item_tags", { itemId });
 

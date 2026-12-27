@@ -24,8 +24,8 @@ pub async fn set_folder_favorite(
     .await
 }
 
-/// A favourite place as navigation's group shows it: the way down to it, the files directly in
-/// it, and whether its source can be read.
+/// A favourite place as navigation's group shows it: the way down to it, what it holds, and
+/// whether its source can be read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -34,6 +34,8 @@ pub struct FavouritePlace {
     pub source_id: i64,
     /// From the source's own folder, by the source's title, down to the place.
     pub path: Vec<folders::Crumb>,
+    /// The folders directly in it, then the files.
+    pub child_count: i64,
     pub item_count: i64,
     /// Every live file at or below it.
     pub all_count: i64,
@@ -49,7 +51,8 @@ pub async fn favourite_places(state: State<'_, AppState>) -> Result<Vec<Favourit
 pub fn favourites(conn: &Connection) -> Result<Vec<FavouritePlace>> {
     let mut places = folders::favourites(conn)?
         .into_iter()
-        .map(|(folder_id, item_count)| {
+        .map(|folder| {
+            let folder_id = folder.id;
             let source_id = folders::location(conn, folder_id)?.source_id;
             let reachable = sources::get(conn, source_id)?
                 .is_some_and(|source| Path::new(&source.root).is_dir());
@@ -57,7 +60,8 @@ pub fn favourites(conn: &Connection) -> Result<Vec<FavouritePlace>> {
                 folder_id,
                 source_id,
                 path: folders::ancestry(conn, folder_id)?,
-                item_count,
+                child_count: folder.child_count,
+                item_count: folder.item_count,
                 all_count: folders::subtree_count(conn, folder_id)?,
                 reachable,
             })
@@ -73,8 +77,8 @@ pub fn favourites(conn: &Connection) -> Result<Vec<FavouritePlace>> {
     Ok(places)
 }
 
-/// A digit bound to a folder, as navigation, Settings and a press read it: the way down to the
-/// folder, the files directly in it, and whether it is gone or its source is away.
+/// A digit bound to a folder, as Settings and a press read it: the way down to the folder, and
+/// whether it is gone or its source is away.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -85,9 +89,6 @@ pub struct DestinationKey {
     pub source_id: i64,
     /// From the source's own folder, by the source's title, down to the folder, gone or not.
     pub path: Vec<folders::Crumb>,
-    pub item_count: i64,
-    /// Every live file at or below it.
-    pub all_count: i64,
     /// Retired by a delete or a walk; the key stays, since an undo can bring the folder back.
     pub gone: bool,
     pub reachable: bool,
@@ -126,8 +127,6 @@ pub fn destination_key_list(conn: &Connection) -> Result<Vec<DestinationKey>> {
                 folder_id: binding.folder_id,
                 source_id,
                 path: folders::ancestry(conn, binding.folder_id)?,
-                item_count: binding.item_count,
-                all_count: folders::subtree_count(conn, binding.folder_id)?,
                 gone: binding.gone,
                 reachable,
             })
@@ -177,9 +176,13 @@ mod tests {
         assert_eq!(titles(&listed), ["Cairo", "Lisbon", "Pictures"]);
         assert_eq!(listed[0].item_count, 1);
         assert_eq!(
-            (listed[2].item_count, listed[2].all_count),
-            (0, summary.item_count),
-            "a source's own folder holds nothing itself and its whole tree below"
+            (
+                listed[2].child_count,
+                listed[2].item_count,
+                listed[2].all_count
+            ),
+            (1, 0, summary.item_count),
+            "a source's own folder holds Trips, no file itself and its whole tree below"
         );
         assert!(listed[0].reachable);
         let [source] = source_summaries(&conn).unwrap().try_into().unwrap();
@@ -220,11 +223,7 @@ mod tests {
         };
         assert_eq!(titles(&conn), ["Pictures", "Trips", "Lisbon"]);
         let [key] = destination_key_list(&conn).unwrap().try_into().unwrap();
-        assert_eq!((key.item_count, key.gone, key.reachable), (1, false, true));
-        keys::set(&conn, "2", trips).unwrap();
-        let [_, trips_key] = destination_key_list(&conn).unwrap().try_into().unwrap();
-        assert_eq!((trips_key.item_count, trips_key.all_count), (0, 1));
-        keys::remove(&conn, "2").unwrap();
+        assert_eq!((key.gone, key.reachable), (false, true));
 
         fs_folders::move_into(&conn, lisbon, people, &journal::new_batch()).unwrap();
         assert_eq!(

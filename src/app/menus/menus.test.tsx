@@ -2,7 +2,9 @@ import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { recording } from "../../dev/recording";
+import { settled } from "../../dev/places";
+import { holding, recording } from "../../dev/recording";
+import { withoutGlyphs } from "../../dev/words";
 import type { FolderNode } from "../../ipc/bindings/FolderNode";
 import { folderItems, renameSource, undoLast } from "../../ipc/commands";
 import { Grid } from "../grid/Grid";
@@ -214,48 +216,117 @@ test("Favourite from a tile's menu shows on the pane's bar at once", async () =>
 
 test("a folder's row holds every verb a place has; a source's adds the Sources section", async () => {
   const screen = await render(<Harness />);
-  const source = screen.getByRole("treeitem", { name: "Pictures 1 of 6" });
+  const source = screen.getByRole("treeitem", { name: "Pictures" });
   const sourceMenu = await menuOn(screen, source, "Pictures");
   expect(labels(sourceMenu)).toEqual([
     "Show in Pane",
-    "New Folder",
-    "Favourite",
-    "Assign Key…",
     "Search in Source",
-    "Select Everything Inside",
     "Show in Explorer",
+    "Refresh",
+    "New Subfolder",
+    "Favourite",
     "Export…",
     "Rename",
-    "Refresh",
     "Manage Sources",
     "Remove Source",
   ]);
-  // A source's menu says what it is about above its rows; a folder's needs no heading.
-  const heading = sourceMenu.element().firstElementChild;
-  expect(heading?.tagName).toBe("P");
-  expect(heading?.textContent).toBe("Source");
+  expect(sourceMenu.element().querySelector("hr:last-of-type")?.nextElementSibling).toBe(
+    sourceMenu.getByRole("menuitem", { name: "Remove Source" }).element(),
+  );
   await userEvent.keyboard("{Escape}");
 
   await source.click();
   await userEvent.keyboard("{ArrowRight}");
-  const trips = screen.getByRole("treeitem", { name: "Trips 2 of 5" });
+  const trips = screen.getByRole("treeitem", { name: "Trips" });
   const folderMenu = await menuOn(screen, trips, "Trips");
   expect(labels(folderMenu)).toEqual([
     "Show in Pane",
-    "New Folder",
-    "Favourite",
-    "Assign Key…",
-    "Move to…",
     "Search in Folder",
-    "Select Everything Inside",
     "Show in Explorer",
+    "Refresh",
+    "New Subfolder",
+    "Favourite",
     "Export…",
     "Rename",
-    "Refresh",
+    "Move to…",
     "Delete",
   ]);
   expect(folderMenu.element().querySelectorAll("hr")).toHaveLength(2);
-  expect(folderMenu.element().querySelector("p")).toBeNull();
+});
+
+/** What a menu opens with, a line each, over its options. */
+const facts = (menu: { element: () => Element }) =>
+  [...menu.element().querySelectorAll("p")].map((line) => withoutGlyphs(line.textContent));
+const tops = (menu: { element: () => Element }) =>
+  [...menu.element().querySelectorAll('[role="menuitem"]')].map((one) => {
+    const { left, top } = one.getBoundingClientRect();
+    return [left, top];
+  });
+
+test("a folder's menu opens with what is straight in it, then everything below with its size", async () => {
+  const screen = await render(<Harness />);
+  const source = screen.getByRole("treeitem", { name: "Pictures" });
+  expect(facts(await menuOn(screen, source, "Pictures"))).toEqual([
+    "PicturesSource",
+    "2 folders, 1 file",
+    "6 files in all, 14 MB",
+  ]);
+  await userEvent.keyboard("{Escape}");
+
+  await source.click();
+  await userEvent.keyboard("{ArrowRight}");
+  const trips = await menuOn(screen, screen.getByRole("treeitem", { name: "Trips" }), "Trips");
+  await expect
+    .poll(() => facts(trips))
+    .toEqual(["Trips", "1 folder, 2 files", "5 files in all, 11 MB"]);
+  await userEvent.keyboard("{Escape}");
+
+  // Nothing straight in it has nothing said of it, and no folders leave one line.
+  const people = await menuOn(screen, screen.getByRole("treeitem", { name: "People" }), "People");
+  expect(facts(people)).toEqual(["People", "0 files"]);
+  await userEvent.keyboard("{Escape}");
+  const box = screen.getByRole("treeitem", { name: "Sorting Box 3 waiting" });
+  expect(facts(await menuOn(screen, box, "Sorting Box"))).toEqual([
+    "Sorting Box",
+    "3 waiting, 6.9 MB",
+  ]);
+  await userEvent.keyboard("{Escape}");
+  const away = screen.getByRole("treeitem", { name: "Archive offline" });
+  expect(facts(await menuOn(screen, away, "Archive"))[1]).toBe("Offline, last seen with:");
+});
+
+test("a folder's menu opens before its size is read, which moves none of the options when it comes", async () => {
+  const screen = await render(<Harness />);
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
+  await userEvent.keyboard("{ArrowRight}");
+  await holding("folder_holds", async (held) => {
+    const menu = await menuOn(screen, screen.getByRole("treeitem", { name: "Trips" }), "Trips");
+    await expect.poll(() => held.length).toBe(1);
+    expect(held[0]?.args).toEqual({ folderId: 4 });
+    expect(facts(menu)).toEqual(["Trips", "1 folder, 2 files", "5 files in all"]);
+    await settled();
+    const before = tops(menu);
+
+    await held[0]?.answer({ folders: 1, files: 2, allFiles: 5, allBytes: 277 * 1024 ** 3 });
+    await expect.poll(() => facts(menu)[2]).toBe("5 files in all, 277 GB");
+    expect(tops(menu)).toEqual(before);
+  });
+});
+
+test("a size that comes late is never said of another folder, and one that fails leaves the figures", async () => {
+  const screen = await render(<Harness />);
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
+  await userEvent.keyboard("{ArrowRight}");
+  await holding("folder_holds", async (held) => {
+    await menuOn(screen, screen.getByRole("treeitem", { name: "Trips" }), "Trips");
+    await expect.poll(() => held.length).toBe(1);
+    const people = await menuOn(screen, screen.getByRole("treeitem", { name: "People" }), "People");
+    await expect.poll(() => held.length).toBe(2);
+    await held[0]?.answer({ folders: 0, files: 2, allFiles: 5, allBytes: 12_000_000 });
+    expect(facts(people)).toEqual(["People", "0 files"]);
+    await held[1]?.fail();
+    expect(facts(people)).toEqual(["People", "0 files"]);
+  });
 });
 
 /** The options whose icon is not the plain grey, and which act's colour each has. */
@@ -288,19 +359,19 @@ test("in a menu what adds, favourites, tags, moves or deletes has its colour, an
   });
   await userEvent.keyboard("{Escape}");
 
-  const source = screen.getByRole("treeitem", { name: "Pictures 1 of 6" });
+  const source = screen.getByRole("treeitem", { name: "Pictures" });
   const held = await menuOn(screen, source, "Pictures");
   expect(coloured(held.element())).toEqual({
-    "New Folder": "add-ink",
+    "New Subfolder": "add-ink",
     Favourite: "favourite-ink",
   });
   await userEvent.keyboard("{Escape}");
 
   await source.click();
   await userEvent.keyboard("{ArrowRight}");
-  const trips = screen.getByRole("treeitem", { name: "Trips 2 of 5" });
+  const trips = screen.getByRole("treeitem", { name: "Trips" });
   expect(coloured((await menuOn(screen, trips, "Trips")).element())).toEqual({
-    "New Folder": "add-ink",
+    "New Subfolder": "add-ink",
     Favourite: "favourite-ink",
     "Move to…": "move-ink",
     Delete: "danger-ink",
@@ -316,12 +387,12 @@ test("in a menu what adds, favourites, tags, moves or deletes has its colour, an
 test("the verbs reach the commands they name, for the folder they were opened on", async () => {
   const screen = await render(<Harness />);
   await recording(async (calls) => {
-    const source = screen.getByRole("treeitem", { name: "Pictures 1 of 6" });
+    const source = screen.getByRole("treeitem", { name: "Pictures" });
     let menu = await menuOn(screen, source, "Pictures");
     await menu.getByRole("menuitem", { name: "Refresh" }).click();
     await source.click();
     await userEvent.keyboard("{ArrowRight}");
-    const trips = screen.getByRole("treeitem", { name: "Trips 2 of 5" });
+    const trips = screen.getByRole("treeitem", { name: "Trips" });
     menu = await menuOn(screen, trips, "Trips");
     await menu.getByRole("menuitem", { name: "Show in Explorer" }).click();
     menu = await menuOn(screen, trips, "Trips");
@@ -354,8 +425,6 @@ test("an offline source and its folders keep what needs no drive", async () => {
       expect(labels(menu)).toEqual([
         "Show in Pane",
         "Favourite",
-        "Assign Key…",
-        "Select Everything Inside",
         "Rename",
         "Manage Sources",
         "Remove Source",
@@ -364,15 +433,9 @@ test("an offline source and its folders keep what needs no drive", async () => {
 
       await archive.click();
       await userEvent.keyboard("{ArrowRight}");
-      // A folder of an offline source keeps its row, and its count with it.
-      // Favourite, a key and a set are the index's, as the folder's band offers the first two too.
-      const folder = screen.getByRole("treeitem", { name: "Old 0 of 0" });
-      expect(labels(await menuOn(screen, folder, "Old"))).toEqual([
-        "Show in Pane",
-        "Favourite",
-        "Assign Key…",
-        "Select Everything Inside",
-      ]);
+      // A folder of an offline source keeps its row, and Favourite is the index's.
+      const folder = screen.getByRole("treeitem", { name: "Old" });
+      expect(labels(await menuOn(screen, folder, "Old"))).toEqual(["Show in Pane", "Favourite"]);
     },
     (cmd, args) =>
       cmd === "folder_children" && (args as { folderId: number }).folderId === 3
@@ -383,7 +446,7 @@ test("an offline source and its folders keep what needs no drive", async () => {
 
 test("Manage Sources opens Settings on Sources, and Remove Source opens it asking", async () => {
   const screen = await render(<Harness />);
-  const source = screen.getByRole("treeitem", { name: "Pictures 1 of 6" });
+  const source = screen.getByRole("treeitem", { name: "Pictures" });
   let menu = await menuOn(screen, source, "Pictures");
   await menu.getByRole("menuitem", { name: "Manage Sources" }).click();
   const dialog = screen.getByRole("dialog", { name: "Settings" });
@@ -401,7 +464,7 @@ test("Rename makes the source's row a field: Escape and a blank keep the name, E
   const screen = await render(<Harness />);
   const field = (name: string) => screen.getByRole("textbox", { name: `Rename ${name}` });
   const rename = async (name: string) => {
-    const source = screen.getByRole("treeitem", { name: `${name} 1 of 6` });
+    const source = screen.getByRole("treeitem", { name });
     const menu = await menuOn(screen, source, name);
     await menu.getByRole("menuitem", { name: "Rename" }).click();
     await expect.element(field(name)).toHaveFocus();
@@ -415,7 +478,7 @@ test("Rename makes the source's row a field: Escape and a blank keep the name, E
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, "Pictures".length]);
     await userEvent.keyboard("Holidays{Escape}");
     await expect.element(field("Pictures")).not.toBeInTheDocument();
-    await expect.element(screen.getByRole("treeitem", { name: "Pictures 1 of 6" })).toHaveFocus();
+    await expect.element(screen.getByRole("treeitem", { name: "Pictures" })).toHaveFocus();
 
     await rename("Pictures");
     await userEvent.keyboard("{Backspace}{Enter}");
@@ -426,22 +489,22 @@ test("Rename makes the source's row a field: Escape and a blank keep the name, E
     await userEvent.keyboard("Holidays{Enter}");
     await expect.element(field("Pictures")).not.toBeInTheDocument();
     expect(renames()).toEqual([["rename_source", { id: 1, title: "Holidays" }]]);
-    await expect.element(screen.getByRole("treeitem", { name: "Holidays 1 of 6" })).toBeVisible();
+    await expect.element(screen.getByRole("treeitem", { name: "Holidays" })).toBeVisible();
 
     await rename("Holidays");
     await userEvent.keyboard("Summer");
     await screen.getByRole("button", { name: "pyramid.jpg" }).click();
     await expect.element(field("Holidays")).not.toBeInTheDocument();
     expect(renames().at(-1)).toEqual(["rename_source", { id: 1, title: "Summer" }]);
-    await expect.element(screen.getByRole("treeitem", { name: "Summer 1 of 6" })).toBeVisible();
+    await expect.element(screen.getByRole("treeitem", { name: "Summer" })).toBeVisible();
   });
 });
 
 test("a folder's Rename says when the name is taken, holds Enter, and renames once it is mended", async () => {
   const screen = await render(<Harness />);
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowRight}");
-  const trips = screen.getByRole("treeitem", { name: "Trips 2 of 5" });
+  const trips = screen.getByRole("treeitem", { name: "Trips" });
   const menu = await menuOn(screen, trips, "Trips");
   await menu.getByRole("menuitem", { name: "Rename" }).click();
   const field = screen.getByRole("textbox", { name: "Rename Trips" });
@@ -457,7 +520,7 @@ test("a folder's Rename says when the name is taken, holds Enter, and renames on
   await userEvent.keyboard("{Control>}a{/Control}Journeys");
   await expect.element(field).toHaveAttribute("aria-invalid", "false");
   await userEvent.keyboard("{Enter}");
-  await expect.element(screen.getByRole("treeitem", { name: "Journeys 2 of 5" })).toHaveFocus();
+  await expect.element(screen.getByRole("treeitem", { name: "Journeys" })).toHaveFocus();
   expect(screen.getByText("Pictures already has a folder named people.").elements()).toHaveLength(
     0,
   );
@@ -465,9 +528,9 @@ test("a folder's Rename says when the name is taken, holds Enter, and renames on
 
 test("leaving a folder's field while its name is taken keeps the name it had", async () => {
   const screen = await render(<Harness />);
-  await screen.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await screen.getByRole("treeitem", { name: "Pictures" }).click();
   await userEvent.keyboard("{ArrowRight}");
-  const trips = screen.getByRole("treeitem", { name: "Trips 2 of 5" });
+  const trips = screen.getByRole("treeitem", { name: "Trips" });
   const menu = await menuOn(screen, trips, "Trips");
   await menu.getByRole("menuitem", { name: "Rename" }).click();
   await userEvent.keyboard("People{Enter}");
@@ -480,5 +543,5 @@ test("leaving a folder's field while its name is taken keeps the name it had", a
   await expect
     .element(screen.getByRole("textbox", { name: "Rename Trips" }))
     .not.toBeInTheDocument();
-  await expect.element(screen.getByRole("treeitem", { name: "Trips 2 of 5" })).toBeVisible();
+  await expect.element(screen.getByRole("treeitem", { name: "Trips" })).toBeVisible();
 });

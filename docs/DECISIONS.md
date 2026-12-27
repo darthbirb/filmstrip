@@ -733,23 +733,35 @@ it, and each library source, its folders opening in place beneath it. The candid
 list of places with the chosen source's folders in a second tree beneath, and a list that showed one
 level at a time.
 
-**The Sorting Box and the Trash sit together at the top, above a rule.** They are the app's own two
-places: they never move and never nest, and nobody looking for one should have to read past a tree
+**The Sorting Box and the Trash sit together at the top, above the sources.** They are the app's own
+two places: they never move and never nest, and nobody looking for one should have to read past a tree
 to find it. **Nesting is indentation alone**, one step a level; a guide line per level would compete
 with the panel's edge for the little structure the chrome has, and the chevrons already say which
 rows have children.
 
-**A row's count is a pill.** A bare number at the end of a row runs into the title beside it, where
-a plate ends the row and groups itself. **It reads a place's own files, then everything at or below
-it, always both**, as `3/9`, `3/3` and `0/0`. With one figure a row, a library of nine files could
-read as five, three of them loose in the source and one in a folder folded shut; and one figure only
-where the two agree would be ambiguous, since a lone `3` could be either number. The own figure
-comes first because it is what a click shows; the second is what folding hides, so a row reads the
-same folded or open, and a folder of folders reads `0/9`. Every row has its pill, a source's and an
-empty folder's included, so the column has no gaps to explain; the Sorting Box and the Trash read
-`3/3` the same way. Two exceptions: an offline source shows only its word, since the app cannot
-stand behind a count while the drive is away, and the folded rail's badges keep one figure, because
-two do not fit a glyph's corner and neither place has subfolders.
+**A source is a heading across the whole panel**, a line above it and one below, and it stays at the
+top while its folders scroll, until the next pushes it out. A source is a drive or a folder of its own
+on disk, so a long tree has to keep saying which one it is in. Folders straight in a source have no
+indent, since the heading already says what they are in. It is still a row of the tree: the arrows stop
+on it, it opens and shuts, is renamed, has its menu and takes a drop.
+
+**Nothing the keyboard reaches is left under a heading.** The rows under one keep its height clear as
+they are scrolled to, which covers the arrows, a name being edited and a folder being made. A source
+shut while its heading is held at the top has no rows left to hold it there, so the tree scrolls it back
+into sight. A drag scrolls the tree from the row under the heading and not from the heading, which takes
+a drop itself and would otherwise move away from under the file.
+
+**A row is its name alone.** Each used to end in two figures, its own files and everything below it, and
+they were the widest thing in a narrow panel: three folders deep there was no room for the name, and a
+folder is chosen by its name. What a folder holds is said over its menu, over its grid and on its card.
+Two words stay, because each asks for something: how many files wait in the Sorting Box, and that a
+source is offline. Neither has a slash, and nor does any other figure in the app: `2/5` had to be
+learnt, where "2 here | 5 in all" is read.
+
+**A row gives up its indent before its name.** Past what the panel has room for the indent shrinks, down
+to nothing, and the name keeps at least 3rem at any depth, so a folder can be told from its neighbours
+however deep it is. The list never scrolls sideways: nothing in a row lies outside it. In a panel too
+narrow for the word, an offline source changes its glyph to an unplugged one.
 
 **Choosing a row goes there; only its chevron, Right or a double-click opens it.** The tree is
 one tab stop and follows the ARIA tree pattern: the arrow keys move and open, Enter goes. A
@@ -758,7 +770,7 @@ empties it — see "A walk only judges what it read". Which folders are open is 
 between sessions.
 
 **Favourite places are a group of their own**, between the app's two places and the sources, a rule
-either side, so a favourite is one press away however deep it sits. Each row is a filled star, the
+above it, so a favourite is one press away however deep it sits. Each row is a filled star, the
 place's name and the folder it is in, since the tree around it is not there to say which Cairo; a
 source has no parent, and one that is away is muted and says so. They are in name order. **Choosing
 one marks both of its rows**: both are where you are standing, and the second says where the
@@ -768,8 +780,8 @@ flag. With none, there is no group and no rule.
 
 **Folded, navigation keeps the app's own two places.** A rail holding nothing but its unfold button
 makes folding a trap for anyone who folded to see more pictures, so the Sorting Box and the Trash
-stay as squares of glyph, each wearing its count on the glyph's corner where a row would wear a
-pill. **Folders do not come with them**: an arbitrary slice of a tree in a rail as wide as a header
+stay as squares of glyph, the Sorting Box wearing how many files wait in it on its corner. In a window
+too short for them all the squares scroll and the foot keeps its place. **Folders do not come with them**: an arbitrary slice of a tree in a rail as wide as a header
 is tall would be a worse tree, not a shorter one. A third square lays the whole tree over the grid
 instead, closing on a pick or on Escape; the header's button is still the one that docks the panel
 for good. Favourite places stay in the tree's panel too: the rail holds only the two.
@@ -796,7 +808,7 @@ neither picture nor video get a row of their own only when there are any, so the
 up. All of it is one grouped query over the index, read again with the tree, so every figure moves
 when a move, a delete, a restore or a walk lands. **A source that is away is counted from the
 index**, as its folders are listed from it, and the totals name it and say when it was last read;
-the Sorting Box's header names a sorting source that is away, while its row keeps both figures,
+the Sorting Box's header names a sorting source that is away, while its row keeps its figure,
 since only one of several sources is gone. At the panel's least the line gives up whole parts,
 "files" and then the size, and never a figure cut part-way.
 
@@ -894,15 +906,6 @@ Favourite and Delete behind More; the count, Move to… and the clear stay. The 
 a move or a delete could not carry stays checked**, so the bar counts what the banner lists and
 the next act takes exactly them, and after a delete the pane shows the tile after the last one
 gone.
-
-**Select Everything Inside checks a folder's whole branch**, from a folder's menu and a source's. It
-opens the folder and checks every file at or below it, in the place's order; the grid goes on
-listing the folder's own files, checked, and the bar counts the rest with them, so its count is what
-Move to…, Delete and the others take. Listing the branch in the grid instead would be a view no
-sheet draws. The branch is read again whenever the library or the grid's list changes, so a file
-that leaves it leaves the set; Select All and Ctrl+A add the grid's files and keep the branch, and
-going elsewhere clears it, as it clears any set. A drive that is away keeps the row, since checking
-reads only the index.
 
 **The grid is one tab stop, and the keyboard reaches all of it.** Tab lands on the tile in the
 pane, or the first; the arrows move the ring and nothing else, up and down keeping the column as
@@ -1027,8 +1030,8 @@ keyboard has the one tab stop, and a sheet hung from the header gives the focus 
 - **Libraries indexed before the nearest value won are not rebuilt**: none of them was a real
   library, so no migration rewrites `item_effective_tag`. A file that still carried both values
   would lose one the next time its folder, or one above it, had a tag or label changed.
-- **The header's counts are the tree's, in words**: its own files here, then everything at or
-  below it, the same two figures a pill shows. An offline source says `offline` instead.
+- **The header says what the folder holds, in words**: "384 files", or "41 here | 36,410 in all" when
+  it has folders in it, since only then do the two differ. An offline source says `offline` instead.
 - **A folder that holds anything always has a picture.** Its chosen cover while that file is live
   at or below it, else its first picture or video, nearest first. A search's folder card shows the
   same one, so the band and the card never disagree.
@@ -1513,23 +1516,25 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   between two groups that both hold rows, so an absent verb leaves no stray line, and a menu with
   nothing in it opens nothing.
 - **What a drive that is away cannot do is absent too.** An offline source keeps Rename, Manage
-  Sources and Remove Source, which touch only the index, never the drive;
-  it and its folders keep Favourite, Assign
-  Key… and Select Everything Inside, as their band keeps what the index holds, and lose every verb
-  that needs the folder on disk.
+  Sources and Remove Source, which touch only the index, never the drive; it and its folders keep Show
+  in Pane and Favourite, and lose every verb that needs the folder on disk.
+- **A folder's menu opens with what it holds**, since the tree does not say it: what is straight in it,
+  "3 folders | 41 files", then "36,410 files in all | 277 GB" with everything below. A folder with no
+  folders in it has one line, the two being the same. A source is marked Source, and one that is away
+  says its figures are from when it was last seen.
+- **The menu never waits for a figure.** The counts are the ones the window already has, and the size,
+  which adds up every file below, is read from the index once the menu is open and joins the end of its
+  line. It adds no line, or the options would move under the pointer: an answer with another number of
+  lines, after a change in between, is dropped, as is one for a menu that has closed.
+- **The rows go from looking to changing**: what only looks, then what adds, then what renames, moves
+  or deletes. A source's last group is Remove Source alone, since it is the one that cannot be undone.
 - **Favourite is on a folder's and a source's menu**, reading Remove Favourite when on, from
   either of the place's rows. It changes nothing on disk, so it is not journalled and a source
   that is away keeps it.
-- **Assign Key… sits under Favourite**, since both mark a place to come back to, and ends with
-  the key the folder holds. It opens the ten keys against the row, each with the folder it is on,
-  "Free" or "gone" in the quiet ink, the folder's own marked as chosen, then Remove Key. Picking a key
-  another folder holds moves it without a question: the row already said whose it was.
-- **Search in Folder and Search in Source open the second group.** Each is Ctrl+F with the offer
+- **Search in Folder and Search in Source follow Show in Pane.** Each is Ctrl+F with the offer
   taken, for a place you are not standing in: it writes the place as the field's scope, replacing
   any scope it held and keeping its other terms, and leaves the caret in the field without running
   anything. A source that is away has none, as it has no Show in Explorer.
-- **Select Everything Inside follows them**, on a folder's row and a source's, and on an offline
-  one's too, since a set changes nothing until a verb acts on it. See "The grid".
 - **Remove Source goes through the question Settings already asks.** It opens Sources with that
   source's row asking, Cancel focused. Forgetting a source drops the tags and notes on its files;
   a menu row must not do that in one press when the section that owns it asks first.
@@ -1556,7 +1561,7 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   place's row: a folder's or a source's grid has the rows its row has, the Sorting Box's has Paste
   while the clipboard holds files and Add Sorting Source… after it, and a search and the Trash open
   nothing. A sorting source's folder, on its ground and on its favourite row, has Paste alone, plus
-  its favourite verb, as its band does. A tile keeps its own. What a verb there opens, the keys, the
+  its favourite verb, as its band does. A tile keeps its own. What a verb there opens, the
   picker or the Sorting Box's pick, opens where the menu did; Export…'s sheet hangs under the
   place's header, and Rename opens the place's own row in the tree, the folders above it opening
   first. A click on the ground keeps the focus there for the menu key, and a grid with no tile is a
@@ -1567,7 +1572,7 @@ right-click, the menu key and Shift+F10 would do nothing at all.
 - **A folder is renamed on its row too, and that one is on disk.** A name already there is said
   under the row, and Enter waits until it is edited; leaving the field then keeps the name it
   had, since what was typed cannot be used. The rename is an act like any other, with its line.
-- **New Folder is a row before it is a folder.** It lands inside the folder, opened if it was
+- **New Subfolder is a row before it is a folder.** It lands inside the folder, opened if it was
   shut, in its place in the order and already in the rename field, under the first of Windows' own
   names free there. Nothing is on disk until the name is given, by Enter or by leaving the field as
   a rename is; Escape or an empty name leaves nothing. A source's row has it too, since that row is
@@ -1679,8 +1684,9 @@ the tree and the picker already have, and ten is more folders than anyone keeps 
 key names a folder, not a path**, so a rename or a move keeps it, and a folder that goes keeps its
 key, marked gone, because the delete that took it can be undone. Binding is a setting, not an act on
 disk: it is not journalled and Ctrl+Z does not unbind. A key bound again moves without a question,
-and a folder holds one key at most. A bound folder's rows carry the key beside the count; the rail,
-which holds no folders, carries none.
+and a folder holds one key at most. Keys are set, seen and
+removed in Settings alone: a folder's row is its name, and a setting most folders never have was a row
+in every folder's menu.
 
 **A press is Move to… that folder**, for what is checked, or for the file in the pane when nothing
 is: the same act, the same line after it and the same banner, since the key is how it was asked
@@ -2876,6 +2882,14 @@ figures a row were the widest thing in a narrow list. The source stays in sight 
 long tree always says which drive it is on, and since a source is a place to send something it is still
 an option the arrows reach.
 
+**Navigation's headings are the picker's, a line above and below in place of a wash.** They are opaque,
+since the rows pass under them, and each is held by its own source's rows and no more, so the next
+pushes it out with nothing measured or listened to while it scrolls.
+
+**A long list's scrollbar has a column of its own**, behind a black line that runs down to the foot. Over
+the rows it would lie on the lit row's end and on the headings, which run to the panel's edge. It is
+there only while there is more to scroll to, the line with it.
+
 **What a menu is about is its description, not an option.** The facts over a folder's menu are figures
 to read before acting. As a disabled option they would cost a press of the arrow each time and be
 announced as something that cannot be done.
@@ -2935,6 +2949,10 @@ ground is black for the same reason, and the bars round it stay the theme's.
 - **A menu's option keeps the ring for the keyboard**, inside its edge, where the drawings light its
   ground alone: the pointer lights the same ground, and could be resting on another.
 - **Settings keeps the captions over its sections**, App and Library.
+- **A favourite's row still names the folder it is in**, quieter than its own name. The drawings have no
+  favourites, and its place in the tree is not beside it to say which Cairo it is.
+- **An offline source's word gives way to an unplugged glyph** in a panel under 12.5rem, where the
+  drawings are wide enough for both.
 
 **Its fonts ship inside the app**, since the content security policy forbids fetching one: Archivo in
 four weights (SIL OFL 1.1, `@fontsource/archivo`, Latin), IBM Plex Mono for paths alone (SIL OFL

@@ -2,14 +2,18 @@
 import type { Crumb } from "./Crumb";
 
 /**
- * A favourite place as navigation's group shows it: the way down to it, the files directly in
- * it, and whether its source can be read.
+ * A favourite place as navigation's group shows it: the way down to it, what it holds, and
+ * whether its source can be read.
  */
 export type FavouritePlace = { folderId: number, sourceId: number, 
 /**
  * From the source's own folder, by the source's title, down to the place.
  */
-path: Array<Crumb>, itemCount: number, 
+path: Array<Crumb>, 
+/**
+ * The folders directly in it, then the files.
+ */
+childCount: number, itemCount: number, 
 /**
  * Every live file at or below it.
  */

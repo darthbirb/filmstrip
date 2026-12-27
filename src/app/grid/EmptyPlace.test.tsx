@@ -36,11 +36,9 @@ test("a folder of folders lists them, and choosing one goes there", async () => 
   const screen = await render(<EmptyPlace place={PICTURES} />);
   await expect.element(screen.getByText("No Pictures Here")).toBeVisible();
   await expect.element(screen.getByText("Pictures holds 2 folders.")).toBeVisible();
-  // An empty folder says so in both figures, exactly as its row in the tree does.
-  await expect.element(screen.getByRole("button", { name: "People 0/0" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "People", exact: true })).toBeVisible();
 
-  // Trips holds two files and Cairo, with three more: its own, then all of it.
-  await screen.getByRole("button", { name: "Trips 2/5" }).click();
+  await screen.getByRole("button", { name: "Trips", exact: true }).click();
   const place = getPlace();
   expect(place?.kind === "folder" && place.path.map((crumb) => crumb.title)).toEqual([
     "Pictures",

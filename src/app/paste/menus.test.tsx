@@ -33,7 +33,7 @@ async function renderTree() {
       <Navigation />
     </nav>,
   );
-  await expect.element(row(/^People /)).toBeVisible();
+  await expect.element(row(/^People$/)).toBeVisible();
 }
 
 const row = (name: RegExp) => page.getByRole("treeitem", { name });
@@ -59,20 +59,20 @@ async function copyCover() {
 test("with no files on the clipboard Paste is absent, and the Sorting Box's row can only grow", async () => {
   await readClipboard();
   await renderTree();
-  expect(await menuOf(/^People /)).not.toContain("Paste 1 File");
+  expect(await menuOf(/^People$/)).not.toContain("Paste 1 File");
   await userEvent.keyboard("{Escape}");
 
-  expect(await menuOf(/^Sorting Box /)).toEqual(["Add Sorting Source…"]);
+  expect(await menuOf(/^Sorting Box/)).toEqual(["Add Sorting Source…"]);
 });
 
-test("Paste follows New Folder counting what the clipboard holds, and leads the Box's row", async () => {
+test("Paste follows New Subfolder counting what the clipboard holds, and leads the Box's row", async () => {
   await copyCover();
   await renderTree();
-  const people = await menuOf(/^People /);
-  expect(people.slice(0, 3)).toEqual(["Show in Pane", "New Folder", "Paste 1 File"]);
+  const people = await menuOf(/^People$/);
+  expect(people.slice(4, 6)).toEqual(["New Subfolder", "Paste 1 File"]);
   await userEvent.keyboard("{Escape}");
 
-  expect(await menuOf(/^Sorting Box /)).toEqual(["Paste 1 File", "Add Sorting Source…"]);
+  expect(await menuOf(/^Sorting Box/)).toEqual(["Paste 1 File", "Add Sorting Source…"]);
   await recording(async (calls) => {
     await page.getByRole("menuitem", { name: "Paste 1 File" }).click();
     await expect.poll(() => calls).toContainEqual(["paste_files", { folderId: 2 }]);
@@ -92,7 +92,7 @@ test("with several sorting sources Paste asks which, each the Sorting Box with i
       openFolders([1]);
       render(<PickHost />);
       await renderTree();
-      expect(await menuOf(/^Sorting Box /)).toEqual(["Paste 1 File…", "Add Sorting Source…"]);
+      expect(await menuOf(/^Sorting Box/)).toEqual(["Paste 1 File…", "Add Sorting Source…"]);
       await page.getByRole("menuitem", { name: "Paste 1 File…" }).click();
       const pick = page.getByRole("menu", { name: "Copy 1 File Into" });
       await expect.element(pick).toBeVisible();

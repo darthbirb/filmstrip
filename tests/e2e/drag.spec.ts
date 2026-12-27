@@ -9,13 +9,13 @@ test("a file dragged onto a folder in navigation moves there, and Ctrl+Z brings 
   await page.goto("/");
 
   const tree = page.getByRole("tree", { name: "Places" });
-  await tree.getByRole("treeitem", { name: "Pictures 1 of 6" }).click();
+  await tree.getByRole("treeitem", { name: "Pictures" }).click();
   await page.keyboard.press("ArrowRight");
-  await tree.getByRole("treeitem", { name: "Trips 2 of 5" }).click();
+  await tree.getByRole("treeitem", { name: "Trips" }).click();
 
   const grid = page.getByRole("main");
   const hotel = grid.getByRole("button", { name: "hotel.jpg" });
-  const people = tree.getByRole("treeitem", { name: "People 0 of 0" });
+  const people = tree.getByRole("treeitem", { name: "People" });
   const from = await hotel.boundingBox();
   const to = await people.boundingBox();
   if (!from || !to) throw new Error("the tile or the row is not on screen");

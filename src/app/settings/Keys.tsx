@@ -1,7 +1,6 @@
 import type { DestinationKey } from "../../ipc/bindings/DestinationKey";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import { removeDestinationKey } from "../../ipc/commands";
-import { countText } from "../../ui/Count";
 import { DismissButton } from "../../ui/DismissButton";
 import { KeyChip } from "../../ui/KeyChip";
 import { PlaceButton } from "../../ui/PlaceButton";
@@ -13,8 +12,7 @@ import { saidPath, saidWhere } from "../sorting-box";
 
 /**
  * All ten destination keys, bound or free, so which are left is read at a glance: each its
- * folder as a button that picks another, its count, and the way to free it. DECISIONS.md
- * "Destination keys".
+ * folder as a button that picks another, and the way to free it. DECISIONS.md "Destination keys".
  */
 export function Keys() {
   const { keys, sources } = useIndex();
@@ -67,10 +65,6 @@ function KeyRow({ digit, held, sources }: RowProps) {
           onClick={(event) => choose(event.currentTarget)}
         />
       )}
-      {/* At least the column's width, and as wide as two figures need. */}
-      <span className="min-w-count shrink-0 text-right text-fg-dim text-small tabular-nums">
-        {held && !held.gone ? countText({ own: held.itemCount, all: held.allCount }) : ""}
-      </span>
       {held ? (
         <DismissButton
           label={`Remove Key ${digit}`}

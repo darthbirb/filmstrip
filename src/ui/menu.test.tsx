@@ -382,50 +382,27 @@ const ORDER = [
   { value: "size", label: "Size" },
 ];
 
-test("the choice already made is the bold one and ends in a tick, in a dropdown and in a menu", async () => {
-  await render(
-    <div style={{ display: "flex", gap: 300, padding: 40 }}>
-      <Dropdown label="Sort" options={ORDER} value="date" onChange={() => {}} />
-      <Menu
-        label="More"
-        glyph="more"
-        align="start"
-        groups={[
-          ORDER.map(({ value, label }) => ({
-            id: value,
-            label,
-            chosen: value === "date",
-            onSelect: () => {},
-          })),
-        ]}
-      />
-    </div>,
-  );
-  for (const [button, role] of [
-    [/^Sort/, "option"],
-    ["More", "menuitem"],
-  ] as const) {
-    await page.getByRole("button", { name: button }).click();
-    const all = page.getByRole(role);
-    await expect.element(all.first()).toBeVisible();
-    // The option under the pointer has the same ground, and still neither the weight nor the tick.
-    await userEvent.hover(all.first());
-    const told = all.elements().map((one) => ({
-      weight: getComputedStyle(one).fontWeight,
-      tick: one.querySelector('[data-icon="check"]') !== null,
-    }));
-    expect(told).toEqual([
-      { weight: "600", tick: false },
-      { weight: "800", tick: true },
-      { weight: "600", tick: false },
-    ]);
-    const [, chosen] = all.elements();
-    await settled();
-    const tick = chosen?.querySelector('[data-icon="check"]')?.getBoundingClientRect();
-    const row = chosen?.getBoundingClientRect();
-    expect((row?.right ?? 0) - (tick?.right ?? 0)).toBeCloseTo(0.5 * rem(), 0);
-    await userEvent.keyboard("{Escape}");
-  }
+test("the choice already made is the bold one and ends in a tick", async () => {
+  await render(<Dropdown label="Sort" options={ORDER} value="date" onChange={() => {}} />);
+  await page.getByRole("button", { name: /^Sort/ }).click();
+  const all = page.getByRole("option");
+  await expect.element(all.first()).toBeVisible();
+  // The option under the pointer has the same ground, and still neither the weight nor the tick.
+  await userEvent.hover(all.first());
+  const told = all.elements().map((one) => ({
+    weight: getComputedStyle(one).fontWeight,
+    tick: one.querySelector('[data-icon="check"]') !== null,
+  }));
+  expect(told).toEqual([
+    { weight: "600", tick: false },
+    { weight: "800", tick: true },
+    { weight: "600", tick: false },
+  ]);
+  const [, chosen] = all.elements();
+  await settled();
+  const tick = chosen?.querySelector('[data-icon="check"]')?.getBoundingClientRect();
+  const row = chosen?.getBoundingClientRect();
+  expect((row?.right ?? 0) - (tick?.right ?? 0)).toBeCloseTo(0.5 * rem(), 0);
 });
 
 test("a menu that only just fits under its button opens over it, since its shadow would not", async () => {

@@ -63,7 +63,7 @@ async function renderAt(place: Place) {
       <ExportSheetHost />
     </>,
   );
-  await expect.element(page.getByRole("treeitem", { name: /^Sorting Box / })).toBeVisible();
+  await expect.element(page.getByRole("treeitem", { name: /^Sorting Box/ })).toBeVisible();
 }
 
 function grid() {
@@ -78,7 +78,7 @@ const menu = () => page.getByRole("menu");
 function read() {
   const open = menu().element();
   return {
-    heading: open.querySelector("p")?.textContent ?? null,
+    heading: open.querySelector("p .truncate")?.textContent ?? null,
     rows: [...open.querySelectorAll("[role=menuitem]")].map(
       (one) => one.querySelector(".truncate")?.textContent,
     ),
@@ -108,7 +108,7 @@ test("the ground opens the place's own menu under its name, the rows its row has
   await renderAt(CAIRO);
   await expect.element(page.getByRole("button", { name: "pyramid.jpg" })).toBeVisible();
 
-  await page.getByRole("treeitem", { name: /^Cairo / }).click({ button: "right" });
+  await page.getByRole("treeitem", { name: /^Cairo$/ }).click({ button: "right" });
   await expect.element(menu()).toBeVisible();
   const row = read();
   expect(rowKeys(menu().element())).toEqual({ Rename: "F2" });
@@ -118,7 +118,7 @@ test("the ground opens the place's own menu under its name, the rows its row has
   await expect.element(menu()).toBeVisible();
   expect(read()).toEqual({ heading: "Cairo", rows: row.rows });
   expect(rowKeys(menu().element())).toEqual({ "Paste 1 File": "Ctrl+V" });
-  expect(row.rows.slice(0, 3)).toEqual(["Show in Pane", "New Folder", "Paste 1 File"]);
+  expect(row.rows.slice(4, 6)).toEqual(["New Subfolder", "Paste 1 File"]);
 
   await recording(async (calls) => {
     await page.getByRole("menuitem", { name: "Paste 1 File" }).click();
@@ -144,7 +144,7 @@ test("a right-click on a tile is still the tile's", async () => {
   await page.getByRole("button", { name: "pyramid.jpg" }).click({ button: "right" });
   await expect.element(menu()).toBeVisible();
   expect(menu().element().getAttribute("aria-label")).toBe("pyramid.jpg");
-  expect(read().rows).not.toContain("New Folder");
+  expect(read().rows).not.toContain("New Subfolder");
 });
 
 test("the Sorting Box's ground has its row's menu, Paste only while the clipboard holds files", async () => {
@@ -212,7 +212,7 @@ test("an empty folder's grid is a tab stop of its own, so the keyboard reaches i
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
   await expect.element(menu()).toBeVisible();
   expect(read().heading).toBe("People");
-  expect(read().rows.slice(0, 3)).toEqual(["Show in Pane", "New Folder", "Paste 1 File"]);
+  expect(read().rows.slice(4, 6)).toEqual(["New Subfolder", "Paste 1 File"]);
 });
 
 test("Rename from the ground puts the folder's row in its field, opening the folders above it", async () => {
@@ -241,20 +241,6 @@ test("a folder in a sorting source, as a search's folder card opens it, offers P
     await page.getByRole("menuitem", { name: "Paste 1 File" }).click();
     await expect.poll(() => calls).toContainEqual(["paste_files", { folderId: 2 }]);
   });
-});
-
-test("Assign Key… from the ground opens the keys where the right-click was", async () => {
-  await renderAt(CAIRO);
-  await expect.element(page.getByRole("button", { name: "pyramid.jpg" })).toBeVisible();
-  const box = grid().getBoundingClientRect();
-  const at = { x: 300, y: 320 };
-  await rightClickGround(at);
-  await page.getByRole("menuitem", { name: "Assign Key…" }).click();
-  const keys = page.getByRole("menu", { name: "Key for Cairo" });
-  await expect.element(keys).toBeVisible();
-  const open = keys.element().getBoundingClientRect();
-  expect(Math.abs(open.left - (box.left + at.x))).toBeLessThanOrEqual(1);
-  expect(Math.abs(open.top - (box.top + at.y))).toBeLessThanOrEqual(1);
 });
 
 test("Export… from the ground hangs its sheet under the header that names the place", async () => {
