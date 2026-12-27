@@ -152,14 +152,17 @@ test("the Sorting Box's ground has its row's menu, Paste only while the clipboar
   await expect.poll(() => document.querySelector("[data-item]")).not.toBeNull();
   await rightClickGround();
   await expect.element(menu()).toBeVisible();
-  expect(read()).toEqual({ heading: "Sorting Box", rows: ["Add Sorting Source…"] });
+  expect(read()).toEqual({ heading: "Sorting Box", rows: ["Add Sorting Source…", "Refresh"] });
   await userEvent.keyboard("{Escape}");
   await expect.element(menu()).not.toBeInTheDocument();
 
   await copyCover();
   await rightClickGround();
   await expect.element(menu()).toBeVisible();
-  expect(read()).toEqual({ heading: "Sorting Box", rows: ["Paste 1 File", "Add Sorting Source…"] });
+  expect(read()).toEqual({
+    heading: "Sorting Box",
+    rows: ["Paste 1 File", "Add Sorting Source…", "Refresh"],
+  });
   expect(rowKeys(menu().element())).toEqual({ "Paste 1 File": "Ctrl+V" });
   await recording(async (calls) => {
     await page.getByRole("menuitem", { name: "Paste 1 File" }).click();

@@ -10,6 +10,7 @@ colors:
   raised-hi: "#424242"
   wash: "#343434"
   chosen: "#464646"
+  drop: "#40515f"
   hatch: "#383838"
   hatch-alt: "#2b2b2b"
   line: "#000000"
@@ -614,12 +615,13 @@ neutral in all three, never tinted.
 
 | Role | For |
 | --- | --- |
-| `ground` | The window body, the grid's surround, the gap a splitter sits in; a source heading its folders in a picker; and what is sunk: a field, a label chip's key half, a trough, a key chip, a progress track. |
+| `ground` | The window body, the grid's surround, the gap a splitter sits in; a source heading its folders in navigation or a picker; and what is sunk: a field, a label chip's key half, a trough, a key chip, a progress track. |
 | `panel` | The bar, navigation, the pane, the grid's header row, the filmstrip, Settings' rail, a banner; a group of settings, an inherited tag that searches, a tile still being read. |
 | `card` | What opens over the window: a menu, a picker, a dropdown's list, a sheet, Settings, what is dragged. |
 | `raised`, `raised-hi` | A control at rest, and under the pointer, open or on. |
 | `wash` | A row or a control that is not raised under the pointer, or while what it opened is open; an inherited tag that cannot be pressed. It is opaque, so a control that stands on one takes `chosen` instead. |
 | `chosen` | The place, the option and the setting that is on, in `fg`; a menu's, a list's or a picker's row under the pointer or the keyboard; and a control under the pointer where its row or header is on a `wash`. |
+| `drop` | A row of navigation that will take what is dragged over it: about a quarter `move` over `panel`, and opaque, since a source's heading lies over other rows. |
 | `hatch`, `hatch-alt` | The stand-in for a picture whose thumbnail is not made yet. |
 | `line` | The outline and the hard shadow of a control and of what opens over the window, and a panel's edge. Black, or all but, in every theme. |
 | `rule` | The quieter line between the rows and groups of a menu, a table or Settings. |
@@ -682,7 +684,7 @@ bold family on a control, where it names an action. All ship inside the app and 
 | `dialog` | 19 on 26, 800 | Settings' own name, and the name of the section it shows. |
 | `empty` | 17 on 24, 800 | An empty place's line. |
 | `heading` | 15 on 20, 800 | A panel's name, a menu's or a sheet's heading. |
-| `source` | 14.5 on 20, 800 | A source's name, heading its folders in a picker. |
+| `source` | 14.5 on 20, 800 | A source's name, heading its folders in navigation or a picker. |
 | `row` | 14 on 20, 600 | A navigation row, 800 when it is the open one; a folder in a picker; a step back in the breadcrumb. |
 | `ui` | 13 on 20 | The working size: prose and a fact's value at 500, a menu's row at 600, a button at 700. |
 | `small` | 12 on 16, 600 | A count, a chip, a video's length. |
@@ -691,6 +693,7 @@ bold family on a control, where it names an action. All ship inside the app and 
 | `micro` | 11 on 11, 700 | A count that rides a glyph. |
 | `wordmark` | 14 on 20, 800, tight | The name beside the mark in the bar. |
 | `glyph-small`, `glyph`, `icon` | 12, 15 and 18 | The maximise square, the in-pane eye, a dropdown's caret. Caption glyphs, chevrons, a strip step, a menu option, every glyph on the video plate. A control's or a row's glyph. |
+| `glyph-rail` | 20 | A place's glyph in a folded panel's rail. |
 | `glyph-large` | 32 | The glyph that stands in an empty pane or an empty place. |
 
 Nothing is set in capitals.
@@ -920,16 +923,18 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Tree row.** Chevron, glyph and name, and nothing to press: what a row can do is on its menu, the
   Sorting Box's Add Sorting Source… included. The name is `fg` and the glyph `fg-dim`, a folder's open
   while it is; under the pointer a `wash`; selected, `chosen` with both in `fg` at 800. A folder with
-  folders in it has a chevron that turns as it opens, on `chosen` under the pointer, and one without
-  keeps the chevron's room. The Sorting Box ends in how many files wait in it, in `small` tabular
-  `fg-dim`, and says nothing when none do. No row says what it holds: its menu does. Renamed in place,
-  the name becomes a `chip`-tall field at the `nested` corner, the whole name
-  selected in `fg-mid` with `panel` ink, as any selected text is; the row keeps everything else. A
-  folder's name that is taken turns the outline red, and where it is taken comes down
-  under the row as a push-down, in `small` `fg-dim`, lined up with the name. New Subfolder's row is the
-  same field, arriving in its place among the folders it joins. With no sources the app's own two
-  are quiet: `fg-dim` names, `fg-faint` glyphs, no wash, no menu and no tab stop. While no
-  library source is there, one `small` `fg-dim` line stands under a `rule` where they will be.
+  folders in it has a chevron that turns as it opens, on `chosen` under the pointer, and a row
+  without, the app's own places and a favourite included, keeps the chevron's room, so every glyph
+  at a level stands in one column. A folder whose source is away is `fg-dim`, its glyph too; only
+  the heading over it says `offline`. The Sorting Box ends in how many files wait in it, in `small`
+  tabular `fg-dim`, and says nothing when none do. No row says what it holds: its menu does. Renamed
+  in place, the name becomes a `chip`-tall field at the `nested` corner, the whole name selected in
+  `fg-mid` with `panel` ink, as any selected text is; the row keeps everything else. A folder's name
+  that is taken turns the outline red, and where it is taken comes down under the row as a
+  push-down, in `small` `fg-dim`, lined up with the name. New Subfolder's row is the same field,
+  arriving in its place among the folders it joins. With no sources the app's own two are quiet:
+  `fg-dim` names, `fg-faint` glyphs, no wash, no menu and no tab stop. While no library source is
+  there, one `small` `fg-dim` line stands under a `rule` where they will be.
 - **Source heading.** A source's row in navigation, the picker's heading in a panel: a `source`-tall bar
   of `ground` across the panel between two `--outline`s of `line`, two that touch sharing one, its
   chevron, its glyph and its name in `source`. It stays at the top while its folders scroll under it,
@@ -945,9 +950,10 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Rail button.** A folded panel's place: a `rail-button` square holding a filled glyph, `glyph-rail`,
   `chosen` with `fg` ink when it is where you are, a `wash` under the pointer otherwise. The Sorting
   Box's rides how many files wait in it on its top-right corner, a `mark-badge` plate of `fg-mid` with
-  `micro` figures in `panel`. With no sources the Sorting Box's and the Trash's are quiet, as their
-  rows are: the glyph `fg-faint`, no wash and nothing to press. In a window too short for them the
-  squares scroll between the header and the foot.
+  `micro` figures in `panel`; where the squares scroll it draws in to clear the scrollbar. With no
+  sources the Sorting Box's and the Trash's are quiet, as their rows are: the glyph `fg-faint`, no
+  wash and nothing to press. In a window too short for them the squares scroll between the header
+  and the foot.
 - **Panel foot.** Pinned under a panel: a `foot`-tall baseline of what the library holds and
   weighs, 41,236 files | 312 GB, in `small` tabular `fg-dim`, and above it, only while a walk
   runs, its line and a `progress`-thin track on `ground` filling with `fg-mid`. The baseline never
@@ -1044,12 +1050,12 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   at the `control` corner in a `line` ring, with the overlay shadow. It holds the pressed file's
   picture, or the first carried one's that has one, as a `ghost-thumb` square at the `badge` corner,
   the rest stacked `--ghost-stack` behind it in `line-strong`, then its words in bold `ui` `fg`: the
-  count, the act, or after a `danger-ink` prohibit the reason. A tree row that will take the drop
-  lifts to the `wash` inside a 2px `move-ink` ring, its glyph in `fg`; one that refuses does not
-  change. Files from Explorer wear the same ghost under Explorer's own picture, the hatch where a
-  picture will be since nothing is read until they land, and say Copy rather than Move. A folder's
-  grid that will take them wears the row's 2px `move-ink` ring inside its edge at the `control`
-  corner, and no wash.
+  count, the act, or after a `danger-ink` prohibit the reason. A tree row that will take the drop, a
+  source's heading included, is on `drop` inside a 2px `move-ink` ring, all its ink `fg`; on one that
+  refuses, what the row holds fades to `--refused` and the pointer lights nothing. Files from
+  Explorer wear the same ghost under Explorer's own picture, the hatch where a picture will be since
+  nothing is read until they land, and say Copy rather than Move. A folder's grid that will take
+  them wears the row's 2px `move-ink` ring inside its edge at the `control` corner, and no tint.
 - **Checkbox.** A `badge` square at the `badge` corner on `ground` in a `line-strong` outline, since a
   black one would not be seen; ticked, filled with `move` in a `line` outline, the check in `on-act`; its sentence beside it in `fg-mid`,
   `fg` under the pointer or ticked. The ring the keyboard sees is on the square.

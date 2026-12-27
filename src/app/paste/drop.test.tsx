@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { heldBy } from "../../dev/menu-facts";
 import { recording } from "../../dev/recording";
 import type { Progress } from "../../ipc/bindings/Progress";
 import { listSources, undoLast } from "../../ipc/commands";
@@ -127,7 +128,7 @@ test("files from Explorer over a folder's row say where they go, and letting go 
       });
   });
   await expect.element(page.getByText("Copied 2 files to People.")).toBeVisible();
-  await expect.element(row("People")).toBeVisible();
+  await expect.poll(() => heldBy("People")).toMatch(/^2 files/);
   await expect.poll(() => document.body.textContent).not.toContain("Copy 2 files to People");
 });
 
@@ -145,6 +146,7 @@ test("a row that will not take them says why, and letting go there copies nothin
       await carryOver(paths, at);
       await expect.element(ghost(why)).toBeVisible();
       expect(at.className).not.toContain("inset-ring-move-ink");
+      expect(getComputedStyle(at.firstElementChild as Element).opacity).toBe("0.55");
       await emit("tauri://drag-drop", { paths, position: over(at) });
     }
     expect(calls.some(([cmd]) => cmd === "drop_files")).toBe(false);

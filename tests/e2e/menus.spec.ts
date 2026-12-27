@@ -34,30 +34,43 @@ test("a real right-click on a tile opens its menu at the pointer, and Favourite 
   expect(errors).toEqual([]);
 });
 
-test("Shift+F10 on a focused tree row opens its menu under the row, and Escape gives the row back", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 860 });
-  await page.goto("/");
-  const row = page.getByRole("treeitem", { name: "Pictures" });
-  await row.focus();
-  await page.keyboard.press("Shift+F10");
-  const menu = page.getByRole("menu", { name: "Pictures" });
-  await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Show in Pane" })).toBeFocused();
+for (const [what, name] of [
+  ["folder's row", "Trips"],
+  ["source's heading", "Pictures"],
+] as const) {
+  test(`Shift+F10 on a focused ${what} opens its menu under it, and Escape gives it back`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 860 });
+    await page.goto("/");
+    const heading = page.getByRole("treeitem", { name: "Pictures" });
+    await heading.focus();
+    if ((await heading.getAttribute("aria-expanded")) !== "true")
+      await page.keyboard.press("ArrowRight");
+    const row = page.getByRole("treeitem", { name, exact: true });
+    await expect(row).toBeVisible();
+    await row.focus();
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Show in Pane" })).toBeFocused();
 
-  const [under, opened] = [await row.boundingBox(), await placed(menu)];
-  const rem = await page.evaluate(() =>
-    Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
-  );
-  expect(opened?.x).toBeCloseTo(under?.x ?? 0, 0);
-  // The ring's 3px and its 3px gap, then a tile-gap.
-  expect((opened?.y ?? 0) - ((under?.y ?? 0) + (under?.height ?? 0))).toBeCloseTo(
-    6 + 0.375 * rem,
-    0,
-  );
+    const [under, opened] = [await row.boundingBox(), await placed(menu)];
+    const rem = await page.evaluate(() =>
+      Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+    );
+    // A folder's row stands a tile-inset in, where its menu meets it. A heading runs to the window's
+    // edge, which a menu keeps the same tile-inset clear of.
+    expect(under?.x).toBeCloseTo(name === "Pictures" ? 0 : 0.5 * rem, 0);
+    expect(opened?.x).toBeCloseTo(0.5 * rem, 0);
+    // The ring's 3px and its 3px gap, then a tile-gap.
+    expect((opened?.y ?? 0) - ((under?.y ?? 0) + (under?.height ?? 0))).toBeCloseTo(
+      6 + 0.375 * rem,
+      0,
+    );
 
-  await page.keyboard.press("Escape");
-  await expect(menu).toHaveCount(0);
-  await expect(row).toBeFocused();
-});
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(row).toBeFocused();
+  });
+}

@@ -236,7 +236,7 @@ test("with room, Show in Explorer stands on the bar and leaves the ⋯", async (
   expect(rows.some((row) => row?.includes("Show in Explorer"))).toBe(false);
 });
 
-test("an offline source is shown from the index: its pill says offline, and nothing needs the drive", async () => {
+test("an offline source is shown from the index: it says it is offline, and nothing needs the drive", async () => {
   const screen = await render(<Harness />);
   await showInPaneFrom(screen, "Archive offline", "Archive");
   const shown = pane(screen);

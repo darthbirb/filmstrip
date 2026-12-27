@@ -131,7 +131,7 @@ export function SidePanel({
         />
       </div>
       {rail && (
-        <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-4 overflow-y-auto overflow-x-hidden py-1.5">
+        <div className="@container flex min-h-0 w-full flex-1 flex-col items-center gap-4 overflow-y-auto overflow-x-hidden py-1.5">
           {rail}
           {/* Without it the tree is simply gone until you unfold, which makes folding a trap. */}
           <RailButton glyph="tree" label={copy.tree ?? copy.show} pressed={open} onClick={unfold} />

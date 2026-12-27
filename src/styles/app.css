@@ -46,6 +46,8 @@
   --drop: 4px;
   /* How much of its own colour a filled control keeps under the pointer; the rest is white. */
   --act-lit: 82%;
+  /* How much of a row that will not take what is dragged over it is kept. */
+  --refused: 0.55;
   /* The gap clears the shadow, so the ring stands round the whole of a raised control. */
   --focus-width: 3px;
   --focus-gap: 3px;
@@ -115,6 +117,8 @@
   --color-wash: #343434;
   /* The place, the option and the setting that is on, and a menu's row under the pointer. */
   --color-chosen: #464646;
+  /* A row that will take what is dragged over it: 26% of `move` over `panel`, and opaque. */
+  --color-drop: #40515f;
   --color-hatch: #383838;
   --color-hatch-alt: #2b2b2b;
 
@@ -349,6 +353,7 @@
   --color-raised-hi: #f1f1f1;
   --color-wash: #ececec;
   --color-chosen: #d6d6d6;
+  --color-drop: #d8ebfb;
   --color-hatch: #ffffff;
   --color-hatch-alt: #ececec;
   --color-line: #1a1a1a;
@@ -390,6 +395,7 @@
   --color-raised-hi: #3a3a3a;
   --color-wash: #292929;
   --color-chosen: #3d3d3d;
+  --color-drop: #324250;
   --color-hatch: #303030;
   --color-hatch-alt: #242424;
   --color-line: #080808;
@@ -667,6 +673,13 @@
   &:has([aria-invalid="true"]) {
     --edge: var(--color-danger-ink);
   }
+}
+
+/* Where a folded rail's count rides its square: over the corner, and never against the scrollbar the
+   squares have when they do not all fit, which narrows the rail they are measured in. */
+@utility rail-count {
+  top: --spacing(-1.25);
+  right: max(--spacing(-1.75), --spacing(0.5) - (100cqi - var(--spacing-rail-button)) / 2);
 }
 
 /* The short faint line between two figures. DESIGN.md "Shapes". */

@@ -251,7 +251,7 @@ for (const [how, shutting] of [
   });
 }
 
-test("a source's chevron turns rather than changes, and the app's own places leave no room for one", async () => {
+test("a source's chevron turns rather than changes, and a row with nothing under it keeps the room for one", async () => {
   await render(<Panel />);
   const glyph = () => rowOf("Pictures").querySelector("[data-chevron] > *") as HTMLElement;
   const before = glyph();
@@ -259,7 +259,53 @@ test("a source's chevron turns rather than changes, and the app's own places lea
   await userEvent.click(rowOf("Pictures").querySelector("[data-chevron]") as Element);
   await expect.poll(() => getComputedStyle(glyph()).rotate).toMatch(/^(none|0deg)$/);
   expect(glyph()).toBe(before);
-  expect(rowOf("box").querySelector("[data-chevron]")).toBeNull();
+  const room = rowOf("box").querySelector("[data-chevron]") as Element;
+  expect(room.childElementCount).toBe(0);
+  expect(room.getBoundingClientRect().width).toBe(before.parentElement?.offsetWidth);
+});
+
+test("a row and a heading a drag rests on are tinted if they take it and faded if they do not", async () => {
+  const rows: TreeRow[] = [
+    { id: "a", label: "Pictures", level: 1, expandable: true, expanded: true, heading: true },
+    { id: "b", label: "Trips", level: 2, expandable: false },
+  ];
+  const at = (over: { accepting?: string; refusing?: string }) => (
+    <Tree
+      label="Places"
+      rows={rows}
+      selectedId={null}
+      onSelect={() => undefined}
+      onExpand={() => undefined}
+      onCollapse={() => undefined}
+      {...over}
+    />
+  );
+  const token = (name: string) => {
+    const probe = document.createElement("i");
+    probe.style.color = `var(--color-${name})`;
+    document.body.append(probe);
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  };
+  const ground = (id: string) => getComputedStyle(rowOf(id)).backgroundColor;
+  const kept = (id: string) =>
+    [...rowOf(id).children].map((part) => Number(getComputedStyle(part).opacity));
+
+  const screen = await render(at({}));
+  const resting = { a: token("ground"), b: "rgba(0, 0, 0, 0)" };
+  for (const id of ["a", "b"] as const) {
+    // The pointer carries the ghost, so it is on the row all the while.
+    await userEvent.hover(rowOf(id));
+    await screen.rerender(at({ accepting: id }));
+    await expect.poll(() => ground(id)).toBe(token("drop"));
+    expect(kept(id).every((opacity) => opacity === 1)).toBe(true);
+    await screen.rerender(at({ refusing: id }));
+    await expect.poll(() => ground(id)).toBe(resting[id]);
+    expect(kept(id).every((opacity) => opacity === 0.55)).toBe(true);
+    // Only what is on it: a heading faded whole would show the rows it lies over.
+    expect(getComputedStyle(rowOf(id)).opacity).toBe("1");
+  }
 });
 
 test("four thousand folders under one source keep its heading held and the arrows in step", async () => {

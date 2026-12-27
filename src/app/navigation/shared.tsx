@@ -69,6 +69,8 @@ type Walk = {
   children: ReadonlyMap<number, FolderNode[]>;
   expanded: ReadonlySet<number>;
   sourceId: number;
+  /** The source cannot be read, so its folders are as quiet as its heading. */
+  offline: boolean;
   rows: TreeRow[];
   places: Map<string, Place>;
   draft?: Draft | null;
@@ -90,6 +92,7 @@ export function addFolderRows(walk: Walk, parent: Crumb[], level: number) {
         level,
         expandable: false,
         glyph: "folder",
+        quiet: walk.offline,
       });
       continue;
     }
@@ -104,6 +107,7 @@ export function addFolderRows(walk: Walk, parent: Crumb[], level: number) {
       expandable,
       expanded,
       glyph: expandable && expanded ? "folderOpen" : "folder",
+      quiet: walk.offline,
     });
     walk.places.set(id, { kind: "folder", sourceId: walk.sourceId, path });
     if (expanded) addFolderRows(walk, path, level + 1);

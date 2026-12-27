@@ -6,7 +6,7 @@ import { settled } from "../../dev/places";
 import { holding, recording } from "../../dev/recording";
 import { withoutGlyphs } from "../../dev/words";
 import type { FolderNode } from "../../ipc/bindings/FolderNode";
-import { folderItems, renameSource, undoLast } from "../../ipc/commands";
+import { folderItems, listSources, renameSource, undoLast } from "../../ipc/commands";
 import { Grid } from "../grid/Grid";
 import { loadIndex, resetIndex } from "../navigation/index-store";
 import { Navigation } from "../navigation/Navigation";
@@ -406,6 +406,63 @@ test("the verbs reach the commands they name, for the folder they were opened on
   });
 });
 
+test("the Sorting Box refreshes each of its sources that can be read", async () => {
+  const every = await listSources();
+  const incoming = every.find((source) => source.kind === "sorting");
+  if (!incoming) throw new Error("the mock has no sorting source");
+  const cards = { ...incoming, id: 9, title: "Cards", root: "E:\\Cards", rootFolderId: 99 };
+  const away = { ...cards, id: 10, title: "Phone", rootFolderId: 100, reachable: false };
+  let sources = [...every, cards, away];
+  await recording(
+    async (calls) => {
+      resetIndex();
+      await loadIndex();
+      const screen = await render(<Harness />);
+      const box = screen.getByRole("treeitem", { name: /^Sorting Box/ });
+      const menu = await menuOn(screen, box, "Sorting Box");
+      expect(labels(menu)).toEqual(["Add Sorting Source…", "Refresh"]);
+      await menu.getByRole("menuitem", { name: "Refresh" }).click();
+      expect(calls.filter(([cmd]) => cmd === "read_folder_again")).toEqual([
+        ["read_folder_again", { folderId: 2 }],
+        ["read_folder_again", { folderId: 99 }],
+      ]);
+
+      sources = [...every.filter((source) => source !== incoming), away];
+      await loadIndex();
+      await expect
+        .poll(() => box.element().getAttribute("aria-label"))
+        .toBe("Sorting Box 3 waiting");
+      expect(labels(await menuOn(screen, box, "Sorting Box"))).toEqual(["Add Sorting Source…"]);
+    },
+    (cmd) => (cmd === "list_sources" ? sources : undefined),
+  );
+});
+
+test("the menu key's menu meets a folder's left edge, and a source's stands at the window's inset", async () => {
+  const screen = await render(<Harness />);
+  const source = screen.getByRole("treeitem", { name: "Pictures" });
+  await source.click();
+  await userEvent.keyboard("{ArrowRight}");
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+  for (const [name, inset] of [
+    ["Pictures", 0],
+    ["People", 0.5 * rem],
+  ] as const) {
+    const at = screen.getByRole("treeitem", { name }).element() as HTMLElement;
+    at.focus();
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    const menu = screen.getByRole("menu", { name });
+    await expect.element(menu).toBeVisible();
+    await settled();
+    const [under, opened] = [at.getBoundingClientRect(), menu.element().getBoundingClientRect()];
+    expect(under.left).toBeCloseTo(inset, 0);
+    expect(opened.left).toBeCloseTo(0.5 * rem, 0);
+    expect(opened.top - under.bottom).toBeCloseTo(6 + 0.375 * rem, 0);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(menu).not.toBeInTheDocument();
+  }
+});
+
 test("an offline source and its folders keep what needs no drive", async () => {
   const old: FolderNode = {
     id: 99,
@@ -435,6 +492,13 @@ test("an offline source and its folders keep what needs no drive", async () => {
       await userEvent.keyboard("{ArrowRight}");
       // A folder of an offline source keeps its row, and Favourite is the index's.
       const folder = screen.getByRole("treeitem", { name: "Old" });
+      await expect.element(folder).toBeVisible();
+      const ink = (name: string) =>
+        getComputedStyle(screen.getByRole("treeitem", { name }).element()).color;
+      await screen.getByRole("treeitem", { name: "Trash" }).click();
+      await expect.poll(() => ink("Archive offline")).toBe("rgb(168, 168, 168)");
+      await expect.poll(() => ink("Old")).toBe(ink("Archive offline"));
+      expect(ink("Pictures")).not.toBe(ink("Old"));
       expect(labels(await menuOn(screen, folder, "Old"))).toEqual(["Show in Pane", "Favourite"]);
     },
     (cmd, args) =>

@@ -140,7 +140,8 @@ export function Navigation() {
     const at = sourcePlace(source);
     places.set(row.id, at);
     if (expanded.has(root) && at.kind === "folder") {
-      const walk = { children, expanded, sourceId: source.id, rows, places, draft };
+      const offline = !source.reachable;
+      const walk = { children, expanded, sourceId: source.id, offline, rows, places, draft };
       addFolderRows(walk, at.path, 2);
     }
   }
@@ -206,7 +207,7 @@ export function Navigation() {
     return landingInto(source, at.path, paths, open);
   };
 
-  /** The Sorting Box's own menu: Paste while the clipboard holds files, and its one way to grow. */
+  /** The Sorting Box's own menu: Paste while the clipboard holds files, Add Sorting Source…, Refresh. */
   const sortingMenu = (against: Against): HeadedMenu => {
     const facts = sortingFacts(sources);
     const nominate: MenuAction = {
@@ -216,10 +217,21 @@ export function Navigation() {
       kind: "add",
       onSelect: () => void addFolder("sorting"),
     };
+    const reachable = sources.filter((source) => source.kind === "sorting" && source.reachable);
+    const refresh: MenuAction = {
+      id: "read-again",
+      label: "Refresh",
+      glyph: "readAgain",
+      onSelect: () =>
+        void Promise.all(reachable.map((source) => readFolderAgain(source.rootFolderId))).catch(
+          failed(`Could not refresh the ${SORTING_BOX}.`),
+        ),
+    };
+    const own = reachable.length > 0 ? [nominate, refresh] : [nominate];
     const held = getClipboard();
     const boxes = sortingPlaces(sources);
     const [one] = boxes;
-    if (!held || !one) return { facts, groups: [[nominate]] };
+    if (!held || !one) return { facts, groups: [own] };
     const what = counted(held, true);
     const shortcut = against.keys === "ground" ? pasteKey(boxes) : null;
     if (boxes.length === 1) {
@@ -230,7 +242,7 @@ export function Navigation() {
         shortcut,
         onSelect: () => void pasteInto(one),
       };
-      return { facts, groups: [[paste], [nominate]] };
+      return { facts, groups: [[paste], own] };
     }
     // The pick takes the menu's place, against what it was opened on.
     const ask = () => {
@@ -245,7 +257,7 @@ export function Navigation() {
       facts,
       groups: [
         [{ id: "paste", label: `Paste ${what}…`, glyph: "paste", shortcut, onSelect: ask }],
-        [nominate],
+        own,
       ],
     };
   };
@@ -500,6 +512,9 @@ export function Navigation() {
             : outside?.over && outside.over.landing.kind !== "refuse"
               ? outside.over.rowId
               : null
+        }
+        refusing={
+          [drag?.over, outside?.over].find((over) => over?.landing.kind === "refuse")?.rowId ?? null
         }
         renaming={
           renaming

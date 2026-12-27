@@ -95,7 +95,7 @@ test("choosing a favourite goes there, and both of its rows are chosen without t
     .toHaveAttribute("aria-current", "location");
 });
 
-test("a source's favourite names no parent and counts itself, and one that is away is muted", async () => {
+test("a source's favourite names no parent, and one that is away says offline", async () => {
   await setFolderFavorite(3, true);
   await setFolderFavorite(1, true);
   resetIndex();

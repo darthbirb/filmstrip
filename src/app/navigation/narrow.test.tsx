@@ -109,6 +109,25 @@ for (const [panel, width, said] of [
   });
 }
 
+test("a rail's count hangs over its corner, and clears the scrollbar of a rail that scrolls", async () => {
+  await page.viewport(640, 480);
+  document.documentElement.style.fontSize = "32px";
+  const screen = await render(<App />);
+  const sorting = screen.getByRole("button", { name: "Sorting Box" });
+  await expect.element(sorting).toBeVisible();
+  await settled();
+  const count = sorting.getByText("3").element();
+  const out = () => box(count).right - box(sorting.element()).right;
+  expect(out()).toBeCloseTo(14, 0);
+
+  // This browser's scrollbars take no room, so the list gives up what one takes.
+  const list = sorting.element().parentElement as HTMLElement;
+  list.style.paddingRight = "10px";
+  const edge = box(list).right - 10;
+  expect(out()).toBeGreaterThan(0);
+  expect(edge - box(count).right).toBeGreaterThanOrEqual(3.5);
+});
+
 test("in a short window at twice the size, the folded rail scrolls and its foot is its own", async () => {
   await page.viewport(640, 480);
   document.documentElement.style.fontSize = "32px";

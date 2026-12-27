@@ -31,6 +31,8 @@ export type TreeRow = {
   note?: string;
   /** Its drive cannot be read: the row is quiet and says so. */
   offline?: boolean;
+  /** Under a source that is away: as quiet as its heading, which says why. */
+  quiet?: boolean;
   /** Set apart from the rows above it by a rule. */
   separated?: boolean;
   /** Where you are too, as a favourite's row is beside its own: drawn as the selected row is. */
@@ -52,8 +54,10 @@ type Props = {
   renaming?: Renaming | null;
   /** F2 on a row: its name becomes a field, where the row can be renamed. */
   onRename?: (id: string) => void;
-  /** The row a dragged ghost rests on and that will take it: lifted inside a blue ring. */
+  /** The row a dragged ghost rests on and that will take it: tinted inside a blue ring. */
   accepting?: string | null;
+  /** The row a dragged ghost rests on that will not take it: faded. */
+  refusing?: string | null;
 };
 
 export type Renaming = {
@@ -98,6 +102,7 @@ export function Tree({
   renaming,
   onRename,
   accepting,
+  refusing,
 }: Props) {
   const [focusId, setFocusId] = useState<string | null>(null);
   const context = useContextMenu();
@@ -172,26 +177,27 @@ export function Tree({
     event.preventDefault();
   };
 
-  /** `depth` is how far in it stands; `chevrons`, whether its neighbours have any to line up with. */
-  const drawn = ({ row, index }: Placed, depth: number, chevrons: boolean, under: boolean) => {
+  /** `depth` is how far in it stands; `under`, whether a heading can lie over it. */
+  const drawn = ({ row, index }: Placed, depth: number, under: boolean) => {
     const selected = row.id === selectedId || Boolean(row.here);
-    const quiet = selected ? "text-fg" : "text-fg-dim";
-    const tone =
-      row.id === accepting
-        ? "bg-wash text-fg inset-ring-2 inset-ring-move-ink"
-        : selected
-          ? "ground-chosen font-extrabold text-fg"
-          : row.disabled
-            ? "text-fg-dim"
-            : `${row.offline ? "text-fg-dim hover:text-fg" : "text-fg"} hover:bg-wash ${row.heading ? "bg-ground" : ""}`;
-    const ink =
-      row.id === accepting
-        ? "text-fg"
-        : (row.offline || row.disabled) && !selected
-          ? "text-fg-faint"
-          : row.glyph === "star"
-            ? "text-favourite-ink"
-            : quiet;
+    const lit = row.id === accepting;
+    const refused = row.id === refusing;
+    const away = row.offline || row.quiet;
+    const quiet = selected || lit ? "text-fg" : "text-fg-dim";
+    const tone = lit
+      ? "bg-drop text-fg inset-ring-2 inset-ring-move-ink"
+      : selected
+        ? "ground-chosen font-extrabold text-fg"
+        : row.disabled
+          ? "text-fg-dim"
+          : `${away ? "text-fg-dim" : "text-fg"} ${refused ? "" : "hover:bg-wash hover:text-fg"} ${row.heading ? "bg-ground" : ""}`;
+    const ink = lit
+      ? "text-fg"
+      : (row.offline || row.disabled) && !selected
+        ? "text-fg-faint"
+        : row.glyph === "star"
+          ? "text-favourite-ink"
+          : quiet;
     const indent = depth > 0 && (
       <span
         aria-hidden="true"
@@ -254,23 +260,21 @@ export function Tree({
             row.heading
               ? "sticky top-0 z-1 h-source border-line border-y-(length:--outline) px-4.25 text-source [--ring-in:var(--outline)]"
               : `mx-row-inset h-row rounded-control px-2.25 text-row ${under ? "scroll-mt-source" : ""}`
-          } ${tone}`}
+          } ${refused ? "*:opacity-(--refused)" : ""} ${tone}`}
         >
           {indent}
-          {chevrons && (
-            <span
-              data-chevron
-              aria-hidden="true"
-              className={`${chevron} rounded-badge ${quiet} ${row.expandable ? "hover:ground-chosen" : ""}`}
-            >
-              {row.expandable && (
-                <Glyph
-                  name="chevronRight"
-                  className={`text-glyph-small transition-[rotate] duration-(--motion-quick) ease-out motion-reduce:transition-none ${row.expanded ? "rotate-90" : ""}`}
-                />
-              )}
-            </span>
-          )}
+          <span
+            data-chevron
+            aria-hidden="true"
+            className={`${chevron} rounded-badge ${quiet} ${row.expandable ? "hover:ground-chosen" : ""}`}
+          >
+            {row.expandable && (
+              <Glyph
+                name="chevronRight"
+                className={`text-glyph-small transition-[rotate] duration-(--motion-quick) ease-out motion-reduce:transition-none ${row.expanded ? "rotate-90" : ""}`}
+              />
+            )}
+          </span>
           {row.glyph &&
             (row.offline ? (
               <>
@@ -314,7 +318,7 @@ export function Tree({
             {/* Under the name, so the reason reads as the field's own. */}
             <p className="m-0 flex gap-2.25 px-2.25 pb-1 text-fg-dim text-small">
               {indent}
-              {chevrons && <span aria-hidden="true" className={chevron} />}
+              <span aria-hidden="true" className={chevron} />
               {row.glyph && (
                 <Glyph name={row.glyph} filled className="invisible shrink-0 text-icon" />
               )}
@@ -331,7 +335,6 @@ export function Tree({
   return (
     <div role="tree" aria-label={label} className="@container flex flex-col">
       {sectioned(rows).map(({ heading, rows: held }, at, all) => {
-        const chevrons = heading !== undefined || held.some(({ row }) => row.expandable);
         const first = (heading?.row.level ?? 0) + 1;
         return (
           // The heading stays only as long as its own box is in sight, so the next pushes it out.
@@ -340,14 +343,14 @@ export function Tree({
             role="presentation"
             className={`flex flex-col ${at > 0 && all[at - 1]?.heading ? "-mt-(--outline)" : ""}`}
           >
-            {heading && drawn(heading, 0, true, false)}
+            {heading && drawn(heading, 0, false)}
             {held.length > 0 && (
               <div
                 role="presentation"
                 className={`flex flex-col gap-row-gap ${heading ? "py-2" : "pt-0.5 pb-2"}`}
               >
                 {held.map((placed) =>
-                  drawn(placed, placed.row.level - first, chevrons, heading !== undefined),
+                  drawn(placed, placed.row.level - first, heading !== undefined),
                 )}
               </div>
             )}

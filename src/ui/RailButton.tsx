@@ -49,7 +49,7 @@ export function RailButton({
     >
       <Glyph name={glyph} filled={filled} />
       {count !== undefined && (
-        <span className="-top-1.25 -right-1.75 absolute flex h-mark-badge min-w-mark-badge items-center justify-center rounded-mark-badge bg-fg-mid px-1 text-micro text-panel tabular-nums">
+        <span className="rail-count absolute flex h-mark-badge min-w-mark-badge items-center justify-center rounded-mark-badge bg-fg-mid px-1 text-micro text-panel tabular-nums">
           {formatCount(count)}
         </span>
       )}

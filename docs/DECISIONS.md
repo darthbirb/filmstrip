@@ -755,7 +755,7 @@ a drop itself and would otherwise move away from under the file.
 they were the widest thing in a narrow panel: three folders deep there was no room for the name, and a
 folder is chosen by its name. What a folder holds is said over its menu, over its grid and on its card.
 Two words stay, because each asks for something: how many files wait in the Sorting Box, and that a
-source is offline. Neither has a slash, and nor does any other figure in the app: `2/5` had to be
+source is offline. Neither has a slash, and no other count in the app does: `2/5` had to be
 learnt, where "2 here | 5 in all" is read.
 
 **A row gives up its indent before its name.** Past what the panel has room for the indent shrinks, down
@@ -781,8 +781,9 @@ flag. With none, there is no group and no rule.
 **Folded, navigation keeps the app's own two places.** A rail holding nothing but its unfold button
 makes folding a trap for anyone who folded to see more pictures, so the Sorting Box and the Trash
 stay as squares of glyph, the Sorting Box wearing how many files wait in it on its corner. In a window
-too short for them all the squares scroll and the foot keeps its place. **Folders do not come with them**: an arbitrary slice of a tree in a rail as wide as a header
-is tall would be a worse tree, not a shorter one. A third square lays the whole tree over the grid
+too short for them all the squares scroll, the count drawing in to clear the scrollbar, and the foot
+keeps its place. **Folders do not come with them**: an arbitrary slice of a tree in a rail one glyph
+wide would be a worse tree, not a shorter one. A third square lays the whole tree over the grid
 instead, closing on a pick or on Escape; the header's button is still the one that docks the panel
 for good. Favourite places stay in the tree's panel too: the rail holds only the two.
 
@@ -878,13 +879,13 @@ Trash, a folder holding only folders, a folder holding nothing, a source that ca
 a library with no sources are six situations, and only the fourth is really "no pictures here". They
 keep one shape so they do not read as six designs, and each names the folder or source it is talking
 about. **Only a folder of folders, the Sorting Box and a library with no sources offer an action**:
-a folder of folders lists them as buttons, because going into one is the obvious next move and the
-counts are already known; an empty Sorting Box offers Add Sorting Source…, the one way it fills, as
-"Places, not queries" says; and a library with no sources offers its two ways in. A button that only
-restates the situation is worse than no button. A place whose folders are not known yet says nothing
-at all rather than guessing at "empty", and so does one with none found yet in a source no walk has
-read; once there are folders they are listed, since they are there to go into. An unreachable source
-says what it last held — see "A walk only judges what it read".
+a folder of folders lists them as buttons, because going into one is the obvious next move; an empty
+Sorting Box offers Add Sorting Source…, the one way it fills, as "Places, not queries" says; and a
+library with no sources offers its two ways in. A button that only restates the situation is worse
+than no button. A place whose folders are not known yet says nothing at all rather than guessing at
+"empty", and so does one with none found yet in a source no walk has read; once there are folders
+they are listed, since they are there to go into. An unreachable source says what it last held — see
+"A walk only judges what it read".
 
 **Checking files is a gesture of its own.** A click shows a picture and never checks it; the box on
 the tile checks it, and so do Ctrl and Shift with a click, as in Explorer, but a modified click
@@ -927,8 +928,8 @@ screen: the same act, the same line after it and the same banner when part of it
 tile carries the whole set and any other carries itself alone, leaving the set as it was; a press
 that moves less than a tile-gap is a click. **The ghost says what letting go will do before you let
 go**: the top picture with the rest stacked behind it and the count, then the act over a row that
-takes it, lifted inside a blue ring, or the reason after the red prohibit over one that will not,
-which stays as it was under Windows' no-drop pointer. Every folder, source and favourite row takes a
+takes it, tinted blue inside a blue ring, or the reason after the red prohibit over one that will
+not, which fades under Windows' no-drop pointer. Every folder, source and favourite row takes a
 drop, except the files' own folder, the Trash, a drive that is away and the Sorting Box when it is
 more than one folder. It is a drag the app draws itself, not the browser's, because only its own
 ghost can change its words on the way. Held on a closed row for `--hold` the row opens, the tree
@@ -941,8 +942,7 @@ own; the minute is in the pane's Deleted row. **Each tile says where it came fro
 under the tile rather than on it, because in the Trash that is what a person needs before putting it
 back: the folder's name only, its whole path in the tooltip and the pane, and "gone" when that
 folder no longer stands, so a refused Restore is not the first they hear of it. The line ellipsises
-and the tile never grows to fit it. The Trash counts itself on its row, its rail square and its
-header, with its size there.
+and the tile never grows to fit it. The Trash counts itself in its header alone, with its size.
 
 ## Sorting a place
 
@@ -1554,14 +1554,16 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   its label; `aria-keyshortcuts` tells it to a screen reader.
 - **The keyboard's menu hangs off the ring.** The menu key and Shift+F10 reach the page as a
   context menu event with no button, placed at the element's centre, so the element is the anchor
-  instead: left edges met, the ring's 3px and its 3px gap, then a tile-gap. It flips above when the
-  room below is shorter than the menu and slides along the window's edge rather than shrinking.
+  instead: left edges met, the ring's 3px and its 3px gap, then a tile-gap. A source's heading runs
+  to the window's edge, which every menu keeps clear of, so its menu stands at that inset instead,
+  as far under it as under any row though the heading's own ring is inside it. It flips above when
+  the room below is shorter than the menu and slides along the window's edge rather than shrinking.
   Escape closes it and puts the focus back; a verb that takes the focus, as Rename does, keeps it.
 - **The grid's ground opens its place's menu, under the place's name**, since it is not on the
   place's row: a folder's or a source's grid has the rows its row has, the Sorting Box's has Paste
-  while the clipboard holds files and Add Sorting Source… after it, and a search and the Trash open
-  nothing. A sorting source's folder, on its ground and on its favourite row, has Paste alone, plus
-  its favourite verb, as its band does. A tile keeps its own. What a verb there opens, the
+  while the clipboard holds files, then Add Sorting Source… and Refresh, and a search and the Trash
+  open nothing. A sorting source's folder, on its ground and on its favourite row, has Paste alone,
+  plus its favourite verb, as its band does. A tile keeps its own. What a verb there opens, the
   picker or the Sorting Box's pick, opens where the menu did; Export…'s sheet hangs under the
   place's header, and Rename opens the place's own row in the tree, the folders above it opening
   first. A click on the ground keeps the focus there for the menu key, and a grid with no tile is a
@@ -1673,20 +1675,21 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   The second click of a double click answers nothing either: it would land on the question asked
   again.
 - **Refresh walks one folder's subtree**, as the launch walk walks a source, judging nothing
-  outside it. **Only one walk runs at a time:** each retires what it did not see, so a folder walk
-  beside the whole walk would have the whole walk retire what the folder walk had just found.
+  outside it. The Sorting Box's walks each of its sources that can be read, one after another, and is
+  not there when none can. **Only one walk runs at a time:** each retires what it did not see, so a
+  folder walk beside the whole walk would have the whole walk retire what the folder walk had just
+  found.
 
 ## Destination keys
 
 **The ten digits move files to the folders used most**, as PRODUCT.md keeps them, with no bar of
-keys over the grid: the keys need no furniture of their own. Letters stay free for the type-to-find
-the tree and the picker already have, and ten is more folders than anyone keeps in their head. **A
-key names a folder, not a path**, so a rename or a move keeps it, and a folder that goes keeps its
-key, marked gone, because the delete that took it can be undone. Binding is a setting, not an act on
-disk: it is not journalled and Ctrl+Z does not unbind. A key bound again moves without a question,
-and a folder holds one key at most. Keys are set, seen and
-removed in Settings alone: a folder's row is its name, and a setting most folders never have was a row
-in every folder's menu.
+keys over the grid: the keys need no furniture of their own. Ten is more folders than anyone keeps
+in their head. **A key names a folder, not a path**, so a rename or a move keeps it, and a folder
+that goes keeps its key, marked gone, because the delete that took it can be undone. Binding is a
+setting, not an act on disk: it is not journalled and Ctrl+Z does not unbind. A key bound again
+moves without a question, and a folder holds one key at most. Keys are set, seen and removed in
+Settings alone: a folder's row is its name, and a setting most folders never have was a row in every
+folder's menu.
 
 **A press is Move to… that folder**, for what is checked, or for the file in the pane when nothing
 is: the same act, the same line after it and the same banner, since the key is how it was asked
@@ -1760,21 +1763,20 @@ where you are, not a result.
 
 **The field shows what it understood.** Folders, places, tags and labels become chips once a space
 closes them, and words stay the words typed, so the field is the parse and not a guess at it.
-**Ctrl+F** puts the caret there, as in Explorer and every browser; letters stay free for
-type-to-find and digits are destination keys. **A search starts everywhere, and where you stand is
-offered, never written**: a search is for finding something whose place is not known, and writing
-the folder as the first term would hide what the wide search finds. The place sits dashed at the
-field's end, one click away, and one Tab once something is typed: **an empty field passes Tab on**,
-so tabbing through the bar moves the focus and writes nothing, and the offer shows its Tab key only
-while Tab would take it. Taken, a folder writes `path:`, the Sorting Box `is:sorting` and the Trash
-`is:trashed`, a chip like any other, so the same text still means the same thing wherever it runs
-and Search Everywhere is only that term removed. Tab takes the offer only with no row of the list
-plated; with one, it picks the row. **Typing moves nothing; Enter runs the query**, because a grid
-that reflows under every letter is a grid nobody can look at. A query that does not read runs
-nothing: the field names the character and the results stay as they were. **Escape takes back one
-thing at a time**: the list, then what did not read, then what was typed, which leaves the field
-holding the query the grid shows, or nothing in a place, and gives the focus back to wherever it was
-before the field took it.
+**Ctrl+F** puts the caret there, as in Explorer and every browser; digits are destination keys. **A
+search starts everywhere, and where you stand is offered, never written**: a search is for finding
+something whose place is not known, and writing the folder as the first term would hide what the
+wide search finds. The place sits dashed at the field's end, one click away, and one Tab once
+something is typed: **an empty field passes Tab on**, so tabbing through the bar moves the focus and
+writes nothing, and the offer shows its Tab key only while Tab would take it. Taken, a folder writes
+`path:`, the Sorting Box `is:sorting` and the Trash `is:trashed`, a chip like any other, so the same
+text still means the same thing wherever it runs and Search Everywhere is only that term removed.
+Tab takes the offer only with no row of the list plated; with one, it picks the row. **Typing moves
+nothing; Enter runs the query**, because a grid that reflows under every letter is a grid nobody can
+look at. A query that does not read runs nothing: the field names the character and the results stay
+as they were. **Escape takes back one thing at a time**: the list, then what did not read, then what
+was typed, which leaves the field holding the query the grid shows, or nothing in a place, and gives
+the focus back to wherever it was before the field took it.
 
 **The list under the field offers terms for the word the text ends on**, by prefix: the words as
 typed, then folders, tags and labels, eight rows at most:
@@ -2544,7 +2546,7 @@ second control for the same thing is a second thing to keep in sync.
 **Destination Keys sits in the Library group, beside Sources**, not with the app's own shortcuts:
 a key is about a folder in the library. It lists all ten keys, bound or free, so which are left
 is read at a glance. A bound row is its key, its folder as a button that opens the Move to…
-picker to choose another, its count and a ×; a free row offers Choose Folder…; one whose folder
+picker to choose another, and a ×; a free row offers Choose Folder…; one whose folder
 has gone is in the red and says where it was, and keeps its key until it is freed or given to
 another folder. The picker opens inside the dialog, since the window behind it is inert.
 

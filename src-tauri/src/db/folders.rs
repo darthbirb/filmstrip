@@ -914,8 +914,14 @@ mod tests {
                 .any(|step| step.contains("idx_item_folder (folder_id=?)")),
             "{plan:?}"
         );
-        for table in ["f", "i", "folder", "item"] {
-            assert!(!plan.contains(&format!("SCAN {table}")), "{plan:?}");
+        for step in &plan {
+            let scanned = step
+                .strip_prefix("SCAN ")
+                .and_then(|on| on.split(' ').next());
+            assert!(
+                !matches!(scanned, Some("f" | "i" | "folder" | "item")),
+                "{plan:?}"
+            );
         }
     }
 

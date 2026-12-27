@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-
+import { heldBy } from "../../dev/menu-facts";
 import { refuseRecycling, resetBin } from "../../dev/mock";
 import { recording } from "../../dev/recording";
 import type { ItemsTrashed } from "../../ipc/bindings/ItemsTrashed";
@@ -336,6 +336,7 @@ test("a folder deleted while you stand in it leaves you in its parent", async ()
   await expect
     .element(screen.getByRole("treeitem", { name: "Trips" }))
     .toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => heldBy("Trips")).toMatch(/^2 files/);
 });
 
 test("a folder whose files could not all go stays, and the banner says where the rest are", async () => {

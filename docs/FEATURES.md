@@ -42,7 +42,7 @@ drawn. **Not started** — neither.
 | --- | --- | --- |
 | The tree, and a folder's children | Built | `folder_children`: each row a name alone, each source a heading that stays at the top while its folders scroll; the Sorting Box says how many files wait, and a source that is away says offline |
 | Reveal a folder in Explorer | Built | `reveal_folder`, its row's menu |
-| Read one folder again | Built | `read_folder_again`, its row's menu |
+| Read one folder again | Built | `read_folder_again`, its row's menu; on the Sorting Box's, each of its sources that can be read |
 | A folder's own details | Built | `folder_detail`, the band under a folder's header |
 | Create a folder | Built | `create_folder`, New Subfolder on a folder's and a source's menu, a row already in its name field |
 | Move a folder | Built | `move_folder`, across drives too; Move to… on its menu, its own branch not a choice |
