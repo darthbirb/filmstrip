@@ -43,9 +43,9 @@ test("Shift+F10 on a focused tree row opens its menu under the row, and Escape g
     Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
   );
   expect(opened?.x).toBeCloseTo(under?.x ?? 0, 0);
-  // The ring's 2px and its 2px gap, then a tile-gap.
+  // The ring's 3px and its 3px gap, then a tile-gap.
   expect((opened?.y ?? 0) - ((under?.y ?? 0) + (under?.height ?? 0))).toBeCloseTo(
-    4 + 0.375 * rem,
+    6 + 0.375 * rem,
     0,
   );
 

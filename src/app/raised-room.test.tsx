@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 
 import { settled } from "../dev/places";
 import { folderItems, undoLast } from "../ipc/commands";
+import { restingBox } from "../ui/Still";
 import { App } from "./App";
 import { setBandOpen } from "./grid/folder-detail";
 import { clearChecked } from "./grid/selection";
@@ -60,7 +61,8 @@ function cutOff(within: Element = document.body) {
     const inField = control.matches(".focus-ring-field");
     if (field && !inField) continue;
     const room = inField ? px("--focus-gap-field") + px("--focus-width") : ring;
-    const box = control.getBoundingClientRect();
+    // At rest, wherever a test before left the pointer.
+    const box = restingBox(control);
     if (box.width === 0) continue;
     const free = { x: true, y: true };
     for (let up = control.parentElement; up; up = up.parentElement) {
