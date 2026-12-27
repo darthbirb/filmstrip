@@ -91,7 +91,11 @@ export function Media({ item, fill = false }: Props) {
       />
     );
   } else {
-    body = <span className="text-fg-dim text-ui">{item.ext.toUpperCase() || "File"}</span>;
+    body = (
+      <span className="in-[.bg-stage]:text-on-veil-mid text-fg-dim text-ui">
+        {item.ext.toUpperCase() || "File"}
+      </span>
+    );
   }
 
   return (

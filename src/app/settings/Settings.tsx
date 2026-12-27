@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
+import type { Theme } from "../../ipc/bindings/Theme";
 import { Band } from "../../ui/Band";
 import { Dropdown } from "../../ui/Dropdown";
 import { NothingMatches } from "../../ui/EmptyState";
@@ -10,6 +11,7 @@ import { DEFAULT_LAYOUT, type LayoutMode } from "../grid/layout";
 import { whileFree } from "../key-free";
 import { setNews, useNews } from "../navigation/foot-slot";
 import { SCALES, updatePreferences, usePreferences } from "../preferences";
+import { DEFAULT_THEME, THEMES } from "../theme";
 import { Backups } from "./Backups";
 import { Keys } from "./Keys";
 import { Caption, type Row, Rows } from "./Rows";
@@ -33,6 +35,14 @@ type Section = {
   fill?: boolean;
 };
 
+const THEME_NAMES: Record<Theme, string> = {
+  system: "System",
+  dark: "Dark",
+  light: "Light",
+  black: "Black",
+};
+const THEME_CHOICES = THEMES.map((theme) => ({ value: theme, label: THEME_NAMES[theme] }));
+
 const SIZES = SCALES.map((scale) => ({ value: String(scale), label: `${scale * 100}%` }));
 
 const LAYOUTS: readonly { value: LayoutMode; label: string; glyph: GlyphName }[] = [
@@ -42,7 +52,7 @@ const LAYOUTS: readonly { value: LayoutMode; label: string; glyph: GlyphName }[]
 
 /** Every preference with nowhere on screen to set it. DECISIONS.md "Settings". */
 function useSections(asking?: number): Section[] {
-  const { scale, layout = DEFAULT_LAYOUT } = usePreferences();
+  const { scale, theme = DEFAULT_THEME, layout = DEFAULT_LAYOUT } = usePreferences();
   return [
     {
       id: "appearance",
@@ -51,6 +61,18 @@ function useSections(asking?: number): Section[] {
       glyph: "appearance",
       caption: "Interface",
       rows: [
+        {
+          label: "Theme",
+          control: (
+            <Dropdown
+              label="Theme"
+              align="end"
+              options={THEME_CHOICES}
+              value={theme}
+              onChange={(next) => updatePreferences({ theme: next })}
+            />
+          ),
+        },
         {
           label: "Interface Size",
           control: (

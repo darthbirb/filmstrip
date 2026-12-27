@@ -94,7 +94,7 @@ export function Pane() {
         <section
           id={DETAILS_ID}
           aria-label="Details"
-          className="h-full overflow-auto border-line border-b px-3 pt-1.5 pb-3"
+          className="h-full overflow-auto border-line border-b bg-panel px-3 pt-1.5 pb-3"
         >
           <Details item={item} tags={tags} />
         </section>
