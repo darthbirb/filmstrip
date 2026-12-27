@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { folderItems } from "../../ipc/commands";
+import { recording } from "../../dev/recording";
+import { folderItems, itemDetail, listSources } from "../../ipc/commands";
 import { contrast, type Rgb } from "../../lib/contrast";
 import { App } from "../App";
 import { loadIndex, resetIndex } from "../navigation/index-store";
@@ -61,11 +62,13 @@ function rgb(colour: string): Rgb {
   return [red, green, blue];
 }
 
-async function pyramid() {
+async function inCairo() {
   const item = (await folderItems(6)).find((row) => row.diskName === "pyramid.jpg");
   if (!item) throw new Error("the mock has no pyramid.jpg");
-  showInPane(item.id, CAIRO);
+  return item;
 }
+
+const pyramid = async () => showInPane((await inCairo()).id, CAIRO);
 
 for (const [what, show, picture] of [
   ["a file", pyramid, "pyramid.jpg"],
@@ -97,17 +100,85 @@ for (const [what, show, picture] of [
   });
 }
 
-test("what is written on full screen's ground reads on black in every theme", async () => {
-  const screen = await render(<App />);
-  showInPane(9999);
-  setFullScreen(true);
-  const words = screen.getByText("This File Has Gone");
-  await expect.element(words).toBeVisible();
-  for (const theme of THEMES) {
-    root.dataset.theme = theme;
-    const element = words.element();
-    expect(ground(element), theme).toBe(BLACK);
-    const ink = getComputedStyle(element).color;
-    expect(contrast(rgb(ink), [0, 0, 0]), theme).toBeGreaterThan(4.5);
-  }
-});
+const GONE = "C:\\Pictures\\Trips\\IMG_4821.jpg";
+
+async function archive() {
+  const source = (await listSources()).find((one) => one.title === "Archive");
+  if (!source) throw new Error("the mock has no Archive");
+  showFolderInPane(source.rootFolderId, source.id);
+}
+
+type Written = {
+  what: string;
+  show: () => Promise<void>;
+  /** Answers a command in place of the mock. */
+  answer?: (cmd: string, bare: unknown) => unknown;
+  words: unknown[];
+  glyphs: number;
+};
+
+const WRITTEN: Written[] = [
+  {
+    what: "a file that has gone, and where it was,",
+    show: async () => showInPane(9999),
+    answer: (cmd) => (cmd === "item_path" ? GONE : undefined),
+    words: ["This File Has Gone", GONE],
+    glyphs: 1,
+  },
+  {
+    what: "a folder whose drive is away, and what it held,",
+    show: archive,
+    words: ["Archive is offline", expect.stringMatching(/when last indexed\.$/)],
+    glyphs: 1,
+  },
+  {
+    what: "a file with only its extension to draw",
+    show: pyramid,
+    answer: (cmd, bare) => (cmd === "item_detail" ? bare : undefined),
+    words: ["PSD"],
+    glyphs: 0,
+  },
+];
+
+/** What is drawn straight on the ground: every element there with words of its own, and the glyphs. */
+function onTheGround() {
+  const all = [...document.querySelectorAll(".bg-stage *:not(.sr-only)")].filter(
+    (element) =>
+      [...element.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent,
+      ) && ground(element) === BLACK,
+  );
+  const isGlyph = (element: Element) => element.classList.contains("glyph");
+  return { words: all.filter((element) => !isGlyph(element)), glyphs: all.filter(isGlyph) };
+}
+
+const inks = (elements: Element[]) => elements.map((element) => getComputedStyle(element).color);
+
+for (const { what, show, answer, words, glyphs } of WRITTEN) {
+  test(`${what} reads on full screen's black, in the same inks in every theme`, async () => {
+    const bare = { ...(await itemDetail((await inCairo()).id)), kind: "other", ext: "psd" };
+    await recording(
+      async () => {
+        await render(<App />);
+        await show();
+        setFullScreen(true);
+        await expect
+          .poll(() => onTheGround().words.map((element) => element.textContent))
+          .toEqual(words);
+        const drawn = onTheGround();
+        expect(drawn.glyphs).toHaveLength(glyphs);
+
+        const dark = [inks(drawn.words), inks(drawn.glyphs)];
+        for (const theme of THEMES) {
+          root.dataset.theme = theme;
+          for (const ink of inks(drawn.words))
+            expect(contrast(rgb(ink), [0, 0, 0]), theme).toBeGreaterThanOrEqual(4.5);
+          for (const ink of inks(drawn.glyphs))
+            expect(contrast(rgb(ink), [0, 0, 0]), theme).toBeGreaterThanOrEqual(3);
+          expect([inks(drawn.words), inks(drawn.glyphs)], theme).toEqual(dark);
+        }
+      },
+      (cmd) => answer?.(cmd, bare),
+    );
+  });
+}

@@ -2844,8 +2844,8 @@ meaning Dark. Black is told Dark, and is only ever chosen by hand.
 
 **A change of theme is one fade of the whole window**, a view transition: a picture of the page as it
 was goes over the page as it is. A transition on every colour would restyle every element in every
-frame, and each would arrive at its own pace. Menus stay open and videos play on under it. Under
-reduced motion there is no fade.
+frame, and each would arrive at its own pace. Menus stay open and videos play on under it. While it
+runs, the page takes no pointer input. Under reduced motion there is no fade.
 
 **The lines are black in every theme.** Surfaces are told apart by a drawn edge, so they can sit
 close together in lightness and stay quiet behind the pictures. A grey or a white outline round every

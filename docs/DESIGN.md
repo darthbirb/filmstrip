@@ -582,8 +582,9 @@ because the fill does not read on white. In Dark and Black the two are equal.
 
 **What lies over a picture keeps one set of values in every theme**, `veil` to `box-line-quiet`,
 since the picture under it does not change. `glass` is the class that lays the `veil` and swaps
-the focus ring for its own. So does `stage`, and what is written straight on it takes the `on-veil`
-inks: an empty place's glyph and words, or a file's extension.
+the focus ring for its own. `stage` keeps one value in every theme too, and what is written straight
+on it takes the `on-veil` inks: an empty place's glyph and words, or a file's extension. The focus
+ring on it stays the theme's `focus`.
 
 **Contrast is measured, not asserted.** In each theme `src/styles/tokens.test.ts` paints every ink
 on every surface it stands on and fails under 4.5:1 for words and 3:1 for a mark that carries
