@@ -232,7 +232,8 @@
   --spacing-row-inset: 0.5rem;
   --spacing-row-gap: 0.1875rem;
   --spacing-indent: 1.125rem;
-  /* The least of its name a folder's row keeps: its indent gives way first. */
+  /* The least of its name a folder's row keeps: its indent gives way first. The Sorting Box's
+     name goes below it, for its count. */
   --spacing-row-name-min: 3rem;
   --spacing-chevron: 1.25rem;
   --spacing-control: 2rem;

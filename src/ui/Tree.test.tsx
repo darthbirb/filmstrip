@@ -306,6 +306,14 @@ test("a row and a heading a drag rests on are tinted if they take it and faded i
     // Only what is on it: a heading faded whole would show the rows it lies over.
     expect(getComputedStyle(rowOf(id)).opacity).toBe("1");
   }
+
+  const chevron = rowOf("a").querySelector("[data-chevron]") as HTMLElement;
+  const lit = () => getComputedStyle(chevron).backgroundColor;
+  await userEvent.hover(chevron);
+  await screen.rerender(at({}));
+  await expect.poll(lit).toBe(token("chosen"));
+  await screen.rerender(at({ refusing: "a" }));
+  await expect.poll(lit).toBe("rgba(0, 0, 0, 0)");
 });
 
 test("four thousand folders under one source keep its heading held and the arrows in step", async () => {

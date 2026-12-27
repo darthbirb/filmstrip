@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { settled } from "../../dev/places";
-import { createFolder, undoLast } from "../../ipc/commands";
+import { recording } from "../../dev/recording";
+import { createFolder, listSources, undoLast } from "../../ipc/commands";
 import { App } from "../App";
 import { type Place, setPlace } from "../place";
 import { updatePreferences } from "../preferences";
@@ -51,10 +52,17 @@ function scrollerOf(square: Element) {
   return at;
 }
 
+/** This browser's scrollbars take no room, so padding stands in for one: ten pixels and its line. */
+const SCROLLBARS = [0, 12];
+const innerRight = (scroller: HTMLElement) =>
+  box(scroller).left +
+  scroller.clientWidth -
+  Number.parseFloat(getComputedStyle(scroller).paddingRight);
+
 /** Every part of a row inside it, and every row inside a panel with nothing to scroll to sideways. */
 function expectContained(scroller: HTMLElement) {
   expect(scroller.scrollWidth).toBe(scroller.clientWidth);
-  const right = box(scroller).left + scroller.clientWidth;
+  const right = innerRight(scroller);
   for (const row of scroller.querySelectorAll('[role="treeitem"]')) {
     const name = row.getAttribute("aria-label") ?? "";
     expect(box(row).right, name).toBeLessThanOrEqual(right);
@@ -95,6 +103,77 @@ test("however deep it is, a folder keeps three rem of its name, and its indent g
   expectContained(
     screen.getByRole("tree", { name: "Places" }).element().parentElement as HTMLElement,
   );
+});
+
+for (const [zoom, rem] of [
+  ["100%", 16],
+  ["200%", 32],
+] as const) {
+  test(`in the narrowest panel at ${zoom} the Sorting Box's count is whole however many files wait`, async () => {
+    const sources = await listSources();
+    document.documentElement.style.fontSize = `${rem}px`;
+    await page.viewport(1800, 1000);
+    for (const waiting of [128, 1_280, 36_410, 128_000]) {
+      await recording(
+        async () => {
+          resetIndex();
+          await loadIndex();
+          const screen = await render(<App />);
+          const said = waiting.toLocaleString("en-US");
+          const row = screen.getByRole("treeitem", { name: `Sorting Box ${said} waiting` });
+          await expect.element(row).toBeVisible();
+          const scroller = screen.getByRole("tree").element().parentElement as HTMLElement;
+          expect(box(scroller).width).toBe(10 * rem - 2);
+          const count = row.getByText(said, { exact: true }).element();
+          const name = row.getByText("Sorting Box", { exact: true }).element();
+          for (const taken of SCROLLBARS) {
+            scroller.style.paddingRight = `${taken}px`;
+            await settled();
+            expectContained(scroller);
+            expect(count.scrollWidth).toBeLessThanOrEqual(count.clientWidth);
+            expect(box(name).right).toBeLessThanOrEqual(box(count).left);
+          }
+          await screen.unmount();
+        },
+        (cmd) =>
+          cmd === "list_sources"
+            ? sources.map((one) => (one.kind === "sorting" ? { ...one, itemCount: waiting } : one))
+            : undefined,
+      );
+    }
+  });
+}
+
+test("a name being edited keeps three rem however deep it is, and why it is taken stays in the panel", async () => {
+  const long = "Averylongnamewithnowhereinittobreak";
+  let parent = 6;
+  for (const name of ["Khan el-Khalili", "Rooftops at dusk"])
+    parent = (await createFolder(parent, name)).folderId;
+  const deep = (await createFolder(parent, "Everything")).folderId;
+  await createFolder(parent, long);
+  await loadIndex();
+  openFolders([1, 4, 6, parent - 1, parent]);
+  await page.viewport(1280, 720);
+  const screen = await render(<App />);
+  const row = screen.getByRole("treeitem", { name: "Everything" });
+  const scroller = screen.getByRole("tree").element().parentElement as HTMLElement;
+  const field = screen.getByRole("textbox", { name: "Rename Everything" });
+  await row.click();
+  await userEvent.keyboard("{F2}");
+  await expect.element(field).toBeVisible();
+  await userEvent.keyboard(`${long}{Enter}`);
+  await expect.element(field).toHaveAccessibleDescription(new RegExp(`folder named ${long}`));
+  const why = document.getElementById(`folder-${deep}-taken`) as HTMLElement;
+  const words = document.createRange();
+  words.selectNodeContents(why);
+  for (const taken of SCROLLBARS) {
+    scroller.style.paddingRight = `${taken}px`;
+    await settled();
+    expect(box(field.element()).width).toBeGreaterThanOrEqual(48);
+    expectContained(scroller);
+    for (const line of words.getClientRects())
+      expect(line.right).toBeLessThanOrEqual(innerRight(scroller));
+  }
 });
 
 for (const [panel, width, said] of [

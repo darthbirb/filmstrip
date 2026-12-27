@@ -266,7 +266,7 @@ export function Tree({
           <span
             data-chevron
             aria-hidden="true"
-            className={`${chevron} rounded-badge ${quiet} ${row.expandable ? "hover:ground-chosen" : ""}`}
+            className={`${chevron} rounded-badge ${quiet} ${row.expandable && !refused ? "hover:ground-chosen" : ""}`}
           >
             {row.expandable && (
               <Glyph
@@ -294,7 +294,8 @@ export function Tree({
             />
           ) : (
             <span
-              className={`truncate ${row.note ? "min-w-0" : "min-w-row-name-min flex-1"}`}
+              // The Sorting Box's gives way before its count, which short of a digit is another figure.
+              className={`truncate ${row.note ? "min-w-0" : `flex-1 ${row.waiting ? "min-w-0" : "min-w-row-name-min"}`}`}
               {...wholeWhenCut(row.label)}
             >
               {row.label}
@@ -322,7 +323,10 @@ export function Tree({
               {row.glyph && (
                 <Glyph name={row.glyph} filled className="invisible shrink-0 text-icon" />
               )}
-              <span id={`${row.id}-taken`} className="min-w-row-name-min flex-1 px-1.5">
+              <span
+                id={`${row.id}-taken`}
+                className="wrap-anywhere min-w-row-name-min flex-1 px-1.5"
+              >
                 {renaming.taken}
               </span>
             </p>
@@ -452,7 +456,7 @@ function NameField({
           cancel();
         }
       }}
-      className="field focus-ring-field h-chip min-w-0 flex-1 rounded-nested px-1.5 text-fg selection:bg-fg-mid selection:text-panel"
+      className="field focus-ring-field h-chip min-w-row-name-min flex-1 rounded-nested px-1.5 text-fg selection:bg-fg-mid selection:text-panel"
     />
   );
 }

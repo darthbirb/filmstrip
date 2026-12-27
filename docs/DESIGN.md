@@ -812,7 +812,8 @@ measured, never a breakpoint. DECISIONS.md "The interface size" has the reasonin
 - **Controls** are `control` tall, and no other control height exists. **Navigation rows** are
   `row` tall, inset from the panel edge by `row-inset`, `row-gap` apart; a level of nesting is one
   `indent` and nothing else, and a source's own folders have none. Too deep for the panel, the indent
-  gives way and the name keeps `row-name-min`.
+  gives way and the name keeps `row-name-min`, as a name being edited does. The Sorting Box's name alone
+  goes below it, so that its count is never cut.
 - **Tiles** are `tile-gap` apart; what sits on a tile sits `tile-inset` from its corner.
 - **The pane** stacks its details when opened, at most half its height; the picture, taking the
   rest and standing on the panel; and a `strip`-tall filmstrip, its frames `strip-inset` from its top and bottom and

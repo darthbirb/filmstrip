@@ -760,8 +760,10 @@ learnt, where "2 here | 5 in all" is read.
 
 **A row gives up its indent before its name.** Past what the panel has room for the indent shrinks, down
 to nothing, and the name keeps at least 3rem at any depth, so a folder can be told from its neighbours
-however deep it is. The list never scrolls sideways: nothing in a row lies outside it. In a panel too
-narrow for the word, an offline source changes its glyph to an unplugged one.
+however deep it is. The Sorting Box's alone goes below that: it has its glyph and its tooltip to be
+told by, and a count short of a digit reads as another count. The list never scrolls sideways: nothing
+in a row lies outside it. In a panel too narrow for the word, an offline source changes its glyph to
+an unplugged one.
 
 **Choosing a row goes there; only its chevron, Right or a double-click opens it.** The tree is
 one tab stop and follows the ARIA tree pattern: the arrow keys move and open, Enter goes. A
