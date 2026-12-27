@@ -19,6 +19,7 @@ import { KINDS, type Kind, MARKS } from "./kinds";
 import { restingBox, Still } from "./Still";
 import { CHOSEN, HEADING, OPTION, RULE, SURFACE, UNDER } from "./surface";
 import { Tick } from "./Tick";
+import { inPixels } from "./token";
 import { type Key, spokenKey } from "./tooltip";
 import { Figures, type Wording } from "./Upright";
 import { whenFaded } from "./when-faded";
@@ -366,26 +367,24 @@ export function ContextMenu({ label, heading, facts, groups, anchor, onClose }: 
 /**
  * Where a menu goes against its anchor, clear of the window's edges with its shadow, and the point
  * it grows from. It is held by the edge next to its anchor, so one opened above grows upward. One
- * that `shrinks` keeps to the room on its side of an element, and so never covers it.
+ * that scrolls gives the `least` height it can be used at, and keeps to the room on one side of an
+ * element that has as much; with less on both, it goes over the element.
  */
 export function placement(
   anchor: MenuAnchor,
   // Not the box on screen, which is still growing.
   { offsetWidth: width, offsetHeight: height }: HTMLElement,
-  shrinks = false,
+  least?: number,
 ): CSSProperties {
-  const root = getComputedStyle(document.documentElement);
-  const read = (name: string) => Number.parseFloat(root.getPropertyValue(name));
-  const rem = Number.parseFloat(root.fontSize);
-  const inset = read("--spacing-tile-inset") * rem;
-  const right = window.innerWidth - inset - read("--drop");
-  const bottom = window.innerHeight - inset - read("--drop");
+  const inset = inPixels("--spacing-tile-inset");
+  const right = window.innerWidth - inset - inPixels("--drop");
+  const bottom = window.innerHeight - inset - inPixels("--drop");
 
   const hung = "element" in anchor;
   const box = hung ? restingBox(anchor.element) : new DOMRect(anchor.x, anchor.y);
   // Measured from where the ring ends, not the element: its width, its gap, then a tile-gap.
   const clear = hung
-    ? read("--focus-width") + read("--focus-gap") + read("--spacing-tile-gap") * rem
+    ? inPixels("--focus-width") + inPixels("--focus-gap") + inPixels("--spacing-tile-gap")
     : 0;
   const atEnd = hung && anchor.align === "end";
   const met = atEnd ? box.right : box.left;
@@ -395,15 +394,16 @@ export function placement(
   const over = Math.min(bottom, box.top - clear);
   const room = { under: bottom - under, over: over - inset };
   const across = `${met - left}px`;
-  if (height > room.under && height > room.over && !(shrinks && hung)) {
+  const needed = hung && least !== undefined ? least : Math.max(height, least ?? 0);
+  if (room.under < needed && room.over < needed) {
     return { left, top: inset, transformOrigin: across };
   }
-  const upward = height > room.under && room.over > room.under;
+  const upward = room.under < Math.max(height, least ?? 0) && room.over > room.under;
   return {
     left,
     ...(upward ? { bottom: window.innerHeight - over } : { top: under }),
     transformOrigin: `${across} ${upward ? "bottom" : "top"}`,
-    maxHeight: shrinks ? (upward ? room.over : room.under) : undefined,
+    maxHeight: least === undefined ? undefined : upward ? room.over : room.under,
   };
 }
 

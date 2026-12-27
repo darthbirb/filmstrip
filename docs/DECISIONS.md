@@ -2867,7 +2867,9 @@ painted under what is inside.
 
 **The picker is held by the edge next to its button.** It grows and shrinks as sources open and words are
 typed, so a place worked out once from its size would run it off the window or over the button. One that
-opened upward is held by its foot, and either way it is no taller than the room on its side.
+opened upward is held by its foot, and either way it is no taller than the room on its side. A file's
+menu hangs it from the tile or the picture, which can leave a strip too short to choose in: under the
+least it is of use at, on both sides, it covers what it hangs from instead.
 
 **The picker's sources are headings, and have no counts.** Where a file goes is chosen by name, and two
 figures a row were the widest thing in a narrow list. The source stays in sight over its folders, so a

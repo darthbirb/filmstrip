@@ -834,10 +834,11 @@ edges, as Settings' rail does, never covers it. These sit in the browser's top l
 clips them. A tooltip has the outline and no shadow.
 
 **They fade and grow as they open, and go the way they came.** A menu, a list, a picker or a sheet
-starts at 0.96 of its size over `--motion-quick`, from the corner nearest what it opened from; Settings
-at 0.97 over `--motion-size`, from its middle, its `scrim` fading with it. On its way out it keeps what
-it held and takes no click. A list that follows typing, suggestions or a tag field's offers, goes at
-once: it comes and goes between two letters.
+starts at 0.96 of its size over `--motion-quick`, from the corner nearest what it opened from. One that
+hangs from its button and flips to the button's other side keeps the corner it would have had
+unflipped, now the far one. Settings starts at 0.97 over `--motion-size`, from its middle, its `scrim`
+fading with it. On its way out it keeps what it held and takes no click. A list that follows typing,
+suggestions or a tag field's offers, goes at once: it comes and goes between two letters.
 
 **A soft shadow is left where the new look has not reached**: `shadow-overlay`, under a folded panel
 opened over the grid at `--z-overlay`, a video's volume column, the drag ghost, the search field's
@@ -1189,7 +1190,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `chosen` row through sources and folders alike and keep it in sight, Enter picks it, Right and Left
   open and shut it. A source that is shut stays in sight too. As its rows come and go the edge next to
   what asked for it keeps its place: it grows away from its button, and scrolls once it is a
-  `tile-inset` from the window's edge.
+  `tile-inset` from the window's edge. Where neither side has room for its field, a source and two
+  folders, as beside a tile or a picture that fills the window, it goes over what asked for it, from the
+  window's top and as tall as the window lets it be.
 - **Full screen.** The pane takes the frame below the bar, keeping its header, picture and
   filmstrip and losing only the columns beside it. Its control is a glyph button at the header's
   left end, an arrow pointing along the edge that moves: left going in, right coming out, where it

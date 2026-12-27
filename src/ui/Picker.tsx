@@ -11,6 +11,7 @@ import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { type MenuAnchor, placement } from "./Menu";
 import { SUBHEADING, SURFACE } from "./surface";
+import { inPixels } from "./token";
 import { whenFaded } from "./when-faded";
 
 export type PickerRow = {
@@ -57,6 +58,17 @@ type Props = {
  * against what asked for it. Typing filters, the arrows move, Enter picks and Right and Left open
  * and shut a row. DESIGN.md "Components".
  */
+/** The least height a picker is of use at: its field, and a source with two of its folders. */
+function least(surface: HTMLElement, list: HTMLElement) {
+  return (
+    surface.offsetHeight -
+    list.offsetHeight +
+    inPixels("--spacing-source") +
+    inPixels("--spacing-tile-gap") +
+    2 * inPixels("--spacing-control")
+  );
+}
+
 export function Picker({
   label,
   placeholder,
@@ -70,6 +82,7 @@ export function Picker({
 }: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLElement | null>(null);
   const [at, setAt] = useState<CSSProperties | null>(null);
   const [active, setActive] = useState(0);
@@ -87,10 +100,10 @@ export function Picker({
 
   useLayoutEffect(() => {
     const element = surface.current;
-    if (!element) return;
+    if (!element || !list.current) return;
     back.current = "element" in anchor ? anchor.element : null;
     if (!element.matches(":popover-open")) element.showPopover();
-    setAt(placement(anchor, element, true));
+    setAt(placement(anchor, element, least(element, list.current)));
   }, [anchor]);
 
   // Hidden until it is placed, and a hidden field cannot take the focus.
@@ -233,6 +246,7 @@ export function Picker({
         />
       </label>
       <div
+        ref={list}
         id={listId}
         role="listbox"
         aria-label={label}

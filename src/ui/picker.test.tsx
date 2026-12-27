@@ -190,12 +190,12 @@ test("typing brings the first match into sight, though it is the row that was li
   expect(within(option("Folder 101"), list())).toBe(true);
 });
 
-/** The picker against a button at this height, as Move to… on the bar has it. */
-function Hung({ top }: { top: number }) {
+/** The picker against a button at this height, or a box of this size, as a tile's menu opens it. */
+function Hung({ top, ...size }: { top: number; left?: number; width?: number; height?: number }) {
   const [button, setButton] = useState<HTMLElement | null>(null);
   return (
     <>
-      <button ref={setButton} type="button" style={{ position: "fixed", left: 300, top }}>
+      <button ref={setButton} type="button" style={{ position: "fixed", left: 300, top, ...size }}>
         Opener
       </button>
       {button && <Places anchor={{ element: button }} />}
@@ -255,4 +255,79 @@ test("a picker with no room for all of it on either side takes the larger, and l
   const { top, bottom } = picker.getBoundingClientRect();
   expect(top >= button.bottom || bottom <= button.top).toBe(true);
   expect(bottom + 4).toBeLessThanOrEqual(480 - rem() / 2 + 0.5);
+});
+
+test.each([
+  ["a tile", 640, 480, 200, { left: 100, top: 162, width: 430, height: 323 }],
+  ["a picture", 640, 480, 100, { left: 9, top: 89, width: 623, height: 218 }],
+  ["the window", 1440, 900, 100, { left: 0, top: 0, width: 1440, height: 900 }],
+  ["the window", 640, 480, 200, { left: 0, top: 0, width: 640, height: 480 }],
+  ["a button", 640, 480, 200, { left: 88, top: 206, height: 64 }],
+] as const)(
+  "a picker from %s with no room beside it, at %i by %i and %i%, goes over it and has the window's height",
+  async (_, width, height, size, place) => {
+    await page.viewport(width, height);
+    document.documentElement.style.fontSize = `${size}%`;
+    try {
+      await render(<Hung {...place} />);
+      const picker = (await shown()).element();
+      const box = () => picker.getBoundingClientRect();
+      const inset = rem() / 2;
+      const inside = (said: string) => {
+        expect(box().top, said).toBeCloseTo(inset, 0);
+        expect(box().left, said).toBeGreaterThanOrEqual(inset - 0.5);
+        expect(box().right + 4, said).toBeLessThanOrEqual(width - inset + 0.5);
+        expect(box().bottom + 4, said).toBeLessThanOrEqual(height - inset + 0.5);
+      };
+      inside("as it opens");
+      await userEvent.click(chevron("Pictures"));
+      await expect.poll(() => list().scrollHeight).toBeGreaterThan(height);
+      inside("with a source open");
+      expect(box().height).toBeCloseTo(height - 2 * inset - 4, 0);
+
+      for (let press = 0; press < 8; press++) await userEvent.keyboard("{ArrowDown}");
+      expect(option("Folder 108").getAttribute("aria-selected")).toBe("true");
+      expect(within(option("Folder 108"), list())).toBe(true);
+
+      await userEvent.keyboard("zzz");
+      await expect.poll(() => list().childElementCount).toBeLessThan(2);
+      inside("with nothing in it");
+      await userEvent.keyboard("{Backspace}{Backspace}{Backspace}");
+      await expect.poll(() => list().scrollHeight).toBeGreaterThan(height);
+      inside("with all of it back");
+    } finally {
+      document.documentElement.style.fontSize = "";
+    }
+  },
+);
+
+test("a picker keeps clear of its button where a side has room for a source and two of its folders", async () => {
+  await page.viewport(640, 480);
+  document.documentElement.style.fontSize = "200%";
+  try {
+    await render(<Hung top={356} height={64} />);
+    const picker = (await shown()).element();
+    await userEvent.click(chevron("Pictures"));
+    await expect.poll(() => list().scrollHeight).toBeGreaterThan(480);
+    expect(picker.getBoundingClientRect().bottom).toBeLessThan(356);
+    list().scrollTop = 0;
+    for (const name of ["Pictures", "Folder 101", "Folder 102"]) {
+      expect(within(option(name), list()), name).toBe(true);
+    }
+  } finally {
+    document.documentElement.style.fontSize = "";
+  }
+});
+
+test("a picker that fits under its button with its sources shut, and not with one open, opens over it", async () => {
+  await page.viewport(640, 480);
+  await render(<Hung top={300} height={24} />);
+  const picker = (await shown()).element();
+  const { height, bottom } = picker.getBoundingClientRect();
+  // It would fit: this is no picker that had to go over.
+  expect(324 + 12 + height + 4).toBeLessThanOrEqual(480 - rem() / 2);
+  expect(bottom).toBeLessThan(300);
+  await userEvent.click(chevron("Pictures"));
+  await expect.poll(() => picker.getBoundingClientRect().height).toBeGreaterThan(height * 2);
+  expect(picker.getBoundingClientRect().bottom).toBeCloseTo(bottom, 0);
 });
