@@ -37,7 +37,7 @@ const layersOf = (ground: string) =>
   ground.split(" + ").map((role) => (role.startsWith("#") ? role : token(role)));
 
 const SURFACES = ["ground", "panel", "card", "raised", "raised-hi", "wash", "chosen"];
-const FILLS = ["add", "favourite", "tag", "move", "danger", "danger-press", "in-pane"];
+const FILLS = ["add", "favourite", "tag", "move", "danger", "in-pane"];
 const GLASS = ["#ffffff + veil", "#000000 + veil"];
 
 /** Words, at 4.5:1. On `raised-hi` and `chosen` quiet words are `fg-mid`, as ink.test.tsx holds. */
@@ -109,6 +109,45 @@ for (const theme of THEMES) {
     });
   }
 }
+
+test("a filled control's words can still be read on the lighter fill it takes under the pointer", () => {
+  const kept = getComputedStyle(root).getPropertyValue("--act-lit").trim();
+  expect(kept).toMatch(/^\d+%$/);
+  for (const theme of THEMES) {
+    root.dataset.theme = theme;
+    for (const fill of FILLS) {
+      const lit = `color-mix(in srgb, ${token(fill)} ${kept}, white)`;
+      const ratio = contrast(painted([token("on-act")]), painted([lit]));
+      expect(ratio, `on-act on ${fill} in ${theme}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+test("every scroller has the outlined thumb, on no track", () => {
+  const box = document.createElement("div");
+  box.style.cssText = "width: 100px; height: 100px; overflow: scroll";
+  document.body.append(box);
+  const own = getComputedStyle(box);
+  expect([own.scrollbarWidth, own.scrollbarColor]).toEqual(["auto", "auto"]);
+  for (const theme of THEMES) {
+    root.dataset.theme = theme;
+    const probe = document.createElement("i");
+    probe.style.cssText = "color: var(--color-thumb); background: var(--color-line)";
+    document.body.append(probe);
+    const { color: thumb, backgroundColor: line } = getComputedStyle(probe);
+    probe.remove();
+    const drawn = getComputedStyle(box, "::-webkit-scrollbar-thumb");
+    expect([drawn.backgroundColor, drawn.borderTopColor, drawn.borderTopWidth], theme).toEqual([
+      thumb,
+      line,
+      "2px",
+    ]);
+    const track = getComputedStyle(box, "::-webkit-scrollbar-track");
+    expect([track.backgroundColor, track.borderTopWidth]).toEqual(["rgba(0, 0, 0, 0)", "0px"]);
+  }
+  expect(getComputedStyle(box, "::-webkit-scrollbar").width).toBe("10px");
+  box.remove();
+});
 
 const colours = () =>
   Object.fromEntries(

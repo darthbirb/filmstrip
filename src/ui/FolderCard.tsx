@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 import type { Matched } from "../ipc/bindings/Matched";
 import { CountPill } from "./Count";
 import { Glyph } from "./Glyph";
+import { KINDS } from "./kinds";
 import { TermChip } from "./TermChip";
 
 type Props = {
@@ -46,15 +47,15 @@ export function FolderCard({
         title={`Open ${title}`}
         onClick={onOpen}
         onContextMenu={onMenu}
-        className="focus-ring flex w-full gap-2.5 rounded-control bg-panel p-2 text-left inset-ring inset-ring-line transition-colors duration-(--motion-quick) hover:bg-wash hover:inset-ring-line-strong motion-reduce:transition-none"
+        className={`focus-ring raise flex w-full gap-2.5 rounded-control p-2 text-left ${KINDS.plain}`}
       >
-        <span className="h-card-cover w-card-cover shrink-0 overflow-hidden rounded-badge bg-raised">
+        <span className="h-card-cover w-card-cover shrink-0 overflow-hidden rounded-badge bg-ground">
           {cover && <img src={cover} alt="" draggable={false} className="size-full object-cover" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.75 pr-6">
           <span className="flex min-w-0 items-center gap-1.5 text-fg text-row">
             <span className="truncate font-extrabold">{title}</span>
-            <CountPill own={own} all={count} />
+            <CountPill own={own} all={count} tone="sunk" />
           </span>
           {above.length > 0 && (
             <span className="truncate text-fg-dim text-small">in {above.join(" › ")}</span>
@@ -81,7 +82,7 @@ export function FolderCard({
         title="Search in Folder"
         aria-label={`Search in ${title}`}
         onClick={onScope}
-        className="focus-ring absolute top-2 right-2 grid size-6 place-items-center rounded-nested text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:ground-lit hover:text-fg motion-reduce:transition-none"
+        className="focus-ring absolute top-2 right-2 grid size-6 place-items-center rounded-nested text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg motion-reduce:transition-none"
       >
         <Glyph name="search" />
       </button>

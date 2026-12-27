@@ -8,6 +8,7 @@ import { Stat } from "../../ui/Chip";
 import { type Fact, Facts } from "../../ui/Facts";
 import { Glyph } from "../../ui/Glyph";
 import { NameField } from "../../ui/NameField";
+import { Figures } from "../../ui/Upright";
 import { libraryChanged } from "../library";
 import { setPlace } from "../place";
 import { Chips, TagsRow } from "../tags/TagsRow";
@@ -157,7 +158,7 @@ function Step({ onClick, children }: { onClick: () => void; children: ReactNode 
 
 /** The measured facts as chips, and the kind of file after them, quieter. */
 function File({ item }: { item: ItemDetail }) {
-  const kind = [item.ext.toUpperCase(), item.codec?.toUpperCase()].filter(Boolean).join(" · ");
+  const kind = [item.ext.toUpperCase(), item.codec?.toUpperCase()].filter(Boolean);
   return (
     <span className="flex flex-wrap gap-1.5 py-px">
       {item.width !== null && item.height !== null && (
@@ -165,7 +166,11 @@ function File({ item }: { item: ItemDetail }) {
       )}
       {item.durationMs !== null && <Stat>{formatDuration(item.durationMs)}</Stat>}
       <Stat>{formatBytes(item.sizeBytes)}</Stat>
-      {kind && <Stat quiet>{kind}</Stat>}
+      {kind.length > 0 && (
+        <Stat quiet>
+          <Figures parts={kind} />
+        </Stat>
+      )}
     </span>
   );
 }

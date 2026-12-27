@@ -78,7 +78,7 @@ export function NameField({ label, name, taken, onEdit, onCommit, onCancel }: Pr
             cancel(true);
           }
         }}
-        className="focus-ring h-bar-field w-full min-w-0 rounded-nested bg-ground px-2 text-fg text-ui tabular-nums inset-ring inset-ring-line selection:bg-fg-mid selection:text-panel aria-invalid:inset-ring-line-danger"
+        className="field focus-ring-field h-bar-field w-full min-w-0 rounded-nested px-2 text-fg text-ui tabular-nums selection:bg-fg-mid selection:text-panel"
       />
       {taken && (
         <span id={said} className="text-danger-ink text-small">

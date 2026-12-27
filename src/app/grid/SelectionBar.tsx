@@ -2,9 +2,10 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 
 import { Files, formatBytes } from "../../lib/format";
 import { Button } from "../../ui/Button";
-import { DismissButton } from "../../ui/DismissButton";
+import { GlyphButton } from "../../ui/GlyphButton";
 import { Menu, type MenuAction } from "../../ui/Menu";
 import { PushDown } from "../../ui/PushDown";
+import { Still } from "../../ui/Still";
 import { type Drawn, useShed } from "../../ui/shed";
 import { escapeKey } from "../escape";
 import { exportChecked } from "../export/export";
@@ -58,8 +59,8 @@ const gridOf = (bar: HTMLElement) => bar.closest(".push-down")?.previousElementS
 /** Against Tag… while it is on the bar, else against More, which holds it; half the grid tall. */
 function sheetPlace(bar: HTMLElement | null): Sheet {
   const anchor =
-    bar?.querySelector<HTMLElement>(':scope > [data-piece="tag"] > button') ??
-    bar?.querySelector<HTMLElement>(':scope > button[aria-label="More"]');
+    bar?.querySelector<HTMLElement>(':scope > [data-piece="tag"] button') ??
+    bar?.querySelector<HTMLElement>(':scope > [data-still] > button[aria-label="More"]');
   if (!bar || !anchor) return null;
   const grid = gridOf(bar);
   return { anchor, maxHeight: grid ? grid.clientHeight / 2 : undefined };
@@ -115,7 +116,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       id: "favourite",
       group: 1,
       node: (
-        <Button glyph="star" filled={favourite} onClick={run.favourite}>
+        <Button glyph="star" kind="favourite" filled={favourite} onClick={run.favourite}>
           {star}
         </Button>
       ),
@@ -131,15 +132,19 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       id: "tag",
       group: 1,
       node: (
-        <Button
-          glyph="tag"
-          expanded={sheet !== null && sheet.anchor.closest('[data-piece="tag"]') !== null}
-          onClick={() => {
-            if (!sheet) openSheet();
-          }}
-        >
-          Tag…
-        </Button>
+        <Still>
+          <Button
+            glyph="tag"
+            kind="tag"
+            opens="dialog"
+            expanded={sheet !== null && sheet.anchor.closest('[data-piece="tag"]') !== null}
+            onClick={() => {
+              if (!sheet) openSheet();
+            }}
+          >
+            Tag…
+          </Button>
+        </Still>
       ),
       action: { id: "tag", label: "Tag…", glyph: "tag", onSelect: openSheet },
     },
@@ -148,6 +153,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       node: (
         <Button
           glyph="moveTo"
+          kind="move"
           onClick={(event) =>
             openMovePicker({
               itemIds: ids,
@@ -185,9 +191,11 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       id: "export",
       group: 1,
       node: (
-        <Button glyph="zip" onClick={run.export}>
-          Export…
-        </Button>
+        <Still>
+          <Button glyph="zip" onClick={run.export}>
+            Export…
+          </Button>
+        </Still>
       ),
       action: { id: "export", label: "Export…", glyph: "zip", onSelect: run.export },
     },
@@ -200,7 +208,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       group: 2,
       node: (
         <Button
-          tone="danger"
+          kind="danger"
           glyph="trash"
           title={remove}
           shortcut={whileFree(() => fileKey("delete", ids))}
@@ -246,7 +254,7 @@ function InTrash({ rows }: { rows: readonly CheckedFile[] }) {
     {
       id: "restore",
       node: (
-        <Button glyph="putBack" onClick={() => void restoreFiles(ids)}>
+        <Button glyph="putBack" kind="move" onClick={() => void restoreFiles(ids)}>
           Restore
         </Button>
       ),
@@ -256,6 +264,7 @@ function InTrash({ rows }: { rows: readonly CheckedFile[] }) {
       node: (
         <Button
           glyph="moveTo"
+          kind="move"
           onClick={(event) =>
             openMovePicker({
               restoring: ids,
@@ -369,12 +378,13 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
           <Menu label="More" glyph="more" groups={[]} />
         </span>
         <span data-piece="clear" className="contents">
-          <DismissButton label="Clear Selection" onClick={() => undefined} />
+          <GlyphButton glyph="close" label="Clear Selection" onClick={() => undefined} />
         </span>
       </div>
       {line(false)}
       {shed > 0 && <Menu label="More" glyph="more" groups={folded} />}
-      <DismissButton
+      <GlyphButton
+        glyph="close"
         label="Clear Selection"
         shortcut={whileFree(() => escapeKey("selection"))}
         onClick={clearChecked}

@@ -242,7 +242,7 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
               disabled={held}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Find a setting"
-              className="focus-ring h-control w-full min-w-0 rounded-nested bg-ground pr-2 pl-7 text-fg text-ui inset-ring inset-ring-line placeholder:text-fg-dim disabled:text-fg-dim"
+              className="field focus-ring-field h-control w-full min-w-0 rounded-control pr-2 pl-7 text-fg text-ui placeholder:text-fg-dim disabled:text-fg-dim"
             />
           </label>
           {groups.map((group) => (

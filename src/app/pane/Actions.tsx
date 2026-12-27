@@ -48,12 +48,17 @@ function InTrash({ item }: { item: ItemDetail }) {
       aria-label="Actions"
       className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t bg-panel px-1.5"
     >
-      <Button glyph="putBack" onClick={() => keepFocusThrough("Restore", restoreFiles([item.id]))}>
+      <Button
+        glyph="putBack"
+        kind="move"
+        onClick={() => keepFocusThrough("Restore", restoreFiles([item.id]))}
+      >
         Restore
       </Button>
       <Button
         ref={restoreTo}
         glyph="moveTo"
+        kind="move"
         onClick={() => {
           const element = restoreTo.current;
           if (!element) return;
@@ -128,12 +133,14 @@ function InLibrary({ item }: { item: ItemDetail }) {
           glyph="star"
           filled={favorite}
           pressed={favorite}
+          kind={favorite ? "favourite" : "plain"}
           label={favorite ? "Remove Favourite" : "Favourite"}
           onClick={() => setFavourite(item, !favorite)}
         />
         <Button
           ref={moveTo}
           glyph="moveTo"
+          kind="move"
           onClick={() => {
             const element = moveTo.current;
             if (element) {
@@ -164,7 +171,7 @@ function InLibrary({ item }: { item: ItemDetail }) {
           glyph="trash"
           label="Delete"
           shortcut={whileFree(() => keyOf("delete"))}
-          danger
+          kind="danger"
           onClick={() => keepFocusThrough("Delete", deleteFiles([item.id]))}
         />
         {/* Always there: Rename lives in it, whatever else has left the bar. */}

@@ -11,6 +11,7 @@ import { EmptyState } from "../../ui/EmptyState";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Segmented } from "../../ui/Segmented";
+import { Upright } from "../../ui/Upright";
 import { failed } from "../failure";
 import { libraryChanged } from "../library";
 import { addFolder, refusalSentence } from "../navigation/add-source";
@@ -67,10 +68,10 @@ export function Sources({ asking }: { asking?: number }) {
       )}
       {!refused && ended && <Band sentence={ended.sentence} onDismiss={() => finishRemove(null)} />}
       <div className="flex gap-1.5">
-        <Button glyph="plus" onClick={() => void addFolder("library")}>
+        <Button glyph="plus" kind="add" onClick={() => void addFolder("library")}>
           Add Source…
         </Button>
-        <Button glyph="plus" onClick={() => void addFolder("sorting")}>
+        <Button glyph="plus" kind="add" onClick={() => void addFolder("sorting")}>
           Add Sorting Source…
         </Button>
       </div>
@@ -167,7 +168,7 @@ function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => 
               if (event.key === "Enter") void rename(event.currentTarget.value);
               if (event.key === "Escape") setNaming(false);
             }}
-            className="focus-ring h-control min-w-0 flex-1 rounded-nested bg-ground px-1.5 text-fg text-ui inset-ring inset-ring-line"
+            className="field focus-ring-field h-control min-w-0 flex-1 rounded-control px-1.5 text-fg text-ui"
           />
         ) : (
           <button
@@ -210,19 +211,19 @@ function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => 
         ) : (
           <span aria-hidden className="size-control shrink-0" />
         )}
-        <GlyphButton
-          glyph="minusCircle"
-          label={`Remove ${source.title}`}
-          danger
-          onClick={onRemove}
-        />
+        <GlyphButton glyph="minusCircle" label={`Remove ${source.title}`} onClick={onRemove} />
       </div>
       <span
         className="truncate pl-7 font-mono font-normal text-fg-dim text-small"
         title={source.root}
       >
         {source.root}
-        {!source.reachable && " · offline"}
+        {!source.reachable && (
+          <>
+            <Upright />
+            offline
+          </>
+        )}
       </span>
     </div>
   );
@@ -271,14 +272,14 @@ function Asking({ source, onCancel }: { source: SourceSummary; onCancel: () => v
       </p>
       <div className="flex gap-1.5 pl-7">
         <Button
-          tone="danger"
+          kind="danger"
           onClick={() => {
             void removeNow(source, onCancel);
           }}
         >
           Remove Source
         </Button>
-        <Button ref={cancel} tone="quiet" onClick={onCancel}>
+        <Button ref={cancel} onClick={onCancel}>
           Cancel
         </Button>
       </div>

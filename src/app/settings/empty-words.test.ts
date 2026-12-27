@@ -28,7 +28,7 @@ test("the question names how many and how much, and that only these go, permanen
 });
 
 test("the head counts as it goes", () => {
-  expect(emptyingLine(120, 312)).toBe("Emptying · 120 of 312 files");
+  expect(emptyingLine(120, 312)).toEqual(["Emptying", "120 of 312 files"]);
 });
 
 const stayed = (name: string): Stayed => ({

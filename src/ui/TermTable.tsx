@@ -141,7 +141,7 @@ export function MoreButton({ label, open, onOpen, ref }: MoreProps) {
       aria-expanded={open}
       data-open={open || undefined}
       onClick={onOpen}
-      className="focus-ring grid size-bar-field place-items-center rounded-nested text-fg-dim text-icon transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg aria-expanded:ground-chosen aria-expanded:text-fg motion-reduce:transition-none"
+      className="focus-ring-inset grid size-bar-field place-items-center rounded-nested text-fg-dim text-icon transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg aria-expanded:ground-chosen aria-expanded:text-fg motion-reduce:transition-none"
     >
       <Glyph name="more" />
     </button>

@@ -116,7 +116,7 @@ test("the header row gives the shape and size, and opens onto the rest, remember
   const pane = screen.getByRole("complementary", { name: "Pane" });
   const shape = `${pyramid.width} × ${pyramid.height}`;
 
-  const row = pane.getByRole("button", { name: new RegExp(`^${shape} · 2[.,]3 MB$`) });
+  const row = pane.getByRole("button", { name: new RegExp(`^${shape}\\s*, 2[.,]3 MB$`) });
   await expect.element(row).toHaveAttribute("aria-expanded", "false");
   expect(pane.getByRole("region", { name: "Details" }).elements()).toHaveLength(0);
 
@@ -149,7 +149,7 @@ test("opened, the header gives its figures up to the File row, so each is said o
 
   await row.click();
   await expect
-    .element(pane.getByRole("button", { name: new RegExp(`^${shape} · 2[.,]3 MB$`) }))
+    .element(pane.getByRole("button", { name: new RegExp(`^${shape}\\s*, 2[.,]3 MB$`) }))
     .toHaveAttribute("aria-expanded", "false");
 });
 
@@ -214,7 +214,7 @@ test("a picture stands on the panel, with no bars left around it", async () => {
   const element = picture.element() as HTMLImageElement;
   const stage = element.parentElement as HTMLElement;
   expect(getComputedStyle(stage).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-  expect(getComputedStyle(element).borderRadius).toBe("10px");
+  expect(getComputedStyle(element).borderRadius).toBe("9px");
   // A 4:3 picture in a taller pane fills the width exactly, and nothing is drawn above or below it.
   const area = () => stage.getBoundingClientRect();
   await expect.poll(() => area().width - element.getBoundingClientRect().width).toBeLessThan(1);

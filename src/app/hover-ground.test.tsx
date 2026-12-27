@@ -66,7 +66,7 @@ test("with a folder's details open, a step back and the … step show under the 
     ],
   });
   const screen = await render(
-    <div className="flex h-toolbar bg-panel" style={{ width: "35rem" }}>
+    <div className="flex h-toolbar bg-panel" style={{ width: "36.5rem" }}>
       <GridHeader />
     </div>,
   );

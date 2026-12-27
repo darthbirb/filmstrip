@@ -9,7 +9,7 @@ import { loadIndex, resetIndex } from "./index-store";
 
 // Against the dev mock: Pictures holds six files, Incoming three, each 2,400,000 bytes.
 
-const line = (files: number) => `${files} files · ${formatBytes(files * 2_400_000)}`;
+const line = (files: number) => `${files} files, ${formatBytes(files * 2_400_000)}`;
 
 beforeEach(async () => {
   while (await undoLast()) {}

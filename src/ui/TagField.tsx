@@ -10,7 +10,7 @@ import {
 
 import { files } from "../lib/format";
 import { fold } from "../lib/queryTerm";
-import { ChipButton } from "./ChipButton";
+import { AddPill } from "./ChipButton";
 import { useFocusBack } from "./focus-back";
 import { anchorOf, OfferList, type OfferRow, useOffers } from "./OfferList";
 import { RefusalLine } from "./RefusalLine";
@@ -44,9 +44,9 @@ export function TagField(props: Props) {
   const back = useFocusBack();
   if (!open) {
     return (
-      <ChipButton ref={back.ref} look="outline" round onClick={() => setOpen(true)}>
+      <AddPill ref={back.ref} round onClick={() => setOpen(true)}>
         Add Tag…
-      </ChipButton>
+      </AddPill>
     );
   }
   return (
@@ -171,7 +171,7 @@ function Field({
         onPointerDown={standing ? () => setQuiet(true) : undefined}
         onBlur={standing ? () => setQuiet(false) : () => onClose()}
         style={{ anchorName: anchor } as CSSProperties}
-        className={`h-chip max-w-full rounded-full bg-ground px-2.5 text-fg text-small inset-ring placeholder:text-fg-dim ${standing ? `w-full ${quiet ? "outline-none" : "focus-ring"}` : "focus-ring field-sizing-content min-w-24"} ${refused ? "inset-ring-line-danger" : "inset-ring-line"}`}
+        className={`field h-chip max-w-full rounded-full px-2.5 text-fg text-small placeholder:text-fg-dim ${standing ? "w-full" : "field-sizing-content min-w-24"} ${quiet ? "outline-none" : "focus-ring-field"}`}
       />
       {refused && <RefusalLine>{refused.line}</RefusalLine>}
       <OfferList

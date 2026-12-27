@@ -15,6 +15,8 @@ import {
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { KeyChip } from "./KeyChip";
+import { KINDS } from "./kinds";
+import { restingBox, Still } from "./Still";
 import { type Key, spokenKey } from "./tooltip";
 
 export type MenuAction = {
@@ -179,16 +181,15 @@ type Props = {
 };
 
 const TRIGGER = {
-  raised:
-    "size-control rounded-control bg-raised text-icon inset-ring inset-ring-line hover:ground-lit active:bg-ground",
+  raised: `raise size-control rounded-control text-icon has-[+:popover-open]:ground-lit ${KINDS.plain}`,
   quiet:
-    "size-chip rounded-nested text-glyph hover:ground-chosen has-[+:popover-open]:ground-chosen has-[+:popover-open]:text-fg",
+    "size-chip rounded-nested text-fg-mid text-glyph transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg has-[+:popover-open]:ground-chosen has-[+:popover-open]:text-fg motion-reduce:transition-none",
 };
 
 /** A menu of actions, where a dropdown offers a choice: nothing here is selected. DESIGN.md "Components". */
 export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: Props) {
   const id = useId();
-  // The menu sits in the top layer, so nothing clips it; anchor positioning ties it to the button.
+  // The menu sits in the top layer, so nothing clips it; anchor positioning ties it to the box.
   const anchor = `--menu-${id.replace(/[^\w-]/g, "")}`;
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -201,7 +202,7 @@ export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: P
   };
 
   return (
-    <>
+    <Still anchor={anchor}>
       <button
         ref={trigger}
         type="button"
@@ -215,8 +216,7 @@ export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: P
           event.preventDefault();
           if (!menu.current?.matches(":popover-open")) menu.current?.showPopover();
         }}
-        style={{ anchorName: anchor } as CSSProperties}
-        className={`focus-ring grid shrink-0 place-items-center text-fg-mid transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none ${TRIGGER[tone]}`}
+        className={`focus-ring grid shrink-0 place-items-center ${TRIGGER[tone]}`}
       >
         <Glyph name={glyph} />
       </button>
@@ -250,7 +250,7 @@ export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: P
           onChoose={choose}
         />
       </div>
-    </>
+    </Still>
   );
 }
 
@@ -346,7 +346,7 @@ export function placement(anchor: MenuAnchor, size: DOMRect) {
   let left: number;
   let top: number;
   if ("element" in anchor) {
-    const box = anchor.element.getBoundingClientRect();
+    const box = restingBox(anchor.element);
     // Measured from where the ring ends, not the element: its width, its gap, then a tile-gap.
     const root = getComputedStyle(document.documentElement);
     const clear =

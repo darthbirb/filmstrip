@@ -39,5 +39,5 @@ test("its head counts the files in the Trash and the space they take", async () 
   await trashItems(ids, 0);
   await refreshIndex();
   const screen = await opened();
-  await expect.element(screen.getByText(`2 files · ${formatBytes(4_800_000)}`)).toBeVisible();
+  await expect.element(screen.getByText(`2 files, ${formatBytes(4_800_000)}`)).toBeVisible();
 });

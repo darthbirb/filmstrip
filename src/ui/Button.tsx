@@ -1,7 +1,8 @@
 import type { MouseEvent, ReactNode, Ref } from "react";
 
-import { Glyph, glyphInk } from "./Glyph";
+import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
+import { KINDS, type Kind } from "./kinds";
 import { type AskKey, tooltip } from "./tooltip";
 
 type Props = {
@@ -11,12 +12,13 @@ type Props = {
   filled?: boolean;
   /** After the label, quieter than it: a count, or where the button leads. */
   detail?: ReactNode;
-  /** Raised carries the move worth making; quiet stands beside it as the lesser one; danger destroys or forgets. */
-  tone?: "raised" | "quiet" | "danger";
-  /** A raised button a row offers, a chip high in `small` `fg-mid` until the pointer is on it. */
+  kind?: Kind;
+  /** For a button a row offers: a chip high, in `small`. */
   small?: boolean;
   expanded?: boolean;
-  /** Sunk out of reach while what it starts is already asking. */
+  /** What it opens and shuts, which it stays lifted for while `expanded`. */
+  opens?: "dialog" | "menu";
+  /** Flat and out of reach while what it starts is already asking. */
   disabled?: boolean;
   /** A tooltip, for a button whose key is worth knowing. */
   title?: string;
@@ -29,22 +31,12 @@ type Props = {
 
 // A label never wraps, and a panel stops before it would. DECISIONS.md "The frame".
 const SHAPE =
-  "focus-ring flex h-control max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 font-bold text-ui transition-colors duration-(--motion-quick) motion-reduce:transition-none";
+  "focus-ring raise flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap font-bold";
 
-const SMALL =
-  "focus-ring flex h-chip max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-nested bg-raised px-2 font-bold text-fg-mid text-small inset-ring inset-ring-line transition-colors duration-(--motion-quick) enabled:hover:ground-lit enabled:hover:text-fg motion-reduce:transition-none";
-
-const TONES = {
-  raised:
-    "bg-raised text-fg inset-ring inset-ring-line enabled:hover:ground-lit enabled:aria-expanded:ground-lit",
-  quiet:
-    "text-fg-mid enabled:hover:bg-wash enabled:hover:text-fg enabled:aria-expanded:ground-lit enabled:aria-expanded:text-fg",
-  danger:
-    "bg-danger-tint text-danger-ink inset-ring inset-ring-line-danger enabled:hover:bg-danger enabled:hover:text-on-act enabled:active:bg-danger-press",
+const SIZES = {
+  control: "h-control rounded-control px-2.5 text-ui",
+  chip: "h-chip rounded-nested px-2 text-small",
 };
-
-const DISABLED =
-  "disabled:bg-ground disabled:text-fg-dim disabled:inset-ring disabled:inset-ring-rule";
 
 /** A named move, in words. Every text button in the app is one of these. DESIGN.md "Shapes". */
 export function Button({
@@ -52,35 +44,30 @@ export function Button({
   glyph,
   filled,
   detail,
-  tone = "raised",
+  kind = "plain",
   small = false,
   expanded,
+  opens,
   disabled = false,
   title,
   shortcut,
   onClick,
   ref,
 }: Props) {
-  const quiet = tone === "danger" && !disabled ? "" : "text-fg-dim";
   return (
     <button
       ref={ref}
       type="button"
       {...tooltip(title, shortcut)}
+      aria-haspopup={opens}
       aria-expanded={expanded}
       disabled={disabled}
       onClick={onClick}
-      className={`${small ? SMALL : `${SHAPE} ${TONES[tone]}`} ${DISABLED}`}
+      className={`${SHAPE} ${SIZES[small ? "chip" : "control"]} ${KINDS[kind]}`}
     >
-      {glyph && (
-        <Glyph
-          name={glyph}
-          filled={filled}
-          className={`text-glyph ${disabled ? "text-fg-faint" : glyphInk(glyph, filled, quiet)}`}
-        />
-      )}
+      {glyph && <Glyph name={glyph} filled={filled} className="text-glyph" />}
       <span className="min-w-0 truncate">{children}</span>
-      {detail && <span className={`shrink-0 tabular-nums ${quiet}`}>{detail}</span>}
+      {detail && <span className="shrink-0 text-fg-dim tabular-nums">{detail}</span>}
     </button>
   );
 }

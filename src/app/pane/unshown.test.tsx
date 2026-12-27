@@ -216,7 +216,7 @@ test("as it narrows the words go to the glyph, then the extension to the header,
       const said = plate()?.querySelector("span")?.textContent;
       const extension =
         plate()?.querySelector(":scope > [data-piece='extension']")?.textContent ?? "none";
-      const led = summary().startsWith(".mp4 · 6000 × 2000");
+      const led = summary().startsWith(".mp4, 6000 × 2000");
       seen.push(`${said}, ${extension}, ${glyph ? "glyph" : "words"}${led ? ", led" : ""}`);
       expect(button.getAttribute("aria-label")).toBe("Open with Default App");
       expect(button.title).toBe("Open with Default App");
@@ -233,11 +233,11 @@ test("as it narrows the words go to the glyph, then the extension to the header,
 
 test("the header lets the extension go with the file it was said for", async () => {
   await showing("felucca.mp4", 150, {}, async () => {
-    expect(summary()).toMatch(/^\.mp4 · /);
+    expect(summary()).toMatch(/^\.mp4, /);
     showInPane(named("pyramid.jpg").id, CAIRO);
     await expect.poll(summary).toMatch(/^4000 × 3000/);
     showInPane(named("felucca.mp4").id, CAIRO);
-    await expect.poll(summary).toMatch(/^\.mp4 · 6000 × 2000/);
+    await expect.poll(summary).toMatch(/^\.mp4, 6000 × 2000/);
   });
 });
 

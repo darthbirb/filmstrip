@@ -216,10 +216,11 @@ test("nothing overflows at any width or text size", async () => {
   }
 });
 
-test("scrollers use thin scrollbars in the token colours", async () => {
+test("scrollers keep the outlined scrollbar, which a scrollbar width of their own would undo", async () => {
   const screen = await renderFrame();
   const scroller = screen.getByText("grid content").element().parentElement as HTMLElement;
-  expect(getComputedStyle(scroller).scrollbarWidth).toBe("thin");
+  expect(getComputedStyle(scroller).scrollbarWidth).toBe("auto");
+  expect(getComputedStyle(scroller, "::-webkit-scrollbar-thumb").borderTopWidth).toBe("2px");
 });
 
 test("panel widths and hidden panels come back from the saved preferences", async () => {

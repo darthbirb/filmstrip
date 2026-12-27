@@ -108,13 +108,13 @@ export function Question({
   }, [labels]);
 
   const lastButton = last && (
-    <Button tone="danger" onClick={once(last.onChoose)}>
+    <Button kind="danger" onClick={once(last.onChoose)}>
       {last.label}
     </Button>
   );
   const cancelButton = (shown: boolean) =>
     cancelOnLine && (
-      <Button ref={shown ? out : undefined} tone="quiet" onClick={onDismiss}>
+      <Button ref={shown ? out : undefined} onClick={onDismiss}>
         {dismiss}
       </Button>
     );
@@ -122,6 +122,8 @@ export function Question({
   const foldedButton = (shown: boolean) => (
     <Button
       ref={shown ? foldButton : undefined}
+      kind="move"
+      opens="menu"
       expanded={menu !== null}
       detail={<Glyph name="chevronDown" className="text-glyph-small" />}
       onClick={() => setMenu(foldButton.current)}
@@ -130,7 +132,7 @@ export function Question({
     </Button>
   );
   const everyChoice = choices.map((choice) => (
-    <Button key={choice.id} detail={choice.detail} onClick={once(choice.onChoose)}>
+    <Button key={choice.id} kind="move" detail={choice.detail} onClick={once(choice.onChoose)}>
       {choice.label}
     </Button>
   ));

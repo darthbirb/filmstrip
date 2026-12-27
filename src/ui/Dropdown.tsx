@@ -2,7 +2,9 @@ import { type CSSProperties, type KeyboardEvent, useId, useRef, useState } from 
 
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
+import { KINDS } from "./kinds";
 import { IN_WINDOW, keepEscape } from "./Menu";
+import { Still } from "./Still";
 
 type Option<T extends string> = { value: T; label: string; glyph?: GlyphName };
 
@@ -34,12 +36,11 @@ type Props<T extends string> = {
   plate?: { active: boolean };
 };
 
-const RAISED =
-  "focus-ring shrink-0 rounded-control bg-raised inset-ring inset-ring-line transition-colors duration-(--motion-quick) hover:ground-lit active:bg-ground aria-expanded:ground-lit motion-reduce:transition-none";
+const RAISED = `group/trigger focus-ring raise shrink-0 rounded-control ${KINDS.plain}`;
 
 const TRIGGER = {
-  control: `${RAISED} flex h-control min-w-0 items-center whitespace-nowrap pr-1.5 pl-2.5 font-bold text-fg text-ui`,
-  glyph: `${RAISED} group/trigger grid size-control place-items-center text-fg`,
+  control: `${RAISED} flex h-control min-w-0 items-center whitespace-nowrap pr-2 pl-2.5 font-bold text-ui`,
+  glyph: `${RAISED} grid size-control place-items-center`,
   plate:
     "focus-ring flex h-full shrink-0 items-center whitespace-nowrap rounded-badge tabular-nums transition-colors duration-(--motion-quick) motion-reduce:transition-none",
 };
@@ -59,7 +60,7 @@ export function Dropdown<T extends string>({
 }: Props<T>) {
   const id = useId();
   const listId = `${id}-list`;
-  // The menu sits in the top layer, so nothing clips it; anchor positioning ties it to the button.
+  // The menu sits in the top layer, so nothing clips it; anchor positioning ties it to the box.
   const anchor = `--dropdown-${id.replace(/[^\w-]/g, "")}`;
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -98,7 +99,7 @@ export function Dropdown<T extends string>({
   };
 
   return (
-    <>
+    <Still anchor={anchor} tall={plate !== undefined}>
       <button
         ref={trigger}
         type="button"
@@ -112,7 +113,6 @@ export function Dropdown<T extends string>({
           event.preventDefault();
           if (!menu.current?.matches(":popover-open")) menu.current?.showPopover();
         }}
-        style={{ anchorName: anchor } as CSSProperties}
         className={
           plate
             ? `${TRIGGER.plate} ${plate.active ? "text-on-veil" : "text-on-veil-mid hover:text-on-veil"}`
@@ -121,14 +121,7 @@ export function Dropdown<T extends string>({
         data-piece={shows?.piece}
       >
         <span className="sr-only">{label}: </span>
-        {/* Keyed by shape, so its ink fades under the pointer and never as the header is measured. */}
-        {glyph && (
-          <Glyph
-            key={shape}
-            name={glyph}
-            className={`text-glyph ${shape === "glyph" ? "text-fg-mid transition-colors duration-(--motion-quick) group-hover/trigger:text-fg group-aria-expanded/trigger:text-fg motion-reduce:transition-none" : ""}`}
-          />
-        )}
+        {glyph && <Glyph name={glyph} className="text-glyph" />}
         <span
           data-piece={shows && `${shows.piece}Word`}
           className={shows?.word === false ? "sr-only" : `truncate ${glyph ? "pl-2" : ""}`}
@@ -136,7 +129,10 @@ export function Dropdown<T extends string>({
           {chosen?.label}
         </span>
         {!plate && shows?.caret !== false && (
-          <Glyph name="chevronDown" className="ml-2 text-fg-dim text-glyph-small" />
+          <Glyph
+            name="chevronDown"
+            className="ml-2 text-fg-dim text-glyph-small transition-[rotate] duration-(--motion-quick) ease-out group-aria-expanded/trigger:rotate-180 motion-reduce:transition-none"
+          />
         )}
       </button>
       <div
@@ -218,6 +214,6 @@ export function Dropdown<T extends string>({
           </>
         )}
       </div>
-    </>
+    </Still>
   );
 }

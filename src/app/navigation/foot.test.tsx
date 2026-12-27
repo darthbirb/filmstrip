@@ -137,7 +137,7 @@ test("the panel's baseline says what the library holds and weighs, grouped as Wi
   const screen = await render(<Foot />);
   const foot = screen.getByRole("button", { name: LINE });
   await expect.element(foot).toBeVisible();
-  expect(wordsOf(foot)).toBe(LINE);
+  expect(wordsOf(foot)).toBe("41,236 files, 312 GB");
   await expect.element(foot).toHaveAttribute("title", "Library · Show Totals");
 });
 
@@ -280,7 +280,7 @@ test("at the panel's least the line drops a word, then the size, and never cuts 
   const long = "412,360 files · 312 GB";
   const first = await at({ count: 412_360, bytes: 312 * GB });
   const trimmed = first.getByRole("button", { name: long });
-  await expect.poll(() => wordsOf(trimmed)).toBe("412,360 · 312 GB");
+  await expect.poll(() => wordsOf(trimmed)).toBe("412,360, 312 GB");
   await expect.element(trimmed).toHaveAttribute("title", long);
   first.unmount();
 
@@ -339,7 +339,7 @@ test("the Sorting Box's header names a sorting source that is away, and keeps it
   await holding([...SOURCES, camera], TOTALS);
   setPlace({ kind: "sorting" });
   const screen = await render(<Breadcrumb />);
-  await expect.element(screen.getByText("5 waiting · Camera offline")).toBeVisible();
+  await expect.element(screen.getByText("5 waiting, Camera offline")).toBeVisible();
   const away = screen.getByText("Camera offline", { exact: true }).element();
   expect(getComputedStyle(away).fontFamily).toMatch(/^"?Archivo/);
   // Its row keeps both figures from the index: only one of its sources is away.

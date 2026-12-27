@@ -1,6 +1,6 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { beforeAll, beforeEach, expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
@@ -63,7 +63,7 @@ test("Delete stays beside the ⋯ when the other glyph buttons have left the bar
   await expect.element(screen.getByRole("button", { name: "More" })).toBeVisible();
 });
 
-test("favourite reports itself, and says so by its fill and by yellow", async () => {
+test("favourite reports itself, and says so by its filled star and by turning yellow", async () => {
   const screen = await renderBar(400);
   await screen.getByRole("button", { name: "Favourite" }).click();
 
@@ -73,8 +73,11 @@ test("favourite reports itself, and says so by its fill and by yellow", async ()
   });
   const marked = screen.getByRole("button", { name: "Remove Favourite" });
   await expect.element(marked).toHaveAttribute("aria-pressed", "true");
-  const star = marked.element().querySelector(".glyph-fill") as HTMLElement;
-  await expect.poll(() => getComputedStyle(star).color).toBe("rgb(255, 213, 79)");
+  expect(marked.element().querySelector(".glyph-fill")).not.toBeNull();
+  await userEvent.unhover(marked);
+  await expect
+    .poll(() => getComputedStyle(marked.element()).backgroundColor)
+    .toBe("rgb(255, 213, 79)");
 });
 
 test("what does not fit moves into the menu, and stays out of the bar", async () => {

@@ -29,7 +29,7 @@ test("an empty Trash carries no count, and one holding files counts them on its 
   await expect
     .element(screen.getByRole("treeitem", { name: "Trash 0 of 0", exact: true }))
     .toBeVisible();
-  expect(screen.getByText(/ · /).elements()).toHaveLength(0);
+  expect(screen.getByText(/ files, /).elements()).toHaveLength(0);
 
   const ids = (await folderItems(6)).map((row) => row.id);
   await trashItems(ids.slice(0, 2), 0);
@@ -39,6 +39,6 @@ test("an empty Trash carries no count, and one holding files counts them on its 
     .element(screen.getByRole("button", { name: "Trash", exact: true }))
     .toHaveAttribute("title", "Trash · 2 Files");
   await expect
-    .element(screen.getByText(`2 files · ${formatBytes(4_800_000)}`, { exact: true }))
+    .element(screen.getByText(`2 files, ${formatBytes(4_800_000)}`, { exact: true }))
     .toBeVisible();
 });

@@ -183,7 +183,7 @@ test("the header counts the files and their size, is no disclosure, and the bar 
   showThree();
   const screen = await render(<Harness />);
   const pane = screen.getByRole("complementary", { name: "Pane" });
-  await expect.element(pane.getByText(/^3 Files · 6[.,]9 MB$/)).toBeVisible();
+  await expect.element(pane.getByText(/^3 Files, 6[.,]9 MB$/)).toBeVisible();
   expect(pane.getByRole("button", { expanded: false }).elements()).toHaveLength(0);
   await expect.element(pane.getByRole("button", { name: "Full Screen" })).toBeVisible();
   expect(pane.getByRole("button", { name: "Move to…" }).elements()).toHaveLength(0);

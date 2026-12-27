@@ -5,6 +5,7 @@ import { addItemsTag, removeItemsTag, selectionTagCoverage, tagOffers } from "..
 import { Files, files, formatCount } from "../../lib/format";
 import { keepEscape, SURFACE } from "../../ui/Menu";
 import { SetChip } from "../../ui/SetChip";
+import { anchorTo } from "../../ui/Still";
 import { StandingTagField } from "../../ui/TagField";
 import { sayFailed, unasked } from "../failure";
 import { libraryChanged, whenLibraryChanges } from "../library";
@@ -96,7 +97,7 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
   useLayoutEffect(() => {
     const element = sheet.current;
     if (!element) return;
-    anchor.style.setProperty("anchor-name", name);
+    const loose = anchorTo(anchor, name);
     // Its own button closes it rather than light dismiss closing it and the click opening it again.
     // Tied after the click that opened it, whose activation would otherwise hide it at once.
     const invoker = anchor instanceof HTMLButtonElement && !anchor.popoverTargetElement;
@@ -110,7 +111,7 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
     setShown(true);
     return () => {
       clearTimeout(tie);
-      anchor.style.removeProperty("anchor-name");
+      loose();
       if (invoker) anchor.popoverTargetElement = null;
     };
   }, [anchor, name]);

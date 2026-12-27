@@ -3,10 +3,12 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { failCommand } from "../../dev/mock";
+import { settled, watchPlaces } from "../../dev/places";
 import { type Held, holding, recording } from "../../dev/recording";
 import type { Coverage } from "../../ipc/bindings/Coverage";
 import type { Covered } from "../../ipc/bindings/Covered";
 import { folderItems, undoLast } from "../../ipc/commands";
+import { restingBox } from "../../ui/Still";
 import { Grid } from "../grid/Grid";
 import { SelectionBar } from "../grid/SelectionBar";
 import { checkAll, clearChecked } from "../grid/selection";
@@ -93,7 +95,7 @@ test("Tag… opens over the grid with the field focused, and what the set inheri
   // What a folder gives comes off at the folder, so it has neither + nor ×.
   expect(sheet(3).getByRole("button").elements()).toEqual([]);
   const drawn = sheet(3).element().getBoundingClientRect();
-  const button = tagButton().element().getBoundingClientRect();
+  const button = restingBox(tagButton().element() as HTMLElement);
   expect(drawn.bottom).toBeLessThan(button.top);
   expect(drawn.left).toBeCloseTo(button.left, 0);
 
@@ -230,7 +232,7 @@ const more = () => bar().getByRole("button", { name: "More" }).last();
 const outline = (count: number) => getComputedStyle(field(count).element()).outlineStyle;
 const metAbove = (count: number, button: Element) => {
   const drawn = sheet(count).element().getBoundingClientRect();
-  const at = button.getBoundingClientRect();
+  const at = restingBox(button as HTMLElement);
   expect(drawn.bottom).toBeLessThan(at.top);
   expect(drawn.left).toBeCloseTo(at.left, 0);
 };
@@ -250,6 +252,68 @@ test("at the grid's narrowest Tag… on More opens the sheet against More, and E
   await expect.element(more()).toHaveFocus();
 });
 
+test("the sheet keeps its place while Tag… lifts, goes down and settles", async () => {
+  await renderGrid();
+  await userEvent.click(box("felucca.mp4"));
+  checkAll();
+  await expect.element(tagButton()).toBeVisible();
+  await userEvent.hover(box("felucca.mp4"));
+  await settled();
+  const rest = tagButton().element().getBoundingClientRect();
+
+  const places = watchPlaces();
+  await userEvent.click(tagButton(), { delay: 100 });
+  await userEvent.hover(field(3));
+  await settled();
+  expect(tagButton().element().getBoundingClientRect().left).toBe(rest.left - 1);
+  const { left, top } = sheet(3).element().getBoundingClientRect();
+  expect(left).toBe(rest.left);
+  await userEvent.hover(tagButton());
+  await settled();
+  await userEvent.click(tagButton(), { delay: 100 });
+  await expect.element(sheet(3)).not.toBeInTheDocument();
+  expect(places()).toEqual([`${left}, ${top}`]);
+});
+
+test("once the sheet against More has closed, More's own menu still opens against More", async () => {
+  await renderGrid(320);
+  await userEvent.click(box("felucca.mp4"));
+  checkAll();
+  const at = async () => {
+    await settled();
+    await userEvent.click(more());
+    const menu = page.getByRole("menu", { name: "More" });
+    await expect.element(menu).toBeVisible();
+    const drawn = menu.element().getBoundingClientRect();
+    const box = (more().element().parentElement as HTMLElement).getBoundingClientRect();
+    return [drawn.left - box.left, drawn.bottom - box.top];
+  };
+  const first = await at();
+  await userEvent.click(page.getByRole("menuitem", { name: "Tag…" }));
+  await expect.element(sheet(3)).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(sheet(3)).not.toBeInTheDocument();
+  expect(await at()).toEqual(first);
+  await userEvent.keyboard("{Escape}");
+});
+
+test("a chip's × can be clicked as soon as it shows, while the bar's buttons still move", async () => {
+  document.documentElement.style.setProperty("--motion-quick", "1500ms");
+  try {
+    await openOnAll();
+    await userEvent.type(field(3), "dawn{Enter}");
+    await expect.poll(own).toEqual(["dawn"]);
+    await userEvent.hover(sheet(3).getByRole("button", { name: "dawn", exact: true }));
+    expect(tagButton().element().getAnimations().length).toBeGreaterThan(0);
+    await userEvent.click(sheet(3).getByRole("button", { name: "Remove from 3 Files" }), {
+      timeout: 2000,
+    });
+    await expect.poll(own).toEqual([]);
+  } finally {
+    document.documentElement.style.removeProperty("--motion-quick");
+  }
+});
+
 test("while it is open the sheet follows Tag… into More, and stays half the grid's height", async () => {
   await openOnAll();
   const frame = page.getByTestId("frame").element() as HTMLElement;
@@ -259,7 +323,7 @@ test("while it is open the sheet follows Tag… into More, and stays half the gr
   await expect.element(tagButton()).not.toBeInTheDocument();
   await expect
     .poll(() => sheet(3).element().getBoundingClientRect().left)
-    .toBeCloseTo(more().element().getBoundingClientRect().left, 0);
+    .toBeCloseTo(restingBox(more().element() as HTMLElement).left, 0);
   metAbove(3, more().element());
 
   frame.style.height = "400px";
@@ -273,7 +337,7 @@ test("while it is open the sheet follows Tag… into More, and stays half the gr
   await expect.element(tagButton()).toBeVisible();
   await expect
     .poll(() => sheet(3).element().getBoundingClientRect().left)
-    .toBeCloseTo(tagButton().element().getBoundingClientRect().left, 0);
+    .toBeCloseTo(restingBox(tagButton().element() as HTMLElement).left, 0);
   await userEvent.keyboard("{Escape}");
   await expect.element(tagButton()).toHaveFocus();
 });

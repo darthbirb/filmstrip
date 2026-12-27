@@ -81,7 +81,7 @@ async function untag(value: string) {
 
 test("a folder's header says its two counts in words, and its chevron opens the band", async () => {
   const screen = await renderHeader(CAIRO);
-  await expect.element(screen.getByText("3 here · 3 in all")).toBeVisible();
+  await expect.element(screen.getByText("3 here, 3 in all")).toBeVisible();
   await expect.element(details(screen)).toHaveAttribute("aria-expanded", "false");
   const path = screen.getByText("Path", { exact: true });
   await expect.element(path).not.toBeVisible();
@@ -92,9 +92,9 @@ test("a folder's header says its two counts in words, and its chevron opens the 
   expect(withoutGlyphs(row(screen.container, "Path")?.textContent)).toBe("D:\\PicturesTripsCairo");
 
   setPlace(folderAt(1, PICTURES, TRIPS));
-  await expect.element(screen.getByText("2 here · 5 in all")).toBeVisible();
+  await expect.element(screen.getByText("2 here, 5 in all")).toBeVisible();
   setPlace(PEOPLE);
-  await expect.element(screen.getByText("0 here · 0 in all")).toBeVisible();
+  await expect.element(screen.getByText("0 here, 0 in all")).toBeVisible();
 });
 
 test("the band reads in the pane's rhythm: status, labels, then tags, its own name first", async () => {
@@ -158,7 +158,7 @@ test("a key a folder below holds is refused, naming it, and so is one from above
   await setFolderLabel(4, "location", "egypt");
   try {
     setPlace(CAIRO);
-    await expect.element(screen.getByText("3 here · 3 in all")).toBeVisible();
+    await expect.element(screen.getByText("3 here, 3 in all")).toBeVisible();
     await screen.getByRole("button", { name: "Add Label…" }).click();
     await userEvent.keyboard("location");
     await expect.element(screen.getByText("location comes from Trips.")).toBeVisible();
@@ -206,8 +206,9 @@ test("an empty folder's band frames no picture and leaves out what it has none o
     .element(screen.getByTitle("Nothing in People to use as a cover"))
     .toBeInTheDocument();
   await expect.poll(() => chipTexts(row(screen.container, "Tags"))).toEqual(["people", "pictures"]);
-  expect(row(screen.container, "Labels")?.textContent).toBe("Add Label…");
-  expect(row(screen.container, "Note")?.textContent).toBe("Add Note…");
+  const said = (term: string) => withoutGlyphs(row(screen.container, term)?.textContent);
+  expect(said("Labels")).toBe("Add Label…");
+  expect(said("Note")).toBe("Add Note…");
 });
 
 test("a note is written in its row: Ctrl+Enter keeps it, Escape leaves it, emptied it goes", async () => {
@@ -542,7 +543,7 @@ test("a folder with nothing in it, or a drive that is away, has no pencil", asyn
 
 test("a source's own band has no steps back, its path is its folder, and nothing comes down", async () => {
   const screen = await renderHeader(folderAt(1, PICTURES));
-  await expect.element(screen.getByText("1 here · 6 in all")).toBeVisible();
+  await expect.element(screen.getByText("1 here, 6 in all")).toBeVisible();
   expect(
     screen.getByRole("navigation", { name: "Location" }).getByRole("button").elements(),
   ).toEqual([]);
@@ -560,7 +561,7 @@ test("a source's own band has no steps back, its path is its folder, and nothing
 test("an offline source says so in place of its counts, and its band says when it was read", async () => {
   const screen = await renderHeader(folderAt(3, ARCHIVE));
   await expect.element(screen.getByText("offline", { exact: true })).toBeVisible();
-  expect(screen.getByText(/ here · /).elements()).toHaveLength(0);
+  expect(screen.getByText(/ here, /).elements()).toHaveLength(0);
   await details(screen).click();
   await expect
     .element(screen.getByRole("img", { name: "No Cover · Drive Offline" }))

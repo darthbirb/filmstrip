@@ -22,6 +22,9 @@ const outside = () => ({
   style: "solid",
 });
 
+/** A field's ring stands closer: it has no shadow to clear. */
+const round = () => ({ ...outside(), offset: token("--focus-gap-field") });
+
 const none = () => undefined;
 
 afterEach(() => {
@@ -77,6 +80,12 @@ test("on the glass over a picture the ring keeps one colour, and a menu opened f
   await expect.poll(() => ring(option)).toBe(painted("--color-focus"));
 });
 
+test("a raised control's ring stands clear of its shadow", () => {
+  const px = (name: string) => Number.parseFloat(token(name));
+  expect(px("--focus-width")).toBe(3);
+  expect(px("--focus-gap")).toBeGreaterThan(px("--raise"));
+});
+
 test("a split label chip draws the focus ring around the whole, at the focus width", async () => {
   const screen = await render(
     <Chip value="cairo" tagKey="location" onSearch={none} onRemove={none} onEdit={none} />,
@@ -110,7 +119,7 @@ test("Add Label's two halves draw one focus ring at the focus width", async () =
   await userEvent.keyboard("{Enter}");
   const key = screen.getByRole("combobox", { name: "Key" });
   await expect.element(key).toHaveFocus();
-  expect(ringOf(key.element().closest("fieldset") as HTMLElement)).toEqual(outside());
+  expect(ringOf(key.element().closest("fieldset") as HTMLElement)).toEqual(round());
 });
 
 test("a label's value changed in place draws the focus ring at the focus width", async () => {
@@ -119,7 +128,7 @@ test("a label's value changed in place draws the focus ring at the focus width",
   );
   const field = screen.getByRole("textbox", { name: "Value of location" });
   await expect.element(field).toHaveFocus();
-  expect(ringOf(field.element().parentElement as HTMLElement)).toEqual(outside());
+  expect(ringOf(field.element().parentElement as HTMLElement)).toEqual(round());
 });
 
 test("a segmented option draws the focus ring inside itself, at the focus width", async () => {

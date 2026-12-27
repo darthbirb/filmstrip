@@ -120,6 +120,7 @@ export function FolderFacts({ detail, source }: FactsProps) {
         />
         <ChipButton
           glyph="star"
+          kind={favourite ? "favourite" : "plain"}
           filled={favourite}
           pressed={favourite}
           title={favourite ? "Remove Favourite" : "Favourite"}
@@ -274,7 +275,7 @@ function BandPath({ place, source }: { place: Place & { kind: "folder" }; source
           <button
             type="button"
             onClick={() => setPlace({ ...place, path: place.path.slice(0, index + 1) })}
-            className="focus-ring rounded-badge transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none"
+            className="focus-ring-inset -mx-1 rounded-badge px-1 transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none"
           >
             {step.title}
           </button>

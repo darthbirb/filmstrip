@@ -18,7 +18,7 @@ export function BackupGroup({ label, children }: { label: string; children: Reac
       className="flex min-h-0 flex-1 flex-col rounded-control bg-panel inset-ring inset-ring-line"
     >
       <div
-        className={`${COLUMNS} shrink-0 overflow-hidden border-rule border-b py-0.5 pr-1 pl-2 [scrollbar-gutter:stable]`}
+        className={`${COLUMNS} shrink-0 overflow-hidden border-rule border-b py-0.5 pr-1.5 pl-2 [scrollbar-gutter:stable]`}
       >
         <span className={heading}>Taken</span>
         <span className={`${heading} justify-end`}>Size</span>
@@ -55,7 +55,7 @@ export function BackupRow({ when, how, size, action, going, asking, onKeyDown }:
       className={`not-first:border-rule not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
     >
       <div
-        className={`${COLUMNS} min-h-row py-1 pr-1 pl-2 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${asking ? "" : "hover:bg-wash"}`}
+        className={`${COLUMNS} min-h-row py-1.5 pr-1.5 pl-2 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${asking ? "" : "hover:bg-wash"}`}
       >
         <span className="flex min-w-0 items-baseline gap-2">
           <span

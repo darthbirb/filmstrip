@@ -7,13 +7,11 @@ type Props = {
 
 /** A destination key, drawn as a key: its digit in a `badge` square. DESIGN.md "Components". */
 export function KeyChip({ digit, broken = false }: Props) {
-  const tone = broken
-    ? "bg-ground text-danger-ink inset-ring inset-ring-line-danger"
-    : "bg-ground text-fg-mid inset-ring inset-ring-line";
+  const tone = broken ? "text-danger-ink inset-ring-danger-ink" : "text-fg inset-ring-line";
   return (
     <span
       title={`Destination Key ${digit}`}
-      className={`grid size-badge shrink-0 place-items-center rounded-badge text-key ${tone}`}
+      className={`grid size-badge shrink-0 place-items-center rounded-badge bg-ground font-bold text-key inset-ring-(length:--outline) ${tone}`}
     >
       {digit}
     </span>

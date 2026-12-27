@@ -10,6 +10,7 @@ import { Button } from "../../ui/Button";
 import { Glyph } from "../../ui/Glyph";
 import type { GlyphName } from "../../ui/glyphs";
 import { RowQuestion } from "../../ui/TermTable";
+import { Figures, type Wording } from "../../ui/Upright";
 import { failed } from "../failure";
 import { libraryChanged } from "../library";
 import { setNews } from "../navigation/foot-slot";
@@ -63,7 +64,7 @@ export function Trash() {
     cancel();
   };
 
-  let said = held ? heldLine(held) : "";
+  let said: Wording = held ? heldLine(held) : [];
   let action: ReactNode = null;
   if (emptying) {
     said = emptyingLine(emptying.done, emptying.whole);
@@ -74,7 +75,7 @@ export function Trash() {
     );
   } else if (held && held.count > 0) {
     action = (
-      <Button ref={button} tone="danger" disabled={asking !== null} onClick={ask}>
+      <Button ref={button} kind="danger" disabled={asking !== null} onClick={ask}>
         Empty Trash…
       </Button>
     );
@@ -83,8 +84,11 @@ export function Trash() {
     <div ref={root} tabIndex={-1} className="flex flex-col gap-2.5 outline-none">
       <header className="flex min-h-control shrink-0 items-center gap-2">
         <h3 className="m-0 text-fg text-heading">Trash</h3>
-        <span title={said} className="min-w-0 flex-1 truncate text-fg-dim text-small tabular-nums">
-          {said}
+        <span
+          title={said.join(" · ")}
+          className="min-w-0 flex-1 truncate text-fg-dim text-small tabular-nums"
+        >
+          <Figures parts={said} />
         </span>
         {action}
       </header>
@@ -98,12 +102,10 @@ export function Trash() {
           <RowQuestion
             answers={
               <>
-                <Button tone="danger" onClick={() => answer(asking)}>
+                <Button kind="danger" onClick={() => answer(asking)}>
                   Empty Trash
                 </Button>
-                <Button tone="quiet" onClick={cancel}>
-                  Cancel
-                </Button>
+                <Button onClick={cancel}>Cancel</Button>
               </>
             }
           >

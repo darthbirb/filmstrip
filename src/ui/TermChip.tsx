@@ -24,7 +24,17 @@ const PLACES: Record<"sorting" | "trash", { glyph: GlyphName; title: string }> =
  * value. Components › "The field holds the query".
  */
 export function TermChip({ shape, text, onRemove, plated = false }: Props) {
-  const tone = plated ? "bg-fg-mid text-panel" : "bg-raised text-fg";
+  const pill = shape.kind === "tag";
+  const tone = plated
+    ? "bg-fg-mid text-panel"
+    : pill
+      ? "bg-tag-ground text-on-tag-ground"
+      : "bg-raised text-fg";
+  const over = plated
+    ? "text-panel"
+    : pill
+      ? "hover:bg-tag-ground-hi"
+      : "text-fg-dim hover:ground-lit hover:text-fg";
   const remove = onRemove && (
     <button
       type="button"
@@ -33,7 +43,7 @@ export function TermChip({ shape, text, onRemove, plated = false }: Props) {
       tabIndex={-1}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onRemove}
-      className={`grid size-4 shrink-0 place-items-center rounded-mark-badge ${plated ? "text-panel" : "text-fg-dim hover:ground-lit hover:text-fg"}`}
+      className={`grid size-4 shrink-0 place-items-center rounded-mark-badge ${over}`}
     >
       <Glyph name="close" className="text-glyph-small" />
     </button>
@@ -42,7 +52,7 @@ export function TermChip({ shape, text, onRemove, plated = false }: Props) {
     return (
       <span
         title={text}
-        className={`inline-flex h-badge shrink-0 overflow-hidden whitespace-nowrap rounded-badge text-small inset-ring ${plated ? "inset-ring-fg-mid" : "inset-ring-line"}`}
+        className="inline-flex h-badge shrink-0 overflow-hidden whitespace-nowrap rounded-badge text-small"
       >
         <span className="flex items-center bg-panel px-1.5 text-fg-dim">{shape.key}</span>
         <span
@@ -54,8 +64,6 @@ export function TermChip({ shape, text, onRemove, plated = false }: Props) {
       </span>
     );
   }
-  const pill = shape.kind === "tag";
-  const ring = plated ? "inset-ring-fg-mid" : "inset-ring-line";
   const place = shape.kind === "place" ? PLACES[shape.place] : undefined;
   const glyph = shape.kind === "path" ? "folder" : place?.glyph;
   const label =
@@ -67,7 +75,7 @@ export function TermChip({ shape, text, onRemove, plated = false }: Props) {
   return (
     <span
       title={shape.kind === "path" ? shape.titles.join(" › ") : text}
-      className={`inline-flex h-badge shrink-0 items-center gap-1 whitespace-nowrap text-small inset-ring ${tone} ${ring} ${pill ? "rounded-full pl-2" : "rounded-badge pl-1.5"} ${onRemove ? "pr-0.5" : pill ? "pr-2" : "pr-1.5"}`}
+      className={`inline-flex h-badge shrink-0 items-center gap-1 whitespace-nowrap text-small ${tone} ${pill ? "rounded-full pl-2" : "rounded-badge pl-1.5"} ${onRemove ? "pr-0.5" : pill ? "pr-2" : "pr-1.5"}`}
     >
       {glyph && (
         <Glyph

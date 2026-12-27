@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { settled, watchPlaces } from "../../dev/places";
 import { recording } from "../../dev/recording";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import { createFolder, folderItems, indexProgress } from "../../ipc/commands";
@@ -92,6 +93,22 @@ async function exportTwo() {
   await userEvent.click(bar().getByRole("button", { name: "Export…" }).last());
   await expect.element(sheet("Export 2 Files")).toBeVisible();
 }
+
+test("the sheet keeps its place while Export… lifts and settles", async () => {
+  await renderAll();
+  const places = watchPlaces();
+  await exportTwo();
+  await userEvent.hover(sheet("Export 2 Files").getByText("Cairo.zip"));
+  await settled();
+  const button = bar().getByRole("button", { name: "Export…" }).last();
+  const rest = button.element().getBoundingClientRect();
+  await userEvent.hover(button);
+  await settled();
+  expect(button.element().getBoundingClientRect().left).toBe(rest.left - 1);
+  const { left } = sheet("Export 2 Files").element().getBoundingClientRect();
+  expect(left).toBe(rest.left);
+  expect(places()).toHaveLength(1);
+});
 
 test("Export… on the bar asks where, then how the files are named, and Export queues the zip", async () => {
   await renderAll();

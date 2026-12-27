@@ -6,6 +6,7 @@ import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Menu, type MenuAction, type MenuGroups } from "../../ui/Menu";
 import { wholeWhenCut } from "../../ui/tooltip";
+import { Figures, Upright } from "../../ui/Upright";
 import { setBandOpen, useBandOpen } from "../grid/folder-detail";
 import { type HeaderFit, WHOLE } from "../grid/header-fit";
 import { type Place, setPlace, usePlace } from "../place";
@@ -40,8 +41,8 @@ function PlainHeader({
   const offline = place.kind === "sorting" && away.length > 0 && `${away.join(", ")} offline`;
   const count =
     place.kind === "trash"
-      ? trash && trash.count > 0 && `${files(trash.count)} · ${formatBytes(trash.bytes)}`
-      : waiting > 0 && `${formatCount(waiting)} waiting`;
+      ? trash && trash.count > 0 && [files(trash.count), formatBytes(trash.bytes)]
+      : waiting > 0 && [`${formatCount(waiting)} waiting`];
   const name = place.kind === "trash" ? "Trash" : "Sorting Box";
   return (
     <nav aria-label="Location" className="flex min-w-0 flex-1 items-center pl-3">
@@ -58,9 +59,16 @@ function PlainHeader({
           data-piece="count"
           className="shrink-0 whitespace-nowrap pl-1.5 text-fg-dim text-small tabular-nums"
         >
-          {count}
-          {count && offline && " · "}
-          {offline && <span className="text-key">{offline}</span>}
+          <Figures
+            parts={[
+              ...(count || []),
+              offline && (
+                <span key="offline" className="text-key">
+                  {offline}
+                </span>
+              ),
+            ]}
+          />
         </span>
       )}
     </nav>
@@ -168,7 +176,12 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
           className="shrink-0 whitespace-nowrap pl-2.5 text-fg-dim text-small tabular-nums"
         >
           {hereWords(figures)}
-          {fit.all && <span data-piece="all">{inAllWords(figures)}</span>}
+          {fit.all && (
+            <span data-piece="all">
+              <Upright />
+              {inAllWords(figures)}
+            </span>
+          )}
         </span>
       )}
     </div>

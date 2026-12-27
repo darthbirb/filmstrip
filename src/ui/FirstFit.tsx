@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { Figures, type Wording } from "./Upright";
+
 type Props = {
   /** Each wording shorter than the one before; the first that fits whole is shown. */
-  texts: readonly string[];
+  texts: readonly Wording[];
   /** Which one was shown, each time that changes. */
   onFit?: (index: number) => void;
   /** Its room comes from the caller, as `flex-1`, never from what it holds. */
@@ -18,7 +20,7 @@ export function FirstFit({ texts, onFit, className = "" }: Props) {
   const [at, setAt] = useState(0);
   const latest = useRef({ texts, onFit });
   latest.current = { texts, onFit };
-  const key = texts.join("\n");
+  const key = texts.map((parts) => parts.join("\t")).join("\n");
 
   useLayoutEffect(() => {
     const box = room.current;
@@ -33,7 +35,9 @@ export function FirstFit({ texts, onFit, className = "" }: Props) {
         "position:absolute;visibility:hidden;white-space:nowrap;width:max-content";
       box.append(probe);
       const widths = latest.current.texts.map((text) => {
-        probe.textContent = text;
+        probe.replaceChildren(
+          ...text.flatMap((part, at) => (at === 0 ? [part] : [upright(), part])),
+        );
         return probe.getBoundingClientRect().width;
       });
       probe.remove();
@@ -57,7 +61,13 @@ export function FirstFit({ texts, onFit, className = "" }: Props) {
 
   return (
     <span ref={room} className={`relative min-w-0 overflow-hidden whitespace-nowrap ${className}`}>
-      {texts[shown]}
+      <Figures parts={texts[shown] ?? []} />
     </span>
   );
+}
+
+function upright() {
+  const line = document.createElement("span");
+  line.className = "upright";
+  return line;
 }

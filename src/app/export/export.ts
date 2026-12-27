@@ -9,6 +9,7 @@ import type { ZipPick } from "../../ipc/bindings/ZipPick";
 import { exportPlan, pickExportZip, startExport } from "../../ipc/commands";
 import { Files, files, formatCount } from "../../lib/format";
 import { focusOwner } from "../../ui/focus-back";
+import type { Wording } from "../../ui/Upright";
 import { sayFailed, unasked } from "../failure";
 import { type FootNews, setNews } from "../navigation/foot-slot";
 import { getPlace } from "../place";
@@ -45,7 +46,7 @@ export type Picked = Extract<ZipPick, { kind: "picked" }>;
 /** The sheet, once Windows' dialog has said where the zip goes. */
 export type Sheet = {
   scope: Scope;
-  heading: string;
+  heading: Wording;
   plan: Ready;
   zip: Picked;
   anchor: HTMLElement;
@@ -107,8 +108,8 @@ export function exportChecked(itemIds: readonly number[]) {
     anchor: () => {
       const bar = document.querySelector('[role="toolbar"][aria-label="Selection"]');
       return (
-        bar?.querySelector<HTMLElement>(':scope > [data-piece="export"] > button') ??
-        bar?.querySelector<HTMLElement>(':scope > button[aria-label="More"]') ??
+        bar?.querySelector<HTMLElement>(':scope > [data-piece="export"] button') ??
+        bar?.querySelector<HTMLElement>(':scope > [data-still] > button[aria-label="More"]') ??
         null
       );
     },
@@ -154,8 +155,8 @@ export async function exportFiles(asked: Asked) {
     }
     if (!anchor) return;
     const heading = asked.folder
-      ? `${asked.folder} · ${Files(plan.whole)}`
-      : `Export ${Files(plan.whole)}`;
+      ? [asked.folder, Files(plan.whole)]
+      : [`Export ${Files(plan.whole)}`];
     openSheet({
       scope: asked.scope,
       heading,

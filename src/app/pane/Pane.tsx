@@ -5,6 +5,7 @@ import { Files, formatBytes, formatDimensions, formatDuration } from "../../lib/
 import { EmptyState } from "../../ui/EmptyState";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { PushDown } from "../../ui/PushDown";
+import { Figures } from "../../ui/Upright";
 import { escapeKey } from "../escape";
 import { whileFree } from "../key-free";
 import { useIndex } from "../navigation/index-store";
@@ -51,7 +52,9 @@ export function PaneHeader() {
       <div className="flex min-w-0 items-center gap-1.5">
         {into}
         <span className="flex h-control min-w-0 flex-1 items-center px-2 text-fg-mid text-ui tabular-nums">
-          <span className="min-w-0 truncate">{setSummary(set.length, several)}</span>
+          <span className="min-w-0 truncate">
+            <Figures parts={setSummary(set.length, several)} />
+          </span>
         </span>
       </div>
     );
@@ -60,7 +63,7 @@ export function PaneHeader() {
   return (
     <DetailsToggle into={into}>
       <span className="min-w-0 flex-1 truncate">
-        {open ? "Details" : summary(shown.item, led === shown.item.id)}
+        {open ? "Details" : <Figures parts={summary(shown.item, led === shown.item.id)} />}
       </span>
     </DetailsToggle>
   );
@@ -78,7 +81,7 @@ export function Pane() {
     // The bar goes, as wherever there is no one file to act on. Pane › several.
     return (
       <div className="flex h-full flex-col">
-        <h2 className="sr-only">{setSummary(set.length, null)}</h2>
+        <h2 className="sr-only">{Files(set.length)}</h2>
         <div className="flex min-h-0 flex-1 p-2">{several && <PaneSet items={several} />}</div>
         <Strip />
       </div>
@@ -123,8 +126,8 @@ function Empty({ gone }: { gone: { path: string | null } | null }) {
 
 /** How many files a set holds, and once they are read, what they weigh together. */
 function setSummary(count: number, items: readonly ItemDetail[] | null) {
-  if (!items) return Files(count);
-  return `${Files(count)} · ${formatBytes(items.reduce((sum, item) => sum + item.sizeBytes, 0))}`;
+  if (!items) return [Files(count)];
+  return [Files(count), formatBytes(items.reduce((sum, item) => sum + item.sizeBytes, 0))];
 }
 
 /**
@@ -137,7 +140,5 @@ function summary(item: ItemDetail, led: boolean) {
     item.width !== null && item.height !== null ? formatDimensions(item.width, item.height) : null,
     item.durationMs !== null ? formatDuration(item.durationMs) : null,
     formatBytes(item.sizeBytes),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ];
 }
