@@ -105,6 +105,7 @@ test("a video without scrub frames says so, and keeps its length", async () => {
   await expect.element(screen.getByText("No Preview")).toBeVisible();
   expect(strips()).toHaveLength(0);
   expect(withoutGlyphs(tile.element().textContent)).toBe("1:12No Preview");
+  expect(tile.element().getAttribute("aria-description")).toBe("1:12");
   const [note, length] = [screen.getByText("No Preview"), screen.getByText(/1:12$/)].map(box);
   expect(note?.right).toBeLessThan(length?.left ?? 0);
   expect(note?.top).toBe(length?.top);
@@ -176,13 +177,10 @@ test("a tile too narrow for No Preview leaves it out and keeps the length", asyn
   await across(tile.element() as HTMLElement, 0.6);
 
   await expect.poll(() => part("track")).not.toBeNull();
-  // Wrapped under the length's line, whose own height is all that shows.
-  const line = box(screen.getByText(/1:12$/));
-  expect(box(screen.getByText("No Preview")).top).toBeGreaterThanOrEqual(line.bottom);
-  const row = screen.getByText(/1:12$/).element().parentElement as HTMLElement;
-  expect(getComputedStyle(row).overflow).toBe("hidden");
-  expect(row.getBoundingClientRect().height).toBeCloseTo(line.height, 0);
-  expect(line.left).toBeGreaterThanOrEqual(row.getBoundingClientRect().left);
+  expect(screen.getByText("No Preview").query()).toBeNull();
+  const length = box(screen.getByText(/1:12$/));
+  expect(length.left).toBeGreaterThanOrEqual(box(tile).left + 8);
+  expect(box(tile).right - length.right).toBeCloseTo(8, 0);
 });
 
 test("moving onto the selection box goes on scrubbing the tile", async () => {

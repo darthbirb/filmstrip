@@ -7,6 +7,7 @@ import { Checkbox } from "./Checkbox";
 import { SelectBox } from "./SelectBox";
 import { TILE_FRAME, TileFace } from "./TileFace";
 import { Tree } from "./Tree";
+import { markSizes, tileFit } from "./tile-fit";
 
 // A colour says what kind of act something is, in every theme. DESIGN.md "Colors".
 
@@ -58,10 +59,13 @@ test("the row you are in is a lighter grey in heavier type, with no colour", asy
 test("what is ticked is blue, and the picture the pane shows is orange", async () => {
   const screen = await render(
     <>
-      <SelectBox label="Select" checked shown onClick={none} />
+      <SelectBox label="Select" checked shown at={{ top: 8, left: 8 }} onClick={none} />
       <Checkbox label="Move Without Asking" checked onChange={none} />
       <button type="button" aria-label="Tile" className={TILE_FRAME} style={{ height: 120 }}>
-        <TileFace current />
+        <TileFace
+          current
+          fit={tileFit({ width: 240, height: 120, current: true, starred: false }, markSizes())}
+        />
       </button>
     </>,
   );

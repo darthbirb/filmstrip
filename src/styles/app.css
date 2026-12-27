@@ -59,6 +59,12 @@
   --scrollbar-wide: 36px;
   /* The ring round a tile that is ticked or in the pane. */
   --tile-ring: 4px;
+  /* The focus ring's gap round one of those: the ring, and an outline's width clear of it. */
+  --tile-focus-gap: 6px;
+  /* The least a line under a tile and a heading over a run of them take, however small the text, so
+     the keyboard's ring, 9px out from a ticked tile, stays off their letters. */
+  --tile-caption-least: 25px;
+  --heading-least: 24px;
   /* How small a mark on a tile is as it starts to grow in, and the check in its box. */
   --mark-from: 0.5;
   --check-from: 0.3;
@@ -208,11 +214,6 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* A little past its size and back: the check, the eye and the star alone. */
   --ease-pop: cubic-bezier(0.3, 1.5, 0.5, 1);
-  /* Inside its outline, a tile narrower than each leaves out its star, the play before its length,
-     and the length beside the time as it is scrubbed. */
-  --container-star: 4.125rem;
-  --container-play: 5.5rem;
-  --container-total: 10rem;
   /* A panel narrower than this says a source is offline with its glyph alone. */
   --container-offline: 12.5rem;
   /* The name beside the mark, the search field at its least and the caption buttons. A window bar
@@ -267,6 +268,20 @@
   --spacing-grid-gap: 0.625rem;
   --spacing-grid-inset: 0.75rem;
   --spacing-box: 1.5rem;
+  /* The marks on a tile: the least between two, the star's and the eye's width, a length's height,
+     its ends, the play before it, and the line a video is scrubbed by. */
+  --spacing-tile-mark-gap: 0.25rem;
+  --spacing-tile-star: 1.625rem;
+  --spacing-tile-eye: 1.75rem;
+  --spacing-tile-length: 1.375rem;
+  --spacing-tile-plate: 0.4375rem;
+  --spacing-tile-play: 0.9375rem;
+  --spacing-tile-line: 0.25rem;
+  /* The most one figure of a length takes, and the words No Preview, then with their glyph above.
+     src/ui/tile-fit.test.tsx holds each to what is drawn. */
+  --spacing-tile-figure: 0.4375rem;
+  --spacing-tile-note: 4.25rem;
+  --spacing-tile-none: 2.75rem;
   /* A heading over a run of tiles, as each day is in the Trash, and the space under it. */
   --spacing-heading: 1.75rem;
   /* The line said about a tile, under it. */
@@ -809,7 +824,7 @@
   transition: box-shadow var(--motion-size) var(--ease-out);
 
   &[data-ring] {
-    --focus-gap: calc(var(--tile-ring) + var(--outline));
+    --focus-gap: var(--tile-focus-gap);
     box-shadow: 0 0 0 var(--tile-ring) var(--ring);
   }
 

@@ -16,6 +16,7 @@ import { GLYPHS } from "./glyphs";
 import { Line } from "./Line";
 import { restingBox } from "./Still";
 import { TILE_FRAME, TileFace } from "./TileFace";
+import { markSizes, tileFit } from "./tile-fit";
 
 /** The codepoint Phosphor's own stylesheet gives an icon in one family. */
 function codeIn(css: string, family: string, icon: string) {
@@ -53,7 +54,10 @@ test("the tile in the pane has an eye and no words, whole at any width", async (
   const screen = await render(
     [24, 80, 240].map((width) => (
       <button key={width} type="button" className={TILE_FRAME} style={{ width, height: 120 }}>
-        <TileFace current />
+        <TileFace
+          current
+          fit={tileFit({ width, height: 120, current: true, starred: false }, markSizes())}
+        />
       </button>
     )),
   );

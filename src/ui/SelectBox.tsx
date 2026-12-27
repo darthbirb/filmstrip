@@ -8,6 +8,8 @@ type Props = {
   checked: boolean;
   /** Something in the place is checked, so every box shows and none is invisible. */
   shown: boolean;
+  /** Where it stands, from its tile's outer edge in pixels. */
+  at: { top: number; left: number };
   /** A click, with its keys: Shift takes a range, which a change event would not say. */
   onClick: (event: MouseEvent<HTMLInputElement>) => void;
 };
@@ -16,7 +18,7 @@ type Props = {
  * A tile's selection box, top-left, under the pointer and on every tile once one is checked.
  * Space on the tile is the keyboard's box, so this is never a tab stop. DESIGN.md "Components".
  */
-export function SelectBox({ label, checked, shown, onClick }: Props) {
+export function SelectBox({ label, checked, shown, at, onClick }: Props) {
   const [was, setWas] = useState({ checked, shown, eased: false });
   if (was.checked !== checked || was.shown !== shown) setWas({ checked, shown, eased: true });
   const box = useRef<HTMLSpanElement>(null);
@@ -37,7 +39,8 @@ export function SelectBox({ label, checked, shown, onClick }: Props) {
       ref={box}
       data-shown={checked || shown}
       data-eased={was.eased || undefined}
-      className="tile-box absolute top-tile-inset left-[min(var(--spacing-tile-inset),(100%-var(--spacing-box))/2)] grid size-box"
+      className="tile-box absolute grid size-box"
+      style={at}
     >
       {/* The real box lies unseen over the drawn one; what it holds is the set's, not its own. */}
       <input

@@ -24,6 +24,8 @@ import { type HeadedMenu, useContextMenu } from "../../ui/Menu";
 import { SelectBox } from "../../ui/SelectBox";
 import { SkeletonTile } from "../../ui/Skeleton";
 import { TILE_FRAME, TileFace } from "../../ui/TileFace";
+import { type MarkSizes, markSizes, tileFit } from "../../ui/tile-fit";
+import { inPixels } from "../../ui/token";
 import { Upright } from "../../ui/Upright";
 import { useFavourites } from "../favourites";
 import { fromFocus, groundMenu, placeMenu } from "../menus/ground";
@@ -71,6 +73,8 @@ export function Grid({ mode }: { mode: LayoutMode }) {
   const view = useViewport(scroller);
   useTileWheel(scroller, place !== null);
   const { gap, inset } = view;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the tokens are read again as the text size changes.
+  const marks = useMemo(markSizes, [view.rem]);
   const rowHeight = tileSize(tile) * view.rem;
   // The Trash runs newest first under a heading per day, each tile saying where it came from.
   // Only once its own rows have come: the place changes a render before the items do.
@@ -233,6 +237,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
           top={(result.rowTops[row] ?? 0) + inset}
           width={result.itemWidth[index] ?? 0}
           height={result.rowHeights[row] ?? 0}
+          marks={marks}
           origin={trashed?.[index]?.from ?? hits?.[index]?.at}
           fromTrash={hits?.[index]?.trashedAt != null}
           below={sections?.below ?? 0}
@@ -488,6 +493,8 @@ type TileProps = {
   top: number;
   width: number;
   height: number;
+  /** What the marks on it measure. */
+  marks: MarkSizes;
   /** The folder it lives in, or for a file in the Trash the one it came from, said under the tile. */
   origin?: Origin;
   /** Among results, a trashed file says it came from its folder, after the Trash's glyph. */
@@ -499,10 +506,15 @@ type TileProps = {
 function Tile(props: TileProps) {
   const { item, at, of, from, shown, starred, failed, checked, boxes, ringed } = props;
   const { onCheck, setOf, renamed, onPress, onRing, onKeyDown } = props;
-  const { left, top, width, height, origin, fromTrash, below } = props;
+  const { left, top, width, height, marks, origin, fromTrash, below } = props;
   // Opening it moves nothing: the pane keeps what it shows until a verb says otherwise.
   const context = useContextMenu();
   const { scrub, handlers } = useScrub(item);
+  const duration =
+    item.kind === "video" && item.durationMs !== null ? formatDuration(item.durationMs) : undefined;
+  const none = !item.thumb && failed;
+  const time = scrub?.frames && scrub.time;
+  const fit = tileFit({ width, height, current: shown, starred, duration, time }, marks);
   // A row of one cell per tile, the focus on the tile inside it. DECISIONS.md "The grid".
   return (
     // biome-ignore lint/a11y/useSemanticElements lint/a11y/useFocusableInteractive: the tile inside takes the focus, and a table row cannot be placed by the layout.
@@ -521,7 +533,10 @@ function Tile(props: TileProps) {
           <button
             type="button"
             aria-label={item.diskName}
-            aria-description={starred ? "Favourite" : undefined}
+            aria-description={
+              [starred && "Favourite", duration, none && "No Preview"].filter(Boolean).join(", ") ||
+              undefined
+            }
             data-item={item.id}
             data-ring={shown ? "shown" : checked ? "ticked" : undefined}
             data-unmade={(!item.thumb && !failed) || undefined}
@@ -557,15 +572,12 @@ function Tile(props: TileProps) {
           >
             <TileFace
               src={item.thumb ? convertFileSrc(item.thumb) : undefined}
-              none={!item.thumb && failed}
+              none={none}
               current={shown}
               starred={starred}
-              duration={
-                item.kind === "video" && item.durationMs !== null
-                  ? formatDuration(item.durationMs)
-                  : undefined
-              }
+              duration={duration}
               scrub={scrub}
+              fit={fit}
             />
           </button>
           {/* Clicking the picture shows it; the box is the other target. Components › Selection checkbox. */}
@@ -573,24 +585,29 @@ function Tile(props: TileProps) {
             label={`Select ${item.diskName}`}
             checked={checked}
             shown={boxes}
+            at={fit.box}
             onClick={(event) => onCheck(event, item.id)}
           />
           {origin && (
             // The folder's name only; its whole path is the tooltip, and the pane's From row.
             <figcaption
               title={origin.path.join(" › ")}
-              className="flex h-tile-caption items-center gap-1 text-small"
+              // On the foot of its room, below the keyboard's ring, which a ticked tile puts furthest out.
+              className="flex items-end text-small"
+              style={{ height: below }}
             >
-              {fromTrash && <Glyph name="trash" className="text-fg-dim text-glyph-small" />}
-              <span className="truncate text-fg-mid">
-                {fromTrash && "from "}
-                {origin.path.at(-1)}
-                {origin.gone && (
-                  <span className="text-fg-dim">
-                    <Upright />
-                    gone
-                  </span>
-                )}
+              <span className="flex h-4 min-w-0 items-center gap-1">
+                {fromTrash && <Glyph name="trash" className="text-fg-dim text-glyph-small" />}
+                <span className="truncate text-fg-mid">
+                  {fromTrash && "from "}
+                  {origin.path.at(-1)}
+                  {origin.gone && (
+                    <span className="text-fg-dim">
+                      <Upright />
+                      gone
+                    </span>
+                  )}
+                </span>
               </span>
             </figcaption>
           )}
@@ -638,8 +655,8 @@ function useViewport(ref: RefObject<HTMLElement | null>) {
         rem,
         gap: token("--spacing-grid-gap"),
         inset: token("--spacing-grid-inset"),
-        heading: token("--spacing-heading"),
-        caption: token("--spacing-tile-caption"),
+        heading: Math.max(token("--spacing-heading"), inPixels("--heading-least")),
+        caption: Math.max(token("--spacing-tile-caption"), inPixels("--tile-caption-least")),
       });
     };
     measure();

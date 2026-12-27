@@ -3,15 +3,19 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { crowded, marksOn } from "../../dev/marks";
 import { settled } from "../../dev/places";
 import type { Failure } from "../../ipc/bindings/Failure";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
+import { inPixels } from "../../ui/token";
 import { setFavourites } from "../favourites";
 import { loadFailures, resetWork } from "../navigation/work-store";
-import { showInPane } from "../pane/pane-store";
+import { addToPane, showInPane } from "../pane/pane-store";
 import { setPlace } from "../place";
+import { updatePreferences } from "../preferences";
 import { Grid } from "./Grid";
-import { clearChecked, toggleChecked } from "./selection";
+import type { LayoutMode } from "./layout";
+import { checkAll, clearChecked, toggleChecked } from "./selection";
 
 const root = document.documentElement;
 const THEMES = ["dark", "light", "black"];
@@ -89,6 +93,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   delete root.dataset.theme;
+  updatePreferences({ tile: undefined });
+  root.style.fontSize = "";
   await motion("no-preference");
 });
 
@@ -176,7 +182,7 @@ test("the box, the star, the eye and the length sit 8px in from a corner each", 
   expect(at(drawnBox(0))).toEqual([8, 8, 24, 24, "left", "top"]);
   expect(at(mark(0, "star"))).toEqual([8, 8, 26, 24, "right", "top"]);
   expect(at(mark(0, "eye"))).toEqual([8, 8, 28, 24, "left", "bottom"]);
-  const length = at(mark(0, "play"));
+  const length = at(tile(0).querySelector("[data-length]"));
   expect([length[0], length[1], length[3], length[4], length[5]]).toEqual([
     8,
     8,
@@ -362,49 +368,292 @@ test("the focus ring stands clear outside a tile's own ring, over the tiles besi
   expect(style(tile(2)).outlineOffset).toBe("3px");
 });
 
+test("everything a tile shows is read aloud with its name", async () => {
+  const [clip, still] = [rows(1, { width: 1600, height: 900 }, 72_000), rows(2)];
+  const items = [clip[0], { ...still[1], thumb: null }] as ItemRow[];
+  failures = [
+    {
+      jobId: 1,
+      path: [],
+      folderId: null,
+      reason: "unknown",
+      attempts: 3,
+      kind: "thumb",
+      itemId: base + 1,
+    },
+  ] as unknown as Failure[];
+  await renderGrid(items);
+  const said = (n: number) => tile(n).getAttribute("aria-description");
+  expect(said(0)).toBe("1:12");
+  expect(said(1)).toBeNull();
+  await loadFailures();
+  await expect.poll(() => said(1)).toBe("No Preview");
+  setFavourites([{ id: base }, { id: base + 1 }], true);
+  await expect.poll(() => said(0)).toBe("Favourite, 1:12");
+  expect(said(1)).toBe("Favourite, No Preview");
+});
+
+test("a menu the keyboard opens hangs a tile-gap below the focus ring, ringed or not", async () => {
+  await renderGrid(rows(4));
+  showInPane(base);
+  await expect.poll(() => mark(0, "eye")).not.toBeNull();
+  tile(0).focus();
+  for (const [n, ring] of [
+    [0, 9],
+    [2, 6],
+  ] as const) {
+    if (n === 2) await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    await expect.poll(() => document.activeElement).toBe(tile(n));
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    const menu = page.getByRole("menu");
+    await expect.element(menu).toBeVisible();
+    await settled();
+    expect(box(menu.element()).top - box(tile(n)).bottom).toBeCloseTo(ring + 6, 0);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(menu).not.toBeInTheDocument();
+  }
+});
+
 const SHAPES: [string, { width: number; height: number }][] = [
   ["a landscape", { width: 1600, height: 900 }],
   ["a square", { width: 900, height: 900 }],
   ["a tall phone clip", { width: 900, height: 1600 }],
   ["a sliver", { width: 300, height: 1600 }],
+  ["a panorama", { width: 6000, height: 1000 }],
+  ["a longer panorama", { width: 8000, height: 1000 }],
+  ["a wide clip", { width: 6000, height: 2000 }],
 ];
 
-for (const [what, shape] of SHAPES) {
-  test(`on ${what} no mark lies over another or is cut, however long the clip`, async () => {
-    for (const length of [72_000, 3_723_000, 36_723_000]) {
+const LONGEST = 45_296_000;
+const framed = () =>
+  new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve))),
+  );
+
+/** A grid as wide as given, once its tiles stand where they will: laid out twice alike. */
+async function resized(column: HTMLElement, width: number) {
+  column.style.width = `${width}px`;
+  const places = () =>
+    tiles()
+      .map((one) => Object.values(box(one).toJSON()).join())
+      .join(";");
+  let last = "";
+  await expect
+    .poll(async () => {
+      await framed();
+      const now = places();
+      const still = now === last && now !== "";
+      last = now;
+      return still;
+    })
+    .toBe(true);
+  // A mark that lost its room eases out.
+  await settled();
+}
+const tiles = () => [...document.querySelectorAll<HTMLElement>("[data-item]")];
+
+type Where = "folder" | "trash" | "search";
+const FROM = { folderId: 1, path: ["Pictures", "Tropyjgåqp"], gone: true };
+
+/** Goes where these files are: in the Trash and a search a line stands under each. */
+function goTo(
+  where: Where,
+  items: ItemRow[],
+  trashedAt = (_: number) => Math.floor(Date.now() / 1000),
+) {
+  const binned = items.map((one, n) => ({ ...one, trashedAt: trashedAt(n), from: FROM }));
+  const hits = binned.map(({ from, ...one }) => ({ ...one, at: from }));
+  const answers: Record<string, unknown> = {
+    folder_items: items,
+    trash_listing: binned,
+    search: { kind: "found", terms: [], folders: [], items: hits },
+  };
+  mockIPC((cmd) => answers[cmd], { shouldMockEvents: true });
+  if (where === "folder") {
+    setPlace({ kind: "folder", sourceId: 1, path: [{ id: base, title: "Pictures" }] });
+  } else if (where === "trash") setPlace({ kind: "trash" });
+  else setPlace({ kind: "search", query: `tropy ${base}`, back: null });
+}
+
+/** Every mark on at once, on a grid of these files: ticked, starred and in the pane by turns. */
+async function renderMarked(
+  items: ItemRow[],
+  mode: LayoutMode,
+  height = 600,
+  where: Where = "folder",
+) {
+  goTo(where, items);
+  const screen = await render(
+    <div data-testid="column" style={{ width: 1000, height }}>
+      <Grid mode={mode} />
+    </div>,
+  );
+  await expect.poll(() => tiles().length).toBeGreaterThan(0);
+  addToPane(
+    items.filter((_, n) => n % 2 === 0).map((item) => item.id),
+    null,
+  );
+  checkAll();
+  await expect.poll(() => tiles().every((one) => one.dataset.ring)).toBe(true);
+  return { screen, column: screen.getByTestId("column").element() as HTMLElement };
+}
+
+/** Scrubs the first tiles at each width a grid of one shape can have, and checks every mark on them. */
+async function checkShape(what: string, shape: { width: number; height: number }, where: Where) {
+  let lines = 0;
+  for (const size of [16, 32]) {
+    for (const length of [72_000, 3_723_000, LONGEST]) {
       base += 1000;
-      const items = rows(6, shape, length).map((item) => ({ ...item, favorite: true }));
-      root.style.fontSize = "";
-      showInPane(base);
-      await renderGrid(items);
-      toggleChecked(base);
-      toggleChecked(base + 1);
-      await expect.poll(() => check(1)).not.toBeNull();
-      await settled();
-      for (const n of [0, 1]) {
-        const edge = box(tile(n));
-        const line = tile(n).querySelector(".flex-wrap") as HTMLElement;
-        const plate = line.children[1] as HTMLElement;
-        const shown = [drawnBox(n), mark(n, "star"), mark(n, "eye"), plate]
-          .filter((one): one is HTMLElement => one !== null && style(one).display !== "none")
-          // The length wraps out of its line's height where it has no room.
-          .filter((one) => one !== plate || box(plate).top < box(line).bottom)
-          .map(box);
-        for (const [index, one] of shown.entries()) {
-          expect(one.left, `${what}, ${length}`).toBeGreaterThanOrEqual(edge.left - 0.1);
-          expect(one.right, `${what}, ${length}`).toBeLessThanOrEqual(edge.right + 0.1);
-          for (const other of shown.slice(index + 1)) {
-            const clear =
-              one.right <= other.left + 0.1 ||
-              other.right <= one.left + 0.1 ||
-              one.bottom <= other.top + 0.1 ||
-              other.bottom <= one.top + 0.1;
-            expect(clear, `${what}, ${length}: ${JSON.stringify([one, other])}`).toBe(true);
-          }
+      root.style.fontSize = `${size}px`;
+      const items = rows(4, shape, length).map((item, n) => ({
+        ...item,
+        favorite: true,
+        scrub: n < 2 ? { path: "frames.webp", frames: 10 } : null,
+      }));
+      const { screen, column } = await renderMarked(items, "justified", 600, where);
+      expect(document.querySelectorAll("figcaption").length > 0).toBe(where !== "folder");
+      // 236 is the grid's least at 640 by 480 and 200%, both panels folded to their rails.
+      for (const width of [330, 524, 236, 1000]) {
+        await resized(column, width);
+        const at = `${what}, ${length}, ${width}px at ${size}px`;
+        for (const one of tiles()) {
+          expect(crowded(one), at).toEqual([]);
+          const kept = marksOn(one).map(([name]) => name);
+          expect(kept, at).toContain("box");
+          if (one.dataset.ring === "shown") expect(kept, at).toContain("eye");
+        }
+        for (const one of tiles().slice(0, 3)) {
+          one.dispatchEvent(
+            new PointerEvent("pointermove", {
+              bubbles: true,
+              clientX: box(one).left + box(one).width * 0.7,
+            }),
+          );
+          await framed();
+          await settled();
+          expect(crowded(one), `${at}, scrubbed`).toEqual([]);
+          if (one.querySelector("[data-scrub-track]")) lines += 1;
         }
       }
       clearChecked();
-      document.body.replaceChildren();
+      await screen.unmount();
     }
-  });
+  }
+  expect(lines).toBeGreaterThan(0);
 }
+
+for (const [what, shape] of SHAPES) {
+  test(`on ${what} no mark lies over another or is cut, however long the clip`, () =>
+    checkShape(what, shape, "folder"));
+}
+
+for (const where of ["trash", "search"] as const) {
+  for (const [what, shape] of SHAPES.slice(-3)) {
+    test(`on ${what} with a line under it, in the ${where}, no mark lies over another`, () =>
+      checkShape(what, shape, where));
+  }
+}
+
+for (const mode of ["justified", "uniform"] as const) {
+  for (const size of [12.8, 16, 32]) {
+    test(`${mode} at ${size}px and every tile size, no mark lies over another on files of every shape`, async () => {
+      base += 1000;
+      root.style.fontSize = `${size}px`;
+      const each = [...SHAPES, ...SHAPES].flatMap(([, shape]) => rows(1, shape, LONGEST));
+      const items = each.map((item, n) => ({
+        ...item,
+        id: base + n,
+        uuid: `mixed-${base + n}`,
+        diskName: `tile-${n}`,
+        favorite: true,
+        thumb: n % 5 === 4 ? null : item.thumb,
+      }));
+      const { column } = await renderMarked(items, mode, 2000);
+      let low = 0;
+      for (const step of [8, 11, 15, 20]) {
+        updatePreferences({ tile: step });
+        root.style.fontSize = `${size}px`;
+        for (const width of [236, 330, 524, 1000]) {
+          await resized(column, width);
+          const wrong = tiles().flatMap((one) =>
+            crowded(one).map((mark) => `${Math.round(box(one).width)}x${box(one).height}: ${mark}`),
+          );
+          expect(wrong, `${step}rem tiles in ${width}px`).toEqual([]);
+          low += tiles().filter((one) => box(one).height < 4 * size).length;
+        }
+      }
+      // Rows of panoramas are the low ones; squares never are.
+      expect(low > 0).toBe(mode === "justified");
+    });
+  }
+}
+
+/** The words an element holds, as the page draws them. */
+function wordsOf(element: Element) {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getBoundingClientRect();
+}
+
+test("the keyboard's ring covers no words under or over a tile, and stays inside the grid", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  for (const [where, mode, size] of [
+    ["trash", "justified", 12.8],
+    ["trash", "justified", 16],
+    ["trash", "uniform", 16],
+    ["trash", "justified", 32],
+    ["search", "justified", 12.8],
+    ["search", "justified", 16],
+    ["search", "justified", 32],
+  ] as const) {
+    base += 1000;
+    root.style.fontSize = `${size}px`;
+    // Three days, so tiles stand under a heading, under another tile's words and over the foot.
+    const items = rows(12);
+    goTo(where, items, (n) => now - Math.floor(n / 5) * 86_400);
+    const screen = await render(
+      <div data-testid="column" style={{ width: 700, height: 500 }}>
+        <Grid mode={mode} />
+      </div>,
+    );
+    await expect.poll(() => tiles().length).toBeGreaterThan(3);
+    checkAll();
+    await expect.poll(() => tiles().every((one) => one.dataset.ring)).toBe(true);
+    await resized(screen.getByTestId("column").element() as HTMLElement, 700);
+    const scroller = document.querySelector("[data-drop=grid]") as HTMLElement;
+    let reached = 0;
+    for (const item of items) {
+      const one = document.querySelector<HTMLElement>(`[data-item="${item.id}"]`);
+      if (!one) continue;
+      reached += 1;
+      // As the arrows bring it into sight, then a ring's width at most cut by the scroll's own ends.
+      one.scrollIntoView({ block: "center" });
+      await framed();
+      one.focus();
+      const out = inPixels("--focus-width") + inPixels("--focus-gap", one);
+      expect(out).toBe(9);
+      const { left, top, right, bottom } = box(one);
+      const ring = { left: left - out, top: top - out, right: right + out, bottom: bottom + out };
+      const edge = box(scroller);
+      const at = `tile ${item.id - base}, ${where}, ${mode} at ${size}px`;
+      expect(ring.left, at).toBeGreaterThanOrEqual(edge.left);
+      expect(ring.right, at).toBeLessThanOrEqual(edge.left + scroller.clientWidth + 0.1);
+      expect(top + scroller.scrollTop - edge.top, at).toBeGreaterThanOrEqual(out);
+      expect(bottom + scroller.scrollTop - edge.top, at).toBeLessThanOrEqual(
+        scroller.scrollHeight - out,
+      );
+      for (const words of document.querySelectorAll("figcaption .truncate, h3")) {
+        const said = wordsOf(words);
+        const clear =
+          said.right <= ring.left ||
+          said.left >= ring.right ||
+          said.bottom <= ring.top + 0.1 ||
+          said.top >= ring.bottom - 0.1;
+        expect(clear, `${at}: ${words.textContent} ${JSON.stringify([ring, said])}`).toBe(true);
+      }
+    }
+    expect(reached).toBeGreaterThan(5);
+    clearChecked();
+    await screen.unmount();
+  }
+});

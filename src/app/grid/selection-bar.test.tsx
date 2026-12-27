@@ -356,7 +356,7 @@ for (const [where, trashed, verb] of [
           expect(names.at(-1), at).toBe("Clear Selection");
         }
         clearChecked();
-        screen.unmount();
+        await screen.unmount();
       }
     } finally {
       root.style.fontSize = "";

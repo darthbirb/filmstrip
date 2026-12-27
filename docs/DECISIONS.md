@@ -849,9 +849,12 @@ still to be made is only faded, so a folder read for the first time does not say
 thousand times over. The grid takes which have failed from the index's own list of failures.
 
 **A mark costs a tile nothing until it is on.** A tile draws no star, eye or check it has never had,
-its ring is a shadow with no blur, and nothing on it is measured: what a narrow tile leaves out is
-decided by container queries and by wrapping. A mark eases only where it changes, so tiles drawn as
-the grid scrolls start nothing.
+its ring is a shadow with no blur, and nothing on it is measured. **What a tile has room for is worked
+out, not asked of the page**: the layout has already given its width and its height, so `tileFit` adds up
+what the marks take. A container query on every tile would have the browser size each as it is scrolled
+in, and could not say whether a length of any number of figures fits. The room a figure and the words No
+Preview take are tokens, which `tile-fit.test.tsx` holds to what is drawn. A mark eases only where it
+changes, so tiles drawn as the grid scrolls start nothing.
 
 **Only the rows near the view are drawn**, a screen's height above and below, so a folder of
 thousands scrolls like one of ten. The layout is computed off the main thread, and every grid on
@@ -2993,8 +2996,12 @@ figure in a box reads as one more of them, and pressing it would do nothing.
   it the arrow keys would move something nobody can see.
 - **A scrubbed tile's time and its length are parted by an upright line**, where the drawings have a
   slash: LOOK.md rules every pair of figures is parted by the line.
-- **A narrow tile leaves out its star, its play and its length**, and the words of No Preview, which the
-  drawings' tiles are all wide enough for. Drawn there they would lie over one another.
+- **A narrow tile leaves out its length, then its star**, and the words of No Preview, and **on a low one,
+  as a panorama's is, the marks stand in one line**. The drawings' tiles all have room for four corners;
+  on these the marks would lie over one another. The box and the eye go last: one is what is pressed, the
+  other what says which is in the pane.
+- **The line under a tile stands lower**, on the foot of its room, and the room is 25px where the drawings
+  have 24: the keyboard's ring round a ticked tile ends 9px below it, over the middle of that line.
 - **A video with no scrub frames has a dashed line and says so**, a state the drawings do not have.
 - **The bar for ticked files has Select All, Copy, Export…, the size and Delete's count**, which it had
   before, since a redraw takes nothing away. What does not fit goes behind More, where the drawings

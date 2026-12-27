@@ -214,6 +214,16 @@ spacing:
   grid-gap: 0.625rem
   grid-inset: 0.75rem
   box: 1.5rem
+  tile-mark-gap: 0.25rem
+  tile-star: 1.625rem
+  tile-eye: 1.75rem
+  tile-length: 1.375rem
+  tile-plate: 0.4375rem
+  tile-play: 0.9375rem
+  tile-line: 0.25rem
+  tile-figure: 0.4375rem
+  tile-note: 4.25rem
+  tile-none: 2.75rem
   heading: 1.75rem
   tile-caption: 1.5rem
   count: 3.25rem
@@ -441,21 +451,25 @@ components:
     textColor: "{colors.on-act}"
     typography: "{typography.glyph-bar}"
     rounded: "{rounded.badge}"
+    width: "{spacing.tile-eye}"
     height: "{spacing.box}"
   tile-star:
     backgroundColor: "{colors.tile-star-plate}"
     textColor: "{colors.tile-star}"
     typography: "{typography.glyph}"
     rounded: "{rounded.badge}"
+    width: "{spacing.tile-star}"
     height: "{spacing.box}"
   tile-duration:
     backgroundColor: "{colors.tile-plate}"
     textColor: "{colors.on-veil}"
     typography: "{typography.key}"
     rounded: "{rounded.badge}"
+    height: "{spacing.tile-length}"
   tile-scrub-track:
     backgroundColor: "{colors.tile-track}"
     rounded: "{rounded.thumb}"
+    height: "{spacing.tile-line}"
   tile-scrub-fill:
     backgroundColor: "{colors.played}"
   tile-no-preview:
@@ -1217,31 +1231,37 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   The box is top-left. The star of a favourite is top-right, filled, `tile-star` on `tile-star-plate`,
   26 by 24. The eye of the one in the pane is bottom-left, filled, `on-act` on `in-pane`, 28 by 24,
   with no word. A video's length is bottom-right, 22 tall on `tile-plate`, bold `key` in `on-veil`
-  after a filled `glyph-play`. A narrow tile leaves out the star, the play and then the length, so no
-  two marks ever meet: `--container-star`, `--container-play`.
+  after a filled `glyph-play`. **On a tile too low for two rows of them, 76px, they stand in one line
+  across its middle**: the box, the eye, then at the right the length and the star. `tileFit` gives each
+  its room in turn, the box and the eye, the star, the length, then the play, `tile-mark-gap` apart, and
+  leaves out what has none, so no two marks ever meet. A tile too low for a second row and too narrow
+  for the eye beside the box has its ring alone to say it is in the pane.
 - **Marks easing in.** A ring grows from nothing over `--motion-size`, and the star, the eye and the
   check from `--mark-from` or `--check-from` of their size on `--ease-pop`, fading in over
   `--motion-quick`; they go the same way. **Only a mark that changes eases**: a tile scrolled into view
   is drawn with its marks on. Under reduced motion they come and go at once.
 - **Scrubbing a tile.** Under the pointer a video shows the frame at the pointer's place in the clip. A
-  4px line stands 36px over the tile's outer foot, `tile-track` filling with `played`, and the length reads
-  the time there, an upright line, then the whole, or the time alone on a tile narrower than
-  `--container-total`. With no scrub frames the line is `track-dashed`, its dashes `track-gap` apart, and
-  a plate says *No Preview* at the left where there is room.
+  `tile-line` stands 36px over the tile's outer foot, `tile-track` filling with `played`, and the length
+  reads the time there, an upright line, then the whole, or the time alone where both do not fit. On a
+  low tile the line lies along the foot, under the marks, and under 48px there is none. With no scrub
+  frames the line is `track-dashed`, its dashes `track-gap` apart, and a plate says *No Preview* at the
+  left where there is room.
 - **Tile with no picture.** No Preview, once the job that makes it has failed: a `glyph-none` image
-  glyph in `fg-dim` over the words in `small` `fg-mid`, or the glyph alone on a tile narrower than
-  `--container-star`. While the picture is still to be made the tile says nothing, its outline and
-  its `wash` at `--unmade` of themselves.
+  glyph in `fg-dim` over the words in `small` `fg-mid`, or a `glyph-bar` one beside them between the
+  marks on a tile too low for that. Without room for the words the glyph stands alone. While the picture
+  is still to be made the tile says nothing, its outline and its `wash` at `--unmade` of themselves.
 - **Tile caption.** In the Trash and a search a line goes under the tile, in the `tile-caption` room
   below it: the folder the file came from or is in, in `small` `fg-mid`, and an upright line and "gone"
-  after it in `fg-dim`. It ellipsises at the tile's width.
+  after it in `fg-dim`. It ellipsises at the tile's width. The words stand on the foot of that room,
+  never less than `--tile-caption-least`, so the focus ring of the tile over them never covers them.
 - **Selection box.** A `box` square at the `box` corner. Unticked it is `box` glass in an `--outline` of
   `box-line`, `box-hi` under the pointer; it shows only under the pointer until something in the place
   is ticked, and on every tile from then on. Ticked it is `move` in an `--outline` of `line`, with an
   outlined `glyph-check` in `on-act`. Pressed, it goes to nine tenths of its size. The pointer brings
   it and takes it at once, since tiles pass under a still pointer as the grid scrolls; ticking eases.
 - **Run heading.** Over a run of tiles, a day in the Trash, a search's folders or its files: `run` in
-  `fg`, a count after it in `fg-dim` at 600, in the `heading` room, 8px over what it heads.
+  `fg`, a count after it in `fg-dim` at 600, in the `heading` room, 8px over what it heads, and never
+  less than `--heading-least`, which keeps the focus ring under it off its words.
 - **The pane's picture.** Sized by its own shape and centred in what the pane has left, at the
   `control` corner, with nothing drawn behind it: the space around it is the pane.
 - **The pane's set.** Several files at one scale, each its original at its own shape and the
