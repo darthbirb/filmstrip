@@ -89,7 +89,7 @@ export function SidePanel({
   const body = (
     <>
       <div
-        className={`flex h-toolbar shrink-0 items-center justify-end gap-1.5 ${side === "nav" ? "px-3" : "border-line border-b px-1.5"}`}
+        className={`flex h-header shrink-0 items-center justify-end gap-1.5 ${side === "nav" ? "px-3" : "border-line border-b-(length:--outline) px-1.5"}`}
       >
         {copy.caption && (
           <span className="min-w-0 flex-1 truncate text-fg text-heading">{copy.caption}</span>
@@ -120,7 +120,7 @@ export function SidePanel({
   const railColumn = (
     <>
       <div
-        className={`grid h-toolbar w-full shrink-0 place-items-center ${side === "nav" ? "" : "border-line border-b"}`}
+        className={`grid h-header w-full shrink-0 place-items-center ${side === "nav" ? "" : "border-line border-b-(length:--outline)"}`}
       >
         <GlyphButton
           glyph="panel"

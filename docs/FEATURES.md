@@ -60,7 +60,7 @@ drawn. **Not started** — neither.
 | List a folder's items | Built | `folder_items` |
 | An item in full | Built | `item_detail`, the pane |
 | The Sorting Box's items | Built | `sorting_items` |
-| Favourite an item | Built | `set_item_favorite` |
+| Favourite an item | Built | `set_item_favorite`; its tile in the grid wears a star |
 | Reveal, open, copy the file | Built | the pane's bar |
 | Sort by key and direction, random order held steady | Built | `folder_items`, `sorting_items` and `search` take the order; the grid's header chooses it per kind of place |
 | Move items between folders | Built | `move_items`, Move to… on the pane's bar and a file's menu; a name already taken is reported, never changed; between drives a job with its line and Cancel, `cancel_move`: DECISIONS.md "Undo"; the pane's file moved out of its place moves the pane on, as after a delete |

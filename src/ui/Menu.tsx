@@ -381,9 +381,12 @@ export function placement(
 
   const hung = "element" in anchor;
   const box = hung ? restingBox(anchor.element) : new DOMRect(anchor.x, anchor.y);
-  // Measured from where the ring ends, not the element: its width, its gap, then a tile-gap.
+  // Measured from where the ring ends, not the element: its width, its gap, then a tile-gap. A tile
+  // with a ring of its own holds the focus ring further out.
   const clear = hung
-    ? inPixels("--focus-width") + inPixels("--focus-gap") + inPixels("--spacing-tile-gap")
+    ? inPixels("--focus-width") +
+      inPixels("--focus-gap", anchor.element) +
+      inPixels("--spacing-tile-gap")
     : 0;
   const atEnd = hung && anchor.align === "end";
   const met = atEnd ? box.right : box.left;

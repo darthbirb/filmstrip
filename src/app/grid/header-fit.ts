@@ -11,9 +11,9 @@ export type HeaderFit = {
   count: boolean;
   /** Whether the name is whole; past this it is cut, down to `header-name-min`. */
   name: boolean;
-  /** The dropdowns' carets, and the separator after …. */
+  /** The dropdowns' carets, and the separator after … with the space after it. */
   carets: boolean;
-  /** Reverse as a button of its own, and the gaps between the controls whole. */
+  /** Reverse as a button of its own, and the gaps between and after the controls whole. */
   reverse: boolean;
   /** Search Everywhere's words. */
   wider: boolean;
@@ -56,15 +56,15 @@ export function headerNeeds(above: number, taken: number, { whole, widths, gap }
   if (!fit.all) needs -= width("all");
   if (!fit.sortWord) needs -= width("sortWord");
   if (!fit.count) needs -= width("count") - width("all");
-  if (!fit.name) needs -= Math.max(0, width("name") - width("nameMin"));
+  if (!fit.name) needs -= Math.max(0, width("name") - width("nameMin")) + width("detailsGap");
   const dropdowns = ["sort", "tile"].filter((piece) => widths.has(piece));
   if (!fit.carets) {
-    if (fit.folded > 0) needs -= width("separator");
+    if (fit.folded > 0) needs -= width("separator") + width("nameGap");
     for (const piece of dropdowns) needs -= width(piece) - width(`${piece}Word`) - width("control");
   }
   if (!fit.reverse) {
     if (widths.has("reverse")) needs -= width("reverse") + gap;
-    needs -= (dropdowns.length * gap) / 2;
+    needs -= (dropdowns.length * gap) / 2 + width("tail");
   }
   if (!fit.wider && widths.has("wider")) needs -= width("wider") - width("control");
   return needs;

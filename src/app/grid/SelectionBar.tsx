@@ -1,12 +1,20 @@
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
-import { Files, formatBytes } from "../../lib/format";
+import { Files, formatBytes, formatCount } from "../../lib/format";
 import { Button } from "../../ui/Button";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Menu, type MenuAction } from "../../ui/Menu";
 import { PushDown } from "../../ui/PushDown";
 import { Still } from "../../ui/Still";
 import { type Drawn, useShed } from "../../ui/shed";
+import { Upright } from "../../ui/Upright";
 import { escapeKey } from "../escape";
 import { exportChecked } from "../export/export";
 import { failed } from "../failure";
@@ -42,19 +50,28 @@ export function SelectionBar() {
   // Trashed files go only by Restore, in the Trash and among a search's results alike.
   const trash = shown.every(inTrash);
   return (
-    <PushDown open={rows.length > 0}>
+    <PushDown open={rows.length > 0} flat className="shrink-0 bg-panel">
       {shown.length > 0 && (trash ? <InTrash rows={shown} /> : <InLibrary rows={shown} />)}
     </PushDown>
   );
 }
 
 // The line is drawn twice, once out of sight to be measured, so no piece holds a ref.
-type Piece = { id: string; node: ReactNode; action?: MenuAction; group?: number };
+type Piece = {
+  id: string;
+  node: ReactNode;
+  /** What stands for it once its words have gone, for the one verb that never leaves the bar. */
+  square?: ReactNode;
+  action?: MenuAction;
+  group?: number;
+};
 
 /** What the bar holds open over the grid, and against which of its buttons. */
 type Place = { anchor: HTMLElement; maxHeight?: number };
 /** `opened` tells one opening from the next, and `closing` one that is still fading out. */
 type Sheet = Place & { opened: number; closing: boolean };
+
+const MORE = ':scope > [data-still] > button[aria-label="More"]';
 
 const gridOf = (bar: HTMLElement) => bar.closest(".push-down")?.previousElementSibling ?? null;
 
@@ -62,7 +79,7 @@ const gridOf = (bar: HTMLElement) => bar.closest(".push-down")?.previousElementS
 function sheetPlace(bar: HTMLElement | null): Place | null {
   const anchor =
     bar?.querySelector<HTMLElement>(':scope > [data-piece="tag"] button') ??
-    bar?.querySelector<HTMLElement>(':scope > [data-still] > button[aria-label="More"]');
+    bar?.querySelector<HTMLElement>(MORE);
   if (!bar || !anchor) return null;
   const grid = gridOf(bar);
   return { anchor, maxHeight: grid ? grid.clientHeight / 2 : undefined };
@@ -113,6 +130,12 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
   const favourite = useEveryFavourite(rows);
   const star = favourite ? "Remove Favourite" : "Favourite";
   const remove = `Delete ${Files(ids.length)}`;
+  const move = (event: MouseEvent<HTMLButtonElement>) =>
+    openMovePicker({
+      itemIds: ids,
+      folderId: oneFolder(rows),
+      anchor: { element: event.currentTarget },
+    });
   const run = {
     favourite: () => setFavourites(rows, !favourite),
     copy: () => void copyFiles(ids).catch(failed(copiedFailed(nameOrCount(rows)))),
@@ -161,20 +184,11 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
     {
       id: "move",
       node: (
-        <Button
-          glyph="moveTo"
-          kind="move"
-          onClick={(event) =>
-            openMovePicker({
-              itemIds: ids,
-              folderId: oneFolder(rows),
-              anchor: { element: event.currentTarget },
-            })
-          }
-        >
+        <Button glyph="moveTo" kind="move" onClick={move}>
           Move to…
         </Button>
       ),
+      square: <GlyphButton glyph="moveTo" kind="move" label="Move to…" onClick={move} />,
     },
     {
       id: "copy",
@@ -209,10 +223,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       ),
       action: { id: "export", label: "Export…", glyph: "zip", onSelect: run.export },
     },
-    {
-      id: "rule",
-      node: <span aria-hidden="true" className="mx-0.5 h-badge w-px shrink-0 bg-rule" />,
-    },
+
     {
       id: "delete",
       group: 2,
@@ -243,6 +254,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
         ref={bar}
         rows={rows}
         pieces={pieces}
+        verb="move"
         sheds={["size", "selectAll", "export", "copy", "tag", "favourite", "delete"]}
       />
       {sheet && (
@@ -262,49 +274,69 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
 /** In the Trash the way back is all a set can do, as its pane's bar has it. */
 function InTrash({ rows }: { rows: readonly CheckedFile[] }) {
   const ids = rows.map((row) => row.id);
+  const bar = useRef<HTMLDivElement>(null);
+  const restore = () => void restoreFiles(ids);
+  const restoreTo = (element: HTMLElement | null | undefined) => {
+    if (!element) return;
+    openMovePicker({ restoring: ids, folderId: oneFolder(rows), anchor: { element } });
+  };
   const pieces: Piece[] = [
     {
       id: "restore",
       node: (
-        <Button glyph="putBack" kind="move" onClick={() => void restoreFiles(ids)}>
+        <Button glyph="putBack" kind="move" onClick={restore}>
           Restore
         </Button>
       ),
+      square: <GlyphButton glyph="putBack" kind="move" label="Restore" onClick={restore} />,
     },
     {
       id: "restoreTo",
+      group: 1,
       node: (
-        <Button
-          glyph="moveTo"
-          kind="move"
-          onClick={(event) =>
-            openMovePicker({
-              restoring: ids,
-              folderId: oneFolder(rows),
-              anchor: { element: event.currentTarget },
-            })
-          }
-        >
+        <Button glyph="moveTo" kind="move" onClick={(event) => restoreTo(event.currentTarget)}>
           Restore to…
         </Button>
       ),
+      action: {
+        id: "restoreTo",
+        label: "Restore to…",
+        glyph: "moveTo",
+        kind: "move",
+        onSelect: () => restoreTo(bar.current?.querySelector<HTMLElement>(MORE)),
+      },
     },
   ];
-  return <Bar rows={rows} pieces={pieces} sheds={["size", "selectAll"]} />;
+  return (
+    <Bar
+      ref={bar}
+      rows={rows}
+      pieces={pieces}
+      verb="restore"
+      sheds={["size", "selectAll", "restoreTo"]}
+    />
+  );
 }
+
+// Once every other verb is behind More: some of the space round what is left, the last verb's
+// words, the line after the count, then the count's own word.
+const LAST = ["space", "verb", "line", "word"];
 
 type BarProps = {
   rows: readonly CheckedFile[];
   pieces: Piece[];
+  /** The one verb that never leaves. */
+  verb: string;
+  /** What leaves for More, first to last. */
   sheds: string[];
   ref?: RefObject<HTMLDivElement | null>;
 };
 
 /**
  * The count and its size, Select All, the set's verbs, and the clear. What has no room leaves for
- * More in a fixed order; the count, Move to… and the clear never leave. Measured, never guessed.
+ * More in a fixed order; the count, one verb and the clear never leave. Measured, never guessed.
  */
-function Bar({ rows, pieces, sheds, ref }: BarProps) {
+function Bar({ rows, pieces, verb, sheds, ref }: BarProps) {
   const own = useRef<HTMLDivElement>(null);
   const bar = ref ?? own;
   const copy = useRef<HTMLDivElement>(null);
@@ -316,26 +348,46 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
     shortcut: "Ctrl+A",
     onSelect: () => checkAll(),
   };
+  const steps = [...sheds, ...LAST];
   const shed = useShed({
     row: bar,
     copy,
-    steps: sheds.length,
-    needs: (taken, drawn) => barNeeds(sheds, taken, drawn),
+    steps: steps.length,
+    needs: (taken, drawn) => barNeeds(steps, verb, taken, drawn),
   });
-  const gone = new Set(sheds.slice(0, shed));
-  // The rule stands before Delete, so it goes with it.
-  if (gone.has("delete")) gone.add("rule");
+  const gone = new Set(steps.slice(0, shed));
+  const count = formatCount(rows.length);
 
+  // Words on the panel, never a button's shape: the line after them parts them from what can be
+  // pressed. DESIGN.md "Components".
   const line = (measured: boolean) => [
     <span
       key="count"
       data-piece="count"
-      className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap pr-1 tabular-nums"
+      title={!measured && gone.has("word") ? `${count} selected` : undefined}
+      className="flex shrink-0 items-center whitespace-nowrap tabular-nums"
     >
-      <span className="font-extrabold text-fg text-ui">{Files(rows.length)}</span>
+      {(measured || !gone.has("line")) && <span data-piece="lead" className="w-3" />}
+      <span className="text-fg text-heading">
+        {count}
+        <span data-piece="word" className={!measured && gone.has("word") ? "sr-only" : ""}>
+          {" "}
+          selected
+        </span>
+      </span>
       {(measured || !gone.has("size")) && (
         <span data-piece="size" className="text-fg-dim text-small">
+          <Upright />
           {formatBytes(bytes)}
+        </span>
+      )}
+      {(measured || !gone.has("line")) && (
+        <span
+          data-piece="rule"
+          aria-hidden="true"
+          className={`flex ${!measured && gone.has("space") ? "pl-2" : "pr-1.5 pl-4"}`}
+        >
+          <span className="h-badge w-(--outline) bg-rule" />
         </span>
       )}
     </span>,
@@ -351,15 +403,15 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
         </Button>
       </span>
     ),
-    <span key="spacer" data-piece="spacer" className="min-w-2 flex-1" />,
     ...pieces
       .filter((piece) => measured || !gone.has(piece.id))
       .map((piece) => (
         <span key={piece.id} data-piece={piece.id} className="contents">
-          {piece.node}
+          {!measured && gone.has("verb") && piece.square ? piece.square : piece.node}
         </span>
       )),
   ];
+  const spacer = <span data-piece="spacer" className="flex-1" />;
 
   // Select All, then a rule, then the verbs by their groups, as the drawing's More holds them.
   const folded: MenuAction[][] = [gone.has("selectAll") ? [selectAll] : []];
@@ -376,47 +428,58 @@ function Bar({ rows, pieces, sheds, ref }: BarProps) {
       ref={bar}
       role="toolbar"
       aria-label="Selection"
-      className="relative flex h-toolbar items-center gap-1.5 overflow-hidden border-line border-t bg-panel pr-1.5 pl-3"
+      className={`relative flex h-tick-bar items-center overflow-hidden border-line border-t-(length:--outline) px-1.5 ${gone.has("space") ? "gap-[--spacing(1.125)]" : "gap-2.25"}`}
     >
       {/* The whole line as it would be drawn, out of sight, so what leaves is measured. */}
       <div
         ref={copy}
         inert
         aria-hidden
-        className="invisible absolute flex w-max items-center gap-1.5"
+        className="invisible absolute flex w-max items-center gap-2.25"
       >
         {line(true)}
         <span data-piece="more" className="contents">
           <Menu label="More" glyph="more" groups={[]} />
         </span>
+        {spacer}
         <span data-piece="clear" className="contents">
           <GlyphButton glyph="close" label="Clear Selection" onClick={() => undefined} />
         </span>
+        {/* What the tighter spacing saves in the count's box and after ×, and a button with no words. */}
+        <span data-piece="slack" className="absolute w-3.5" />
+        <span data-piece="tail" className="absolute w-2" />
+        <span data-piece="square" className="absolute w-control" />
       </div>
       {line(false)}
       {shed > 0 && <Menu label="More" glyph="more" groups={folded} />}
-      <GlyphButton
-        glyph="close"
-        label="Clear Selection"
-        shortcut={whileFree(() => escapeKey("selection"))}
-        onClick={clearChecked}
-      />
+      {spacer}
+      <span className={`flex shrink-0 ${gone.has("space") ? "" : "pr-2"}`}>
+        <GlyphButton
+          glyph="close"
+          label="Clear Selection"
+          shortcut={whileFree(() => escapeKey("selection"))}
+          onClick={clearChecked}
+        />
+      </span>
     </div>
   );
 }
 
-/** How wide the bar is without the first `taken` of `sheds`, which wait behind More. */
-function barNeeds(sheds: readonly string[], taken: number, { widths, gap }: Drawn) {
-  const gone = new Set(sheds.slice(0, taken));
-  if (gone.has("delete")) gone.add("rule");
+/** How wide the bar is once it has taken the first `taken` of `steps`. */
+function barNeeds(steps: readonly string[], verb: string, taken: number, drawn: Drawn) {
+  const gone = new Set(steps.slice(0, taken));
   if (taken === 0) gone.add("more");
-  // The size sits inside the count's box, so it comes off the count rather than standing alone.
-  let sum = gone.has("size") ? -((widths.get("size") ?? 0) + gap) : 0;
-  let boxes = 0;
-  for (const [piece, width] of widths) {
-    if (piece === "size" || gone.has(piece)) continue;
-    sum += width;
-    boxes += 1;
-  }
-  return sum + gap * (boxes - 1);
+  const width = (piece: string) => drawn.widths.get(piece) ?? 0;
+  const spaced = !gone.has("space");
+  const gap = spaced ? drawn.gap : drawn.gap / 2;
+  // These lie inside the count's box or stand for the room round it, so none is a box of its own.
+  const parts = ["lead", "word", "size", "rule", "slack", "tail", "square"];
+  const boxes = [...drawn.widths.keys()].filter((one) => !parts.includes(one) && !gone.has(one));
+  let sum = boxes.reduce((total, one) => total + width(one), gap * (boxes.length - 1));
+  if (gone.has("size")) sum -= width("size");
+  sum += spaced ? width("tail") : -width("slack");
+  if (gone.has("line")) sum -= width("lead") + width("rule") - width("slack");
+  if (gone.has("verb")) sum -= width(verb) - width("square");
+  if (gone.has("word")) sum -= width("word");
+  return sum;
 }

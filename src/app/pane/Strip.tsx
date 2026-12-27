@@ -150,7 +150,6 @@ function Track({ items, current, from }: TrackProps) {
             <ThumbFace
               src={item.thumb ? convertFileSrc(item.thumb) : undefined}
               current={inPane.has(item.id)}
-              badge={false}
             />
           </button>
         </div>,

@@ -3,7 +3,7 @@ import { type PointerEvent, useState } from "react";
 
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import { formatElapsed } from "../../lib/format";
-import type { Scrubbing } from "../../ui/Thumb";
+import type { Scrubbing } from "../../ui/TileFace";
 
 /** What a video's tile shows with the pointer `at` across it, from 0 at its left edge to 1. */
 export function scrubbing(item: ItemRow, at: number): Scrubbing {

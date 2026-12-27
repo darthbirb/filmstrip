@@ -136,11 +136,7 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
                     className="absolute inset-0 size-full object-cover"
                   />
                 )}
-                {mark && (
-                  <Plate look="mark" className="absolute bottom-1 left-1">
-                    {mark}
-                  </Plate>
-                )}
+                {mark && <Plate className="absolute bottom-1 left-1">{mark}</Plate>}
               </button>
             );
           })}

@@ -54,7 +54,7 @@ export function Frame({
   useEffect(() => revealPane?.(reveal), [revealPane]);
 
   return (
-    <div ref={layout.frameRef} className="relative flex min-h-0 flex-1 border-line border-t">
+    <div ref={layout.frameRef} className="relative flex min-h-0 flex-1">
       {/* Faded rather than dropped, so nothing either column holds is rebuilt on the way back. */}
       <SidePanel
         layout={layout}
@@ -75,8 +75,10 @@ export function Frame({
             : ""
         }`}
       >
-        <div className="flex max-h-1/2 shrink-0 flex-col border-line border-b bg-panel">
-          <div className="flex h-toolbar shrink-0 items-center">{location}</div>
+        <div className="flex max-h-1/2 shrink-0 flex-col border-line border-b-(length:--outline) bg-panel">
+          <div className="flex h-[calc(var(--spacing-header)-var(--outline))] shrink-0 items-center">
+            {location}
+          </div>
           {band}
         </div>
         {notices}

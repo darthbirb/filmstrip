@@ -44,7 +44,7 @@ function PlainHeader({
       : waiting > 0 && [`${formatCount(waiting)} waiting`];
   const name = place.kind === "trash" ? "Trash" : "Sorting Box";
   return (
-    <nav aria-label="Location" className="flex min-w-0 flex-1 items-center pl-3">
+    <nav aria-label="Location" className="flex min-w-0 flex-1 items-center pl-3.5">
       <span
         data-piece="name"
         aria-current="location"
@@ -56,7 +56,7 @@ function PlainHeader({
       {fit.count && (count || offline) && (
         <span
           data-piece="count"
-          className="shrink-0 whitespace-nowrap pl-1.5 text-fg-dim text-small tabular-nums"
+          className="shrink-0 whitespace-nowrap pl-3 text-fg-dim text-small tabular-nums"
         >
           <Figures
             parts={[
@@ -115,7 +115,7 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
       onClick={(event) => {
         if (!(event.target as Element).closest("button, [popover]")) setBandOpen(!open);
       }}
-      className={`relative ml-1 flex h-control min-w-0 flex-1 items-center rounded-control px-1 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${open ? "bg-wash" : "hover:not-has-[nav_:is(button,[popover]):hover]:bg-wash"}`}
+      className="relative ml-1 flex h-control min-w-0 flex-1 items-center rounded-control pr-1 pl-1.5 transition-colors duration-(--motion-quick) hover:not-has-[nav_:is(button,[popover]):hover]:bg-wash motion-reduce:transition-none"
     >
       <nav aria-label="Location" className="flex min-w-0">
         <ol className="flex min-w-0 items-center">
@@ -128,11 +128,11 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
             <li
               key={crumb.id}
               data-piece={`above-${index}`}
-              className="flex shrink-0 items-center pr-1"
+              className="flex shrink-0 items-center pr-0.5"
             >
               <button
                 type="button"
-                className={`focus-ring flex h-control items-center whitespace-nowrap rounded-nested px-1.5 text-row transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg motion-reduce:transition-none ${offline ? "text-fg-dim" : "text-fg-mid"}`}
+                className={`focus-ring flex h-6 items-center whitespace-nowrap rounded-badge px-1.5 font-semibold text-ui transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none ${offline ? "text-fg-dim" : "text-fg-mid"}`}
                 onClick={() => goTo(fit.folded + index)}
               >
                 {crumb.title}
@@ -140,7 +140,9 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
               <Separator />
             </li>
           ))}
-          <li className="flex min-w-0 items-center px-1">
+          <li
+            className={`flex min-w-0 items-center ${folded.length > 0 && !fit.carets ? "" : "pl-1"}`}
+          >
             <span
               key={here?.id}
               data-piece="name"
@@ -154,6 +156,8 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
         </ol>
       </nav>
       <span className="flex shrink-0 pl-1">
+        {/* A cut name ends in room of its own. */}
+        {fit.name && <span data-piece="detailsGap" className="w-1.75" />}
         <GlyphButton
           focusBack
           glyph={open ? "chevronUp" : "chevronDown"}
@@ -165,14 +169,14 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
       </span>
       {/* The drive cannot vouch for a count while it is away, so the header says why instead. */}
       {fit.count && offline && (
-        <span data-piece="count" className="shrink-0 pl-2.5 text-fg-dim text-key">
+        <span data-piece="count" className="shrink-0 pl-3 text-fg-dim text-key">
           offline
         </span>
       )}
       {fit.count && !offline && figures && (
         <span
           data-piece="count"
-          className="shrink-0 whitespace-nowrap pl-2.5 text-fg-dim text-small tabular-nums"
+          className="shrink-0 whitespace-nowrap pl-3 text-fg-dim text-small tabular-nums"
         >
           {figures.folders === 0 ? files(figures.all) : `${formatCount(figures.own)} here`}
           {figures.folders > 0 && fit.all && (
@@ -190,7 +194,7 @@ function FolderHeader({ place, fit }: { place: Place & { kind: "folder" }; fit: 
 /** The folders above that had no room, behind one step in their place. */
 export function Folded({ groups, separator = true }: { groups: MenuGroups; separator?: boolean }) {
   return (
-    <span className="flex items-center pr-1">
+    <span className="flex items-center pr-0.5">
       <Menu label="Folders Above" glyph="more" tone="quiet" align="start" groups={groups} />
       {separator && (
         <span data-piece="separator" className="flex">
@@ -203,8 +207,8 @@ export function Folded({ groups, separator = true }: { groups: MenuGroups; separ
 
 function Separator() {
   return (
-    <span className="flex pl-1">
-      <Glyph name="chevronRight" className="text-fg-faint text-glyph" />
+    <span className="flex pl-0.5">
+      <Glyph name="chevronRight" className="text-fg-dim text-glyph-path" />
     </span>
   );
 }

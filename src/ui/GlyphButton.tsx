@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { KINDS, type Kind } from "./kinds";
@@ -10,7 +12,8 @@ type Props = {
   description?: string;
   /** The key its tooltip names after the label. */
   shortcut?: AskKey;
-  onClick: () => void;
+  /** The click, whose button a picker opened from it anchors to. */
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   kind?: Kind;
   pressed?: boolean;
   /** Whether what it discloses is open. */

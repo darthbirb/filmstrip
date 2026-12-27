@@ -18,7 +18,7 @@ test("files checked in the grid move together from the bar, and Ctrl+Z brings th
   await grid.getByRole("button", { name: "hotel.jpg" }).click({ modifiers: ["Control"] });
 
   const bar = page.getByRole("toolbar", { name: "Selection" });
-  await expect(bar.getByText("2 Files", { exact: true }).last()).toBeVisible();
+  await expect(bar.getByText("2 selected", { exact: true }).last()).toBeVisible();
   await bar.getByRole("button", { name: "Move to…" }).click();
   await expect(page.getByRole("dialog", { name: "Move to" }).getByRole("combobox")).toBeFocused();
   await page.keyboard.type("peo");

@@ -53,7 +53,7 @@ const paneBar = () => page.getByRole("toolbar", { name: "Actions" });
 const setBar = () => page.getByRole("toolbar", { name: "Selection" });
 
 async function opened(shown?: string) {
-  await page.viewport(1500, 900);
+  await page.viewport(1700, 900);
   if (shown) showInPane(await idOf(shown), CAIRO);
   await render(<App />);
   await expect.element(tile("sphinx.jpg")).toBeVisible();

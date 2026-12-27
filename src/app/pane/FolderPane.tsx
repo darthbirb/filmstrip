@@ -155,9 +155,7 @@ function FolderCover({ detail, title }: { detail: FolderDetail; title: string })
             <StandIn ext={item?.ext ?? ""} />
           )}
           {detail.coverItemId !== null && (
-            <Plate look="mark" className="absolute bottom-1.5 left-1.5">
-              Cover
-            </Plate>
+            <Plate className="absolute bottom-1.5 left-1.5">Cover</Plate>
           )}
           <CoverPicker
             folderId={detail.id}

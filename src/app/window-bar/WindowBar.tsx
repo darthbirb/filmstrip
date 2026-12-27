@@ -21,17 +21,17 @@ export function WindowBar({ search, onSettings, settingsOpen = false }: Props) {
   return (
     <header
       data-tauri-drag-region
-      className="@container grid h-caption shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(auto,var(--spacing-bar-search))_minmax(max-content,1fr)] items-center bg-panel"
+      className="@container grid h-caption shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(auto,var(--spacing-bar-search))_minmax(max-content,1fr)] items-center border-line border-b-(length:--outline) bg-panel"
     >
       {/* Ignores the pointer, so the bar beneath it still drags. */}
       <span
-        className={`pointer-events-none flex items-center gap-2.25 justify-self-start pl-2.5 text-wordmark ${dimmed ? "text-fg-dim" : "text-fg"}`}
+        className={`pointer-events-none flex items-center gap-2.25 justify-self-start pr-2 pl-3.5 text-wordmark ${dimmed ? "text-fg-dim" : "text-fg"}`}
       >
         <img src={mark} alt="" className="size-mark shrink-0" />
-        <span className="@max-bar-name:hidden pr-3">Filmstrip</span>
+        <span className="@max-bar-name:hidden">Filmstrip</span>
       </span>
-      <div className="mx-2 flex h-bar-field min-w-bar-search-min">{search}</div>
-      <div className="flex h-full justify-self-end">
+      <div className="flex h-control min-w-bar-search-min">{search}</div>
+      <div className="flex h-full justify-self-end pl-1">
         {onSettings && (
           <CaptionButton
             glyph="settings"

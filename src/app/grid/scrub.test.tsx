@@ -1,6 +1,6 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { type Locator, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { withoutGlyphs } from "../../dev/words";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
@@ -37,6 +37,7 @@ async function renderGrid(rows: ItemRow[]) {
 }
 
 const strips = () => [...document.querySelectorAll<HTMLImageElement>("[data-scrub-frames]")];
+const box = (locator: Locator) => locator.element().getBoundingClientRect();
 const part = (name: string) => document.querySelector<HTMLElement>(`[data-scrub-${name}]`);
 const rem = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
 
@@ -72,13 +73,13 @@ test("the pointer across a video's tile shows the frame and the time under it", 
   await expect.poll(() => strips().length).toBe(1);
   expect(strips()[0]?.style.getPropertyValue("object-view-box")).toBe("inset(0% 60% 0% 30%)");
   expect(strips()[0]?.src).toContain("clip-1.frames.webp");
-  expect(tile.element().textContent).toBe("0:27");
+  expect(tile.element().textContent).toBe("0:27, 1:12");
 
   await across(tile.element() as HTMLElement, 0.99);
   await expect
     .poll(() => strips()[0]?.style.getPropertyValue("object-view-box"))
     .toBe("inset(0% 0% 0% 90%)");
-  expect(tile.element().textContent).toBe("1:11");
+  expect(tile.element().textContent).toBe("1:11, 1:12");
 });
 
 test("leaving the tile puts the poster frame and the length back", async () => {
@@ -103,18 +104,24 @@ test("a video without scrub frames says so, and keeps its length", async () => {
 
   await expect.element(screen.getByText("No Preview")).toBeVisible();
   expect(strips()).toHaveLength(0);
-  expect(withoutGlyphs(tile.element().textContent)).toBe("No Preview1:12");
+  expect(withoutGlyphs(tile.element().textContent)).toBe("1:12No Preview");
+  expect(tile.element().getAttribute("aria-description")).toBe("1:12");
+  const [note, length] = [screen.getByText("No Preview"), screen.getByText(/1:12$/)].map(box);
+  expect(note?.right).toBeLessThan(length?.left ?? 0);
+  expect(note?.top).toBe(length?.top);
 });
 
-test("the tile the pane shows keeps its In Pane plate over No Preview", async () => {
+test("on the tile the pane shows, No Preview and the length stand clear of the eye", async () => {
   showInPane(1);
   const screen = await renderGrid([video(1, false)]);
   const tile = screen.getByRole("button", { name: "clip-1.mp4" });
   await expect.element(tile).toBeVisible();
   await across(tile.element() as HTMLElement, 0.6);
 
-  await expect.element(screen.getByText("In Pane")).toBeVisible();
-  expect(screen.getByText("No Preview").query()).toBeNull();
+  const eye = tile.element().querySelector("[data-icon=eye]")?.parentElement as HTMLElement;
+  await expect
+    .poll(() => box(screen.getByText("No Preview")).left)
+    .toBeGreaterThan(eye.getBoundingClientRect().right);
 });
 
 test("frames are asked for by the tile under the pointer and no other", async () => {
@@ -129,27 +136,26 @@ test("frames are asked for by the tile under the pointer and no other", async ()
   expect(strips()[0]?.src).toContain("clip-3.frames.webp");
 });
 
-test("a thin line along the tile's foot fills to the pointer, with a tick standing at it", async () => {
+test("a line over the tile's length fills to the pointer, clear of the tile's edges", async () => {
   const screen = await renderGrid([video(1, true)]);
   const tile = screen.getByRole("button", { name: "clip-1.mp4" });
   await expect.element(tile).toBeVisible();
   expect(part("track")).toBeNull();
 
   await across(tile.element() as HTMLElement, 0.38);
-  await expect.poll(() => part("tick")).not.toBeNull();
-  const box = tile.element().getBoundingClientRect();
-  const track = part("track")?.getBoundingClientRect();
-  const fill = part("fill")?.getBoundingClientRect();
-  const tick = part("tick")?.getBoundingClientRect();
-  expect(track?.bottom).toBeCloseTo(box.bottom, 0);
-  expect(track?.width).toBeCloseTo(box.width, 0);
-  expect(track?.height).toBeGreaterThan(0);
-  expect(track?.height).toBeLessThan(box.height / 20);
+  await expect.poll(() => part("fill")).not.toBeNull();
+  const edge = box(tile);
+  // A position in an element is counted from inside its outline.
+  const at = (edge.width * 0.38 + 2) / edge.width;
+  const track = (part("track") as HTMLElement).getBoundingClientRect();
+  const fill = (part("fill") as HTMLElement).getBoundingClientRect();
+  expect(track.left - edge.left).toBeCloseTo(8, 0);
+  expect(edge.right - track.right).toBeCloseTo(8, 0);
+  expect(edge.bottom - track.bottom).toBeCloseTo(36, 0);
+  expect(track.height).toBeCloseTo(4, 0);
+  expect(track.bottom).toBeLessThan(box(screen.getByText(/0:27/).first()).top);
   expect(getComputedStyle(part("track") as HTMLElement).backgroundImage).toBe("none");
-  expect(fill?.width).toBeCloseTo(box.width * 0.38, 0);
-  expect(((tick?.left ?? 0) + (tick?.right ?? 0)) / 2 - box.left).toBeCloseTo(box.width * 0.38, 0);
-  expect(tick?.bottom).toBeCloseTo(box.bottom, 0);
-  expect(tick?.height).toBeGreaterThan(track?.height ?? 0);
+  expect(fill.width).toBeCloseTo(track.width * at, 0);
 });
 
 test("a video without scrub frames draws a dashed track with nothing filling it", async () => {
@@ -161,19 +167,20 @@ test("a video without scrub frames draws a dashed track with nothing filling it"
   await expect.poll(() => part("track")).not.toBeNull();
   expect(getComputedStyle(part("track") as HTMLElement).backgroundImage).toContain("gradient");
   expect(part("fill")).toBeNull();
-  expect(part("tick")).toBeNull();
 });
 
 test("a tile too narrow for No Preview leaves it out and keeps the length", async () => {
-  const screen = await renderGrid([video(1, false, { width: 300, height: 1600 })]);
+  const screen = await renderGrid([video(1, false, { width: 700, height: 1600 })]);
   const tile = screen.getByRole("button", { name: "clip-1.mp4" });
   await expect.element(tile).toBeVisible();
   expect(tile.element().getBoundingClientRect().width).toBeLessThan(10 * rem());
   await across(tile.element() as HTMLElement, 0.6);
 
   await expect.poll(() => part("track")).not.toBeNull();
-  await expect.element(screen.getByText("No Preview")).not.toBeVisible();
-  await expect.element(screen.getByText(/1:12$/)).toBeVisible();
+  expect(screen.getByText("No Preview").query()).toBeNull();
+  const length = box(screen.getByText(/1:12$/));
+  expect(length.left).toBeGreaterThanOrEqual(box(tile).left + 8);
+  expect(box(tile).right - length.right).toBeCloseTo(8, 0);
 });
 
 test("moving onto the selection box goes on scrubbing the tile", async () => {

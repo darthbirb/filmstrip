@@ -647,11 +647,11 @@ since one that exists is never queued again.
 Native decorations are off, so the app draws its own chrome. WebView2's own zoom stays off:
 the app scales itself, as "The interface size" describes.
 
-**The bar is Windows' own caption strip**: 36px tall — Windows draws 32, raised to seat the search
-field — the mark and the name at the left, and minimise, maximise and close at 46px wide in Windows'
-own glyphs, close turning red under the pointer. The title and the glyphs dim while another window
-has focus. The candidates it beat were a 48px header and a strip that receded over the content until
-the pointer reached the top.
+**The bar is the window's caption and a row of the app at once**: 48px tall, so the search field is
+as tall as every other control, the mark and the name at the left, and minimise, maximise and close
+at Windows' own 46px wide, close turning red under the pointer. The title and the glyphs dim while
+another window has focus. A strip that receded over the content until the pointer reached the top was
+turned down: the search has to be in sight to be used.
 
 **Search lives in the bar**, as VS Code's command centre does. It is centred on the window, not on
 the gap between the title and the buttons, and it narrows before anything else has to give. At its
@@ -671,8 +671,16 @@ is turned off everywhere but in a field, where cut, copy, paste and the spell-ch
 app does not reimplement them. A field keeps its own text whatever it sits in. The pane's details do
 not select either: the drawing names fields as the only exception, and copying a file is the bar's.
 
-**The 640×480 minimum holds**: the bar, the grid's header and the Settings dialog fit it at
-200%, as the tests measure. Whether a smaller window would also hold is not yet measured.
+**The 640×480 minimum holds**: the bar, the grid's header, the bar for ticked files and the Settings
+dialog fit it at 200%, as the tests measure. Whether a smaller window would also hold is not yet
+measured.
+
+**The rows round the grid give up height before the grid does.** At 200% in a 480px window the bar,
+the header and the bar for ticked files would take 336px as drawn and leave the pictures 144. So each
+is a share of the window's height, no taller than it is drawn and never shorter than a control, its
+shadow and its line need: 36px for the bar and 44 for the other two, at 100%. At that size they
+are as drawn in any window 480px tall or more. The share is of the window and not of
+what is left, so the headers of the three columns always agree and their lines meet.
 
 ## The frame
 
@@ -829,13 +837,24 @@ saved before the steps existed lands on the nearest. **Ctrl+wheel over the grid 
 Explorer, Photos and XnView do, a notch a step and a touchpad's small turns gathered into one;
 Ctrl+= and Ctrl+- stay with the interface size, as a browser's do.
 
-**A video's tile writes its length** in the corner opposite the in-pane plate, so a clip and a
-photograph do not draw the same cell, after a filled play glyph, as the component sheet draws it.
-**The pointer across it scrubs it**: the tile's width is the clip's length, a line along its foot
-says where, and the length plate drops its glyph to read the time under the pointer instead. Its
-frames are asked for only while the pointer is on it. A video without them draws the line dashed and
-says *No Preview* opposite the length, unless the in-pane plate holds that corner or the tile is too
-narrow for both. Nothing else is written on a tile.
+**A video's tile writes its length** in the corner opposite the eye, so a clip and a photograph do
+not draw the same cell, after a filled play glyph. **The pointer across it scrubs it**: the tile's
+width is the clip's length, a line over its foot says where, and the length plate drops its glyph to
+read the time under the pointer, then the whole. Its frames are asked for only while the pointer is
+on it. A video without them draws the line dashed and says *No Preview* opposite the length, where
+the eye and the length leave it room. Nothing else is written on a tile that has a picture.
+
+**No Preview is said once making one has failed**, and not while it waits: a tile whose picture is
+still to be made is only faded, so a folder read for the first time does not say No Preview a
+thousand times over. The grid takes which have failed from the index's own list of failures.
+
+**A mark costs a tile nothing until it is on.** A tile draws no star, eye or check it has never had,
+its ring is a shadow with no blur, and nothing on it is measured. **What a tile has room for is worked
+out, not asked of the page**: the layout has already given its width and its height, so `tileFit` adds up
+what the marks take. A container query on every tile would have the browser size each as it is scrolled
+in, and could not say whether a length of any number of figures fits. The room a figure and the words No
+Preview take are tokens, which `tile-fit.test.tsx` holds to what is drawn. A mark eases only where it
+changes, so tiles drawn as the grid scrolls start nothing.
 
 **Only the rows near the view are drawn**, a screen's height above and below, so a folder of
 thousands scrolls like one of ten. The layout is computed off the main thread, and every grid on
@@ -899,13 +918,16 @@ moved under you keeps it, and a file that leaves the grid leaves the set, while 
 a walk or an undo, is never checked.
 
 **What a set can do is a bar along the grid's foot**, a row of the grid's own column rather than
-a tray over the pictures, since nothing in this app stands on a photograph but a tile's two marks.
+a tray over the pictures, since nothing in this app stands on a photograph but a tile's own marks.
 It holds the count and its size, Select All, and the set's verbs in its menu's order, Favourite,
 Move to…, Copy, Export… and Delete with the count again, so the bar and the menu never hold
 different sets; in the Trash, Restore and Restore to…, as its pane's bar has them. Favourite reads
 Remove Favourite only when every checked file is one already, so a mixed set is never
 half-toggled. As the grid narrows the size goes first, then Select All, Export…, Copy, Tag…,
-Favourite and Delete behind More; the count, Move to… and the clear stay. The pane's bar acts on the pane's file alone, checked or not. **What
+Favourite and Delete behind More; the count, Move to… and the clear stay. The Trash's bar loses its
+size, Select All, then Restore to…, and keeps Restore. **Narrower than those need, the bar still
+holds**: its space closes up, Move to… or Restore shows its glyph alone, and the word after the count
+goes last, since a bare number beside a tick is still read as how many. The pane's bar acts on the pane's file alone, checked or not. **What
 a move or a delete could not carry stays checked**, so the bar counts what the banner lists and
 the next act takes exactly them, and after a delete the pane shows the tile after the last one
 gone.
@@ -2941,6 +2963,15 @@ is a darker shade. `tokens.test.ts` measures each ink on each surface it stands 
 so the glass, its inks, a video's track and the box before it is ticked do not either. Full screen's
 ground is black for the same reason, and the bars round it stay the theme's.
 
+**A mark on a picture is a ring outside it and a plate in a corner of its own.** The ring is where the
+picture is not, so nothing is covered and nothing moves, and the four corners never compete: the box,
+the star, the eye and a video's length. The eye has no word, since the ring round it is the thing seen
+first. One that is ticked and in the pane keeps the orange ring, which only one or a few can have, and
+its blue box says the rest.
+
+**The count of ticked files is flat words**, with a line after it. Beside a row of raised buttons a
+figure in a box reads as one more of them, and pressing it would do nothing.
+
 **Where the build departs from the drawings:**
 
 - **Every control is 2rem tall**, the dropdowns in Settings and every menu option included.
@@ -2957,6 +2988,26 @@ ground is black for the same reason, and the bars round it stay the theme's.
   favourites, and its place in the tree is not beside it to say which Cairo it is.
 - **An offline source's word gives way to an unplugged glyph** in a panel under 12.5rem, where the
   drawings are wide enough for both.
+- **The window bar, the headers and the bar for ticked files are shorter in a window short for its
+  text**, as "The window" says. The drawings have one height, which leaves the grid no room at 200%.
+- **A tile's box comes and goes with the pointer at once**, where the drawings fade it: tiles pass
+  under a still pointer as the grid scrolls, and each would start a fade. Ticking eases as drawn.
+- **A tile keeps the keyboard's ring**, outside its own. The drawings have none on a tile, and without
+  it the arrow keys would move something nobody can see.
+- **A scrubbed tile's time and its length are parted by an upright line**, where the drawings have a
+  slash: LOOK.md rules every pair of figures is parted by the line.
+- **A narrow tile leaves out its length, then its star**, and the words of No Preview, and **on a low one,
+  as a panorama's is, the marks stand in one line**. The drawings' tiles all have room for four corners;
+  on these the marks would lie over one another. The box and the eye go last: one is what is pressed, the
+  other what says which is in the pane.
+- **The line under a tile stands lower**, on the foot of its room, and the room is 25px where the drawings
+  have 24: the keyboard's ring round a ticked tile ends 9px below it, over the middle of that line.
+- **A video with no scrub frames has a dashed line and says so**, a state the drawings do not have.
+- **The bar for ticked files has Select All, Copy, Export…, the size and Delete's count**, which it had
+  before, since a redraw takes nothing away. What does not fit goes behind More, where the drawings
+  drop every button's words at once.
+- **The header gives way in its own measured order**, DESIGN.md "Components", where the drawings drop
+  its buttons' words at one width.
 
 **Its fonts ship inside the app**, since the content security policy forbids fetching one: Archivo in
 four weights (SIL OFL 1.1, `@fontsource/archivo`, Latin), IBM Plex Mono for paths alone (SIL OFL
