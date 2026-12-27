@@ -76,11 +76,19 @@ test("Add Tag… is the band's field: it offers the library's tags and stays ope
   const field = screen.getByRole("combobox", { name: "Add Tag to sphinx.jpg" });
   await expect.element(field).toHaveFocus();
   await userEvent.keyboard("pe");
-  await expect.element(screen.getByRole("option", { name: /^people/ })).toBeVisible();
+  const people = screen.getByRole("option", { name: /^people/ });
+  await expect.element(people).toBeVisible();
+  // What picking each would do is the colour of its icon alone.
+  const inkOf = (within: Element) =>
+    getComputedStyle(within.querySelector(".glyph") as Element).color;
+  expect(inkOf(people.element())).toBe("rgb(194, 178, 255)");
+  expect(getComputedStyle(people.element()).color).toBe("rgb(243, 243, 243)");
 
   await userEvent.clear(field);
   await userEvent.keyboard("Felucca");
-  await expect.element(screen.getByRole("option", { name: "New tag “felucca”" })).toBeVisible();
+  const fresh = screen.getByRole("option", { name: "New tag “felucca”" });
+  await expect.element(fresh).toBeVisible();
+  expect(inkOf(fresh.element())).toBe("rgb(139, 224, 180)");
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => chipTexts("Tags")).toEqual(["felucca", ...PATH_ORDER]);
   await expect.element(field).toHaveFocus();

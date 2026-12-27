@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { inSight } from "../../dev/in-sight";
+import { settled } from "../../dev/places";
 import type { LibraryTotals } from "../../ipc/bindings/LibraryTotals";
 import type { Progress } from "../../ipc/bindings/Progress";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
@@ -188,11 +189,12 @@ test("a click opens the totals above the foot, by kind, then what waits and what
     ["Sources", "2", ""],
   ]);
 
-  // A tile-gap above the foot, left edges met.
+  // A tile-gap above the foot and in from its left edge, which is the window's.
+  await settled();
   const surface = totals.element().getBoundingClientRect();
   const baseline = foot.element().getBoundingClientRect();
   expect(surface.bottom).toBeCloseTo(baseline.top - tileGap(), 0);
-  expect(surface.left).toBeCloseTo(baseline.left, 0);
+  expect(surface.left).toBeCloseTo(baseline.left + tileGap(), 0);
 
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => inSight(totals)).toBe(false);
@@ -321,9 +323,11 @@ test("folded, the foot keeps its glyph with the line in its tooltip, and opens t
   await foot.click();
   const totals = screen.getByRole("dialog", { name: "Library" });
   await expect.element(totals).toBeVisible();
+  await settled();
   const surface = totals.element().getBoundingClientRect();
   expect(surface.left).toBeCloseTo(rail.right + tileGap(), 0);
-  expect(surface.bottom).toBeCloseTo(square.bottom, 0);
+  // The foot of the rail is the window's, and the shadow has to fit in it.
+  expect(surface.bottom).toBeCloseTo(square.bottom - tileGap(), 0);
 });
 
 test("the Sorting Box's header names a sorting source that is away, and keeps its count", async () => {

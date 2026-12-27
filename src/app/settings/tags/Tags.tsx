@@ -128,7 +128,7 @@ export function Tags() {
     }
     await read(failed(UNREAD), after);
   };
-  if (!vocabulary) return <Head count={[]} />;
+  if (!vocabulary) return <Held count={[]} />;
   const { tags, keys } = vocabulary;
   const values = keys.reduce((sum, key) => sum + key.values.length, 0);
   const headCount = [
@@ -249,8 +249,8 @@ export function Tags() {
         onKeyDown={onKeyDown}
         className="flex min-h-0 flex-1 flex-col outline-none"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
-          <Head count={headCount} />
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-6 pt-1.5 pb-4">
+          <Held count={headCount} />
           {tags.length === 0 && keys.length === 0 ? (
             <EmptyState glyph="tag" title="No Tags Yet" />
           ) : (
@@ -323,14 +323,11 @@ export function Tags() {
   );
 }
 
-/** The section's own head: its name, and what it holds. */
-function Head({ count }: { count: Wording }) {
+/** What the section holds. */
+function Held({ count }: { count: Wording }) {
   return (
-    <header className="flex shrink-0 items-baseline gap-2">
-      <h3 className="m-0 text-fg text-heading">Tags</h3>
-      <span className="text-fg-dim text-small tabular-nums">
-        <Figures parts={count} />
-      </span>
-    </header>
+    <p className="m-0 shrink-0 text-fg-dim text-small tabular-nums">
+      <Figures parts={count} />
+    </p>
   );
 }

@@ -3,10 +3,12 @@ import { type CSSProperties, useEffect, useId, useLayoutEffect, useRef, useState
 import type { Coverage } from "../../ipc/bindings/Coverage";
 import { addItemsTag, removeItemsTag, selectionTagCoverage, tagOffers } from "../../ipc/commands";
 import { Files, files, formatCount } from "../../lib/format";
-import { keepEscape, SURFACE } from "../../ui/Menu";
+import { keepEscape } from "../../ui/Menu";
 import { SetChip } from "../../ui/SetChip";
 import { anchorTo } from "../../ui/Still";
+import { HEADING, OVER, RULE, SUBHEADING, SURFACE } from "../../ui/surface";
 import { StandingTagField } from "../../ui/TagField";
+import { whenFaded } from "../../ui/when-faded";
 import { sayFailed, unasked } from "../failure";
 import { libraryChanged, whenLibraryChanges } from "../library";
 import { overlapping } from "../overlapping";
@@ -36,10 +38,9 @@ type Props = {
   /** Its tallest, past which it scrolls: half the grid's height. */
   maxHeight?: number;
   onClose: () => void;
+  /** Once it has faded out too, and need not be drawn. */
+  onGone: () => void;
 };
-
-const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim";
-const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-rule";
 
 /** What a sheet that has closed reads: nothing. */
 const ENDED = async () => true;
@@ -48,7 +49,7 @@ const ENDED = async () => true;
  * Tag…: what a set of checked files carries and whose each tag is, with the shared tag field to
  * add one to all of them. Each add and remove is one batch, with the Line. Artboards › Tagging a set.
  */
-export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
+export function TagSheet({ itemIds, anchor, maxHeight, onClose, onGone }: Props) {
   const id = useId();
   const name = `--tag-sheet-${id.replace(/[^\w-]/g, "")}`;
   const sheet = useRef<HTMLDivElement>(null);
@@ -184,6 +185,7 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
         )
           anchor.focus({ preventScroll: true });
         onClose();
+        whenFaded(sheet.current, onGone);
       }}
       onKeyDown={keepEscape}
       style={
@@ -195,11 +197,9 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
           maxHeight,
         } as CSSProperties
       }
-      className={`mb-tile-gap overflow-y-auto ${SURFACE}`}
+      className={`w-menu overflow-y-auto ${OVER.start} ${SURFACE}`}
     >
-      <p className="m-0 flex h-chip shrink-0 items-center truncate px-2 text-fg text-heading">
-        {Files(itemIds.length)}
-      </p>
+      <p className={`${HEADING} truncate`}>{Files(itemIds.length)}</p>
       <div className="flex flex-wrap gap-1 px-2 pt-0.5 pb-2">
         {shown && (
           <StandingTagField
@@ -216,12 +216,12 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
       </div>
       {groups === null ? (
         <>
-          <p className={HEADING}>{count === 1 ? "Its Own" : "Their Own"}</p>
+          <p className={SUBHEADING}>{count === 1 ? "Its Own" : "Their Own"}</p>
           <StandIns widths={["w-18", "w-26", "w-14"]} />
           {root !== null && (
             <>
               <hr className={RULE} />
-              <p className={`${HEADING} truncate`}>From {root}</p>
+              <p className={`${SUBHEADING} truncate`}>From {root}</p>
               <StandIns widths={["w-20"]} />
             </>
           )}
@@ -235,7 +235,7 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose }: Props) {
             className="flex flex-col"
           >
             {at === 1 && groups[0]?.own && <hr className={RULE} />}
-            <h3 className={`${HEADING} truncate`}>{section.heading}</h3>
+            <h3 className={`${SUBHEADING} truncate`}>{section.heading}</h3>
             <div className="flex flex-wrap gap-1.5 px-2 pb-1.5">
               {section.tags.map((tag) => (
                 <Chip

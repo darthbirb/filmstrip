@@ -143,11 +143,7 @@ function Track({ items, current, from }: TrackProps) {
             tabIndex={at === stop ? 0 : -1}
             onClick={() => show(at)}
             onContextMenu={(event) =>
-              context.open(
-                event,
-                item.diskName,
-                itemMenu(item, () => show(at)),
-              )
+              context.open(event, item.diskName, { groups: itemMenu(item, () => show(at)) })
             }
             className={`focus-ring block size-full ${THUMB_FRAME} transition-opacity duration-(--motion-quick) ease-out motion-reduce:transition-none ${inPane.has(item.id) ? "" : "opacity-(--strip-rest) hover:opacity-100"}`}
           >

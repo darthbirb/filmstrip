@@ -4,6 +4,8 @@ import type { Suggestion } from "../../ipc/bindings/Suggestion";
 import type { SuggestionKind } from "../../ipc/bindings/SuggestionKind";
 import { Glyph } from "../../ui/Glyph";
 import type { GlyphName } from "../../ui/glyphs";
+import { MARKS } from "../../ui/kinds";
+import { OPTION, RULE, SURFACE, UNDER } from "../../ui/surface";
 import { TermChip } from "../../ui/TermChip";
 
 const KINDS: Record<SuggestionKind, { glyph: GlyphName; filled?: boolean; word: string }> = {
@@ -67,7 +69,7 @@ export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
           width: "anchor-size(width)",
         } as CSSProperties
       }
-      className="m-0 mt-1 flex-col gap-px rounded-control border-0 bg-card p-1 text-fg text-ui shadow-overlay inset-ring inset-ring-line open:flex"
+      className={`${UNDER.start} ${SURFACE}`}
     >
       {rows.map((row, index) => (
         <Fragment key={`${row.kind} ${row.text}`}>
@@ -79,21 +81,19 @@ export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
             tabIndex={-1}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onPick(row)}
-            className={`flex h-control shrink-0 cursor-default items-center gap-2 whitespace-nowrap rounded-nested px-2 font-semibold hover:ground-chosen ${plate === index ? "ground-chosen" : ""}`}
+            className={`cursor-default ${OPTION} ${plate === index ? "ground-chosen" : ""}`}
           >
             <Glyph
               name={KINDS[row.kind].glyph}
               filled={KINDS[row.kind].filled}
-              className="shrink-0 text-fg-dim text-glyph"
+              className={`text-glyph ${MARKS.plain}`}
             />
             <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
               <Term row={row} typed={typed} />
             </span>
             <span className="shrink-0 text-fg-dim text-small">{KINDS[row.kind].word}</span>
           </div>
-          {row.kind === "words" && rows.length > 1 && (
-            <div role="presentation" className="mx-2 my-1 h-px shrink-0 bg-rule" />
-          )}
+          {row.kind === "words" && rows.length > 1 && <div role="presentation" className={RULE} />}
         </Fragment>
       ))}
     </div>

@@ -4,15 +4,15 @@ import type { Naming } from "../../ipc/bindings/Naming";
 import { Button } from "../../ui/Button";
 import { focusOwner } from "../../ui/focus-back";
 import { Glyph } from "../../ui/Glyph";
-import { keepEscape, SURFACE } from "../../ui/Menu";
+import { keepEscape } from "../../ui/Menu";
 import { Segmented } from "../../ui/Segmented";
 import { anchorTo } from "../../ui/Still";
+import { HEADING, OVER, RULE, SURFACE, UNDER } from "../../ui/surface";
 import { Figures } from "../../ui/Upright";
+import { whenFaded } from "../../ui/when-faded";
 import { getPreferences } from "../preferences";
-import { openSheet, type Sheet, skippedNote, startSheet, useSheet } from "./export";
+import { closeSheet, openSheet, type Sheet, skippedNote, startSheet, useSheet } from "./export";
 
-const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-fg text-heading";
-const RULE = "mx-2 my-1 h-px shrink-0 border-0 bg-rule";
 const NAMINGS = [
   { value: "keep", label: "Keep Names" },
   { value: "folders", label: "From Folders" },
@@ -20,8 +20,8 @@ const NAMINGS = [
 
 /** The export sheet, while one is open. */
 export function ExportSheetHost() {
-  const sheet = useSheet();
-  return sheet ? <ExportSheet key={sheet.zip.path} sheet={sheet} /> : null;
+  const { sheet, opened } = useSheet();
+  return sheet ? <ExportSheet key={opened} sheet={sheet} /> : null;
 }
 
 /**
@@ -70,7 +70,7 @@ export function ExportSheet({ sheet }: { sheet: Sheet }) {
           document.activeElement === document.body
         )
           focusOwner(anchor);
-        openSheet(null);
+        whenFaded(surface.current, () => closeSheet(sheet));
       }}
       onKeyDown={(event) => {
         keepEscape(event);
@@ -88,7 +88,7 @@ export function ExportSheet({ sheet }: { sheet: Sheet }) {
           positionTryFallbacks: "flip-block",
         } as CSSProperties
       }
-      className={`${below ? "mt-tile-gap" : "mb-tile-gap"} ${SURFACE}`}
+      className={`w-menu ${(below ? UNDER : OVER).start} ${SURFACE}`}
     >
       <p className={HEADING}>
         <span className="truncate">

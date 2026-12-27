@@ -1,9 +1,23 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { SURFACE } from "./Menu";
+import { Glyph } from "./Glyph";
+import type { GlyphName } from "./glyphs";
+import { type Kind, MARKS } from "./kinds";
+import { OPTION, SURFACE, UNDER } from "./surface";
 
-/** One row: what a pick writes, how the row says it, and how much uses it already. */
-export type OfferRow = { value: string; said: string; count?: string };
+/**
+ * One row: what a pick writes, how the row says it, how much uses it already, and what picking it
+ * does, as a glyph in that act's colour.
+ */
+export type OfferRow = {
+  value: string;
+  said: string;
+  count?: string;
+  act?: { glyph: GlyphName; kind: Kind };
+};
+
+/** What an offer of a word the library has not got does. */
+export const ADDS = { glyph: "plus", kind: "add" } as const;
 
 type Props = {
   /** The field's own id; each row's is this and its place. */
@@ -45,7 +59,7 @@ export function OfferList({ id, anchor, label, rows, lit, onPick }: Props) {
           positionTryFallbacks: "flip-block, flip-inline, flip-block flip-inline",
         } as CSSProperties
       }
-      className={`${SURFACE} mt-1.5 w-52`}
+      className={`w-offers not-open:transition-none ${UNDER.start} ${SURFACE}`}
     >
       {rows.map((row, at) => (
         <div
@@ -58,8 +72,11 @@ export function OfferList({ id, anchor, label, rows, lit, onPick }: Props) {
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onPick(row.value)}
           onKeyDown={() => undefined}
-          className="flex h-control shrink-0 items-center gap-2 rounded-nested px-2 font-semibold text-fg text-ui hover:ground-chosen aria-selected:ground-chosen"
+          className={`${OPTION} aria-selected:ground-chosen`}
         >
+          {row.act && (
+            <Glyph name={row.act.glyph} className={`text-glyph ${MARKS[row.act.kind]}`} />
+          )}
           <span className="flex-1 truncate">{row.said}</span>
           {row.count && <span className="whitespace-nowrap text-fg-dim text-key">{row.count}</span>}
         </div>

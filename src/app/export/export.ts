@@ -233,12 +233,18 @@ export async function watchExports() {
   await listen<Exported>("export-done", ({ payload }) => afterExported(payload)).catch(unasked);
 }
 
-let open: Sheet | null = null;
+/** The sheet that is open, and which opening it is, so one asked for again is drawn afresh. */
+let open: { sheet: Sheet | null; opened: number } = { sheet: null, opened: 0 };
 const listeners = new Set<() => void>();
 
 export function openSheet(next: Sheet | null) {
-  open = next;
+  open = { sheet: next, opened: open.opened + 1 };
   for (const listener of listeners) listener();
+}
+
+/** Once it has faded out, unless another was asked for meanwhile. */
+export function closeSheet(one: Sheet) {
+  if (open.sheet === one) openSheet(null);
 }
 
 export function useSheet() {

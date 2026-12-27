@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { failCommand } from "../../dev/mock";
+import { settled } from "../../dev/places";
 import { withoutGlyphs } from "../../dev/words";
 import {
   createFolder,
@@ -355,6 +356,7 @@ test("the band's Cover plate and the picker's plates are one plate, and the open
       ...screen.getByText("First", { exact: true }).elements(),
     ];
     expect(plates).toHaveLength(3);
+    await settled();
     for (const plate of plates) expect(plate.getBoundingClientRect().height).toBe(badge);
     expect(new Set(plates.map((plate) => getComputedStyle(plate).fontSize)).size).toBe(1);
 

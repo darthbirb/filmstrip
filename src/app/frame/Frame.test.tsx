@@ -110,7 +110,7 @@ test("Escape over the open pane closes its list first, though a click on the lis
   const menu = screen.getByRole("menu", { name: "More" }).element() as HTMLElement;
   await expect.poll(() => menu.matches(":popover-open")).toBe(true);
   const edge = menu.getBoundingClientRect();
-  await userEvent.click(menu, { position: { x: edge.width / 2, y: edge.height - 2 } });
+  await userEvent.click(menu, { position: { x: edge.width / 2, y: edge.height - 6 } });
   expect(menu.contains(document.activeElement)).toBe(false);
 
   await userEvent.keyboard("{Escape}");

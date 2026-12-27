@@ -52,12 +52,14 @@ export function SelectionBar() {
 type Piece = { id: string; node: ReactNode; action?: MenuAction; group?: number };
 
 /** What the bar holds open over the grid, and against which of its buttons. */
-type Sheet = { anchor: HTMLElement; maxHeight?: number } | null;
+type Place = { anchor: HTMLElement; maxHeight?: number };
+/** `opened` tells one opening from the next, and `closing` one that is still fading out. */
+type Sheet = Place & { opened: number; closing: boolean };
 
 const gridOf = (bar: HTMLElement) => bar.closest(".push-down")?.previousElementSibling ?? null;
 
 /** Against Tag… while it is on the bar, else against More, which holds it; half the grid tall. */
-function sheetPlace(bar: HTMLElement | null): Sheet {
+function sheetPlace(bar: HTMLElement | null): Place | null {
   const anchor =
     bar?.querySelector<HTMLElement>(':scope > [data-piece="tag"] button') ??
     bar?.querySelector<HTMLElement>(':scope > [data-still] > button[aria-label="More"]');
@@ -69,13 +71,18 @@ function sheetPlace(bar: HTMLElement | null): Sheet {
 function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
   const ids = rows.map((row) => row.id);
   const bar = useRef<HTMLDivElement>(null);
-  const [sheet, setSheet] = useState<Sheet>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const openSheet = () => {
     const at = sheetPlace(bar.current);
-    if (at) setSheet(at);
+    if (!at) return;
+    setSheet((was) =>
+      was && !was.closing
+        ? { ...was, ...at }
+        : { ...at, opened: (was?.opened ?? 0) + 1, closing: false },
+    );
   };
   useEffect(() => whenTagSheetAsked(openSheet));
-  const open = sheet !== null;
+  const open = sheet !== null && !sheet.closing;
   useEffect(() => {
     const element = bar.current;
     if (!open || !element) return;
@@ -83,7 +90,9 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       const at = sheetPlace(element);
       if (!at) return;
       setSheet((was) =>
-        was && (was.anchor !== at.anchor || was.maxHeight !== at.maxHeight) ? at : was,
+        was && (was.anchor !== at.anchor || was.maxHeight !== at.maxHeight)
+          ? { ...was, ...at }
+          : was,
       );
     };
     const resized = new ResizeObserver(follow);
@@ -124,6 +133,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
         id: "favourite",
         label: star,
         glyph: "star",
+        kind: "favourite",
         filled: favourite,
         onSelect: run.favourite,
       },
@@ -137,16 +147,16 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
             glyph="tag"
             kind="tag"
             opens="dialog"
-            expanded={sheet !== null && sheet.anchor.closest('[data-piece="tag"]') !== null}
+            expanded={open && sheet.anchor.closest('[data-piece="tag"]') !== null}
             onClick={() => {
-              if (!sheet) openSheet();
+              if (!open) openSheet();
             }}
           >
             Tag…
           </Button>
         </Still>
       ),
-      action: { id: "tag", label: "Tag…", glyph: "tag", onSelect: openSheet },
+      action: { id: "tag", label: "Tag…", glyph: "tag", kind: "tag", onSelect: openSheet },
     },
     {
       id: "move",
@@ -221,7 +231,7 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
         id: "delete",
         label: remove,
         glyph: "trash",
-        tone: "danger",
+        kind: "danger",
         shortcut: fileKey("delete", ids),
         onSelect: run.delete,
       },
@@ -237,10 +247,12 @@ function InLibrary({ rows }: { rows: readonly CheckedFile[] }) {
       />
       {sheet && (
         <TagSheet
+          key={sheet.opened}
           itemIds={ids}
           anchor={sheet.anchor}
           maxHeight={sheet.maxHeight}
-          onClose={() => setSheet(null)}
+          onClose={() => setSheet((was) => was && { ...was, closing: true })}
+          onGone={() => setSheet((was) => (was?.opened === sheet.opened ? null : was))}
         />
       )}
     </>

@@ -193,8 +193,8 @@ export function Grid({ mode }: { mode: LayoutMode }) {
       event.button === -1
         ? { x: box.left + gap, y: box.top + gap }
         : { x: event.clientX, y: event.clientY };
-    const { heading, groups } = groundMenu(place, at);
-    ground.open(event, heading ?? "", groups, heading, at);
+    const menu = groundMenu(place, at);
+    ground.open(event, menu.heading ?? "", menu, at);
   };
 
   const tiles: ReactElement[] = [];
@@ -311,8 +311,8 @@ export function Grid({ mode }: { mode: LayoutMode }) {
                         sourceId: folder.sourceId,
                         path: folder.path,
                       };
-                      const { heading, groups } = placeMenu(at, fromFocus);
-                      ground.open(event, heading ?? "", groups, heading);
+                      const menu = placeMenu(at, fromFocus);
+                      ground.open(event, menu.heading ?? "", menu);
                     }}
                     onScope={() => void scopeTo(folder.path.map((crumb) => crumb.title))}
                   />
@@ -508,15 +508,13 @@ function Tile(props: TileProps) {
               if (!checked) {
                 const focused = document.activeElement === event.currentTarget;
                 const renameKey = focused && renamed(event.currentTarget) ? "F2" : null;
-                context.open(
-                  event,
-                  item.diskName,
-                  itemMenu(item, () => showInPane(item.id, from), renameKey),
-                );
+                context.open(event, item.diskName, {
+                  groups: itemMenu(item, () => showInPane(item.id, from), renameKey),
+                });
                 return;
               }
               const set = setOf();
-              context.open(event, set.heading ?? item.diskName, set.groups, set.heading);
+              context.open(event, set.heading ?? item.diskName, set);
             }}
             aria-current={shown || undefined}
             onClick={(event) => {

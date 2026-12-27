@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 
 import { inTime, type Timed } from "../../dev/in-time";
 import { clip } from "../../dev/media";
+import { settled } from "../../dev/places";
 import { checkAll, clearChecked, getSelection, useSelectionKeys } from "../grid/selection";
 import { getPreferences, updatePreferences } from "../preferences";
 import { getFullScreen, setFullScreen, useEscapeLeavesFullScreen } from "./full-screen";
@@ -32,7 +33,7 @@ afterEach(() => {
 function Bare({ width, frameUs = null }: { width: number; frameUs?: number | null }) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   return (
-    <div style={{ width }}>
+    <div style={{ width, paddingTop: 40 }}>
       {/* biome-ignore lint/a11y/useMediaCaption: a test's element, never shown */}
       <video ref={setVideo} />
       {video && <VideoPlate video={video} durationMs={LENGTH} frameUs={frameUs} />}
@@ -73,7 +74,7 @@ test("every glyph on the plate is drawn at the scale's one glyph size", async ()
   const root = getComputedStyle(document.documentElement);
   const glyph = Number.parseFloat(root.getPropertyValue("--text-glyph")) * 16;
 
-  const glyphs = [...plate.querySelectorAll("button .glyph")];
+  const glyphs = [...plate.querySelectorAll("button:not([popover] *) .glyph")];
   expect(glyphs).toHaveLength(4);
   for (const element of glyphs) {
     expect(getComputedStyle(element).fontSize).toBe(`${glyph}px`);
@@ -219,9 +220,10 @@ test("the speed opens the four upward over the figure, and the choice holds from
     screen
       .getByRole("option")
       .elements()
-      .map((option) => option.textContent),
+      .map((option) => option.firstChild?.textContent),
   ).toEqual(["0.5×", "1×", "1.5×", "2×"]);
   await expect.element(screen.getByRole("option", { name: "1×" })).toHaveFocus();
+  await settled();
   const menu = (list.element().parentElement as HTMLElement).getBoundingClientRect();
   const drawn = plate.getBoundingClientRect();
   expect(menu.bottom).toBeLessThanOrEqual(drawn.top);
@@ -305,6 +307,13 @@ test("the volume rises over the mute, and setting it unmutes; both hold from vid
   const level = screen.getByRole("slider", { name: "Volume" });
   await expect.element(level).not.toBeInTheDocument();
 
+  await screen.getByRole("button", { name: /^Speed/ }).click();
+  const speeds = screen.getByRole("listbox", { name: "Speed" });
+  await expect.element(speeds).toBeVisible();
+  await settled();
+  const list = (speeds.element().closest("[popover]") as HTMLElement).getBoundingClientRect();
+  await userEvent.keyboard("{Escape}");
+
   await screen.getByRole("button", { name: "Mute" }).click();
   await expect.element(level).toBeVisible();
   const mute = screen.getByRole("button", { name: "Unmute" }).element().getBoundingClientRect();
@@ -312,7 +321,10 @@ test("the volume rises over the mute, and setting it unmutes; both hold from vid
   expect(column.bottom).toBeLessThanOrEqual(mute.top);
   expect((column.left + column.right) / 2).toBeCloseTo((mute.left + mute.right) / 2, 0);
   const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-  expect(column.height).toBeCloseTo(8.875 * root, 0);
+  expect(column.height).toBeCloseTo(9.1875 * root, 0);
+  // The two that rise from the plate stand level.
+  expect(column.top).toBeCloseTo(list.top, 0);
+  expect(column.bottom).toBeCloseTo(list.bottom, 0);
 
   // Muted, the column still reads the level an unmute returns to.
   await expect.element(level).toHaveAttribute("aria-valuenow", "100");

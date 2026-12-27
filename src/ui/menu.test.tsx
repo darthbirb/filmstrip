@@ -1,8 +1,11 @@
-import { expect, test, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { afterEach, expect, test, vi } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { Menu, type MenuGroups, useContextMenu } from "./Menu";
+import { settled } from "../dev/places";
+import { Dropdown } from "./Dropdown";
+import type { Kind } from "./kinds";
+import { Menu, type MenuFacts, type MenuGroups, useContextMenu } from "./Menu";
 
 const rem = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
 
@@ -12,9 +15,11 @@ const token = (name: string) =>
 /** One element with a right-click menu, placed where the test says. */
 function Surface({
   groups,
+  facts,
   at = { left: 40, top: 40 },
 }: {
   groups: MenuGroups;
+  facts?: MenuFacts;
   at?: { left?: number; top?: number; right?: number; bottom?: number };
 }) {
   const context = useContextMenu();
@@ -23,7 +28,7 @@ function Surface({
       <button
         type="button"
         style={{ position: "fixed", width: 120, height: 80, ...at }}
-        onContextMenu={(event) => context.open(event, "Thing", groups)}
+        onContextMenu={(event) => context.open(event, "Thing", { groups, facts })}
       >
         thing
       </button>
@@ -37,7 +42,7 @@ const rows = (onSelect = () => {}): MenuGroups => [
   [],
   [
     { id: "b", label: "Copy", glyph: "copy", onSelect },
-    { id: "c", label: "Delete", glyph: "trash", tone: "danger", onSelect },
+    { id: "c", label: "Delete", glyph: "trash", kind: "danger", onSelect },
   ],
 ];
 
@@ -47,6 +52,7 @@ async function openByKeyboard(screen: Awaited<ReturnType<typeof render>>) {
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
   const menu = screen.getByRole("menu", { name: "Thing" });
   await expect.element(menu).toBeVisible();
+  await settled();
   return { thing: thing.element().getBoundingClientRect(), menu };
 }
 
@@ -61,8 +67,6 @@ test("a menu is the drawn shape: 14rem wide, 2rem rows, one rule between groups 
   // The empty group between the other two leaves no second rule behind.
   expect(menu.element().querySelectorAll("hr")).toHaveLength(1);
   expect(getComputedStyle(menu.element()).backgroundColor).toBe(hexToRgb(token("--color-card")));
-  const danger = menu.getByRole("menuitem", { name: "Delete" }).element();
-  expect(getComputedStyle(danger).color).toBe(hexToRgb(token("--color-danger-ink")));
 });
 
 test("the ⋯ menu wears the same shape", async () => {
@@ -70,6 +74,7 @@ test("the ⋯ menu wears the same shape", async () => {
   await screen.getByRole("button", { name: "More" }).click();
   const menu = screen.getByRole("menu", { name: "More" });
   await expect.element(menu).toBeVisible();
+  await settled();
   expect(menu.element().getBoundingClientRect().width).toBeCloseTo(14 * rem(), 0);
   expect(getComputedStyle(menu.element()).backgroundColor).toBe(hexToRgb(token("--color-card")));
 });
@@ -81,6 +86,7 @@ test("a right-click opens the menu where the pointer is", async () => {
   await thing.click({ button: "right" });
   const menu = screen.getByRole("menu", { name: "Thing" });
   await expect.element(menu).toBeVisible();
+  await settled();
   const box = thing.element().getBoundingClientRect();
   const opened = menu.element().getBoundingClientRect();
   // Playwright clicks the middle of the element.
@@ -106,7 +112,8 @@ test("with no room below it flips above the element, and at the window's edge sl
   const ring = Number.parseFloat(token("--focus-width")) + Number.parseFloat(token("--focus-gap"));
   expect(thing.bottom + ring + opened.height).toBeGreaterThan(window.innerHeight);
   expect(thing.top - opened.bottom).toBeCloseTo(ring + 0.375 * rem(), 0);
-  expect(opened.right).toBeCloseTo(window.innerWidth, 0);
+  // A tile-inset from the window's edge, and the shadow's own depth inside that.
+  expect(opened.right).toBeCloseTo(window.innerWidth - 0.5 * rem() - 4, 0);
   expect(opened.width).toBeCloseTo(14 * rem(), 0);
 });
 
@@ -131,6 +138,108 @@ test("a menu with nothing in it opens nothing", async () => {
   await screen.getByRole("button", { name: "thing" }).click({ button: "right" });
   await new Promise((settle) => setTimeout(settle, 100));
   expect(screen.getByRole("menu").elements()).toHaveLength(0);
+});
+
+const painted = (value: string) => {
+  const probe = document.createElement("i");
+  probe.style.color = value;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+};
+
+test("it is outlined on all four sides in the colour of its hard shadow, in every theme", async () => {
+  const screen = await render(<Surface groups={rows()} />);
+  const { menu } = await openByKeyboard(screen);
+  try {
+    for (const theme of ["dark", "light", "black"]) {
+      document.documentElement.dataset.theme = theme;
+      const line = painted("var(--color-line)");
+      const drawn = getComputedStyle(menu.element());
+      for (const side of ["top", "right", "bottom", "left"]) {
+        expect(drawn.getPropertyValue(`border-${side}-color`), `${side} in ${theme}`).toBe(line);
+        expect(drawn.getPropertyValue(`border-${side}-width`)).toBe("2px");
+      }
+      expect(drawn.boxShadow).toBe(`${line} 4px 4px 0px 0px`);
+      expect(drawn.borderRadius).toBe("12px");
+    }
+  } finally {
+    delete document.documentElement.dataset.theme;
+  }
+});
+
+test("what an option does colours its icon alone, over the same grey as every other", async () => {
+  const kinds = ["add", "favourite", "tag", "move", "danger"] as const;
+  const act = (kind?: Kind) => ({
+    id: kind ?? "none",
+    label: kind ?? "none",
+    glyph: "folder" as const,
+    kind,
+    onSelect: () => {},
+  });
+  const screen = await render(<Surface groups={[[act(), ...kinds.map(act)]]} />);
+  const { menu } = await openByKeyboard(screen);
+  const option = (name: string) => menu.getByRole("menuitem", { name }).element();
+  const icon = (name: string) =>
+    getComputedStyle(option(name).querySelector(".glyph") as Element).color;
+  expect(icon("none")).toBe(painted("var(--color-fg-mid)"));
+  for (const kind of kinds) {
+    expect(getComputedStyle(option(kind)).color).toBe(painted("var(--color-fg)"));
+    expect(icon(kind)).toBe(painted(`var(--color-${kind}-ink)`));
+    await userEvent.hover(option(kind));
+    expect(getComputedStyle(option(kind)).backgroundColor).toBe(painted("var(--color-chosen)"));
+    expect(icon(kind)).toBe(painted(`var(--color-${kind}-ink)`));
+  }
+});
+
+const DAHAB: MenuFacts = {
+  name: "Dahab",
+  glyph: "source",
+  mark: "Source",
+  lines: [
+    ["3 folders", "41 files"],
+    ["136,410 files in all", "1.27 TB"],
+  ],
+};
+
+test("facts stand over the options: the arrows pass them and they are the menu's description", async () => {
+  await page.viewport(1000, 700);
+  const screen = await render(<Surface groups={rows()} facts={DAHAB} />);
+  const { menu } = await openByKeyboard(screen);
+  await expect
+    .element(menu)
+    .toHaveAccessibleDescription(
+      /^Dahab\s+Source\s+3 folders\s*, 41 files\s+136,410 files in all\s*, 1\.27 TB$/,
+    );
+  await expect.element(menu.getByRole("menuitem").first()).toHaveFocus();
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(menu.getByRole("menuitem").first()).toHaveFocus();
+  await userEvent.keyboard("{Home}{ArrowDown}");
+  await expect.element(menu.getByRole("menuitem", { name: "Copy" })).toHaveFocus();
+
+  // It meets the outline on three sides, over the first option, each line of figures whole.
+  const box = menu.element().getBoundingClientRect();
+  const block = menu.getByText("Dahab").element().closest("div") as HTMLElement;
+  const facts = block.getBoundingClientRect();
+  expect([facts.left - box.left, facts.top - box.top, box.right - facts.right]).toEqual([2, 2, 2]);
+  expect(facts.bottom).toBeLessThan(
+    menu.getByRole("menuitem").first().element().getBoundingClientRect().top,
+  );
+  expect(block.querySelectorAll(".upright")).toHaveLength(2);
+  const [, ...lines] = [...block.querySelectorAll("p")].map((line) => line.clientHeight);
+  expect(lines).toEqual([rem(), rem()]);
+});
+
+test("a long name in the facts is cut before the word at its end is", async () => {
+  const name = "Photos from the old phone, before it was wiped and sold";
+  const screen = await render(<Surface groups={rows()} facts={{ ...DAHAB, name }} />);
+  const { menu } = await openByKeyboard(screen);
+  const said = menu.getByText(name).element();
+  expect(said.scrollWidth).toBeGreaterThan(said.clientWidth);
+  const mark = menu.getByText("Source", { exact: true }).element();
+  expect(mark.scrollWidth).toBeLessThanOrEqual(mark.clientWidth);
+  expect(menu.element().scrollWidth).toBeLessThanOrEqual(menu.element().clientWidth);
 });
 
 function hexToRgb(hex: string) {
@@ -187,4 +296,169 @@ test("a long label with quieter words is cut at the row's edge rather than spill
     row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight);
   expect(label?.getBoundingClientRect().right).toBeLessThanOrEqual(inner + 0.5);
   expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+});
+
+const root = document.documentElement;
+type Emulating = { send: (method: string, params: object) => Promise<unknown> };
+const motion = (value: "reduce" | "no-preference") =>
+  (cdp() as unknown as Emulating).send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value }],
+  });
+afterEach(async () => {
+  root.style.removeProperty("--motion-quick");
+  await motion("no-preference");
+});
+
+const moving = (element: Element) =>
+  element
+    .getAnimations()
+    .map((animation) => (animation as CSSTransition).transitionProperty)
+    .filter((property) => ["opacity", "scale"].includes(property))
+    .sort();
+const end = (element: Element) => {
+  for (const animation of element.getAnimations()) animation.finish();
+};
+
+test("a menu fades and grows in from where it was asked for, and fades out before it goes", async () => {
+  root.style.setProperty("--motion-quick", "60s");
+  const screen = await render(<Surface groups={rows()} />);
+  const thing = screen.getByRole("button", { name: "thing" });
+  await thing.click({ button: "right" });
+  const menu = screen.getByRole("menu", { name: "Thing" });
+  await expect.element(menu).toBeInTheDocument();
+  const element = menu.element() as HTMLElement;
+  expect(moving(element)).toEqual(["opacity", "scale"]);
+  expect(Number(getComputedStyle(element).scale)).toBeLessThan(1);
+  expect(getComputedStyle(element).transformOrigin).toBe("0px 0px");
+  end(element);
+
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => element.matches(":popover-open")).toBe(false);
+  await expect.element(thing).toHaveFocus();
+  expect(moving(element)).toEqual(["opacity", "scale"]);
+  expect(getComputedStyle(element).display).toBe("flex");
+  // What is on its way out takes no click meant for what is under it.
+  expect(getComputedStyle(element).pointerEvents).toBe("none");
+  end(element);
+  await expect.element(menu).not.toBeInTheDocument();
+});
+
+test("a menu asked for again while it fades out stays", async () => {
+  root.style.setProperty("--motion-quick", "60s");
+  const screen = await render(<Surface groups={rows()} />);
+  const thing = screen.getByRole("button", { name: "thing" });
+  await thing.click({ button: "right" });
+  const menu = screen.getByRole("menu", { name: "Thing" });
+  await expect.element(menu).toBeInTheDocument();
+  const element = menu.element();
+  end(element);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => element.matches(":popover-open")).toBe(false);
+
+  await thing.click({ button: "right" });
+  await expect.poll(() => menu.element().matches(":popover-open")).toBe(true);
+  end(menu.element());
+  await settled();
+  expect(menu.element().matches(":popover-open")).toBe(true);
+});
+
+test("under reduced motion a menu is there and gone at once", async () => {
+  await motion("reduce");
+  root.style.setProperty("--motion-quick", "60s");
+  const screen = await render(<Surface groups={rows()} />);
+  await screen.getByRole("button", { name: "thing" }).click({ button: "right" });
+  const menu = screen.getByRole("menu", { name: "Thing" });
+  await expect.element(menu).toBeVisible();
+  const element = menu.element();
+  expect(element.getAnimations()).toHaveLength(0);
+  expect(getComputedStyle(element).opacity).toBe("1");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+});
+
+const ORDER = [
+  { value: "name", label: "Name" },
+  { value: "date", label: "Date" },
+  { value: "size", label: "Size" },
+];
+
+test("the choice already made is the bold one and ends in a tick, in a dropdown and in a menu", async () => {
+  await render(
+    <div style={{ display: "flex", gap: 300, padding: 40 }}>
+      <Dropdown label="Sort" options={ORDER} value="date" onChange={() => {}} />
+      <Menu
+        label="More"
+        glyph="more"
+        align="start"
+        groups={[
+          ORDER.map(({ value, label }) => ({
+            id: value,
+            label,
+            chosen: value === "date",
+            onSelect: () => {},
+          })),
+        ]}
+      />
+    </div>,
+  );
+  for (const [button, role] of [
+    [/^Sort/, "option"],
+    ["More", "menuitem"],
+  ] as const) {
+    await page.getByRole("button", { name: button }).click();
+    const all = page.getByRole(role);
+    await expect.element(all.first()).toBeVisible();
+    // The option under the pointer has the same ground, and still neither the weight nor the tick.
+    await userEvent.hover(all.first());
+    const told = all.elements().map((one) => ({
+      weight: getComputedStyle(one).fontWeight,
+      tick: one.querySelector('[data-icon="check"]') !== null,
+    }));
+    expect(told).toEqual([
+      { weight: "600", tick: false },
+      { weight: "800", tick: true },
+      { weight: "600", tick: false },
+    ]);
+    const [, chosen] = all.elements();
+    await settled();
+    const tick = chosen?.querySelector('[data-icon="check"]')?.getBoundingClientRect();
+    const row = chosen?.getBoundingClientRect();
+    expect((row?.right ?? 0) - (tick?.right ?? 0)).toBeCloseTo(0.5 * rem(), 0);
+    await userEvent.keyboard("{Escape}");
+  }
+});
+
+test("a menu that only just fits under its button opens over it, since its shadow would not", async () => {
+  await page.viewport(800, 480);
+  const hung = (top: number) => (
+    <div style={{ position: "fixed", left: 40, top }}>
+      <Dropdown label="Sort" options={ORDER} value="date" onChange={() => {}} />
+    </div>
+  );
+  const screen = await render(hung(40));
+  const button = page.getByRole("button", { name: /^Sort/ });
+  await button.click();
+  const list = page.getByRole("listbox", { name: "Sort" });
+  await expect.element(list).toBeVisible();
+  const menu = list.element().closest("[popover]") as HTMLElement;
+  await settled();
+  const [height, foot] = [menu.offsetHeight, menu.getBoundingClientRect().bottom - 40];
+  await userEvent.keyboard("{Escape}");
+
+  // The lowest its button can be with the shadow in the window, then a pixel under that.
+  for (const [top, under] of [
+    [480 - 4 - foot, true],
+    [480 - 4 - foot + 1, false],
+  ] as const) {
+    await settled();
+    await screen.rerender(hung(top));
+    await button.click();
+    await expect.poll(() => menu.matches(":popover-open")).toBe(true);
+    await settled();
+    const box = menu.getBoundingClientRect();
+    expect(box.height).toBeCloseTo(height, 0);
+    expect(box.top > top, `from ${top}`).toBe(under);
+    expect(box.bottom + 4).toBeLessThanOrEqual(480);
+    await userEvent.keyboard("{Escape}");
+  }
 });

@@ -14,7 +14,7 @@ import { formatCounted } from "../lib/format";
 import { fold } from "../lib/queryTerm";
 import { AddPill } from "./ChipButton";
 import { useFocusBack } from "./focus-back";
-import { anchorOf, OfferList, type OfferRow, useOffers } from "./OfferList";
+import { ADDS, anchorOf, OfferList, type OfferRow, useOffers } from "./OfferList";
 import { RefusalLine } from "./RefusalLine";
 import type { Refusal } from "./TagField";
 
@@ -95,9 +95,14 @@ function Field({
   const valuesFound = useOffers(half === "value" ? typedValue : "", loadValues);
 
   const offered = (found: LabelOffer[], typed: string, kind: "key" | "value"): OfferRow[] => [
-    ...found.map((one) => ({ value: one.text, said: one.text, count: folders(one.folders) })),
+    ...found.map((one) => ({
+      value: one.text,
+      said: one.text,
+      count: folders(one.folders),
+      act: { glyph: "label", kind: "plain" } as const,
+    })),
     ...(typed && !found.some((one) => one.text === typed)
-      ? [{ value: typed, said: `New ${kind} “${typed}”` }]
+      ? [{ value: typed, said: `New ${kind} “${typed}”`, act: ADDS }]
       : []),
   ];
   const rows =

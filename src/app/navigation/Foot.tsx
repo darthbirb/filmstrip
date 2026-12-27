@@ -25,10 +25,12 @@ import { FirstFit } from "../../ui/FirstFit";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Line } from "../../ui/Line";
-import { keepEscape, SURFACE } from "../../ui/Menu";
+import { keepEscape } from "../../ui/Menu";
 import { PushDown } from "../../ui/PushDown";
+import { OVER, SURFACE } from "../../ui/surface";
 import { Tallies, type TallyNote, type TallyRow } from "../../ui/Tallies";
 import type { Wording } from "../../ui/Upright";
+import { whenFaded } from "../../ui/when-faded";
 import { failed } from "../failure";
 import { showInPane } from "../pane/pane-store";
 import { setPlace } from "../place";
@@ -136,6 +138,7 @@ function Baseline({ rail, anchor }: { rail: boolean; anchor: string }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [drawn, setDrawn] = useState(false);
   const [fit, setFit] = useState(0);
   const texts = unopened === null ? wordings((totals ?? NOTHING).all) : [];
   const whole = texts[0]?.join(" · ") ?? "";
@@ -167,6 +170,8 @@ function Baseline({ rail, anchor }: { rail: boolean; anchor: string }) {
         onToggle={(event) => {
           const opened = event.newState === "open";
           setOpen(opened);
+          if (opened) setDrawn(true);
+          else whenFaded(surface.current, () => setDrawn(false));
           if (opened) surface.current?.focus();
           else if (
             surface.current?.contains(document.activeElement) ||
@@ -185,9 +190,9 @@ function Baseline({ rail, anchor }: { rail: boolean; anchor: string }) {
                 positionTryFallbacks: "flip-block",
               }) as CSSProperties
         }
-        className={`${rail ? "ml-tile-gap" : "mb-tile-gap"} outline-none ${SURFACE}`}
+        className={`ml-tile-gap w-menu outline-none ${OVER.start} ${SURFACE}`}
       >
-        {open && <Totals totals={totals ?? NOTHING} sources={sources ?? []} />}
+        {drawn && <Totals totals={totals ?? NOTHING} sources={sources ?? []} />}
       </div>
     </>
   );

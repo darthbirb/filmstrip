@@ -27,8 +27,8 @@ export function countLabel({ own, all = own }: Figures) {
 }
 
 type Props = Figures & {
-  /** `barred` on a row that cannot be picked, `sunk` on what is raised itself. */
-  tone?: "rest" | "barred" | "sunk";
+  /** `sunk` on what is raised itself. */
+  tone?: "rest" | "sunk";
 };
 
 const TONES = {
@@ -36,7 +36,6 @@ const TONES = {
     pill: "bg-raised text-fg-mid",
     slash: "text-fg-dim",
   },
-  barred: { pill: "bg-raised text-fg-dim", slash: "" },
   sunk: { pill: "bg-ground text-fg-mid", slash: "text-fg-dim" },
 };
 

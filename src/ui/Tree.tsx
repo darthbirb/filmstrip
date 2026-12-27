@@ -209,8 +209,7 @@ export function Tree({
               onContextMenu={(event) => {
                 if (!menuFor || row.disabled) return;
                 const focused = document.activeElement === event.currentTarget;
-                const { heading, groups } = menuFor(row.id, focused);
-                context.open(event, row.label, groups, heading);
+                context.open(event, row.label, menuFor(row.id, focused));
               }}
               className={`focus-ring-inset mx-row-inset flex h-row shrink-0 cursor-default items-center gap-2 rounded-control pr-2 pl-1 text-row transition-colors duration-(--motion-quick) motion-reduce:transition-none ${tone}`}
             >

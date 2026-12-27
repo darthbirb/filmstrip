@@ -4,8 +4,8 @@ import { type CSSProperties, type KeyboardEvent, useId, useRef, useState } from 
 import type { CoverChoice } from "../../ipc/bindings/CoverChoice";
 import { folderCoverChoices, setFolderCover } from "../../ipc/commands";
 import { BadgeButton } from "../../ui/BadgeButton";
-import { SURFACE } from "../../ui/Menu";
 import { Plate } from "../../ui/Plate";
+import { HEADING, OPTION, RULE, SURFACE } from "../../ui/surface";
 import { failed } from "../failure";
 import { detailChanged } from "./folder-detail";
 
@@ -103,9 +103,11 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
             positionTryFallbacks: "flip-inline",
           } as CSSProperties
         }
-        className={`${SURFACE} ml-2`}
+        className={`mr-(--drop) mb-(--drop) ml-tile-gap w-menu origin-top-left ${SURFACE}`}
       >
-        <span className="px-2 pt-0.75 pb-1.25 text-fg text-heading">Cover for {title}</span>
+        <p className={HEADING}>
+          <span className="truncate">Cover for {title}</span>
+        </p>
         <div
           role="listbox"
           aria-label={`Cover for ${title}`}
@@ -145,13 +147,13 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
         </div>
         {chosen !== null && (
           <>
-            <span className="mx-2 my-1 h-px shrink-0 bg-rule" />
+            <span className={RULE} />
             <button
               type="button"
               data-clear
               tabIndex={-1}
               onClick={() => pick(null)}
-              className="focus-ring-inset flex h-control w-full shrink-0 items-center gap-2 whitespace-nowrap rounded-nested px-2 text-left font-semibold text-fg text-ui hover:ground-chosen"
+              className={OPTION}
             >
               <span className="flex-1 truncate">Clear Cover</span>
               <span className="text-fg-dim text-key">back to the first</span>

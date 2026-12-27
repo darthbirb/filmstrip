@@ -215,7 +215,7 @@ export function EditRow(props: Props) {
                   id: "delete",
                   label: `Delete ${noun}`,
                   glyph: "trash",
-                  tone: "danger",
+                  kind: "danger",
                   shortcut: now ? null : "Delete",
                   onSelect: remove,
                 },

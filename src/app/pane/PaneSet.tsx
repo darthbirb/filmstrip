@@ -144,17 +144,19 @@ export function PaneSet({ items }: { items: readonly ItemDetail[] }) {
               onFocus={() => setRinged(item.id)}
               onKeyDown={(event) => onKeyDown(event, at)}
               onContextMenu={(event) =>
-                context.open(event, item.diskName, [
-                  [
-                    {
-                      id: "remove-from-pane",
-                      label: "Remove from Pane",
-                      glyph: "close",
-                      onSelect: () => remove(item),
-                    },
+                context.open(event, item.diskName, {
+                  groups: [
+                    [
+                      {
+                        id: "remove-from-pane",
+                        label: "Remove from Pane",
+                        glyph: "close",
+                        onSelect: () => remove(item),
+                      },
+                    ],
+                    ...itemMenu(item, () => show(item)),
                   ],
-                  ...itemMenu(item, () => show(item)),
-                ])
+                })
               }
               onOwn={(size) =>
                 setOwn((held) =>

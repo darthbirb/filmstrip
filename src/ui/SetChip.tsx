@@ -135,7 +135,7 @@ export function SetChip({
             positionTryFallbacks: "flip-block",
           } as CSSProperties
         }
-        className="inset-auto m-0 mb-tile-gap max-w-menu rounded-nested border-0 bg-card px-2 py-1 text-fg text-small shadow-overlay inset-ring inset-ring-line"
+        className="inset-auto m-0 mb-tile-gap max-w-menu rounded-nested border-(length:--outline) border-line bg-card px-2 py-1 text-fg text-small"
       >
         {title}
       </span>

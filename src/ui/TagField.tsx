@@ -12,7 +12,7 @@ import { files } from "../lib/format";
 import { fold } from "../lib/queryTerm";
 import { AddPill } from "./ChipButton";
 import { useFocusBack } from "./focus-back";
-import { anchorOf, OfferList, type OfferRow, useOffers } from "./OfferList";
+import { ADDS, anchorOf, OfferList, type OfferRow, useOffers } from "./OfferList";
 import { RefusalLine } from "./RefusalLine";
 
 export type Offer = { value: string; files: number };
@@ -107,9 +107,10 @@ function Field({
             value: offer.value,
             said: offer.value,
             count: `on ${files(offer.files)}`,
+            act: { glyph: "tag", kind: "tag" } as const,
           })),
         ...(value && !found.some((offer) => offer.value === value)
-          ? [{ value, said: `New tag “${value}”` }]
+          ? [{ value, said: `New tag “${value}”`, act: ADDS }]
           : []),
       ];
   const at = Math.min(lit, rows.length - 1);

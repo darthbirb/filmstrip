@@ -231,6 +231,7 @@ export function Navigation() {
       id: "add-sorting-source",
       label: "Add Sorting Source…",
       glyph: "plus",
+      kind: "add",
       onSelect: () => void addFolder("sorting"),
     };
     const held = getClipboard();
@@ -287,6 +288,7 @@ export function Navigation() {
       id: "new-folder",
       label: "New Folder",
       glyph: "newFolder",
+      kind: "add",
       onSelect: () => {
         setTaken(null);
         setDraft({ parent: folder, title: freshTitle(children.get(folder) ?? []) });
@@ -315,6 +317,7 @@ export function Navigation() {
       id: "favourite",
       label: favourite ? "Remove Favourite" : "Favourite",
       glyph: "star",
+      kind: "favourite",
       filled: favourite,
       onSelect: () =>
         void setFolderFavorite(folder, !favourite)
@@ -394,6 +397,7 @@ export function Navigation() {
       id: "move",
       label: "Move to…",
       glyph: "moveTo",
+      kind: "move",
       onSelect: () => {
         const [name, parent] = [path.at(-1)?.title ?? "", path.at(-2)?.id ?? folder];
         openMovePicker({
@@ -407,7 +411,7 @@ export function Navigation() {
       id: "delete",
       label: "Delete",
       glyph: "trash",
-      tone: "danger",
+      kind: "danger",
       onSelect: () =>
         void deleteFolderAsking({ id: folder, name: path.at(-1)?.title ?? "" }, sources),
     };
@@ -614,7 +618,6 @@ function sourceMenu(
         id: "remove",
         label: "Remove Source",
         glyph: "minusCircle",
-        tone: "danger",
         onSelect: () => openSettings({ section: "sources", asking: source.id }),
       },
     ],

@@ -60,18 +60,17 @@ test("Move to…'s current folder says its name and 'current' in ink that can be
   expect(readable(page.getByText("current").element(), "card")).toBeGreaterThanOrEqual(4.5);
 });
 
-test("a count's slash is read with its figures, at rest and on a row that cannot be picked", async () => {
+test("a count's slash is read with its figures, on a row and on a card", async () => {
   const screen = await render(
     <>
       <CountPill own={3} all={9} />
-      <CountPill own={4} all={8} tone="barred" />
       <CountPill own={5} all={7} tone="sunk" />
     </>,
   );
   const slashes = [...screen.container.querySelectorAll("[aria-hidden=true] > span")];
-  expect(slashes.map((slash) => slash.textContent)).toEqual(["/", "/", "/"]);
+  expect(slashes.map((slash) => slash.textContent)).toEqual(["/", "/"]);
   for (const [index, slash] of slashes.entries()) {
-    const on = index === 2 ? "ground" : "raised";
+    const on = index === 1 ? "ground" : "raised";
     expect(readable(slash, on)).toBeGreaterThanOrEqual(4.5);
     expect(readable(slash.parentElement as Element, on)).toBeGreaterThanOrEqual(4.5);
   }
