@@ -43,6 +43,14 @@ const nameIn = (row: Element) =>
     (one) => one.textContent === row.getAttribute("aria-label")?.replace(/ offline| 3 waiting/, ""),
   ) as HTMLElement;
 
+/** What scrolls a folded rail's squares. */
+function scrollerOf(square: Element) {
+  let at = square.parentElement;
+  while (at && getComputedStyle(at).overflowY !== "auto") at = at.parentElement;
+  if (!at) throw new Error("nothing scrolls the rail's squares");
+  return at;
+}
+
 /** Every part of a row inside it, and every row inside a panel with nothing to scroll to sideways. */
 function expectContained(scroller: HTMLElement) {
   expect(scroller.scrollWidth).toBe(scroller.clientWidth);
@@ -120,10 +128,12 @@ test("a rail's count hangs over its corner, and clears the scrollbar of a rail t
   const out = () => box(count).right - box(sorting.element()).right;
   expect(out()).toBeCloseTo(14, 0);
 
-  // This browser's scrollbars take no room, so the list gives up what one takes.
-  const list = sorting.element().parentElement as HTMLElement;
-  list.style.paddingRight = "10px";
-  const edge = box(list).right - 10;
+  // This browser's scrollbars take no room, so padding stands in for one, narrowing what is inside
+  // the scroller. Measured in the scroller itself a real one would not count, so nothing may be.
+  const scroller = scrollerOf(sorting.element());
+  expect(getComputedStyle(scroller).containerType).toBe("normal");
+  scroller.style.paddingRight = "10px";
+  const edge = box(scroller).right - 10;
   expect(out()).toBeGreaterThan(0);
   expect(edge - box(count).right).toBeGreaterThanOrEqual(3.5);
 });
@@ -135,7 +145,7 @@ test("in a short window at twice the size, the folded rail scrolls and its foot 
   const folders = screen.getByRole("button", { name: "Show Folders" });
   await expect.element(folders).toBeInTheDocument();
   await settled();
-  const list = folders.element().parentElement as HTMLElement;
+  const list = scrollerOf(folders.element());
   const foot = list.nextElementSibling as HTMLElement;
   expect(box(foot).height).toBeGreaterThan(0);
   expect(box(list).bottom).toBeLessThanOrEqual(box(foot).top);
