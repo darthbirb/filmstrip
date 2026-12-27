@@ -120,6 +120,7 @@ export function FolderFacts({ detail, source }: FactsProps) {
         />
         <ChipButton
           glyph="star"
+          kind={favourite ? "favourite" : "plain"}
           filled={favourite}
           pressed={favourite}
           title={favourite ? "Remove Favourite" : "Favourite"}

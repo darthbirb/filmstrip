@@ -182,15 +182,14 @@ test("the Line and the Band put themselves away with the quiet dismiss: no groun
   for (const dismiss of dismisses) expect(rest(dismiss)).toEqual(quiet);
 });
 
-test("an opened button stays raised-hi under the pointer, and sinks with the rest when disabled", async () => {
+test("an opened button stays raised-hi under the pointer, and loses its fill when disabled", async () => {
   const screen = await render(
     <>
       <span data-testid="opened" className="bg-raised-hi" />
-      <span data-testid="sunk" className="bg-ground" />
-      <Button tone="quiet" expanded onClick={() => {}}>
+      <Button expanded onClick={() => {}}>
         Hide Files
       </Button>
-      <Button tone="quiet" expanded disabled onClick={() => {}}>
+      <Button expanded disabled onClick={() => {}}>
         Show Files
       </Button>
     </>,
@@ -203,20 +202,18 @@ test("an opened button stays raised-hi under the pointer, and sinks with the res
 
   const show = screen.getByRole("button", { name: "Show Files" });
   await userEvent.hover(show, { force: true });
-  await expect
-    .poll(() => ground(show.element()))
-    .toBe(ground(screen.getByTestId("sunk").element()));
+  await expect.poll(() => ground(show.element())).toBe("rgba(0, 0, 0, 0)");
 });
 
-test("a disabled button sinks to the ground in fg-dim and takes no click", async () => {
+test("a disabled button keeps no fill, reads in fg-dim and takes no click", async () => {
   const clicked = vi.fn();
   const screen = await render(
     <>
-      <span data-testid="sunk" className="bg-ground text-fg-dim" />
-      <Button tone="danger" disabled onClick={clicked}>
+      <span data-testid="off" className="text-fg-dim" />
+      <Button kind="danger" disabled onClick={clicked}>
         Empty Trash…
       </Button>
-      <Button tone="quiet" disabled onClick={clicked}>
+      <Button disabled onClick={clicked}>
         Cancel
       </Button>
       <Button small disabled onClick={clicked}>
@@ -224,13 +221,13 @@ test("a disabled button sinks to the ground in fg-dim and takes no click", async
       </Button>
     </>,
   );
-  const sunk = getComputedStyle(screen.getByTestId("sunk").element());
+  const off = getComputedStyle(screen.getByTestId("off").element());
   for (const name of ["Empty Trash…", "Cancel", "Restore…"]) {
     const button = screen.getByRole("button", { name });
     await expect.element(button).toBeDisabled();
     await userEvent.hover(button, { force: true });
     const drawn = getComputedStyle(button.element());
-    expect([drawn.backgroundColor, drawn.color], name).toEqual([sunk.backgroundColor, sunk.color]);
+    expect([drawn.backgroundColor, drawn.color], name).toEqual([off.backgroundColor, off.color]);
     await userEvent.click(button, { force: true });
   }
   expect(clicked).not.toHaveBeenCalled();

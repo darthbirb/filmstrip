@@ -45,17 +45,21 @@ type Shape = Props["shape"];
 
 const OFFERS = 7;
 
-const TEXT =
-  "field-sizing-content h-full min-w-24 max-w-full px-2.5 text-fg outline-none selection:bg-fg-mid selection:text-panel";
+const TEXT = "h-full min-w-24 max-w-full px-2.5 text-fg";
 
-const corner = (shape: Shape) =>
-  shape === "tag" ? "rounded-full" : shape === "key" ? "rounded-nested" : "";
+/** What holds the text: a field of its own, or a value's half beside its key. */
+const face = (shape: Shape) =>
+  typeof shape === "object"
+    ? "rounded-r-badge bg-ground"
+    : `field ${shape === "tag" ? "rounded-full" : "rounded-nested"}`;
 
 /** The field's line in its shape: a value's field sits after its sunk key. */
 function Shaped({ shape, children }: { shape: Shape; children: ReactNode }) {
   return typeof shape === "object" ? (
-    <span className="inline-flex h-chip max-w-full overflow-hidden rounded-nested text-small">
-      <span className="flex items-center bg-ground px-2 text-fg-dim">{shape.key}</span>
+    <span className="split h-chip max-w-full text-small focus-ring-field">
+      <span className="flex items-center rounded-l-badge bg-ground px-1.5 text-fg-mid">
+        {shape.key}
+      </span>
       {children}
     </span>
   ) : (
@@ -67,9 +71,7 @@ function Shaped({ shape, children }: { shape: Shape; children: ReactNode }) {
 export function TypedTerm({ text, shape }: { text: string; shape: Shape }) {
   return (
     <Shaped shape={shape}>
-      <span
-        className={`flex h-full min-w-24 max-w-full items-center bg-ground px-2.5 text-fg inset-ring inset-ring-line ${corner(shape)}`}
-      >
+      <span className={`flex items-center ${TEXT} ${face(shape)}`}>
         <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">{text}</span>
       </span>
     </Shaped>
@@ -154,7 +156,6 @@ export function TermField({
     }
   };
 
-  const ring = said ? "inset-ring-line-danger" : "inset-ring-line";
   const input = (
     <input
       ref={field}
@@ -178,7 +179,7 @@ export function TermField({
       // Leaving the window blurs the field too, and it is still where the focus is.
       onBlur={(event) => cancel(document.activeElement !== event.currentTarget)}
       style={{ anchorName: anchor } as CSSProperties}
-      className={`${TEXT} bg-ground inset-ring ${ring} ${corner(shape)}`}
+      className={`field-sizing-content selection:bg-fg-mid selection:text-panel ${TEXT} ${face(shape)} ${typeof shape === "object" ? "outline-none" : "focus-ring-field"}`}
     />
   );
 

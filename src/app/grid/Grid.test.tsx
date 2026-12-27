@@ -103,6 +103,18 @@ test("justified rows run edge to edge and keep each picture's shape", async () =
   ).toBeCloseTo(1.5, 2);
 });
 
+test("the scrollbar's room is kept whether the grid scrolls or not, so no row is laid out again", async () => {
+  for (const count of [2, 400]) {
+    serve(count);
+    const screen = await renderGrid("justified");
+    await expect.poll(() => tiles().length).toBeGreaterThan(0);
+    const scroller = tiles()[0]?.closest(".overflow-auto") as HTMLElement;
+    expect(scroller.scrollHeight > scroller.clientHeight).toBe(count === 400);
+    expect(getComputedStyle(scroller).scrollbarGutter).toBe("stable");
+    screen.unmount();
+  }
+});
+
 test("uniform tiles are square, and a larger size fits fewer to a row", async () => {
   serve(40);
   await renderGrid("uniform");

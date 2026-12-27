@@ -122,11 +122,7 @@ export function EditRow(props: Props) {
     if (nothingToAsk) putBack();
   }, [nothingToAsk]);
 
-  const cancel = (
-    <Button tone="quiet" onClick={() => stop()}>
-      Cancel
-    </Button>
-  );
+  const cancel = <Button onClick={() => stop()}>Cancel</Button>;
   let asking: ReactNode = null;
   if (now?.mode === "askMerge" && props.merge) {
     const { run, failed, question } = props.merge;
@@ -134,7 +130,7 @@ export function EditRow(props: Props) {
       <RowQuestion
         answers={
           <>
-            <Button glyph="merge" onClick={() => void act(run, failed, row)}>
+            <Button glyph="merge" kind="tag" onClick={() => void act(run, failed, row)}>
               Merge {props.nouns}
             </Button>
             {cancel}
@@ -150,7 +146,7 @@ export function EditRow(props: Props) {
         answers={
           <>
             <Button
-              tone="danger"
+              kind="danger"
               glyph="trash"
               onClick={() => void act(props.remove.run, props.remove.failed, row)}
             >

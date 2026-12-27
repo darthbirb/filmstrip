@@ -28,6 +28,7 @@ import { Line } from "../../ui/Line";
 import { keepEscape, SURFACE } from "../../ui/Menu";
 import { PushDown } from "../../ui/PushDown";
 import { Tallies, type TallyNote, type TallyRow } from "../../ui/Tallies";
+import type { Wording } from "../../ui/Upright";
 import { failed } from "../failure";
 import { showInPane } from "../pane/pane-store";
 import { setPlace } from "../place";
@@ -116,12 +117,12 @@ const NOTHING: LibraryTotals = {
 };
 
 /** The library's line, each wording giving up a whole part: "files", then the size. */
-function wordings({ count, bytes }: Tally) {
+function wordings({ count, bytes }: Tally): Wording[] {
   const figure = formatCount(count);
   const counted = files(count);
-  if (count === 0) return [counted, figure];
+  if (count === 0) return [[counted], [figure]];
   const size = formatBytes(bytes);
-  return [`${counted} · ${size}`, `${figure} · ${size}`, figure];
+  return [[counted, size], [figure, size], [figure]];
 }
 
 /**
@@ -137,7 +138,7 @@ function Baseline({ rail, anchor }: { rail: boolean; anchor: string }) {
   const [open, setOpen] = useState(false);
   const [fit, setFit] = useState(0);
   const texts = unopened === null ? wordings((totals ?? NOTHING).all) : [];
-  const whole = texts[0] ?? "";
+  const whole = texts[0]?.join(" · ") ?? "";
 
   return (
     <>

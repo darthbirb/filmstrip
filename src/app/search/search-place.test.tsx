@@ -62,8 +62,8 @@ const box = (element: Element) => element.getBoundingClientRect();
 test("a search's folders stand before its files, each under its heading, and a card goes into its folder", async () => {
   setPlace(searching("path:Pictures/Trips cairo"));
   const screen = await renderPlace();
-  const folders = screen.getByRole("heading", { name: "Folders · 1" });
-  const files = screen.getByRole("heading", { name: "Files · 3" });
+  const folders = screen.getByRole("heading", { name: "Folders 1" });
+  const files = screen.getByRole("heading", { name: "Files 3" });
   await expect.element(files).toBeVisible();
   const card = screen.getByRole("button", { name: /^Cairo/ });
   await expect.element(card).toHaveAttribute("title", "Open Cairo");
@@ -130,15 +130,15 @@ test("the keyboard and a screen reader meet the folders, then the files' heading
     </div>,
   );
   const card = screen.getByRole("button", { name: /^Cairo/ });
-  const files = screen.getByRole("heading", { name: "Files · 3" });
+  const files = screen.getByRole("heading", { name: "Files 3" });
   await expect.element(screen.getByRole("button", { name: "pyramid.jpg" })).toBeVisible();
 
   const before = (a: Element, b: Element) =>
     Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
   const grid = screen.getByRole("grid", { name: "Files" }).element();
-  expect(
-    before(screen.getByRole("heading", { name: "Folders · 1" }).element(), card.element()),
-  ).toBe(true);
+  expect(before(screen.getByRole("heading", { name: "Folders 1" }).element(), card.element())).toBe(
+    true,
+  );
   expect(before(card.element(), files.element())).toBe(true);
   expect(before(files.element(), grid)).toBe(true);
 
@@ -165,7 +165,7 @@ test("the header names the search by its terms, counts what it found, and goes b
   setPlace(searching("path:Pictures/Trips cairo"));
   const screen = await renderPlace();
   const header = screen.getByRole("heading", { level: 2 });
-  await expect.element(header.getByText("1 folder · 3 files", { exact: true })).toBeVisible();
+  await expect.element(header.getByText("1 folder, 3 files", { exact: true })).toBeVisible();
   const scope = header.getByTitle("Pictures › Trips");
   await expect.element(scope).toBeVisible();
   expect(withoutGlyphs(scope.element().textContent)).toBe("Trips");
@@ -240,7 +240,7 @@ test("a search that finds only folders says no files, and one that finds nothing
   const screen = await renderPlace();
   await expect.element(screen.getByRole("button", { name: /^People/ })).toBeVisible();
   await expect
-    .element(screen.getByRole("heading", { level: 2 }).getByText("1 folder · no files"))
+    .element(screen.getByRole("heading", { level: 2 }).getByText("1 folder, no files"))
     .toBeVisible();
   expect(screen.getByRole("heading", { name: /^Files/ }).elements()).toHaveLength(0);
 

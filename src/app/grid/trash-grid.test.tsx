@@ -86,7 +86,7 @@ test("each tile says the folder it came from under it, the whole path in its too
   expect(box(caption as Element).top).toBeGreaterThanOrEqual(box(tile.element()).bottom);
 
   const gone = screen.getByRole("button", { name: "IMG_0052.jpg" }).element();
-  expect(gone.closest("figure")?.querySelector("figcaption")?.textContent).toBe("Egypt · gone");
+  expect(gone.closest("figure")?.querySelector("figcaption")?.textContent).toBe("Egypt, gone");
 });
 
 test("going to the Trash from a folder draws the Trash, not the folder's files under its days", async () => {

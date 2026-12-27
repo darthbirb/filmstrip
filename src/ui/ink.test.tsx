@@ -8,6 +8,7 @@ import { ChipButton } from "./ChipButton";
 import { CountPill } from "./Count";
 import { NoteField } from "./NoteField";
 import { Picker } from "./Picker";
+import { PlaceButton } from "./PlaceButton";
 
 // Text that tells you something is held to 4.5:1 where it is drawn. DESIGN.md "Colors".
 
@@ -81,7 +82,7 @@ test("a note's box says its keys and its placeholder in ink that can be read", a
   await userEvent.click(screen.getByRole("button", { name: "Add Note…" }));
   const box = screen.getByRole("textbox", { name: "Note on cover.jpg" });
   await expect.element(box).toBeVisible();
-  const keys = screen.getByText("Ctrl+Enter saves · Esc abandons");
+  const keys = screen.getByText(/Ctrl\+Enter saves.*Esc abandons/);
   expect(readable(keys.element(), "panel")).toBeGreaterThanOrEqual(4.5);
   expect(readable(box.element(), "ground", "::placeholder")).toBeGreaterThanOrEqual(4.5);
 });
@@ -96,17 +97,17 @@ function computed(name: string) {
   return color;
 }
 
-test("a star that is on is yellow on every button, and what deletes has one ink throughout", async () => {
+test("on a filled button the star, the glyph and the count take the ink of its words", async () => {
   const none = () => undefined;
   const screen = await render(
     <>
-      <Button glyph="star" filled onClick={none}>
+      <Button glyph="star" kind="favourite" filled onClick={none}>
         Remove Favourite
       </Button>
-      <ChipButton glyph="star" filled onClick={none}>
+      <ChipButton glyph="star" kind="favourite" filled onClick={none}>
         Favourite
       </ChipButton>
-      <Button glyph="trash" tone="danger" detail="3" onClick={none}>
+      <Button glyph="trash" kind="danger" detail="3" onClick={none}>
         Delete
       </Button>
     </>,
@@ -114,10 +115,25 @@ test("a star that is on is yellow on every button, and what deletes has one ink 
   const inkIn = (name: RegExp, part: string) =>
     getComputedStyle(screen.getByRole("button", { name }).element().querySelector(part) as Element)
       .color;
-  expect(inkIn(/Remove Favourite/, ".glyph")).toBe(computed("--color-favourite-ink"));
-  expect(inkIn(/^.?Favourite/, ".glyph")).toBe(computed("--color-favourite-ink"));
-  expect(inkIn(/Delete/, ".glyph")).toBe(computed("--color-danger-ink"));
-  expect(inkIn(/Delete/, ".tabular-nums")).toBe(computed("--color-danger-ink"));
+  expect(inkIn(/Remove Favourite/, ".glyph")).toBe(computed("--color-on-act"));
+  expect(inkIn(/^.?Favourite/, ".glyph")).toBe(computed("--color-on-act"));
+  expect(inkIn(/Delete/, ".glyph")).toBe(computed("--color-on-act"));
+  expect(inkIn(/Delete/, ".tabular-nums")).toBe(computed("--color-on-act"));
+});
+
+test("a folder that has gone is named in ink that can be read, under the pointer too", async () => {
+  await render(<PlaceButton label="People" detail="gone" broken onClick={() => undefined} />);
+  const control = page.getByRole("button", { name: /People/ });
+  const name = page.getByText("People").element();
+  for (const theme of ["dark", "light", "black"]) {
+    document.documentElement.dataset.theme = theme;
+    await userEvent.unhover(control);
+    expect(readable(name, "raised"), theme).toBeGreaterThanOrEqual(4.5);
+    expect(getComputedStyle(name).color).toBe(computed("--color-danger-ink"));
+    await userEvent.hover(control);
+    expect(readable(name, "raised-hi"), theme).toBeGreaterThanOrEqual(4.5);
+  }
+  delete document.documentElement.dataset.theme;
 });
 
 test("quiet words step up on the two lighter greys, where fg-dim would fall short", async () => {

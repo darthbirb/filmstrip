@@ -12,13 +12,13 @@ export function countText({ own, all = own }: Figures) {
   return `${formatCount(own)}/${formatCount(all)}`;
 }
 
-/** The same two figures in words, as a folder's header says them: "3 here", then " · 9 in all". */
+/** The same two figures in words, as a folder's header says them: "3 here", then "9 in all". */
 export function hereWords({ own }: Figures) {
   return `${formatCount(own)} here`;
 }
 
 export function inAllWords({ own, all = own }: Figures) {
-  return ` · ${formatCount(all)} in all`;
+  return `${formatCount(all)} in all`;
 }
 
 /** A count as a screen reader says it: "3 of 9". */
@@ -33,10 +33,10 @@ type Props = Figures & {
 
 const TONES = {
   rest: {
-    pill: "bg-raised text-fg-mid inset-ring inset-ring-line",
+    pill: "bg-raised text-fg-mid",
     slash: "text-fg-dim",
   },
-  barred: { pill: "bg-raised text-fg-dim inset-ring inset-ring-line", slash: "" },
+  barred: { pill: "bg-raised text-fg-dim", slash: "" },
 };
 
 /**

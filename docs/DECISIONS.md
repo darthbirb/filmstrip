@@ -1549,7 +1549,7 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   its label; `aria-keyshortcuts` tells it to a screen reader.
 - **The keyboard's menu hangs off the ring.** The menu key and Shift+F10 reach the page as a
   context menu event with no button, placed at the element's centre, so the element is the anchor
-  instead: left edges met, the ring's 2px and its 2px gap, then a tile-gap. It flips above when the
+  instead: left edges met, the ring's 3px and its 3px gap, then a tile-gap. It flips above when the
   room below is shorter than the menu and slides along the window's edge rather than shrinking.
   Escape closes it and puts the focus back; a verb that takes the focus, as Rename does, keeps it.
 - **The grid's ground opens its place's menu, under the place's name**, since it is not on the
@@ -2820,8 +2820,9 @@ commits them, with no hand-off in between. The look before it, and one turned do
 beside them in the older sheets.
 
 **It lands a step at a time**, since each part touches every surface: first the colours, the type and
-the icons, then what is raised, the menus, navigation, the marks on a picture and the choice of
-theme. Until a part's step the app wears the new colours in its old shapes.
+the icons, then the choice of theme, then what is raised, with the tags, the fields and the
+scrollbars, and after them the menus, navigation, the marks on a picture and the pane. Until a part's
+step the app wears the new colours in its old shapes.
 
 **Three themes, and Dark is the one in force.** Light and Black hang on `data-theme` at the root
 element and list only the colours they change, so a surface never knows which theme it is in and
@@ -2846,6 +2847,27 @@ meaning Dark. Black is told Dark, and is only ever chosen by hand.
 was goes over the page as it is. A transition on every colour would restyle every element in every
 frame, and each would arrive at its own pace. Menus stay open and videos play on under it. While it
 runs, the page takes no pointer input. Under reduced motion there is no fade.
+
+**Only what can be pressed is raised**, so that being raised says it. A shadow on a count or a message
+would promise a press, and one on a tile would put a black edge beside every photograph. The outline
+and the shadow are both box shadows and the lift is a `transform`, so neither changes a control's size
+or moves its neighbours, and the headers and bars that measure what fits need not know about them. A
+control that moves under the pointer can move out from under it, and then flicker between the two: an
+unseen box behind it keeps the resting edge pressable while it is up or down.
+
+**The ring stands clear of the shadow.** The shadow reaches 2px beyond a control, so a ring 2px away
+would touch it; 3px leaves the ground showing between the two on every fill. A field has no shadow and
+keeps its ring 1px away. Where a parent clips, it is the parent that is given room.
+
+**The scrollbar is drawn with `::-webkit-scrollbar`**, because the standard `scrollbar-width` and
+`scrollbar-color` can neither outline a thumb nor drop its track, and setting either turns the other
+rules off. A scrollbar drawn this way always takes its width. The grid lays its rows out from the width
+it has, so it keeps the bar's room even when nothing scrolls: otherwise a file more or less would lay
+every row out again.
+
+**The upright line is one component, `Upright`, and not a character**, so a screen reader hears a pause
+instead of the name of a symbol. What is a string and nothing else, a tooltip, a spoken name or a menu's
+label, cannot hold it and keeps the middle dot.
 
 **The lines are black in every theme.** Surfaces are told apart by a drawn edge, so they can sit
 close together in lightness and stay quiet behind the pictures. A grey or a white outline round every
@@ -2881,6 +2903,10 @@ ground is black for the same reason, and the bars round it stay the theme's.
 - **Every control is 2rem tall**, the dropdowns in Settings and every menu option included.
 - **The weights are 500, 600, 700 and 800**, where the drawings had some between: the package ships
   whole weights, and its variable face would be another dependency for a difference of 50.
+- **What cannot be pressed keeps readable words**, `fg-dim` where the drawings go fainter, since a
+  button's name is how you learn what it would do.
+- **The search field and the tag sheet's field draw no ring for a click**, where the drawings ring every
+  field that has the caret: the drawings settle the look, and when a ring shows was settled before them.
 
 **Its fonts ship inside the app**, since the content security policy forbids fetching one: Archivo in
 four weights (SIL OFL 1.1, `@fontsource/archivo`, Latin), IBM Plex Mono for paths alone (SIL OFL

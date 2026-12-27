@@ -24,6 +24,7 @@ import { type HeadedMenu, useContextMenu } from "../../ui/Menu";
 import { SelectBox } from "../../ui/SelectBox";
 import { SkeletonTile } from "../../ui/Skeleton";
 import { THUMB_FRAME, ThumbFace } from "../../ui/Thumb";
+import { Upright } from "../../ui/Upright";
 import { fromFocus, groundMenu, placeMenu } from "../menus/ground";
 import { itemMenu, setMenu } from "../menus/item-menu";
 import { useIndex } from "../navigation/index-store";
@@ -258,7 +259,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
       // An emptied pane hands the focus here too, so never no tabindex: DECISIONS.md "The pane".
       tabIndex={grounded && !items?.length ? 0 : -1}
       onContextMenu={onGround}
-      className={`focus-ring-inset h-full overflow-auto ${lit ? "rounded-control inset-ring-2 inset-ring-move-ink" : ""}`}
+      className={`focus-ring-inset h-full overflow-auto [scrollbar-gutter:stable] ${lit ? "rounded-control inset-ring-2 inset-ring-move-ink" : ""}`}
     >
       {place === null && sources?.length === 0 ? (
         <FirstLaunch />
@@ -289,7 +290,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
               style={{ top: gap, left: gap, right: gap }}
             >
               <h3 className="m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim">
-                Folders · {formatCount(found.length)}
+                Folders <HeadingCount count={found.length} />
               </h3>
               <div className="flex flex-wrap gap-tile-gap">
                 {found.map((folder) => (
@@ -324,7 +325,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
               className="absolute m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim"
               style={{ top: foldersHeight + gap * 2, left: gap, right: gap }}
             >
-              Files · {formatCount(hits.length)}
+              Files <HeadingCount count={hits.length} />
             </h3>
           )}
           {/* Drawn once the layout that made room for them has come back. */}
@@ -561,7 +562,12 @@ function Tile(props: TileProps) {
               <span className="truncate text-fg-mid">
                 {fromTrash && "from "}
                 {origin.path.at(-1)}
-                {origin.gone && <span className="text-fg-dim"> · gone</span>}
+                {origin.gone && (
+                  <span className="text-fg-dim">
+                    <Upright />
+                    gone
+                  </span>
+                )}
               </span>
             </figcaption>
           )}
@@ -569,6 +575,11 @@ function Tile(props: TileProps) {
       </div>
     </div>
   );
+}
+
+/** How many stand under a heading, quieter than its word. */
+function HeadingCount({ count }: { count: number }) {
+  return <span className="pl-0.5 font-semibold tabular-nums">{formatCount(count)}</span>;
 }
 
 /** The scroller's size and position in pixels, with the root size and the tile gap they turn on. */

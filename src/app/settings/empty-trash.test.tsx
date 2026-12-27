@@ -118,7 +118,7 @@ test("emptying counts as it goes, the foot says it is done, and Ctrl+Z passes ov
   await screen.getByRole("button", { name: "Empty Trash…" }).click();
   await screen.getByRole("button", { name: "Empty Trash", exact: true }).click();
 
-  await expect.element(screen.getByText("Emptying · 0 of 2 files")).toBeVisible();
+  await expect.element(screen.getByText("Emptying, 0 of 2 files")).toBeVisible();
   expect(screen.getByRole("button", { name: "Empty Trash…" }).query()).toBeNull();
   await emptied();
 

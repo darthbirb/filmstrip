@@ -7,8 +7,9 @@ import {
   useState,
 } from "react";
 
-import { ChipButton } from "./ChipButton";
+import { AddPill, ChipButton } from "./ChipButton";
 import { Glyph } from "./Glyph";
+import { Figures } from "./Upright";
 
 type Props = {
   /** What the note says now; `null` for none. */
@@ -78,9 +79,9 @@ export function NoteField({ note, of, onSave }: Props) {
   if (note === null) {
     return (
       <span className="flex py-px">
-        <ChipButton ref={control} look="outline" onClick={open}>
+        <AddPill ref={control} onClick={open}>
           Add Note…
-        </ChipButton>
+        </AddPill>
       </span>
     );
   }
@@ -171,7 +172,7 @@ function Box({ note, of, why, focus, onDone }: BoxProps) {
         onKeyDown={onKeyDown}
         aria-invalid={why !== null || undefined}
         aria-describedby={why !== null ? unsavedId : undefined}
-        className={`focus-ring field-sizing-content min-h-[calc(3*var(--text-ui--line-height)+2*var(--pad))] w-full resize-none rounded-nested bg-ground px-2 py-(--pad) text-fg [--pad:--spacing(1)] text-ui inset-ring placeholder:text-fg-dim ${why !== null ? "inset-ring-line-danger" : "inset-ring-line"}`}
+        className="field focus-ring-field field-sizing-content min-h-[calc(3*var(--text-ui--line-height)+2*var(--pad))] w-full resize-none rounded-nested px-2 py-(--pad) text-fg [--pad:--spacing(1)] text-ui placeholder:text-fg-dim"
       />
       <span className="flex items-center gap-1.5">
         {why !== null ? (
@@ -179,14 +180,12 @@ function Box({ note, of, why, focus, onDone }: BoxProps) {
             {why}
           </span>
         ) : (
-          <span className="flex-1 text-fg-dim text-key">Ctrl+Enter saves · Esc abandons</span>
+          <span className="flex-1 text-fg-dim text-key">
+            <Figures parts={["Ctrl+Enter saves", "Esc abandons"]} />
+          </span>
         )}
-        <ChipButton look="secondary" onClick={() => finish(false)}>
-          Cancel
-        </ChipButton>
-        <ChipButton look="primary" onClick={() => finish(true)}>
-          Save
-        </ChipButton>
+        <ChipButton onClick={() => finish(false)}>Cancel</ChipButton>
+        <ChipButton onClick={() => finish(true)}>Save</ChipButton>
       </span>
     </fieldset>
   );

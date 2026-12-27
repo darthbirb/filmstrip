@@ -79,7 +79,7 @@ test("at fit nothing is on the picture; one notch in brings the figure, starting
   await expect.poll(() => figure(area)).toBe(Math.round(fitOf(area) * NOTCH_IN * 100));
   // Clipped by the media area's own corner, never running to the pane's edge.
   expect(getComputedStyle(area).overflow).toBe("hidden");
-  expect(getComputedStyle(area).borderRadius).toBe("10px");
+  expect(getComputedStyle(area).borderRadius).toBe("9px");
 });
 
 test("the point under the pointer stays under it while the wheel turns", async () => {

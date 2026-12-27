@@ -98,6 +98,7 @@ function Face({ glyph, title, lead, short, ways, waiting, cut }: FaceProps) {
           <div key={way.label} className="flex w-first-way max-w-full flex-col items-center gap-2">
             <Button
               glyph={way.glyph}
+              kind="add"
               disabled={waiting}
               title={cut ? way.line : undefined}
               onClick={(event) => way.onClick(event.currentTarget)}

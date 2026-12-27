@@ -31,7 +31,7 @@ test("files dragged onto the pane join what it shows, and Escape there shows the
 
   const set = pane.getByRole("group", { name: "2 Files" });
   await expect(set).toBeVisible();
-  await expect(pane.getByText(/^2 Files · /)).toBeVisible();
+  await expect(pane.getByText(/^2 Files, /)).toBeVisible();
   await expect(hotel).toHaveAttribute("aria-current", "true");
   await expect(pass).toHaveAttribute("aria-current", "true");
 

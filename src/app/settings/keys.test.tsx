@@ -59,7 +59,14 @@ test("Destination Keys lists all ten, bound or free, and a gone one in the red w
   expect(words(rows[0])).toBe("1CairoTrips3/3");
   expect(words(rows[1])).toBe("2Choose Folder…");
   expect(words(rows[3])).toBe("4Peoplegone from Pictures");
-  expect(rows[3]?.querySelector("button")?.className).toContain("text-danger");
+  const inkOf = (row: Element | undefined, text: string) =>
+    getComputedStyle(
+      [...(row?.querySelectorAll("button span") ?? [])].find(
+        (part) => part.textContent === text,
+      ) as Element,
+    ).color;
+  expect(inkOf(rows[3], "People")).toBe("rgb(255, 141, 133)");
+  expect(inkOf(rows[0], "Cairo")).not.toBe("rgb(255, 141, 133)");
 });
 
 test("× frees a key, and its row is free again", async () => {

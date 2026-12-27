@@ -49,7 +49,7 @@ const menuRow = (name: string) => page.getByRole("menuitem", { name });
 
 test("the list counts what carries each tag, says whose name one is and marks the unused", async () => {
   await opened();
-  await expect.element(page.getByText("10 tags · 2 label keys")).toBeVisible();
+  await expect.element(page.getByText("10 tags, 2 label keys")).toBeVisible();
   await expect.poll(() => words("egypt")).toBe("egypt31");
   expect(words("cairo")).toBe("caironame of Cairo31");
   expect(words("winter")).toBe("winterunused00");

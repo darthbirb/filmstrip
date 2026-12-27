@@ -348,7 +348,7 @@ test("in the narrowest header Reverse is a row of the sort's menu, and Random ha
   expect(screen.getByRole("button", { name: /^Reverse/ }).elements()).toHaveLength(0);
 });
 
-test("a dropdown losing its caret or getting it back does not fade between its two inks", async () => {
+test("a dropdown losing its caret or getting it back keeps its ink, and nothing in it fades", async () => {
   await renderHeader(LONG, WIDE);
   // Clear of the header, whose buttons would light up as they moved under the pointer.
   await userEvent.hover(document.documentElement, { position: { x: 600, y: 700 } });
@@ -362,7 +362,7 @@ test("a dropdown losing its caret or getting it back does not fade between its t
   try {
     await resize(LEAST);
     expect(read().carets).toBe(false);
-    expect(ink()).not.toBe(wide);
+    expect(ink()).toBe(wide);
     await resize(WIDE);
     expect(ink()).toBe(wide);
     expect(moves).toEqual([]);

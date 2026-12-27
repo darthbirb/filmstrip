@@ -16,6 +16,7 @@ import { EmptyState, NothingMatches } from "../../../ui/EmptyState";
 import { FilterField } from "../../../ui/FilterField";
 import { ContextMenu, type MenuAnchor, type MenuGroups } from "../../../ui/Menu";
 import { MoreButton, TermGroup, type TermSort } from "../../../ui/TermTable";
+import { Figures, type Wording } from "../../../ui/Upright";
 import { failed, sayFailed, unasked } from "../../failure";
 import { libraryChanged, whenLibraryChanges } from "../../library";
 import { setNews, useNews } from "../../navigation/foot-slot";
@@ -127,13 +128,13 @@ export function Tags() {
     }
     await read(failed(UNREAD), after);
   };
-  if (!vocabulary) return <Head count="" />;
+  if (!vocabulary) return <Head count={[]} />;
   const { tags, keys } = vocabulary;
   const values = keys.reduce((sum, key) => sum + key.values.length, 0);
   const headCount = [
     formatCounted(tags.length, "tag"),
     ...(keys.length > 0 ? [formatCounted(keys.length, "label key")] : []),
-  ].join(" · ");
+  ];
 
   const term = fold(filter);
   const hits = (text: string) => term === "" || text.includes(term);
@@ -323,11 +324,13 @@ export function Tags() {
 }
 
 /** The section's own head: its name, and what it holds. */
-function Head({ count }: { count: string }) {
+function Head({ count }: { count: Wording }) {
   return (
     <header className="flex shrink-0 items-baseline gap-2">
       <h3 className="m-0 text-fg text-heading">Tags</h3>
-      <span className="text-fg-dim text-small tabular-nums">{count}</span>
+      <span className="text-fg-dim text-small tabular-nums">
+        <Figures parts={count} />
+      </span>
     </header>
   );
 }

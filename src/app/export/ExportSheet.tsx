@@ -6,6 +6,7 @@ import { focusOwner } from "../../ui/focus-back";
 import { Glyph } from "../../ui/Glyph";
 import { keepEscape, SURFACE } from "../../ui/Menu";
 import { Segmented } from "../../ui/Segmented";
+import { Figures } from "../../ui/Upright";
 import { getPreferences } from "../preferences";
 import { openSheet, type Sheet, skippedNote, startSheet, useSheet } from "./export";
 
@@ -62,7 +63,7 @@ export function ExportSheet({ sheet }: { sheet: Sheet }) {
       ref={surface}
       popover="auto"
       role="dialog"
-      aria-label={sheet.heading}
+      aria-label={sheet.heading.join(" · ")}
       onToggle={(event) => {
         if (event.newState !== "closed") return;
         if (
@@ -90,7 +91,11 @@ export function ExportSheet({ sheet }: { sheet: Sheet }) {
       }
       className={`${below ? "mt-tile-gap" : "mb-tile-gap"} ${SURFACE}`}
     >
-      <p className={`${HEADING} truncate`}>{sheet.heading}</p>
+      <p className={HEADING}>
+        <span className="truncate">
+          <Figures parts={sheet.heading} />
+        </span>
+      </p>
       <div className="flex flex-col gap-2 px-1 pt-0.5 pb-1.5">
         <Segmented
           label="Names in the zip"
@@ -123,9 +128,7 @@ export function ExportSheet({ sheet }: { sheet: Sheet }) {
         <Button ref={go} glyph="zip" onClick={start}>
           Export
         </Button>
-        <Button tone="quiet" onClick={close}>
-          Cancel
-        </Button>
+        <Button onClick={close}>Cancel</Button>
       </div>
     </div>
   );

@@ -15,6 +15,7 @@ import {
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { KeyChip } from "./KeyChip";
+import { KINDS } from "./kinds";
 import { type Key, spokenKey } from "./tooltip";
 
 export type MenuAction = {
@@ -179,10 +180,9 @@ type Props = {
 };
 
 const TRIGGER = {
-  raised:
-    "size-control rounded-control bg-raised text-icon inset-ring inset-ring-line hover:ground-lit active:bg-ground",
+  raised: `raise size-control rounded-control text-icon has-[+:popover-open]:ground-lit ${KINDS.plain}`,
   quiet:
-    "size-chip rounded-nested text-glyph hover:ground-chosen has-[+:popover-open]:ground-chosen has-[+:popover-open]:text-fg",
+    "size-chip rounded-nested text-fg-mid text-glyph transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg has-[+:popover-open]:ground-chosen has-[+:popover-open]:text-fg motion-reduce:transition-none",
 };
 
 /** A menu of actions, where a dropdown offers a choice: nothing here is selected. DESIGN.md "Components". */
@@ -216,7 +216,7 @@ export function Menu({ label, glyph, groups, align = "end", tone = "raised" }: P
           if (!menu.current?.matches(":popover-open")) menu.current?.showPopover();
         }}
         style={{ anchorName: anchor } as CSSProperties}
-        className={`focus-ring grid shrink-0 place-items-center text-fg-mid transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none ${TRIGGER[tone]}`}
+        className={`focus-ring grid shrink-0 place-items-center ${TRIGGER[tone]}`}
       >
         <Glyph name={glyph} />
       </button>

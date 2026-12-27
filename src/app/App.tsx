@@ -62,6 +62,7 @@ export function App() {
             <GlyphButton
               glyph="plus"
               label="Add Source…"
+              kind="add"
               onClick={() => void addFolder("library")}
             />
           }

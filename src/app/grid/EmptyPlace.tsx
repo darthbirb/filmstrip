@@ -25,7 +25,7 @@ export function EmptyPlace({ place }: { place: Place }) {
     if (sources?.some((source) => source.kind === "sorting" && unread(source))) return null;
     return (
       <EmptyState glyph="checkCircle" title="Nothing to Sort">
-        <Button glyph="plus" onClick={() => void addFolder("sorting")}>
+        <Button glyph="plus" kind="add" onClick={() => void addFolder("sorting")}>
           Add Sorting Source…
         </Button>
       </EmptyState>

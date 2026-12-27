@@ -1,6 +1,7 @@
 import type { Emptied } from "../../ipc/bindings/Emptied";
 import type { Tally } from "../../ipc/bindings/Tally";
 import { files, formatBytes, formatCount } from "../../lib/format";
+import type { Wording } from "../../ui/Upright";
 
 // How Empty Trash… asks, counts and ends. Artboards › The Trash in the Recycle Bin.
 
@@ -8,9 +9,9 @@ import { files, formatBytes, formatCount } from "../../lib/format";
 export type Said = readonly (string | { term: string })[];
 
 /** The section's head: what the Trash holds, or nothing. */
-export function heldLine(held: Tally) {
-  if (held.count === 0) return "Nothing in it";
-  return `${files(held.count)} · ${formatBytes(held.bytes)}`;
+export function heldLine(held: Tally): Wording {
+  if (held.count === 0) return ["Nothing in it"];
+  return [files(held.count), formatBytes(held.bytes)];
 }
 
 /** The question under the head: how many and how much, that nothing else goes, and permanently. */
@@ -26,8 +27,10 @@ export function emptyQuestion(held: Tally): Said {
 }
 
 /** The head as emptying goes. */
-export const emptyingLine = (done: number, whole: number) =>
-  `Emptying · ${formatCount(done)} of ${files(whole)}`;
+export const emptyingLine = (done: number, whole: number): Wording => [
+  "Emptying",
+  `${formatCount(done)} of ${files(whole)}`,
+];
 
 /** The foot once every file counted went. */
 export function emptiedLine({ deleted, bytes }: Emptied) {

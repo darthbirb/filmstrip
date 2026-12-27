@@ -1,18 +1,13 @@
 import type { ReactNode, Ref } from "react";
 
-import { Glyph, glyphInk } from "./Glyph";
+import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
+import { KINDS, type Kind } from "./kinds";
 
 type Props = {
   children: ReactNode;
   onClick: () => void;
-  /**
-   * Raised for an act on the row, primary and secondary for a field's Save and Cancel, outline
-   * for the way to add a value the row has none of yet.
-   */
-  look?: "raised" | "primary" | "secondary" | "outline";
-  /** A pill, as a tag is, rather than the nested corner. */
-  round?: boolean;
+  kind?: Kind;
   glyph?: GlyphName;
   /** The glyph's filled family, for a state that is on. */
   filled?: boolean;
@@ -22,28 +17,20 @@ type Props = {
   ref?: Ref<HTMLButtonElement>;
 };
 
-const RAISED = "bg-raised text-fg-mid inset-ring-line hover:ground-lit hover:text-fg";
+const SHAPE =
+  "focus-ring inline-flex h-chip shrink-0 items-center gap-1.25 px-2.5 font-bold text-small";
 
-const LOOKS = {
-  raised: RAISED,
-  secondary: RAISED,
-  primary: "ground-lit text-fg inset-ring-line hover:ground-chosen",
-  outline: "text-fg-dim inset-ring-line hover:text-fg hover:inset-ring-line-strong",
-};
-
-/** A button a chip high, for an act in a row of the details. DESIGN.md "Components". */
+/** A raised button a chip high, for an act in a row of the details. DESIGN.md "Components". */
 export function ChipButton({
   children,
   onClick,
-  look = "raised",
-  round = false,
+  kind = "plain",
   glyph,
   filled = false,
   pressed,
   title,
   ref,
 }: Props) {
-  const roomy = round || look === "primary" || look === "secondary";
   return (
     <button
       ref={ref}
@@ -51,11 +38,32 @@ export function ChipButton({
       title={title}
       aria-pressed={pressed}
       onClick={onClick}
-      className={`focus-ring inline-flex h-chip shrink-0 items-center gap-1.25 font-bold text-small inset-ring transition-colors duration-(--motion-quick) motion-reduce:transition-none ${LOOKS[look]} ${roomy ? "px-2.5" : "px-2"} ${round ? "rounded-full" : "rounded-nested"}`}
+      className={`${SHAPE} raise rounded-nested ${KINDS[kind]}`}
     >
-      {glyph && (
-        <Glyph name={glyph} filled={filled} className={`text-glyph ${glyphInk(glyph, filled)}`} />
-      )}
+      {glyph && <Glyph name={glyph} filled={filled} className="text-glyph" />}
+      {children}
+    </button>
+  );
+}
+
+type AddProps = {
+  children: ReactNode;
+  onClick: () => void;
+  /** A pill, as the tag it adds is, rather than a label's corner. */
+  round?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+};
+
+/** The way to add a value to a row, standing among those it has: dashed and grey, never raised. */
+export function AddPill({ children, onClick, round = false, ref }: AddProps) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onClick}
+      className={`${SHAPE} border-(length:--outline) border-line-strong border-dashed text-fg-mid transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none ${round ? "rounded-full" : "rounded-nested"}`}
+    >
+      <Glyph name="plus" className="text-glyph-small" />
       {children}
     </button>
   );

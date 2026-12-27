@@ -34,7 +34,7 @@ const foot = () => document.querySelector("dialog section[aria-label='Backups']"
 
 test("the backups are listed newest first, with how each was taken and what they weigh", async () => {
   await opened();
-  await expect.element(page.getByText("7 backups · 327 MB")).toBeVisible();
+  await expect.element(page.getByText("7 backups, 327 MB")).toBeVisible();
   await expect.poll(() => rows().length).toBe(7);
   expect(rowText(0)).toMatch(/^Today, 09:14\s+by hand\s+48 MB\s+Restore…$/);
   expect(rowText(1)).toMatch(/^Yesterday, 09:41\s+at launch/);

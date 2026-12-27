@@ -3,6 +3,7 @@ import { files as filesOf, formatCounted } from "../../lib/format";
 import { Button } from "../../ui/Button";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { TermChip } from "../../ui/TermChip";
+import { Figures } from "../../ui/Upright";
 import { escapeKey } from "../escape";
 import type { HeaderFit } from "../grid/header-fit";
 import { whileFree } from "../key-free";
@@ -38,7 +39,7 @@ export function SearchHeader({
       />
       {/* The place's name, as a folder's title is the grid's. */}
       <h2
-        title={count && !fit.count ? `${place.query} · ${count}` : undefined}
+        title={count && !fit.count ? [place.query, ...count].join(" · ") : undefined}
         className="m-0 flex min-w-0 flex-1 items-center font-medium"
       >
         <span
@@ -52,7 +53,7 @@ export function SearchHeader({
             data-piece="count"
             className="shrink-0 whitespace-nowrap pl-2.5 text-fg-dim text-small tabular-nums"
           >
-            {count}
+            <Figures parts={count} />
           </span>
         )}
       </h2>
@@ -82,8 +83,8 @@ export function Terms({ terms }: { terms: readonly QueryTerm[] }) {
   );
 }
 
-/** "2 folders · 38 files", and "no files" in words, so the line keeps its shape. */
+/** "2 folders" beside "38 files", and "no files" in words, so the line keeps its shape. */
 export function counted(folders: number, files: number) {
   const filesPart = files === 0 && folders > 0 ? "no files" : filesOf(files);
-  return folders > 0 ? `${formatCounted(folders, "folder")} · ${filesPart}` : filesPart;
+  return folders > 0 ? [formatCounted(folders, "folder"), filesPart] : [filesPart];
 }

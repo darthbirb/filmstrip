@@ -60,7 +60,6 @@ export function FilesToggle({
 }) {
   return (
     <Button
-      tone="quiet"
       expanded={open}
       detail={open && <Glyph name="chevronDown" className="rotate-180 text-glyph-small" />}
       onClick={onToggle}

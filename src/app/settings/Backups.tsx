@@ -28,6 +28,7 @@ import { EmptyState } from "../../ui/EmptyState";
 import { Line } from "../../ui/Line";
 import { PushDown } from "../../ui/PushDown";
 import { RowQuestion } from "../../ui/TermTable";
+import { Figures, type Wording } from "../../ui/Upright";
 import { failed, sayFailed, unasked } from "../failure";
 import { libraryChanged } from "../library";
 import { setNews } from "../navigation/foot-slot";
@@ -109,7 +110,7 @@ export function Backups() {
     setFocus(null);
   });
 
-  if (!shelved) return <Head count="" onBackUp={() => undefined} />;
+  if (!shelved) return <Head count={[]} onBackUp={() => undefined} />;
   const { backups, keep } = shelved;
   const busy = restoring !== null;
 
@@ -147,8 +148,8 @@ export function Backups() {
   const total = backups.reduce((sum, backup) => sum + backup.bytes, 0);
   const count =
     backups.length > 0
-      ? `${formatCounted(backups.length, "backup")} · ${formatBytes(total)}`
-      : formatCounted(0, "backup");
+      ? [formatCounted(backups.length, "backup"), formatBytes(total)]
+      : [formatCounted(0, "backup")];
   const pending = writing ?? (shelved.writing ? Math.floor(Date.now() / 1000) : null);
   const going = (at: number) => backups.length > keep && at >= keep - 1;
 
@@ -171,12 +172,10 @@ export function Backups() {
         <RowQuestion
           answers={
             <>
-              <Button tone="danger" glyph="undo" onClick={() => restore(backup)}>
+              <Button kind="danger" glyph="undo" onClick={() => restore(backup)}>
                 Restore Index
               </Button>
-              <Button tone="quiet" onClick={() => cancel(backup.name)}>
-                Cancel
-              </Button>
+              <Button onClick={() => cancel(backup.name)}>Cancel</Button>
             </>
           }
         >
@@ -354,11 +353,13 @@ function stopping(copies: number, moves: number, exports: number) {
 }
 
 /** The section's own head: its name, how many it keeps and what they weigh, and Back Up Now. */
-function Head({ count, onBackUp }: { count: string; onBackUp: () => void }) {
+function Head({ count, onBackUp }: { count: Wording; onBackUp: () => void }) {
   return (
     <header className="flex shrink-0 items-center gap-2">
       <h3 className="m-0 text-fg text-heading">Backups</h3>
-      <span className="min-w-0 flex-1 truncate text-fg-dim text-small tabular-nums">{count}</span>
+      <span className="min-w-0 flex-1 truncate text-fg-dim text-small tabular-nums">
+        <Figures parts={count} />
+      </span>
       <Button onClick={onBackUp}>Back Up Now</Button>
     </header>
   );

@@ -23,7 +23,7 @@ type Props = {
   add?: { label: string; onAdd: () => void };
   /** Takes it off every file holding it: a × under the pointer, and Delete. */
   remove?: { label: string; onRemove: () => void };
-  /** The one a value being typed repeats, outlined while the field refuses it. */
+  /** The one a value being typed repeats, outlined in the field's red while the field refuses it. */
   echoed?: boolean;
 };
 
@@ -57,15 +57,13 @@ export function SetChip({
     }
   };
   const figure = count && (
-    <span className="shrink-0 whitespace-nowrap pl-0.5 text-fg-dim text-key tabular-nums">
-      {count}
-    </span>
+    <span className="shrink-0 whitespace-nowrap pl-0.5 text-key tabular-nums">{count}</span>
   );
   const acts = add || remove;
   const parts = tagKey ? (
     <>
-      <span className="flex shrink-0 items-center bg-ground px-2 text-fg-dim">{tagKey}</span>
-      <span className="flex min-w-0 items-center gap-1.25 bg-panel px-2 text-fg-dim">
+      <span className="flex shrink-0 items-center bg-ground px-2 text-fg-mid">{tagKey}</span>
+      <span className="flex min-w-0 items-center gap-1.25 bg-wash px-2 text-fg-mid">
         <span className="truncate">{value}</span>
         {figure}
       </span>
@@ -102,14 +100,14 @@ export function SetChip({
     <span className={body}>{parts}</span>
   );
   const shape = tagKey
-    ? `overflow-hidden rounded-nested ${echoed ? "ring-1 ring-line-strong" : ""}`
-    : `items-center rounded-full inset-ring hover:ground-lit hover:text-fg hover:inset-ring-line-strong ${pillGround(inherited, echoed)}`;
+    ? "overflow-hidden rounded-nested"
+    : `items-center rounded-full ${pillGround(inherited, false)} ${acts ? "hover:bg-tag-ground-hi" : ""}`;
 
   const chip = (
     <span
       title={said}
       style={{ anchorName: anchor } as CSSProperties}
-      className={`group focus-ring-within inline-flex h-chip min-w-0 max-w-full shrink-0 text-small ${shape}`}
+      className={`group focus-ring-within inline-flex h-chip min-w-0 max-w-full shrink-0 font-bold text-small ${echoed ? "ring-(length:--outline) ring-danger-ink" : ""} ${shape}`}
     >
       {face}
       {acts && (
@@ -154,7 +152,7 @@ function Act({ glyph, label, onClick }: { glyph: GlyphName; label: string; onCli
       title={label}
       aria-label={label}
       onClick={onClick}
-      className="grid size-chip-remove shrink-0 cursor-default place-items-center rounded-full text-fg-mid text-glyph-small hover:bg-raised hover:text-fg"
+      className="grid size-chip-remove shrink-0 cursor-default place-items-center rounded-full text-glyph-small hover:bg-raised hover:text-fg"
     >
       <Glyph name={glyph} />
     </button>

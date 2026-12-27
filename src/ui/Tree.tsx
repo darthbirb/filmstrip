@@ -212,7 +212,7 @@ export function Tree({
                 const { heading, groups } = menuFor(row.id, focused);
                 context.open(event, row.label, groups, heading);
               }}
-              className={`focus-ring mx-row-inset flex h-row shrink-0 cursor-default items-center gap-2 rounded-control pr-2 pl-1 text-row transition-colors duration-(--motion-quick) motion-reduce:transition-none ${tone}`}
+              className={`focus-ring-inset mx-row-inset flex h-row shrink-0 cursor-default items-center gap-2 rounded-control pr-2 pl-1 text-row transition-colors duration-(--motion-quick) motion-reduce:transition-none ${tone}`}
             >
               <span
                 aria-hidden="true"
@@ -381,7 +381,7 @@ function NameField({
           cancel();
         }
       }}
-      className="focus-ring h-chip min-w-0 flex-1 rounded-nested bg-ground px-1.5 text-fg inset-ring inset-ring-line-strong selection:bg-fg-mid selection:text-panel aria-invalid:inset-ring-line-danger"
+      className="field focus-ring-field h-chip min-w-0 flex-1 rounded-nested px-1.5 text-fg selection:bg-fg-mid selection:text-panel"
     />
   );
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Glyph } from "../../ui/Glyph";
+import { KINDS } from "../../ui/kinds";
 import { updatePreferences, usePreferences } from "../preferences";
 
 /** The details' section, whichever the pane shows; one at a time, so one id. */
@@ -20,7 +21,7 @@ export function DetailsToggle({ into, children }: { into: ReactNode; children: R
         aria-expanded={open}
         aria-controls={DETAILS_ID}
         onClick={() => updatePreferences({ details: !open })}
-        className="focus-ring flex h-control w-full min-w-0 items-center gap-2 rounded-control px-2 text-left font-bold text-fg-mid text-ui tabular-nums transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg aria-expanded:bg-wash aria-expanded:text-fg motion-reduce:transition-none"
+        className={`focus-ring raise flex h-control w-full min-w-0 items-center gap-2 rounded-control px-2 text-left font-bold text-ui tabular-nums ${KINDS.plain}`}
       >
         <Glyph
           name="chevronRight"

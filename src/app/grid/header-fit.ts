@@ -5,7 +5,7 @@ export type HeaderFit = {
   tileWord: boolean;
   /** How many of the folders above are folded into the … step, from the source down. */
   folded: number;
-  /** "· 9 in all", the second of a folder's two figures. */
+  /** "9 in all", the second of a folder's two figures. */
   all: boolean;
   sortWord: boolean;
   count: boolean;

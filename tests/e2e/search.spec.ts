@@ -30,9 +30,9 @@ test("a search typed in a folder stands in its results, opens one, widens, acts 
   await page.keyboard.press("Enter");
 
   const grid = page.getByRole("main");
-  await expect(grid.getByRole("heading", { name: "Folders · 1" })).toBeVisible();
-  await expect(grid.getByRole("heading", { name: "Files · 3" })).toBeVisible();
-  await expect(page.getByText("1 folder · 3 files").first()).toBeVisible();
+  await expect(grid.getByRole("heading", { name: "Folders 1" })).toBeVisible();
+  await expect(grid.getByRole("heading", { name: "Files 3" })).toBeVisible();
+  await expect(page.getByText("1 folder, 3 files").first()).toBeVisible();
 
   await grid.getByRole("button", { name: "pyramid.jpg" }).click();
   const pane = page.getByRole("complementary", { name: "Pane" });
@@ -102,7 +102,7 @@ test("a matched folder's glass asks the search again inside it", async ({ page }
   await page.keyboard.press("Enter");
 
   const grid = page.getByRole("main");
-  await expect(grid.getByRole("heading", { name: "Folders · 1" })).toBeVisible();
+  await expect(grid.getByRole("heading", { name: "Folders 1" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Search Everywhere" })).toHaveCount(0);
   await grid.getByRole("button", { name: "Search in Cairo" }).click();
 

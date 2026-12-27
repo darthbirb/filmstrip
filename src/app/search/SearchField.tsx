@@ -268,7 +268,7 @@ export function SearchField() {
     <div
       ref={frame}
       style={{ anchorName: anchor } as CSSProperties}
-      className={`relative flex h-full min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-nested pr-1 pl-2.5 inset-ring bg-ground transition-colors duration-(--motion-quick) motion-reduce:transition-none ${ring} ${focused ? "" : "hover:bg-wash"} ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap) outline-solid" : ""} ${resting ? "justify-center" : ""}`}
+      className={`relative flex h-full min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-nested pr-1 pl-2.5 inset-ring-(length:--outline) bg-ground transition-colors duration-(--motion-quick) motion-reduce:transition-none ${ring} ${focused ? "" : "hover:bg-wash"} ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap-field) outline-solid" : ""} ${resting ? "justify-center" : ""}`}
       onMouseDown={(event) => {
         setRinged(false);
         if (event.target !== input.current) {
@@ -363,12 +363,12 @@ export function SearchField() {
           title={withKey(`Search Only in ${placeName(here)}`, tabTakes ? "Tab" : null)}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void takeOffer()}
-          className={`flex h-badge shrink-0 items-center gap-1.25 whitespace-nowrap rounded-badge border border-line-strong border-dashed pl-1.5 text-fg-dim text-small hover:bg-panel hover:text-fg ${tabTakes ? "pr-0.75" : "pr-1.5"}`}
+          className={`flex h-badge shrink-0 items-center gap-1.25 whitespace-nowrap rounded-badge border-(length:--outline) border-line-strong border-dashed pl-1.5 text-fg-dim text-small hover:bg-panel hover:text-fg ${tabTakes ? "pr-0.75" : "pr-1.5"}`}
         >
           <Glyph name={OFFER_GLYPHS[here.kind]} className="text-glyph-small" />
           in {placeName(here)}
           {tabTakes && (
-            <span className="flex items-center rounded-badge bg-panel px-1.25 text-eyebrow text-fg-dim inset-ring inset-ring-line">
+            <span className="flex items-center rounded-badge bg-panel px-1.25 text-eyebrow text-fg-dim">
               Tab
             </span>
           )}

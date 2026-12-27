@@ -177,7 +177,7 @@ function Track({ items, current, from }: TrackProps) {
             scroller.current.scrollLeft += event.deltaY;
         }}
         // The ends are padded clear of the steps, so the first and last frames can be reached.
-        className="size-full overflow-x-auto overflow-y-hidden px-[calc(var(--spacing-strip-step)+var(--spacing-strip-inset)*2)] py-strip-inset [scrollbar-width:none]"
+        className="size-full overflow-x-auto overflow-y-hidden px-[calc(var(--spacing-strip-step)+var(--spacing-strip-inset)*2)] py-strip-inset [&::-webkit-scrollbar]:hidden"
       >
         <div
           className="relative mx-auto h-full"

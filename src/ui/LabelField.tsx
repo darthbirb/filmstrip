@@ -12,7 +12,7 @@ import {
 
 import { formatCounted } from "../lib/format";
 import { fold } from "../lib/queryTerm";
-import { ChipButton } from "./ChipButton";
+import { AddPill } from "./ChipButton";
 import { useFocusBack } from "./focus-back";
 import { anchorOf, OfferList, type OfferRow, useOffers } from "./OfferList";
 import { RefusalLine } from "./RefusalLine";
@@ -33,10 +33,9 @@ type Props = {
 };
 
 // The two halves a label is drawn in, as fields: the key sunk, the value raised.
-const HALVES =
-  "m-0 inline-flex h-chip max-w-full overflow-hidden rounded-nested border-0 p-0 text-small inset-ring inset-ring-line focus-ring-within";
+const HALVES = "split m-0 h-chip max-w-full border-0 text-small focus-ring-field";
 const HALF =
-  "field-sizing-content h-full px-2 outline-none placeholder:text-fg-dim selection:bg-fg-mid selection:text-panel";
+  "field-sizing-content h-full px-1.5 outline-none placeholder:text-fg-dim selection:bg-fg-mid selection:text-panel";
 
 const folders = (count: number) => `on ${formatCounted(count, "folder")}`;
 
@@ -49,9 +48,9 @@ export function LabelField(props: Props) {
   const back = useFocusBack();
   if (!open) {
     return (
-      <ChipButton ref={back.ref} look="outline" onClick={() => setOpen(true)}>
+      <AddPill ref={back.ref} onClick={() => setOpen(true)}>
         Add Label…
-      </ChipButton>
+      </AddPill>
     );
   }
   return (
@@ -181,7 +180,7 @@ function Field({
           }}
           onFocus={() => setHalf("key")}
           onKeyDown={onKeyDown}
-          className={`${HALF} min-w-14 bg-ground text-fg-dim focus:text-fg`}
+          className={`${HALF} min-w-14 rounded-l-badge bg-ground text-fg-mid focus:text-fg`}
         />
         <input
           ref={valueField}
@@ -202,7 +201,7 @@ function Field({
             if (!typedKey || refused) keyField.current?.focus();
           }}
           onKeyDown={onKeyDown}
-          className={`${HALF} min-w-18 bg-raised text-fg`}
+          className={`${HALF} min-w-18 rounded-r-badge bg-raised text-fg`}
         />
       </fieldset>
       {refused && <RefusalLine>{refused.line}</RefusalLine>}
@@ -254,8 +253,10 @@ export function LabelValueField({ tagKey, value, onCommit, onCancel }: ValueProp
 
   return (
     <>
-      <span className="m-0 inline-flex h-chip max-w-full overflow-hidden rounded-nested text-small focus-ring-within">
-        <span className="flex items-center bg-ground px-2 text-fg-dim">{tagKey}</span>
+      <span className="split h-chip max-w-full text-small focus-ring-field">
+        <span className="flex items-center rounded-l-badge bg-ground px-1.5 text-fg-mid">
+          {tagKey}
+        </span>
         <input
           ref={field}
           aria-label={`Value of ${tagKey}`}
@@ -274,7 +275,7 @@ export function LabelValueField({ tagKey, value, onCommit, onCancel }: ValueProp
           }}
           // Leaving the field keeps what was typed, as a rename does, unless that is nothing.
           onBlur={() => (fold(field.current?.value ?? "") ? commit() : cancel())}
-          className={`${HALF} min-w-18 bg-raised text-fg inset-ring ${empty ? "inset-ring-line-danger" : "inset-ring-line"}`}
+          className={`${HALF} min-w-18 rounded-r-badge bg-raised text-fg`}
         />
       </span>
       {empty && <RefusalLine>A label needs a value. Use × to remove it.</RefusalLine>}

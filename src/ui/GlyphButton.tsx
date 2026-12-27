@@ -1,5 +1,6 @@
-import { Glyph, glyphInk } from "./Glyph";
+import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
+import { KINDS, type Kind } from "./kinds";
 import { type AskKey, tooltip } from "./tooltip";
 
 type Props = {
@@ -10,6 +11,7 @@ type Props = {
   /** The key its tooltip names after the label. */
   shortcut?: AskKey;
   onClick: () => void;
+  kind?: Kind;
   pressed?: boolean;
   /** Whether what it discloses is open. */
   expanded?: boolean;
@@ -22,22 +24,16 @@ type Props = {
   disabled?: boolean;
   /** Mirrors the glyph, for the panel on the other side. */
   flip?: boolean;
-  /** For the one that destroys or forgets: red at rest, filled red under the pointer. */
-  danger?: boolean;
 };
 
-const REST =
-  "bg-raised text-fg-mid inset-ring-line enabled:hover:ground-lit enabled:hover:text-fg enabled:active:bg-ground aria-pressed:ground-lit aria-pressed:text-fg aria-expanded:ground-lit aria-expanded:text-fg";
-const DANGER =
-  "bg-danger-tint text-danger-ink inset-ring-line-danger enabled:hover:bg-danger enabled:hover:text-on-act enabled:active:bg-danger-press";
-
-/** A control-sized square holding one glyph, on a raised ring; its label is its name and tooltip. */
+/** A raised square holding one glyph; its label is its name and its tooltip. DESIGN.md "Components". */
 export function GlyphButton({
   glyph,
   label,
   description,
   shortcut,
   onClick,
+  kind = "plain",
   pressed,
   expanded,
   small = false,
@@ -45,7 +41,6 @@ export function GlyphButton({
   filled,
   disabled = false,
   flip,
-  danger = false,
 }: Props) {
   return (
     <button
@@ -58,9 +53,9 @@ export function GlyphButton({
       {...tooltip(label, shortcut)}
       disabled={disabled}
       onClick={onClick}
-      className={`focus-ring grid shrink-0 place-items-center inset-ring transition-colors duration-(--motion-quick) disabled:bg-ground disabled:text-fg-faint disabled:inset-ring-rule motion-reduce:transition-none ${small ? "size-chip rounded-nested text-glyph-small" : "size-control rounded-control text-icon"} ${danger ? DANGER : REST}`}
+      className={`focus-ring raise grid shrink-0 place-items-center ${small ? "size-chip rounded-nested text-glyph-small" : "size-control rounded-control text-icon"} ${KINDS[kind]}`}
     >
-      <Glyph name={glyph} filled={filled} flip={flip} className={glyphInk(glyph, filled)} />
+      <Glyph name={glyph} filled={filled} flip={flip} />
     </button>
   );
 }

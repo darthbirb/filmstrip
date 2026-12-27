@@ -23,7 +23,7 @@ export function Checkbox({ label, checked, onChange }: Props) {
         />
         <span
           aria-hidden="true"
-          className="focus-ring-peer grid place-items-center rounded-badge bg-ground inset-ring inset-ring-line-strong peer-checked:bg-move peer-checked:inset-ring-0"
+          className="focus-ring-peer grid place-items-center rounded-badge bg-ground inset-ring-(length:--outline) inset-ring-line-strong peer-checked:bg-move peer-checked:inset-ring-line"
         >
           {checked && <Glyph name="done" className="text-glyph-small text-on-act" />}
         </span>
