@@ -63,6 +63,17 @@ test("a search's folders stand before its files, each under its heading, and a c
   setPlace(searching("path:Pictures/Trips cairo"));
   const screen = await renderPlace();
   const folders = screen.getByRole("heading", { name: "Folders 1" });
+  await expect.element(folders).toBeVisible();
+  const word = document.createRange();
+  word.setStart(folders.element().firstChild as Node, 0);
+  word.setEnd(folders.element().firstChild as Node, "Folders".length);
+  const count = folders.element().querySelector("span") as Element;
+  const figure = document.createRange();
+  figure.selectNodeContents(count);
+  const gap = figure.getBoundingClientRect().left - word.getBoundingClientRect().right;
+  expect(gap).toBeGreaterThan(7);
+  expect(gap).toBeLessThan(9.5);
+  expect(getComputedStyle(count).fontWeight).toBe("600");
   const files = screen.getByRole("heading", { name: "Files 3" });
   await expect.element(files).toBeVisible();
   const card = screen.getByRole("button", { name: /^Cairo/ });

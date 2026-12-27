@@ -42,12 +42,12 @@ function under(element: Element) {
 const settled = () =>
   Promise.all(document.getAnimations().map((animation) => animation.finished.catch(none)));
 
-/** Under the pointer, in every theme, the control has a ground and it is not the one it stands on. */
-async function expectGround(control: Locator) {
+/** Under the pointer, in every theme, the control, or what lights for it, has a ground of its own. */
+async function expectGround(control: Locator, lit?: Element) {
   for (const theme of THEMES) {
     document.documentElement.dataset.theme = theme;
     await userEvent.hover(control);
-    const element = control.element();
+    const element = lit ?? control.element();
     await expect.poll(() => element.matches(":hover")).toBe(true);
     await settled();
     expect(own(element), `${theme}: a ground`).not.toBe(CLEAR);
@@ -55,7 +55,7 @@ async function expectGround(control: Locator) {
   }
 }
 
-test("with a folder's details open, a step back and the … step show under the pointer", async () => {
+test("over a folder's header, a step back and the … step show under the pointer in place of the header", async () => {
   setPlace({
     kind: "folder",
     sourceId: 1,
@@ -70,14 +70,23 @@ test("with a folder's details open, a step back and the … step show under the 
       <GridHeader />
     </div>,
   );
-  setBandOpen(true);
   const above = screen.getByRole("button", { name: "Folders Above" });
   const trips = screen.getByRole("button", { name: "Trips", exact: true });
   await expect.element(above).toBeVisible();
   const header = above.element().closest("[data-place-header]") as Element;
-  await expect.poll(() => own(header)).not.toBe(CLEAR);
+  await expectGround(screen.getByText("Cairo", { exact: true }).first(), header);
   await expectGround(trips);
+  expect(own(header)).toBe(CLEAR);
   await expectGround(above);
+  expect(own(header)).toBe(CLEAR);
+
+  // Its details open light nothing by themselves: the grey is the pointer's alone.
+  await userEvent.hover(document.documentElement, { position: { x: 600, y: 700 } });
+  setBandOpen(true);
+  await expect
+    .element(screen.getByRole("button", { name: "Details" }))
+    .toHaveAttribute("aria-expanded", "true");
+  await expect.poll(() => own(header)).toBe(CLEAR);
 });
 
 test("a term's ⋯ and a list row's way to look show on their lit rows", async () => {

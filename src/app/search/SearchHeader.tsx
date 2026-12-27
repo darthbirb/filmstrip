@@ -30,7 +30,7 @@ export function SearchHeader({
     setPlace(wider ? { kind: "search", query: wider, back: place.back } : place.back);
   const back = place.back ? `Back to ${placeName(place.back)}` : "Back";
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2 pl-3">
+    <div className="flex min-w-0 flex-1 items-center gap-2.25 pl-3.5">
       <GlyphButton
         glyph="back"
         label={back}
@@ -51,7 +51,7 @@ export function SearchHeader({
         {count && fit.count && (
           <span
             data-piece="count"
-            className="shrink-0 whitespace-nowrap pl-2.5 text-fg-dim text-small tabular-nums"
+            className="shrink-0 whitespace-nowrap pl-3 text-fg-dim text-small tabular-nums"
           >
             <Figures parts={count} />
           </span>

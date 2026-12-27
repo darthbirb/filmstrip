@@ -57,8 +57,13 @@
   --scrollbar-inset: 6px;
   --scrollbar-tall: 44px;
   --scrollbar-wide: 36px;
-  /* The selection box's ring, finer than a focus ring so the two are never read as one mark. */
-  --box-ring: 1.5px;
+  /* The ring round a tile that is ticked or in the pane. */
+  --tile-ring: 4px;
+  /* How small a mark on a tile is as it starts to grow in, and the check in its box. */
+  --mark-from: 0.5;
+  --check-from: 0.3;
+  /* How much of a tile is there while its picture is still to be made. */
+  --unmade: 60%;
   /* How far the tiles stacked behind a dragged ghost's picture show, up and to the right. */
   --ghost-stack: 0.1875rem;
   /* Where a dragged ghost sits from the pointer's tip, clear of the pointer itself. */
@@ -174,10 +179,15 @@
   --color-played: #ffab5e;
   --color-track: rgb(255 255 255 / 0.28);
   --color-track-ring: rgb(255 255 255 / 0.18);
-  /* The selection box before it is ticked, and its ring. */
+  /* The selection box before it is ticked, under the pointer, and its line. */
   --color-box: rgb(11 11 11 / 0.42);
+  --color-box-hi: rgb(11 11 11 / 0.66);
   --color-box-line: #ffffff;
-  --color-box-line-quiet: rgb(255 255 255 / 0.55);
+  /* On a tile: what a length and a star stand on, the star, and the line a video is scrubbed by. */
+  --color-tile-plate: rgb(11 11 11 / 0.74);
+  --color-tile-star-plate: rgb(8 8 8 / 0.74);
+  --color-tile-star: #ffd54f;
+  --color-tile-track: rgb(255 255 255 / 0.35);
   /* The window's close button under the pointer, as Windows has it. */
   --color-close: #c8402f;
   --color-close-press: #a83425;
@@ -188,6 +198,7 @@
   /* The thumb on a video's track. */
   --radius-thumb: 3px;
   --radius-badge: 6px;
+  --radius-box: 7px;
   --radius-nested: 8px;
   --radius-control: 9px;
   /* What lies over the window. */
@@ -195,22 +206,28 @@
 
   --shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.6);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  /* A tile narrower than this shows the in-pane mark without its words. */
-  --container-badge: 7rem;
-  /* A tile narrower than this leaves out what it cannot do, which would crowd its length. */
-  --container-note: 10rem;
+  /* A little past its size and back: the check, the eye and the star alone. */
+  --ease-pop: cubic-bezier(0.3, 1.5, 0.5, 1);
+  /* Inside its outline, a tile narrower than each leaves out its star, the play before its length,
+     and the length beside the time as it is scrubbed. */
+  --container-star: 4.125rem;
+  --container-play: 5.5rem;
+  --container-total: 10rem;
   /* A panel narrower than this says a source is offline with its glyph alone. */
   --container-offline: 12.5rem;
   /* The name beside the mark, the search field at its least and the caption buttons. A window bar
      narrower than this keeps the mark alone. */
-  --container-bar-name: 24.25rem;
+  --container-bar-name: 24.5rem;
   /* A filmstrip frame's shape, whatever the picture's own. */
   --aspect-strip: 4 / 3;
 
-  /* Windows 11 caption buttons and glyphs, 46px and 10px; the strip is 36px to seat search. */
-  --spacing-caption: 2.25rem;
+  /* The three rows round the grid give way in a window short for its text, never below what they
+     hold. DECISIONS.md "The window". */
+  --spacing-caption: clamp(2.25rem, 10dvh, 3rem);
+  --spacing-header: clamp(2.75rem, 12.5dvh, 3.625rem);
+  --spacing-tick-bar: clamp(2.75rem, 13dvh, 3.875rem);
   --spacing-caption-button: 2.875rem;
-  --spacing-mark: 1.125rem;
+  --spacing-mark: 1.5rem;
   --spacing-toolbar: 2.75rem;
   --spacing-rail: 3.625rem;
   --spacing-rail-button: 2.375rem;
@@ -223,7 +240,7 @@
   --spacing-grip: 1.625rem;
   --spacing-grip-width: 0.125rem;
   --spacing-bar-field: 1.75rem;
-  --spacing-bar-search: 36rem;
+  --spacing-bar-search: 32.5rem;
   /* The narrowest the search field gets, before the name beside the mark goes instead. */
   --spacing-bar-search-min: 5rem;
   /* The shortest the grid's header cuts the name of the place it shows. */
@@ -246,10 +263,14 @@
   --spacing-mark-badge: 1rem;
   --spacing-tile-gap: 0.375rem;
   --spacing-tile-inset: 0.5rem;
-  /* A heading over a run of tiles, as each day is in the Trash. */
-  --spacing-heading: 1.5rem;
-  /* The room under a tile for the one line said about it, the gap above that line included. */
-  --spacing-tile-caption: 1.3125rem;
+  /* Between two tiles, and between them and the grid's edges. */
+  --spacing-grid-gap: 0.625rem;
+  --spacing-grid-inset: 0.75rem;
+  --spacing-box: 1.5rem;
+  /* A heading over a run of tiles, as each day is in the Trash, and the space under it. */
+  --spacing-heading: 1.75rem;
+  /* The line said about a tile, under it. */
+  --spacing-tile-caption: 1.5rem;
   /* The column a list's counts stand in, right-aligned, so they line up from row to row. */
   --spacing-count: 3.25rem;
   /* The column a row's one worded button stands in, so the rows without one still line up. */
@@ -307,6 +328,10 @@
   --text-source: 0.90625rem;
   --text-source--line-height: 1.25rem;
   --text-source--font-weight: 800;
+  /* Over a run of tiles: a day, or a search's folders and its files. */
+  --text-run: 0.875rem;
+  --text-run--line-height: 1.25rem;
+  --text-run--font-weight: 800;
   --text-row: 0.875rem;
   --text-row--line-height: 1.25rem;
   --text-row--font-weight: 600;
@@ -327,19 +352,33 @@
   --text-key: 0.75rem;
   --text-key--line-height: 1;
   --text-key--font-weight: 600;
-  --text-wordmark: 0.875rem;
+  --text-wordmark: 1rem;
   --text-wordmark--line-height: 1.25rem;
   --text-wordmark--font-weight: 800;
-  --text-wordmark--letter-spacing: -0.035em;
+  --text-wordmark--letter-spacing: -0.02em;
+  /* The play before a video's length, then the arrows of a path. */
+  --text-glyph-play: 0.625rem;
+  --text-glyph-play--line-height: 1;
+  --text-glyph-path: 0.6875rem;
+  --text-glyph-path--line-height: 1;
   --text-glyph-small: 0.75rem;
   --text-glyph-small--line-height: 1;
+  /* In a tile's box. */
+  --text-glyph-check: 0.8125rem;
+  --text-glyph-check--line-height: 1;
   --text-glyph: 0.9375rem;
   --text-glyph--line-height: 1;
+  /* In the window bar, and the eye on a tile. */
+  --text-glyph-bar: 1rem;
+  --text-glyph-bar--line-height: 1;
   --text-icon: 1.125rem;
   --text-icon--line-height: 1;
   /* A place in the folded rail. */
   --text-glyph-rail: 1.25rem;
   --text-glyph-rail--line-height: 1;
+  /* Where a tile has no picture. */
+  --text-glyph-none: 1.375rem;
+  --text-glyph-none--line-height: 1;
   --text-glyph-large: 2rem;
   --text-glyph-large--line-height: 1;
 }
@@ -443,6 +482,11 @@
   &[data-open="true"] {
     grid-template-rows: 1fr;
     visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  &[data-flat="true"] {
     opacity: 1;
     translate: 0 0;
   }
@@ -755,13 +799,134 @@
   );
 }
 
+/* A picture's frame in the grid. Its ring is a shadow outside its outline, so it takes no room, and
+   the focus ring stands clear outside that. DESIGN.md "Components". */
+@utility tile-frame {
+  border: var(--outline) solid var(--color-line);
+  border-radius: var(--radius-control);
+  background-color: var(--color-wash);
+  box-shadow: 0 0 0 0 transparent;
+  transition: box-shadow var(--motion-size) var(--ease-out);
+
+  &[data-ring] {
+    --focus-gap: calc(var(--tile-ring) + var(--outline));
+    box-shadow: 0 0 0 var(--tile-ring) var(--ring);
+  }
+
+  &[data-ring="ticked"] {
+    --ring: var(--color-move);
+  }
+
+  &[data-ring="shown"] {
+    --ring: var(--color-in-pane);
+  }
+
+  &[data-unmade] {
+    border-color: color-mix(in srgb, var(--color-line) var(--unmade), transparent);
+    background-color: color-mix(in srgb, var(--color-wash) var(--unmade), transparent);
+    background-clip: padding-box;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* A mark that grows in on its tile, and back out. Only one that has changed since its tile was drawn
+   is `data-eased`, so tiles scrolled into view animate nothing. */
+@utility tile-mark {
+  visibility: hidden;
+  opacity: 0;
+  scale: var(--mark-from);
+
+  &[data-on="true"] {
+    visibility: visible;
+    opacity: 1;
+    scale: none;
+  }
+
+  &[data-eased] {
+    transition:
+      opacity var(--motion-quick) var(--ease-out),
+      scale var(--motion-size) var(--ease-pop),
+      visibility var(--motion-size);
+
+    &[data-on="true"] {
+      @starting-style {
+        opacity: 0;
+        scale: var(--mark-from);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &[data-eased] {
+      transition: none;
+    }
+  }
+}
+
+/* A tile's selection box. The pointer shows and hides it at once, since tiles pass under a still
+   pointer as the grid scrolls; ticking eases, and only while it is `data-eased`. */
+@utility tile-box {
+  opacity: 0;
+
+  &:hover,
+  &[data-shown="true"],
+  :where(.group\/tile):hover & {
+    opacity: 1;
+  }
+
+  & > [aria-hidden] {
+    border: var(--outline) solid var(--color-box-line);
+    border-radius: var(--radius-box);
+    background-color: var(--color-box);
+    color: var(--color-on-act);
+    transition: scale var(--motion-quick) var(--ease-out);
+  }
+
+  & > :hover + [aria-hidden] {
+    background-color: var(--color-box-hi);
+  }
+
+  & > :active + [aria-hidden] {
+    scale: 0.9;
+  }
+
+  & > :checked + [aria-hidden] {
+    border-color: var(--color-line);
+    background-color: var(--color-move);
+  }
+
+  &[data-eased] {
+    transition: opacity var(--motion-quick) var(--ease-out);
+
+    & > [aria-hidden] {
+      transition:
+        scale var(--motion-quick) var(--ease-out),
+        background-color var(--motion-quick) var(--ease-out),
+        border-color var(--motion-quick) var(--ease-out);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    & > [aria-hidden],
+    &[data-eased],
+    &[data-eased] > [aria-hidden] {
+      transition: none;
+    }
+  }
+}
+
 /* A track with nothing to run along, as a video without scrub frames has: square dashes, each as
    long as the track is tall. DESIGN.md "Shapes". */
 @utility track-dashed {
   background: repeating-linear-gradient(
     90deg,
-    var(--color-track) 0 var(--spacing-progress),
-    transparent var(--spacing-progress) calc(var(--spacing-progress) + var(--spacing-track-gap))
+    var(--color-tile-track) 0 --spacing(1),
+    transparent --spacing(1) calc(--spacing(1) + var(--spacing-track-gap))
   );
 }
 

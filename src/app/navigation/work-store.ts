@@ -30,6 +30,11 @@ export function useWork() {
   return useSyncExternalStore(subscribe, () => snapshot);
 }
 
+/** The failures alone, for what need not draw again at every step of the work. */
+export function useFailures() {
+  return useSyncExternalStore(subscribe, () => snapshot.failures);
+}
+
 /** The last report, for what is not drawn. */
 export const getProgress = () => snapshot.progress;
 

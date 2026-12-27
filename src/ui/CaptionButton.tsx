@@ -16,8 +16,6 @@ export function CaptionButton({ glyph, label, dimmed, onClick, expanded }: Props
     glyph === "close"
       ? "hover:bg-close hover:text-on-close active:bg-close-press"
       : "hover:bg-wash hover:text-fg active:ground-chosen aria-expanded:bg-wash aria-expanded:text-fg";
-  // The squares sit smaller than the dash and the cross, so the three read as one weight.
-  const size = glyph === "maximize" || glyph === "restore" ? "text-glyph-small" : "text-glyph";
 
   return (
     <button
@@ -29,7 +27,7 @@ export function CaptionButton({ glyph, label, dimmed, onClick, expanded }: Props
       onClick={onClick}
       className={`focus-ring-inset flex h-full w-caption-button shrink-0 items-center justify-center transition-colors duration-(--motion-quick) motion-reduce:transition-none ${dimmed ? "text-fg-faint" : "text-fg-mid"} ${tone}`}
     >
-      <Glyph name={glyph} className={size} />
+      <Glyph name={glyph} className="text-glyph-bar" />
     </button>
   );
 }

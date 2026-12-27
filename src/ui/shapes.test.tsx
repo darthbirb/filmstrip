@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { withoutGlyphs } from "../dev/words";
 import { Band } from "./Band";
 import { Button } from "./Button";
 import { Chip } from "./Chip";
@@ -14,7 +15,7 @@ import { Glyph } from "./Glyph";
 import { GLYPHS } from "./glyphs";
 import { Line } from "./Line";
 import { restingBox } from "./Still";
-import { THUMB_FRAME, ThumbFace } from "./Thumb";
+import { TILE_FRAME, TileFace } from "./TileFace";
 
 /** The codepoint Phosphor's own stylesheet gives an icon in one family. */
 function codeIn(css: string, family: string, icon: string) {
@@ -48,20 +49,23 @@ test("a glyph draws from a bundled face, one square across, even inside capitals
   await expect.poll(() => ink.getBoundingClientRect().width).toBeCloseTo(18, 0);
 });
 
-test("a tile too narrow for the in-pane words keeps the mark alone", async () => {
+test("the tile in the pane has an eye and no words, whole at any width", async () => {
   const screen = await render(
-    <>
-      <button type="button" className={THUMB_FRAME} style={{ width: 80, height: 120 }}>
-        <ThumbFace current />
+    [24, 80, 240].map((width) => (
+      <button key={width} type="button" className={TILE_FRAME} style={{ width, height: 120 }}>
+        <TileFace current />
       </button>
-      <button type="button" className={THUMB_FRAME} style={{ width: 240, height: 120 }}>
-        <ThumbFace current />
-      </button>
-    </>,
+    )),
   );
-  const words = screen.getByText("In Pane").elements();
-  const shown = words.map((word) => getComputedStyle(word).display !== "none");
-  expect(shown).toEqual([false, true]);
+  const eyes = screen.getByRole("button").elements();
+  expect(eyes.map((tile) => tile.querySelectorAll("[data-icon=eye]").length)).toEqual([1, 1, 1]);
+  expect(eyes.map((tile) => withoutGlyphs(tile.textContent))).toEqual(["", "", ""]);
+  // Centred on a tile narrower than itself, else 8px in from the corner.
+  const from = eyes.map((tile) => {
+    const eye = tile.querySelector("[data-icon=eye]")?.parentElement as HTMLElement;
+    return Math.round(eye.getBoundingClientRect().left - tile.getBoundingClientRect().left);
+  });
+  expect(from).toEqual([-2, 8, 8]);
 });
 
 test("a label chip always shows its key, and a tag has none", async () => {

@@ -25,6 +25,12 @@ export function useFavourite(itemId: number, read: boolean) {
   return isFavourite(itemId, read);
 }
 
+/** Asks it of any number of items, for a list that follows them all at once. */
+export function useFavourites() {
+  useSyncExternalStore(subscribe, () => version);
+  return isFavourite;
+}
+
 /** Whether every one of these is a favourite, each read as `useFavourite` reads it. */
 export function useEveryFavourite(items: readonly { id: number; favorite: boolean }[]) {
   useSyncExternalStore(subscribe, () => version);

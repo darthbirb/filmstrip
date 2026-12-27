@@ -23,11 +23,13 @@ import { Glyph } from "../../ui/Glyph";
 import { type HeadedMenu, useContextMenu } from "../../ui/Menu";
 import { SelectBox } from "../../ui/SelectBox";
 import { SkeletonTile } from "../../ui/Skeleton";
-import { THUMB_FRAME, ThumbFace } from "../../ui/Thumb";
+import { TILE_FRAME, TileFace } from "../../ui/TileFace";
 import { Upright } from "../../ui/Upright";
+import { useFavourites } from "../favourites";
 import { fromFocus, groundMenu, placeMenu } from "../menus/ground";
 import { itemMenu, setMenu } from "../menus/item-menu";
 import { useIndex } from "../navigation/index-store";
+import { useFailures } from "../navigation/work-store";
 import { answerOnGrid } from "../pane/act-focus";
 import { setFullScreen } from "../pane/full-screen";
 import { showInPane, usePaneItem, usePaneSet } from "../pane/pane-store";
@@ -68,7 +70,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
   const scroller = useRef<HTMLDivElement>(null);
   const view = useViewport(scroller);
   useTileWheel(scroller, place !== null);
-  const gap = view.gap;
+  const { gap, inset } = view;
   const rowHeight = tileSize(tile) * view.rem;
   // The Trash runs newest first under a heading per day, each tile saying where it came from.
   // Only once its own rows have come: the place changes a render before the items do.
@@ -86,13 +88,13 @@ export function Grid({ mode }: { mode: LayoutMode }) {
   const hits = search && items?.every((item) => "at" in item) ? (items as Hit[]) : null;
   const [block, setBlock] = useState<HTMLDivElement | null>(null);
   const foldersHeight = useHeight(block);
-  const filesLead = found.length > 0 ? foldersHeight + gap + view.heading + gap : 0;
+  const filesLead = found.length > 0 ? foldersHeight + gap + view.heading : 0;
   const sections = useMemo(() => {
-    if (days) return { groups: days.starts, lead: view.heading + gap, below: view.caption };
+    if (days) return { groups: days.starts, lead: view.heading, below: view.caption };
     if (hits) return { groups: Uint32Array.of(0), lead: filesLead, below: view.caption };
     return null;
-  }, [days, hits, filesLead, view.heading, view.caption, gap]);
-  const result = useLayout(items ?? [], view.width - gap * 2, rowHeight, gap, mode, sections);
+  }, [days, hits, filesLead, view.heading, view.caption]);
+  const result = useLayout(items ?? [], view.width - inset * 2, rowHeight, gap, mode, sections);
   const reading = place !== null && items === null;
   // Files from Explorer over a grid that takes them: its row's ring, inside its edge, and no wash.
   const outside = useOutsideDrag()?.over;
@@ -100,6 +102,12 @@ export function Grid({ mode }: { mode: LayoutMode }) {
   const selection = useSelection();
   const checked = new Set(selection.ids);
   const checkedRows = useChecked();
+  const isFavourite = useFavourites();
+  const failures = useFailures();
+  const failed = useMemo(
+    () => new Set(failures.flatMap((one) => (one.kind === "thumb" ? [one.itemId] : []))),
+    [failures],
+  );
   // On a checked tile the set's menu; on any other, that tile's own, and the set is kept.
   const setOf = () => setMenu(checkedRows, checkedRows.every(inTrash));
   // A checked tile carries the set, any other itself alone; a trashed file only goes by Restore.
@@ -132,11 +140,11 @@ export function Grid({ mode }: { mode: LayoutMode }) {
     if (index === undefined || !element || !result) return;
     focusing.current = null;
     const row = rowOf(result, index);
-    const top = (result.rowTops[row] ?? 0) + gap;
-    const bottom = top + (result.rowHeights[row] ?? 0) + (sections?.below ?? 0);
-    if (top - gap < element.scrollTop) element.scrollTop = top - gap;
-    else if (bottom + gap > element.scrollTop + element.clientHeight) {
-      element.scrollTop = bottom + gap - element.clientHeight;
+    const top = result.rowTops[row] ?? 0;
+    const bottom = top + (result.rowHeights[row] ?? 0) + (sections?.below ?? 0) + inset * 2;
+    if (top < element.scrollTop) element.scrollTop = top;
+    else if (bottom > element.scrollTop + element.clientHeight) {
+      element.scrollTop = bottom - element.clientHeight;
     }
     element.querySelector<HTMLElement>(`[data-item="${id}"]`)?.focus({ preventScroll: true });
   });
@@ -191,7 +199,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
     const box = event.currentTarget.getBoundingClientRect();
     const at =
       event.button === -1
-        ? { x: box.left + gap, y: box.top + gap }
+        ? { x: box.left + inset, y: box.top + inset }
         : { x: event.clientX, y: event.clientY };
     const menu = groundMenu(place, at);
     ground.open(event, menu.facts?.name ?? "", menu, at);
@@ -210,6 +218,8 @@ export function Grid({ mode }: { mode: LayoutMode }) {
           of={items.length}
           from={place}
           shown={shownHere.has(item.id)}
+          starred={isFavourite(item.id, item.favorite)}
+          failed={failed.has(item.id)}
           checked={checked.has(item.id)}
           boxes={checked.size > 0}
           ringed={item.id === ring}
@@ -219,8 +229,8 @@ export function Grid({ mode }: { mode: LayoutMode }) {
           onPress={inTrash(item) ? undefined : press}
           onRing={setRinged}
           onKeyDown={onKeyDown}
-          left={(result.itemLeft[index] ?? 0) + gap}
-          top={(result.rowTops[row] ?? 0) + gap}
+          left={(result.itemLeft[index] ?? 0) + inset}
+          top={(result.rowTops[row] ?? 0) + inset}
           width={result.itemWidth[index] ?? 0}
           height={result.rowHeights[row] ?? 0}
           origin={trashed?.[index]?.from ?? hits?.[index]?.at}
@@ -259,7 +269,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
       // An emptied pane hands the focus here too, so never no tabindex: DECISIONS.md "The pane".
       tabIndex={grounded && !items?.length ? 0 : -1}
       onContextMenu={onGround}
-      className={`focus-ring-inset h-full overflow-auto [scrollbar-gutter:stable] ${lit ? "rounded-control inset-ring-2 inset-ring-move-ink" : ""}`}
+      className={`focus-ring-inset mr-1 h-full overflow-auto [scrollbar-gutter:stable] ${lit ? "rounded-control inset-ring-2 inset-ring-move-ink" : ""}`}
     >
       {place === null && sources?.length === 0 ? (
         <FirstLaunch />
@@ -269,6 +279,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
           height={view.height}
           rowHeight={rowHeight}
           gap={gap}
+          inset={inset}
           mode={mode}
         />
       ) : items?.length === 0 && found.length === 0 && place ? (
@@ -278,21 +289,21 @@ export function Grid({ mode }: { mode: LayoutMode }) {
           className="relative"
           style={{
             height: Math.max(
-              result && items?.length ? result.totalHeight + gap * 2 : 0,
-              found.length > 0 ? foldersHeight + gap * 2 : 0,
+              result && items?.length ? result.totalHeight + inset * 2 : 0,
+              found.length > 0 ? foldersHeight + inset * 2 : 0,
             ),
           }}
         >
           {found.length > 0 && (
             <div
               ref={setBlock}
-              className="absolute flex flex-col gap-tile-gap"
-              style={{ top: gap, left: gap, right: gap }}
+              className="absolute"
+              style={{ top: inset, left: inset, right: inset }}
             >
-              <h3 className="m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim">
+              <h3 className={RUN}>
                 Folders <HeadingCount count={found.length} />
               </h3>
-              <div className="flex flex-wrap gap-tile-gap">
+              <div className="flex flex-wrap gap-grid-gap">
                 {found.map((folder) => (
                   <FolderCard
                     key={folder.id}
@@ -325,8 +336,8 @@ export function Grid({ mode }: { mode: LayoutMode }) {
           )}
           {found.length > 0 && hits && hits.length > 0 && (
             <h3
-              className="absolute m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim"
-              style={{ top: foldersHeight + gap * 2, left: gap, right: gap }}
+              className={`absolute ${RUN}`}
+              style={{ top: foldersHeight + gap + inset, left: inset, right: inset }}
             >
               Files <HeadingCount count={hits.length} />
             </h3>
@@ -336,8 +347,8 @@ export function Grid({ mode }: { mode: LayoutMode }) {
             days?.headings.map((day, group) => (
               <h3
                 key={day}
-                className="absolute m-0 flex h-heading items-end px-0.5 text-eyebrow text-fg-dim"
-                style={{ top: (result?.groupTops[group] ?? 0) + gap, left: gap, right: gap }}
+                className={`absolute ${RUN}`}
+                style={{ top: (result?.groupTops[group] ?? 0) + inset, left: inset, right: inset }}
               >
                 {day}
               </h3>
@@ -361,6 +372,9 @@ export function Grid({ mode }: { mode: LayoutMode }) {
 }
 
 const NO_FOLDERS: FolderMatch[] = [];
+
+/** The heading over a run of tiles, its space under it included. */
+const RUN = "m-0 h-heading truncate text-fg text-run";
 
 /** An element's height as it lays out, followed through every resize; nothing for no element. */
 function useHeight(element: HTMLElement | null) {
@@ -397,23 +411,24 @@ type ReadingProps = {
   height: number;
   rowHeight: number;
   gap: number;
+  inset: number;
   mode: LayoutMode;
 };
 
 /** While a place is read, rows of stand-ins fill the view in the shape of what is coming. */
-function Reading({ width, height, rowHeight, gap, mode }: ReadingProps) {
+function Reading({ width, height, rowHeight, gap, inset, mode }: ReadingProps) {
   if (width <= 0 || rowHeight <= 0) return null;
   const count = Math.max(1, Math.ceil(height / (rowHeight + gap)));
   const rows = Array.from({ length: count }, (_, row) => ({
     key: `row-${row}`,
-    shapes: standIns(row, width - gap * 2, rowHeight, gap, mode),
+    shapes: standIns(row, width - inset * 2, rowHeight, gap, mode),
   }));
   return (
     <div
       data-testid="reading"
       aria-hidden="true"
       className="flex flex-col"
-      style={{ padding: gap, gap }}
+      style={{ padding: inset, gap }}
     >
       {rows.map((row) => (
         <div key={row.key} className="flex" style={{ height: rowHeight, gap }}>
@@ -452,6 +467,9 @@ type TileProps = {
   from: Place | null;
   /** Whether the pane is showing it. */
   shown: boolean;
+  starred: boolean;
+  /** Its thumbnail could not be made, so none is on its way. */
+  failed: boolean;
   checked: boolean;
   /** Something is checked, so every tile shows its box. */
   boxes: boolean;
@@ -479,8 +497,8 @@ type TileProps = {
 };
 
 function Tile(props: TileProps) {
-  const { item, at, of, from, shown, checked, boxes, ringed, onCheck, setOf, renamed } = props;
-  const { onPress, onRing, onKeyDown } = props;
+  const { item, at, of, from, shown, starred, failed, checked, boxes, ringed } = props;
+  const { onCheck, setOf, renamed, onPress, onRing, onKeyDown } = props;
   const { left, top, width, height, origin, fromTrash, below } = props;
   // Opening it moves nothing: the pane keeps what it shows until a verb says otherwise.
   const context = useContextMenu();
@@ -495,14 +513,18 @@ function Tile(props: TileProps) {
         {context.menu}
         <figure
           title={item.diskName}
-          className="group/tile absolute m-0"
+          // Over its neighbours while it has the focus, whose ring reaches into the gap between them.
+          className="group/tile absolute m-0 focus-within:z-1"
           style={{ left, top, width, height: height + below }}
           {...handlers}
         >
           <button
             type="button"
             aria-label={item.diskName}
+            aria-description={starred ? "Favourite" : undefined}
             data-item={item.id}
+            data-ring={shown ? "shown" : checked ? "ticked" : undefined}
+            data-unmade={(!item.thumb && !failed) || undefined}
             tabIndex={ringed ? 0 : -1}
             onFocus={() => onRing(item.id)}
             onPointerDown={onPress && ((event) => onPress(event, item))}
@@ -530,12 +552,14 @@ function Tile(props: TileProps) {
               showInPane(item.id, from);
               setFullScreen(true);
             }}
-            className={`focus-ring block w-full ${THUMB_FRAME}`}
+            className={TILE_FRAME}
             style={{ height }}
           >
-            <ThumbFace
+            <TileFace
               src={item.thumb ? convertFileSrc(item.thumb) : undefined}
+              none={!item.thumb && failed}
               current={shown}
+              starred={starred}
               duration={
                 item.kind === "video" && item.durationMs !== null
                   ? formatDuration(item.durationMs)
@@ -555,11 +579,9 @@ function Tile(props: TileProps) {
             // The folder's name only; its whole path is the tooltip, and the pane's From row.
             <figcaption
               title={origin.path.join(" › ")}
-              className="flex h-tile-caption items-end gap-1 px-0.5 text-small"
+              className="flex h-tile-caption items-center gap-1 text-small"
             >
-              {fromTrash && (
-                <Glyph name="trash" className="shrink-0 pb-0.5 text-fg-dim text-glyph-small" />
-              )}
+              {fromTrash && <Glyph name="trash" className="text-fg-dim text-glyph-small" />}
               <span className="truncate text-fg-mid">
                 {fromTrash && "from "}
                 {origin.path.at(-1)}
@@ -580,7 +602,9 @@ function Tile(props: TileProps) {
 
 /** How many stand under a heading, quieter than its word. */
 function HeadingCount({ count }: { count: number }) {
-  return <span className="pl-0.5 font-semibold tabular-nums">{formatCount(count)}</span>;
+  return (
+    <span className="pl-1.25 font-semibold text-fg-dim tabular-nums">{formatCount(count)}</span>
+  );
 }
 
 /** The scroller's size and position in pixels, with the root size and the tile gap they turn on. */
@@ -591,6 +615,7 @@ function useViewport(ref: RefObject<HTMLElement | null>) {
     top: 0,
     rem: 16,
     gap: 0,
+    inset: 0,
     heading: 0,
     caption: 0,
   });
@@ -611,7 +636,8 @@ function useViewport(ref: RefObject<HTMLElement | null>) {
         height: scroller.clientHeight,
         top: scroller.scrollTop,
         rem,
-        gap: token("--spacing-tile-gap"),
+        gap: token("--spacing-grid-gap"),
+        inset: token("--spacing-grid-inset"),
         heading: token("--spacing-heading"),
         caption: token("--spacing-tile-caption"),
       });

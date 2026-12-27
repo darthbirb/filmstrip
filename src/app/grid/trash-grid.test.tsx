@@ -67,6 +67,13 @@ test("the Trash runs newest first under a heading for each day it went", async (
   const last = screen.getByRole("button", { name: "IMG_0052.jpg" }).element();
   expect(box(today.element()).bottom).toBeLessThanOrEqual(box(first).top);
   expect(box(yesterday.element()).bottom).toBeLessThanOrEqual(box(last).top);
+  // 14px at 800 on a 20px line, 8px over its tiles and in line with them.
+  const { fontSize, fontWeight, lineHeight } = getComputedStyle(today.element());
+  expect([fontSize, fontWeight, lineHeight]).toEqual(["14px", "800", "20px"]);
+  const words = document.createRange();
+  words.selectNodeContents(today.element());
+  expect(box(first).top - box(today.element()).top).toBe(28);
+  expect(box(first).left).toBeCloseTo(words.getBoundingClientRect().left, 0);
   // A day starts a row of its own, even with room left on the row above.
   expect(box(last).left).toBeLessThan(box(first).right);
 });

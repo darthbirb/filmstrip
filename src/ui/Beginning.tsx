@@ -92,7 +92,7 @@ function Face({ glyph, title, lead, short, ways, waiting, cut }: FaceProps) {
         {cut ? short : lead}
       </p>
       <div
-        className={`flex max-w-full flex-wrap justify-center gap-x-6 ${cut ? "gap-y-1.5 pt-1.5" : "gap-y-4 pt-4"}`}
+        className={`flex max-w-full flex-wrap justify-center gap-x-6 ${cut ? "gap-y-1.5 pt-1.5" : "gap-y-3 pt-4"}`}
       >
         {ways.map((way) => (
           <div key={way.label} className="flex w-first-way max-w-full flex-col items-center gap-2">

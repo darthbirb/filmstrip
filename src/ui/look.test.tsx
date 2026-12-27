@@ -5,7 +5,7 @@ import { Band } from "./Band";
 import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
 import { SelectBox } from "./SelectBox";
-import { ThumbFace } from "./Thumb";
+import { TILE_FRAME, TileFace } from "./TileFace";
 import { Tree } from "./Tree";
 
 // A colour says what kind of act something is, in every theme. DESIGN.md "Colors".
@@ -60,16 +60,17 @@ test("what is ticked is blue, and the picture the pane shows is orange", async (
     <>
       <SelectBox label="Select" checked shown onClick={none} />
       <Checkbox label="Move Without Asking" checked onChange={none} />
-      <div className="relative" style={{ width: 240, height: 120 }}>
-        <ThumbFace current />
-      </div>
+      <button type="button" aria-label="Tile" className={TILE_FRAME} style={{ height: 120 }}>
+        <TileFace current />
+      </button>
     </>,
   );
   const ground = (element: Element | null | undefined) =>
     getComputedStyle(element as Element).backgroundColor;
   const boxes = screen.getByRole("checkbox").elements();
   expect(boxes).toHaveLength(2);
-  const plate = screen.getByText("In Pane").element().closest(".h-badge");
+  const tile = screen.getByRole("button", { name: "Tile" }).element();
+  const plate = tile.querySelector("[data-icon=eye]")?.parentElement;
   for (const theme of THEMES) {
     document.documentElement.dataset.theme = theme;
     for (const box of boxes) {

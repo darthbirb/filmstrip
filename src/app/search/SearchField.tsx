@@ -259,7 +259,7 @@ export function SearchField() {
   const resting = !focused && chips.length === 0 && text === "";
   const ring = fault
     ? "inset-ring-danger-ink"
-    : focused
+    : focused && !ringed
       ? "inset-ring-line-strong"
       : "inset-ring-line";
 
@@ -268,7 +268,7 @@ export function SearchField() {
     <div
       ref={frame}
       style={{ anchorName: anchor } as CSSProperties}
-      className={`relative flex h-full min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-nested pr-1 pl-2.5 inset-ring-(length:--outline) bg-ground transition-colors duration-(--motion-quick) motion-reduce:transition-none ${ring} ${focused ? "" : "hover:bg-wash"} ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap-field) outline-solid" : ""} ${resting ? "justify-center" : ""}`}
+      className={`relative flex h-full min-w-0 flex-1 cursor-text items-center gap-2 overflow-hidden rounded-control pr-1 pl-3 inset-ring-(length:--outline) bg-ground transition-colors duration-(--motion-quick) motion-reduce:transition-none ${ring} ${focused ? "" : "hover:bg-wash"} ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap-field) outline-solid" : ""}`}
       onMouseDown={(event) => {
         setRinged(false);
         if (event.target !== input.current) {
@@ -277,10 +277,7 @@ export function SearchField() {
         }
       }}
     >
-      <Glyph
-        name="search"
-        className={`shrink-0 text-glyph ${focused ? "text-fg-mid" : "text-fg-dim"}`}
-      />
+      <Glyph name="search" className="text-fg-dim text-glyph-bar" />
       {resting && <span className="truncate text-fg-dim text-ui">Search</span>}
       {chips.map((chip, index) => (
         <TermChip
@@ -294,7 +291,7 @@ export function SearchField() {
           }}
         />
       ))}
-      {/* Resting, the field is the centred word; the input lies over it all, unseen, to take the click. */}
+      {/* Resting, the field is its one word; the input lies over it all, unseen, to take the click. */}
       <div
         className={`h-full ${resting ? "absolute inset-0 opacity-0" : "relative min-w-16 flex-1"}`}
       >
@@ -316,6 +313,7 @@ export function SearchField() {
           type="search"
           role="combobox"
           aria-label="Search"
+          placeholder={focused && chips.length === 0 ? "Search" : undefined}
           aria-autocomplete="list"
           aria-expanded={listed}
           aria-controls={listed ? `${anchor}-list` : undefined}
@@ -351,7 +349,7 @@ export function SearchField() {
             }
           }}
           onKeyDown={onKeyDown}
-          className={`h-full w-full min-w-0 appearance-none bg-transparent text-ui outline-none [&::-webkit-search-cancel-button]:hidden ${marking ? "text-transparent caret-fg" : "text-fg"}`}
+          className={`h-full w-full min-w-0 appearance-none bg-transparent text-ui outline-none placeholder:text-fg-dim placeholder:opacity-100 [&::-webkit-search-cancel-button]:hidden ${marking ? "text-transparent caret-fg" : "text-fg"}`}
         />
       </div>
       {offering && (

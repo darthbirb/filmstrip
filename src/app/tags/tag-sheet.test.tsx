@@ -81,7 +81,7 @@ async function openOnAll() {
   await renderGrid();
   await userEvent.click(box("felucca.mp4"));
   checkAll();
-  await expect.element(bar().getByText("3 Files", { exact: true }).last()).toBeVisible();
+  await expect.element(bar().getByText("3 selected", { exact: true }).last()).toBeVisible();
   await userEvent.click(tagButton());
   await expect.element(sheet(3)).toBeVisible();
 }
@@ -132,7 +132,7 @@ test("a chip on some of the set adds to the rest, and × takes it off every file
   await expect.poll(own).toEqual(["dawn"]);
   await userEvent.keyboard("{Escape}");
   checkAll();
-  await expect.element(bar().getByText("3 Files", { exact: true }).last()).toBeVisible();
+  await expect.element(bar().getByText("3 selected", { exact: true }).last()).toBeVisible();
   await userEvent.click(tagButton());
 
   const chip = sheet(3).getByRole("button", { name: "dawn, 1 of 3" });
@@ -383,7 +383,7 @@ test("Tag… opened with Enter opens the field ringed", async () => {
   await renderGrid();
   await userEvent.click(box("felucca.mp4"));
   checkAll();
-  await expect.element(bar().getByText("3 Files", { exact: true }).last()).toBeVisible();
+  await expect.element(bar().getByText("3 selected", { exact: true }).last()).toBeVisible();
   tagButton().element().focus();
   await userEvent.keyboard("{Enter}");
 
@@ -395,7 +395,7 @@ test("while what the set carries is read, stand-ins hold Their Own and the sourc
   await renderGrid();
   await userEvent.click(box("felucca.mp4"));
   checkAll();
-  await expect.element(bar().getByText("3 Files", { exact: true }).last()).toBeVisible();
+  await expect.element(bar().getByText("3 selected", { exact: true }).last()).toBeVisible();
   await recording(
     async () => {
       await userEvent.click(tagButton());

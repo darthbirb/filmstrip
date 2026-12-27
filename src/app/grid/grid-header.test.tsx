@@ -30,8 +30,8 @@ const LONG = at("Pictures", "Trips", NAME);
 
 // The four sizes the header is read at, in rem, each between two of the steps it takes.
 const WIDE = 46;
-const SPLIT = 28.5;
-const NARROW = 23;
+const SPLIT = 29.5;
+const NARROW = 24;
 const LEAST = 14.5;
 
 beforeAll(async () => {
