@@ -163,7 +163,7 @@ function Track({ items, current, from }: TrackProps) {
   }
 
   return (
-    <div className="relative h-strip shrink-0 border-line border-t">
+    <div className="relative h-strip shrink-0 border-line border-t bg-panel">
       {context.menu}
       <div
         ref={scroller}

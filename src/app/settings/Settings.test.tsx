@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  updatePreferences({ scale: 1 });
+  updatePreferences({ scale: 1, theme: undefined });
 });
 
 test("the grid's layout is chosen in Settings, and the grid follows and remembers it", async () => {
@@ -81,6 +81,23 @@ test("the grid's layout is chosen in Settings, and the grid follows and remember
   await screen.getByRole("option", { name: "Squares" }).click();
   await expect.poll(() => new Set(widths()).size).toBe(1);
   expect(getPreferences().layout).toBe("uniform");
+});
+
+test("the theme is one of four, Dark until another is chosen, and the page wears it", async () => {
+  const screen = await render(<Harness />);
+  await screen.getByRole("button", { name: "Theme: Dark" }).click();
+  const themes = screen.getByRole("listbox", { name: "Theme" }).getByRole("option");
+  expect(themes.elements().map((option) => option.textContent)).toEqual([
+    "System",
+    "Dark",
+    "Light",
+    "Black",
+  ]);
+
+  await screen.getByRole("option", { name: "Light" }).click();
+  await expect.element(screen.getByRole("button", { name: "Theme: Light" })).toBeVisible();
+  await expect.poll(() => document.documentElement.dataset.theme).toBe("light");
+  expect(getPreferences().theme).toBe("light");
 });
 
 test("the interface size is one of five named steps, and choosing one scales everything", async () => {

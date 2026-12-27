@@ -68,15 +68,16 @@ const WORDS: Record<string, readonly string[]> = {
   "on-act": FILLS,
   "on-tag-ground": ["tag-ground", "tag-ground-hi"],
   "on-close": ["close", "close-press"],
-  "on-veil": GLASS,
-  "on-veil-mid": GLASS,
+  "on-veil": [...GLASS, "stage"],
+  "on-veil-mid": [...GLASS, "stage"],
 };
 
 /** Marks that carry meaning, at 3:1. */
 const MARKS: Record<string, readonly string[]> = {
-  focus: SURFACES,
+  focus: [...SURFACES, "stage"],
   "focus-on-veil": GLASS,
   played: GLASS,
+  "on-veil-faint": ["stage"],
   "fg-faint": ["ground", "panel", "card"],
   "line-strong": ["ground", "panel", "card", "raised", "wash"],
   "line-danger": ["ground", "panel", "card", "raised"],
@@ -142,7 +143,7 @@ test("Dark is in force with or without the attribute, and Light and Black are no
 test("what lies over a picture is the same in every theme", () => {
   const over = () =>
     Object.fromEntries(
-      Object.entries(colours()).filter(([name]) => /veil|played|track|box/.test(name)),
+      Object.entries(colours()).filter(([name]) => /veil|played|track|box|stage/.test(name)),
     );
   const dark = over();
   expect(Object.keys(dark).length).toBeGreaterThan(8);

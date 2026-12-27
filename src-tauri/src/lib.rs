@@ -11,6 +11,7 @@ pub mod media;
 pub mod query;
 #[cfg(test)]
 mod testing;
+pub mod theme;
 
 use tauri::{Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
@@ -140,6 +141,7 @@ pub fn run() {
             commands::backups::launch_backup_refusal,
             commands::jobs::ui_preferences,
             commands::jobs::set_ui_preferences,
+            commands::jobs::dress_window,
         ])
         .build(tauri::generate_context!())
         .expect("Filmstrip failed to start");
@@ -228,7 +230,9 @@ fn start(app: &mut tauri::App) -> Result<(), launch::Failure> {
     #[cfg(not(debug_assertions))]
     let args = WEBVIEW_ARGS.to_owned();
 
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+    // Hidden until it has its colour, which for System is only known once there is a window to ask.
+    let theme = config::Config::load().theme();
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Filmstrip")
         .inner_size(1280.0, 820.0)
         .min_inner_size(640.0, 480.0)
@@ -236,7 +240,12 @@ fn start(app: &mut tauri::App) -> Result<(), launch::Failure> {
         .shadow(true)
         .data_directory(webview_dir)
         .additional_browser_args(&args)
+        .theme(theme.frame())
+        .initialization_script(theme.first_paint())
+        .visible(false)
         .build()?;
+    theme::dress(&window, theme)?;
+    window.show()?;
     Ok(())
 }
 

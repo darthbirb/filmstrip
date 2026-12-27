@@ -94,7 +94,7 @@ export function FolderPane({ shown }: { shown: FolderShown }) {
         <section
           id={DETAILS_ID}
           aria-label="Details"
-          className="relative h-full overflow-auto border-line border-b px-3 pt-1.5 pb-3"
+          className="relative h-full overflow-auto border-line border-b bg-panel px-3 pt-1.5 pb-3"
         >
           <FolderFacts detail={detail} source={source} />
         </section>
@@ -214,7 +214,7 @@ function FolderBar({ shown, place, title }: { shown: Ready; place: Place; title:
       ref={bar}
       role="toolbar"
       aria-label="Actions"
-      className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t px-1.5"
+      className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t bg-panel px-1.5"
     >
       <div className="min-w-0">
         <Button

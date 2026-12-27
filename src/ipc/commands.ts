@@ -48,6 +48,7 @@ import type { SourceKind } from "./bindings/SourceKind";
 import type { SourceSummary } from "./bindings/SourceSummary";
 import type { Suggestions } from "./bindings/Suggestions";
 import type { TagOffer } from "./bindings/TagOffer";
+import type { Theme } from "./bindings/Theme";
 import type { ToDelete } from "./bindings/ToDelete";
 import type { ToEmpty } from "./bindings/ToEmpty";
 import type { Trashed } from "./bindings/Trashed";
@@ -333,6 +334,8 @@ export const uiPreferences = () => invoke<unknown>("ui_preferences");
 
 export const setUiPreferences = (preferences: unknown) =>
   invoke<void>("set_ui_preferences", { preferences });
+
+export const dressWindow = (theme: Theme) => invoke<void>("dress_window", { theme });
 
 export const listBackups = () => invoke<Shelved>("list_backups");
 

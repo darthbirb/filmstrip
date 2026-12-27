@@ -27,7 +27,7 @@
   --motion-quick: 120ms;
   /* Every box that changes size: a panel folding, details pushing down, full screen growing. */
   --motion-size: 180ms;
-  /* Content cross-fading under a size change, and only ever with one, so the box settles first. */
+  /* Content cross-fading: under a size change, whose box settles first, or one theme for another. */
   --motion-swap: 220ms;
   /* A wait, not a motion: how long a dragged ghost rests on a closed row before it opens. */
   --hold: 600ms;
@@ -140,6 +140,8 @@
 
   /* From here to `on-close`, one value in every theme. Words on any of the fills above. */
   --color-on-act: #161616;
+  /* Full screen's ground, where the picture is alone. What is written on it takes the glass's inks. */
+  --color-stage: #000000;
   /* What lies over a picture: dark glass, its inks, and a video's track. */
   --color-veil: rgb(8 8 8 / 0.8);
   --color-veil-wash: rgb(255 255 255 / 0.09);
@@ -364,6 +366,14 @@
   --color-scrim: rgb(6 6 6 / 0.62);
 }
 
+/* One theme giving way to another: a picture of the page as it was, fading over the page. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-swap);
+  animation-timing-function: var(--ease-out);
+}
+
 /* A menu with no room above or below its button slides along the window's edge, as a right-click's
    does. DESIGN.md "Components". */
 @position-try --slide {
@@ -514,6 +524,11 @@
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  /* Under everything, so what shows before the app draws is the theme's too. */
+  :root {
+    background-color: var(--color-ground);
   }
 
   /* Nothing selects but a field, which keeps its own text whatever it sits in. DECISIONS.md "The window". */
