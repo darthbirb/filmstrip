@@ -1,9 +1,10 @@
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use super::{AppState, run};
 use crate::db::jobs::{self as job_table, Failure};
 use crate::error::Result;
 use crate::jobs::{self, Progress};
+use crate::theme::{self, Theme};
 
 /// The walk the app runs at launch, aimed at one folder and everything under it.
 #[tauri::command]
@@ -43,4 +44,12 @@ pub async fn ui_preferences() -> Result<Option<serde_json::Value>> {
 #[tauri::command]
 pub async fn set_ui_preferences(preferences: serde_json::Value) -> Result<()> {
     crate::config::Config::set_ui(preferences)
+}
+
+#[tauri::command]
+pub async fn dress_window(app: AppHandle, theme: Theme) -> Result<()> {
+    match app.get_webview_window("main") {
+        Some(window) => Ok(theme::dress(&window, theme)?),
+        None => Ok(()),
+    }
 }

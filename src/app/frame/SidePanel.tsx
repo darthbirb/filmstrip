@@ -105,7 +105,8 @@ export function SidePanel({
           />
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">{children}</div>
+      {/* The panel is the picture's surround until it has the window, when that is black. */}
+      <div className={`min-h-0 flex-1 overflow-auto ${full ? "bg-stage" : ""}`}>{children}</div>
       {foot}
     </>
   );

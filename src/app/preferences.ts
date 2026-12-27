@@ -2,14 +2,18 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import type { Naming } from "../ipc/bindings/Naming";
 import type { Sort } from "../ipc/bindings/Sort";
+import type { Theme } from "../ipc/bindings/Theme";
 import { setUiPreferences, uiPreferences } from "../ipc/commands";
 import { isSortKey } from "../ipc/sort";
 import { failed, unasked } from "./failure";
 import type { LayoutMode } from "./grid/layout";
+import { DEFAULT_THEME, THEMES, wearTheme } from "./theme";
 
 // The interface's own preferences, kept in filmstrip.config.json. DECISIONS.md "The interface size".
 export type Preferences = {
   scale: number;
+  /** Dark until another is chosen. The launch reads it too, by this name, before the page does. */
+  theme?: Theme;
   widths?: { nav: number; pane: number };
   hidden?: { nav: boolean; pane: boolean };
   /** The grid's tile size, in rem. */
@@ -56,6 +60,7 @@ export async function loadPreferences() {
   const stored = await uiPreferences().catch(unasked);
   current = { ...DEFAULTS, ...validated(stored) };
   applyScale();
+  wearTheme(current.theme ?? DEFAULT_THEME);
   notify();
 }
 
@@ -64,8 +69,10 @@ export function getPreferences() {
 }
 
 export function updatePreferences(change: Partial<Preferences>) {
+  const { theme } = current;
   current = { ...current, ...change };
   applyScale();
+  if (current.theme !== theme) wearTheme(current.theme ?? DEFAULT_THEME);
   notify();
   clearTimeout(pendingSave);
   pendingSave = setTimeout(() => {
@@ -106,6 +113,7 @@ function validated(value: unknown): Partial<Preferences> {
   if (typeof value !== "object" || value === null) return {};
   const {
     scale,
+    theme,
     widths,
     hidden,
     tile,
@@ -121,6 +129,8 @@ function validated(value: unknown): Partial<Preferences> {
   } = value as Record<string, unknown>;
   const valid: Partial<Preferences> = {};
   if (typeof scale === "number" && Number.isFinite(scale)) valid.scale = nearestScale(scale);
+  const savedTheme = THEMES.find((one) => one === theme);
+  if (savedTheme) valid.theme = savedTheme;
   const savedWidths = pair<number>(widths, "number");
   if (savedWidths) valid.widths = savedWidths;
   const savedHidden = pair<boolean>(hidden, "boolean");

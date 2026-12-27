@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, Result};
+use crate::theme::Theme;
 
 const CONFIG_NAME: &str = "filmstrip.config.json";
 
@@ -35,7 +36,7 @@ pub fn config_path() -> Result<PathBuf> {
 pub struct Config {
     pub window: Option<WindowState>,
     /// Whatever the interface keeps between sessions. Opaque on purpose: its
-    /// shape belongs to the frontend, and nothing in Rust reads inside it.
+    /// shape belongs to the frontend, and Rust reads only `theme` inside it.
     pub ui: Option<serde_json::Value>,
     /// How many of the index's backups are kept. Here rather than in the index, which a restore
     /// replaces.
@@ -91,6 +92,15 @@ impl Config {
         config.save()
     }
 
+    /// The theme the window opens in: Dark until another is chosen.
+    pub fn theme(&self) -> Theme {
+        self.ui
+            .as_ref()
+            .and_then(|ui| ui.get("theme"))
+            .and_then(|theme| Theme::deserialize(theme).ok())
+            .unwrap_or_default()
+    }
+
     /// The number of backups kept: one of the four Settings offers, seven until another is chosen.
     pub fn backups_kept(&self) -> u32 {
         self.backups_kept
@@ -144,6 +154,24 @@ mod tests {
             7,
             "not an answer offered"
         );
+    }
+
+    #[test]
+    fn the_theme_is_dark_until_one_of_the_four_is_chosen() {
+        let path = scratch("config", "theme").join("filmstrip.config.json");
+        assert_eq!(Config::load_from(&path).theme(), Theme::Dark);
+        for (saved, theme) in [
+            (r#"{ "scale": 1.25 }"#, Theme::Dark),
+            (r#"{ "theme": "system" }"#, Theme::System),
+            (r#"{ "theme": "dark" }"#, Theme::Dark),
+            (r#"{ "theme": "light" }"#, Theme::Light),
+            (r#"{ "theme": "black" }"#, Theme::Black),
+            (r#"{ "theme": "sepia" }"#, Theme::Dark),
+            (r#"{ "theme": 3 }"#, Theme::Dark),
+        ] {
+            std::fs::write(&path, format!(r#"{{ "ui": {saved} }}"#)).unwrap();
+            assert_eq!(Config::load_from(&path).theme(), theme, "{saved}");
+        }
     }
 
     #[test]

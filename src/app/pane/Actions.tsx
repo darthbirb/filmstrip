@@ -46,7 +46,7 @@ function InTrash({ item }: { item: ItemDetail }) {
       ref={bar}
       role="toolbar"
       aria-label="Actions"
-      className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t px-1.5"
+      className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t bg-panel px-1.5"
     >
       <Button glyph="putBack" onClick={() => keepFocusThrough("Restore", restoreFiles([item.id]))}>
         Restore
@@ -120,7 +120,7 @@ function InLibrary({ item }: { item: ItemDetail }) {
       ref={bar}
       role="toolbar"
       aria-label="Actions"
-      className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t px-1.5"
+      className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t bg-panel px-1.5"
     >
       {/* Favourite and Move to… never leave the bar: they are the two that change the library. */}
       <div ref={kept} className="flex shrink-0 items-center gap-1.5">

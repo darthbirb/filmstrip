@@ -830,7 +830,7 @@ layout and the tile size are kept with the other preferences.
 **A picture without a thumbnail yet lays out square**, and takes its real shape once the
 thumbnail job has read its size.
 
-**While a place is read, stand-ins hold its shape**: rows of trough-coloured blocks in
+**While a place is read, stand-ins hold its shape**: rows of blocks in the panel's grey, in
 photograph shapes at the tile size, as the component sheet draws them, never a spinner over the
 grid. A place read again because background work moved on keeps its tiles meanwhile.
 
@@ -2528,12 +2528,12 @@ month should not cost the grid a surface, and Escape or a click outside leaves n
 the only thing over the window, and the only use of the scrim.
 
 **A preference belongs there only when there is nowhere on screen to set it.** Today that is the
-interface size, the grid's layout, and where a deleted folder's files go without asking. That
-last one sits in Sources under the sorting sources it names, not under Appearance, so removing a
-sorting source takes its default with it and the row falls back to asking; with no sorting source
-there is nothing for it to name and the row is not there. The panel widths, which panels are folded, the tile size
-and whether the pane's details are open all keep their controls where they are: a second control
-for the same thing is a second thing to keep in sync.
+theme, the interface size, the grid's layout, and where a deleted folder's files go without asking.
+That last one sits in Sources under the sorting sources it names, not under Appearance, so removing
+a sorting source takes its default with it and the row falls back to asking; with no sorting source
+there is nothing for it to name and the row is not there. The panel widths, which panels are folded,
+the tile size and whether the pane's details are open all keep their controls where they are: a
+second control for the same thing is a second thing to keep in sync.
 
 **Destination Keys sits in the Library group, beside Sources**, not with the app's own shortcuts:
 a key is about a folder in the library. It lists all ten keys, bound or free, so which are left
@@ -2825,9 +2825,27 @@ theme. Until a part's step the app wears the new colours in its old shapes.
 
 **Three themes, and Dark is the one in force.** Light and Black hang on `data-theme` at the root
 element and list only the colours they change, so a surface never knows which theme it is in and
-nothing has to be kept in step twice. Dark needs no attribute, so a window that has not read its
-preferences yet is already right. The greys are neutral in all three: a tint would lie over every
-picture, and warm and cold photographs stand side by side in one grid.
+nothing has to be kept in step twice. Dark needs no attribute, so a page nothing has told is already
+right. The greys are neutral in all three: a tint would lie over every picture, and warm and cold
+photographs stand side by side in one grid.
+
+**No launch shows another theme first.** The choice stays with the other preferences in
+`filmstrip.config.json`, as `theme`, the one of them Rust reads. Before the page is loaded the
+window is told its frame and its colour, and is given a script, `src/ipc/first-theme.js`, that puts
+the attribute on the root before anything is drawn; the interface then reads its preferences and
+finds the theme already on. The three colours in `theme.rs` that repeat `--color-ground` and those
+in `app.css` are both held to `tests/fixtures/theme-grounds.json`, so one changed alone fails. The
+window is hidden until it has its colour, because what Windows is set to, which System needs, is
+only known once there is a window to ask.
+
+**System follows Windows through the window.** Its frame is told Dark, Light or nothing, and the page
+sees the same in `prefers-color-scheme`. Told nothing, both follow Windows as it changes, dark
+meaning Dark. Black is told Dark, and is only ever chosen by hand.
+
+**A change of theme is one fade of the whole window**, a view transition: a picture of the page as it
+was goes over the page as it is. A transition on every colour would restyle every element in every
+frame, and each would arrive at its own pace. Menus stay open and videos play on under it. Under
+reduced motion there is no fade.
 
 **The lines are black in every theme.** Surfaces are told apart by a drawn edge, so they can sit
 close together in lightness and stay quiet behind the pictures. A grey or a white outline round every
@@ -2855,7 +2873,8 @@ carry them. In Dark and Black the two are equal, since the bright one reads on d
 is a darker shade. `tokens.test.ts` measures each ink on each surface it stands on, in all three.
 
 **What lies over a picture is the same in every theme.** The picture does not change with the theme,
-so the glass, its inks, a video's track and the box before it is ticked do not either.
+so the glass, its inks, a video's track and the box before it is ticked do not either. Full screen's
+ground is black for the same reason, and the bars round it stay the theme's.
 
 **Where the build departs from the drawings:**
 

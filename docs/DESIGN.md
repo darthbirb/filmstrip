@@ -43,6 +43,7 @@ colors:
   on-tag-ground: "#efeaff"
   focus: "#86c5fb"
   on-act: "#161616"
+  stage: "#000000"
   veil: "rgb(8 8 8 / 0.8)"
   veil-wash: "rgb(255 255 255 / 0.09)"
   on-veil: "#ffffff"
@@ -539,7 +540,8 @@ that is on have no colour:** they are a lighter grey, darker in Light, in bolder
 
 Three themes hang on `data-theme` at the root element. **Dark** is in force without it, and is what
 the front matter lists; **Light** and **Black** each list in `app.css` only what they change.
-Nothing sets the attribute yet. The greys are neutral in all three, never tinted.
+Settings › Appearance chooses one, or **System**, which is Light or Dark as Windows is. The greys are
+neutral in all three, never tinted.
 
 | Role | For |
 | --- | --- |
@@ -563,6 +565,7 @@ Nothing sets the attribute yet. The greys are neutral in all three, never tinted
 | `danger-ink` | Words and glyphs that destroy, failed or were refused. |
 | `line-danger`, `danger-tint`, `danger-wash` | The ring round the same; the ground of a destroying button at rest; the ground of the band that says what failed. |
 | `on-act` | Near-black words and glyphs on any of the act colours, in every theme. |
+| `stage` | Full screen's ground, black behind the picture in every theme. The header, the details, the actions and the filmstrip stay on `panel`. |
 | `veil`, `veil-wash` | Dark glass over a picture, for what must read on any photograph, and the white laid over it under the pointer. |
 | `on-veil`, `on-veil-mid`, `on-veil-faint` | Ink on that glass: what it says; a control on it at rest; one that cannot be pressed. |
 | `played`, `track`, `track-ring` | How far a video has played; the track still to play, and the ring its thumb wears while it is held. A scrubbed tile's line is the same, and is dashes, `track-gap` apart, when it has no frames. |
@@ -579,7 +582,8 @@ because the fill does not read on white. In Dark and Black the two are equal.
 
 **What lies over a picture keeps one set of values in every theme**, `veil` to `box-line-quiet`,
 since the picture under it does not change. `glass` is the class that lays the `veil` and swaps
-the focus ring for its own.
+the focus ring for its own. So does `stage`, and what is written straight on it takes the `on-veil`
+inks: an empty place's glyph and words, or a file's extension.
 
 **Contrast is measured, not asserted.** In each theme `src/styles/tokens.test.ts` paints every ink
 on every surface it stands on and fails under 4.5:1 for words and 3:1 for a mark that carries
@@ -1068,6 +1072,7 @@ toward the rest surface.
   left end, an arrow pointing along the edge that moves: left going in, right coming out, where it
   wears the pressed state and the fold button is gone. It goes with the item, so a pane showing
   nothing has none. The header row keeps its height, its disclosure and its figures either way.
+  Around the picture the ground goes from `panel` to `stage`.
 - **Filmstrip.** A frame for each item in the place, the one shown centred and carrying the
   `in-pane` ring, the rest sitting back at `--strip-rest` until the pointer is on one. The panel
   fades in over both ends, and a pill-shaped step floats on `veil` over each; at the first or last
@@ -1349,16 +1354,16 @@ toward the rest surface.
   sight and out of the tab order rather than sitting at no height. The pane's details and the
   indexing line are the same shape, and the folder's band will be.
 
-**Three durations, and what moves is always a box changing size.** `--motion-size` (180ms) is every
-box that changes size: a panel folding, a push-down, the pane growing to full screen.
-`--motion-swap` (220ms) is content cross-fading *under* a size change, and only ever with one — the
-longer of the two, so the box settles before the fade finishes rather than under it.
-`--motion-quick` (120ms) is a colour, a chevron turning and a frame's opacity. All three take
-`--ease-out`, and all three go to zero under reduced motion. `--hold` (600ms) is a wait, not a
-motion: how long a dragged ghost rests on a closed row before the row opens, kept to drop targets
-that open to take a drop, and left as it is under reduced motion. `--linger` (1500ms) is the other
-wait: how long a playing video's plate stays up once the pointer has left the picture, also left
-as it is under reduced motion. Nothing else moves: the pane's
+**Three durations, and what moves is a box changing size.** `--motion-size` (180ms) is every box
+that changes size: a panel folding, a push-down, the pane growing to full screen. `--motion-swap`
+(220ms) is content cross-fading *under* a size change — the longer of the two, so the box settles
+before the fade finishes rather than under it. The one fade with no size change is a theme giving
+way to another, the whole window at once. `--motion-quick` (120ms) is a colour, a chevron turning
+and a frame's opacity. All three take `--ease-out`, and all three go to zero under reduced motion.
+`--hold` (600ms) is a wait, not a motion: how long a dragged ghost rests on a closed row before the
+row opens, kept to drop targets that open to take a drop, and left as it is under reduced motion.
+`--linger` (1500ms) is the other wait: how long a playing video's plate stays up once the pointer
+has left the picture, also left as it is under reduced motion. Nothing else moves: the pane's
 contents are replaced without a transition, the grid never animates its layout, the strip never
 scrolls smoothly, the splitter follows the pointer exactly, and nothing animates on first paint.
 
