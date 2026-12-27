@@ -25,9 +25,9 @@ coverFileId: number | null,
  */
 cover: string | null, 
 /**
- * The live files directly in it, then every one at or below it.
+ * Every live file at or below it.
  */
-ownCount: number, allCount: number, 
+allCount: number, 
 /**
  * Its own first, its name leading, then what it inherits, the source's first.
  */

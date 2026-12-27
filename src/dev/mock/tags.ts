@@ -213,7 +213,6 @@ function folderDetail(folderId: number): FolderDetail | null {
     coverItemId: standing && standing.id === own.cover ? standing.id : null,
     coverFileId: standing?.id ?? null,
     cover: standing?.thumb ?? null,
-    ownCount: ITEMS[folderId]?.length ?? 0,
     allCount: under(folderId).length,
     tags: [...self, ...above.reverse().flat()],
     keysBelow: keysBelow(folderId),

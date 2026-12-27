@@ -24,9 +24,9 @@ type Props = {
 };
 
 /**
- * A folder a search found: its cover, its name, where it is and what it holds, and what it matched on,
- * key first. Two targets: the card is the folder, so a click goes into it; the glass is the
- * search, so a click asks again inside it. Artboards › A search is a place.
+ * A folder a search found: its cover, its name, where it is and what it holds, and what it
+ * matched on, key first. Two targets: the card is the folder, so a click goes into it; the glass
+ * is the search, so a click asks again inside it. Artboards › A search is a place.
  */
 export function FolderCard({
   title,
