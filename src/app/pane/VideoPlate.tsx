@@ -5,6 +5,7 @@ import {
   type PointerEvent,
   type RefObject,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -14,6 +15,7 @@ import { formatDuration, formatElapsed } from "../../lib/format";
 import { Dropdown } from "../../ui/Dropdown";
 import { Glyph } from "../../ui/Glyph";
 import type { GlyphName } from "../../ui/glyphs";
+import { PLATE_BUTTON } from "../../ui/Plate";
 import { type AskKey, type Key, tooltip } from "../../ui/tooltip";
 import { unasked } from "../failure";
 import { whileFree } from "../key-free";
@@ -94,6 +96,9 @@ type VideoProps = {
   onError: () => void;
 };
 
+/** A plate and what is left round it. A picture shorter than this has the plate over its middle. */
+const PLATE_ROOM = "(var(--spacing-plate) + 2 * var(--spacing-tile-gap))";
+
 /** A video in the pane, its plate over its own foot, as wide as the picture rather than the pane. */
 export function Video({ src, poster, durationMs, frameUs, className, style, onError }: VideoProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
@@ -117,8 +122,12 @@ export function Video({ src, poster, durationMs, frameUs, className, style, onEr
       {controlled && (
         // biome-ignore lint/a11y/noStaticElementInteractions: a press on the picture hands the focus to the video beneath, itself a tab stop
         <div
-          className="absolute flex flex-col justify-end p-tile-gap"
-          style={box}
+          className="absolute flex flex-col items-center justify-end p-tile-gap"
+          style={{
+            ...box,
+            top: `min(${box.top}px, calc(${box.top + box.height / 2}px - ${PLATE_ROOM} / 2))`,
+            minHeight: `calc${PLATE_ROOM}`,
+          }}
           onPointerEnter={near.enter}
           onPointerMove={near.enter}
           onPointerLeave={near.leave}
@@ -137,7 +146,7 @@ export function Video({ src, poster, durationMs, frameUs, className, style, onEr
 
 /** Where the element is drawn inside what holds it, so what sits on the picture sits on it alone. */
 function useBox(video: HTMLVideoElement | null) {
-  const [box, setBox] = useState<CSSProperties | null>(null);
+  const [box, setBox] = useState<Record<"left" | "top" | "width" | "height", number> | null>(null);
 
   useLayoutEffect(() => {
     if (!video) return;
@@ -189,9 +198,9 @@ type Props = {
 };
 
 /**
- * A video's controls, on the one dark glass: play, the frame steps, the track, the time, the mute
- * and the speed. As it narrows the speed goes first, then both steps, the total and the mute; play,
- * the track and the elapsed never leave. Measured, never a width written down. DECISIONS.md "The pane".
+ * A video's controls, on the one dark glass. As it narrows the speed goes first, then both steps, the
+ * total and the mute; play, the elapsed and the track never leave, past a clip narrower than they
+ * are. Measured, never a width written down. DECISIONS.md "The pane".
  */
 export function VideoPlate({ video, durationMs, frameUs = null, near = true }: Props) {
   const playback = usePlayback(video, durationMs);
@@ -296,7 +305,7 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
       role="toolbar"
       aria-label="Playback"
       onKeyDown={onKeys}
-      className={`relative flex h-control items-center gap-tile-gap rounded-control glass px-tile-gap font-bold text-on-veil text-small tabular-nums has-focus-visible:opacity-100 ${up ? "" : "opacity-0"}`}
+      className={`relative flex h-plate min-w-full shrink-0 items-center gap-3 rounded-plate glass px-3.5 font-bold text-on-veil text-ui tabular-nums has-focus-visible:opacity-100 ${up ? "" : "opacity-0"}`}
     >
       {/* Each piece as it would be drawn, out of sight and clipped to nothing, so what leaves is measured. */}
       <div
@@ -305,25 +314,23 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
         className="pointer-events-none invisible absolute top-0 left-0 size-0 overflow-hidden"
       >
         <div ref={copy} className="flex w-max items-center">
-          <span data-piece="play" className="text-glyph">
+          <span data-piece="play" className="text-glyph-bar">
             <Glyph name="pause" />
           </span>
           {frame !== null && (
             <>
-              <span data-piece="back" className="text-glyph">
+              <span data-piece="back" className="text-glyph-bar">
                 <Glyph name="frameBack" />
               </span>
-              <span data-piece="forward" className="text-glyph">
+              <span data-piece="forward" className="text-glyph-bar">
                 <Glyph name="frameForward" />
               </span>
             </>
           )}
+          <span data-piece="elapsed">{total}</span>
           <span data-piece="track" className="w-6" />
-          <span className="whitespace-nowrap">
-            <span data-piece="elapsed">{total}</span>
-            <span data-piece="total"> / {total}</span>
-          </span>
-          <span data-piece="mute" className="text-glyph">
+          <span data-piece="total">{total}</span>
+          <span data-piece="mute" className="text-glyph-bar">
             <Glyph name="sound" />
           </span>
           <span data-piece="speed">{speedLabel(1.5)}</span>
@@ -356,6 +363,7 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
           />
         </>
       )}
+      <span data-time="elapsed">{elapsed}</span>
       <div
         role="slider"
         tabIndex={0}
@@ -376,9 +384,9 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
         }}
         onPointerUp={() => setHeld(null)}
         onPointerCancel={() => setHeld(null)}
-        className="group/track focus-ring flex h-full min-w-6 flex-1 items-center rounded-full"
+        className="group/track focus-ring relative flex h-5 min-w-6 flex-1 items-center rounded-badge before:absolute before:inset-x-0 before:-inset-y-2.5"
       >
-        <span className="relative h-progress w-full rounded-full bg-track group-hover/track:h-1.5 group-focus-visible/track:h-1.5 group-data-seeking/track:h-1.5">
+        <span className="relative h-1.5 w-full rounded-full bg-track">
           <span
             className="absolute inset-y-0 left-0 rounded-full bg-played"
             style={{ width: `${position}%` }}
@@ -389,10 +397,7 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
           />
         </span>
       </div>
-      <span className="whitespace-nowrap">
-        <span data-time="elapsed">{elapsed}</span>
-        {shed < 3 && <span data-time="total"> / {total}</span>}
-      </span>
+      {shed < 3 && <span data-time="total">{total}</span>}
       {shed < 4 && <Volume volume={volume} muted={muted} shortcut={shows("M")} onMute={mute} />}
       {shed < 1 && (
         <Dropdown
@@ -400,7 +405,7 @@ export function VideoPlate({ video, durationMs, frameUs = null, near = true }: P
           options={SPEED_OPTIONS}
           value={String(speed)}
           onChange={(value) => setSpeed(Number(value) as Speed)}
-          plate={{ active: speed !== 1 }}
+          plate
         />
       )}
     </div>
@@ -412,6 +417,8 @@ type VolumeProps = { volume: number; muted: boolean; shortcut: AskKey; onMute: (
 /** The mute, with the level rising over it under the pointer or the focus; setting it unmutes. */
 function Volume({ volume, muted, shortcut, onMute }: VolumeProps) {
   const holder = useRef<HTMLSpanElement>(null);
+  const column = useRef<HTMLSpanElement>(null);
+  const anchor = `--volume-${useId().replace(/[^\w-]/g, "")}`;
   const [pointer, setPointer] = useState(false);
   const [focus, setFocus] = useState(false);
   const [held, setHeld] = useState(false);
@@ -420,6 +427,7 @@ function Volume({ volume, muted, shortcut, onMute }: VolumeProps) {
 
   useEffect(() => {
     if (!open) return;
+    column.current?.showPopover();
     holdVolume(() => {
       setDismissed(true);
       setHeld(false);
@@ -457,7 +465,8 @@ function Volume({ volume, muted, shortcut, onMute }: VolumeProps) {
     // biome-ignore lint/a11y/noStaticElementInteractions: the mute inside is the control; this holds its level for the pointer and the wheel
     <span
       ref={holder}
-      className="relative flex h-full shrink-0"
+      style={{ anchorName: anchor } as CSSProperties}
+      className="flex h-full shrink-0 items-center"
       onPointerEnter={enter}
       onPointerLeave={leave}
       onFocus={(event) => setFocus(event.target.matches(":focus-visible"))}
@@ -482,7 +491,20 @@ function Volume({ volume, muted, shortcut, onMute }: VolumeProps) {
         onClick={onMute}
       />
       {open && (
-        <span className="absolute bottom-full left-1/2 -translate-x-1/2 pb-tile-gap">
+        // In the top layer, since a wide clip's plate stands too near the pane's top to rise inside it.
+        <span
+          ref={column}
+          popover="manual"
+          style={
+            {
+              positionAnchor: anchor,
+              bottom: "anchor(top)",
+              justifySelf: "anchor-center",
+              positionTryFallbacks: "flip-block, --slide",
+            } as CSSProperties
+          }
+          className="inset-auto m-0 overflow-visible border-0 bg-transparent p-0 py-tile-gap"
+        >
           <span
             role="slider"
             tabIndex={-1}
@@ -503,7 +525,7 @@ function Volume({ volume, muted, shortcut, onMute }: VolumeProps) {
             }}
             onPointerUp={() => setHeld(false)}
             onPointerCancel={() => setHeld(false)}
-            className="flex h-volume w-control justify-center rounded-control glass p-1 shadow-overlay inset-ring inset-ring-line"
+            className="flex h-volume w-control justify-center rounded-control glass p-1 inset-ring-(length:--outline) inset-ring-line"
           >
             <span className="flex justify-center py-1.25">
               <span data-rule className="relative h-full w-1.5 rounded-full bg-track">
@@ -548,7 +570,7 @@ type GlyphProps = {
   shortcut: AskKey;
 };
 
-/** A bare glyph on the plate, as tall as the plate; full ink when it is the one doing something. */
+/** A bare glyph on the plate, faint when there is nothing left for it to do. */
 function PlateGlyph({
   glyph,
   label,
@@ -568,7 +590,7 @@ function PlateGlyph({
       aria-keyshortcuts={keys}
       {...tooltip(label, shortcut)}
       onClick={disabled ? undefined : onClick}
-      className={`focus-ring flex h-full shrink-0 items-center rounded-badge text-glyph transition-colors duration-(--motion-quick) motion-reduce:transition-none ${filled ? "text-on-veil" : disabled ? "text-on-veil-faint" : "text-on-veil-mid hover:text-on-veil aria-pressed:text-on-veil"}`}
+      className={`${PLATE_BUTTON} text-glyph-bar ${disabled ? "text-on-veil-faint" : "hover-wash"}`}
     >
       <Glyph name={glyph} filled={filled} />
     </button>
@@ -576,8 +598,8 @@ function PlateGlyph({
 }
 
 /**
- * How many of the speed, the steps, the total and the mute have no room, in that order, against the
- * plate's own width. The steps count only when the clip has them.
+ * How many of the speed, the steps, the total and the mute have no room, in that order, across the
+ * picture. The steps count only when the clip has them.
  */
 function useShed(
   plate: RefObject<HTMLElement | null>,
@@ -590,14 +612,22 @@ function useShed(
     const element = plate.current;
     const drawn = copy.current;
     if (!element || !drawn) return;
+    // The picture's own width: the plate is never narrower than what cannot leave it.
+    const holder = element.parentElement as HTMLElement;
     const measure = () => {
       const style = getComputedStyle(element);
+      const around = getComputedStyle(holder);
       const gap = Number.parseFloat(style.columnGap) || 0;
       const room =
-        element.clientWidth -
-        (Number.parseFloat(style.paddingLeft) || 0) -
-        (Number.parseFloat(style.paddingRight) || 0);
-      if (room <= 0) return;
+        holder.clientWidth -
+        [style, around].reduce(
+          (sum, box) =>
+            sum +
+            (Number.parseFloat(box.paddingLeft) || 0) +
+            (Number.parseFloat(box.paddingRight) || 0),
+          0,
+        );
+      if (holder.clientWidth === 0) return;
       const width = (piece: string) =>
         drawn.querySelector(`[data-piece="${piece}"]`)?.getBoundingClientRect().width ?? 0;
       const [play, back, forward, track, elapsed, rest, mute, speed] = [
@@ -617,7 +647,7 @@ function useShed(
         track +
         gap +
         elapsed +
-        (n < 3 ? rest : 0) +
+        (n < 3 ? gap + rest : 0) +
         (n < 4 ? gap + mute : 0) +
         (n < 1 ? gap + speed : 0);
       let n = 0;
@@ -626,7 +656,7 @@ function useShed(
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    observer.observe(holder);
     observer.observe(drawn);
     return () => observer.disconnect();
   }, [plate, copy, steps]);

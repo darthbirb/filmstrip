@@ -27,6 +27,8 @@
   --motion-quick: 120ms;
   /* A press going down, which answers sooner than anything eases. */
   --motion-press: 40ms;
+  /* The filmstrip's ring as the keyboard steps, quick enough to keep up with a held key. */
+  --motion-key: 60ms;
   /* Every box that changes size: a panel folding, details pushing down, full screen growing. */
   --motion-size: 180ms;
   /* Content cross-fading: under a size change, whose box settles first, or one theme for another. */
@@ -36,7 +38,9 @@
   /* How long a playing video's plate stays up once the pointer has left the picture. */
   --linger: 1500ms;
   /* How far a filmstrip frame other than the one shown sits back. */
-  --strip-rest: 0.5;
+  --strip-rest: 0.55;
+  /* The ring round the frame of what the pane shows. */
+  --strip-ring: 3px;
   /* The line round what can be pressed or typed in. */
   --outline: 2px;
   /* What can be pressed: how deep its shadow is, and how far it lifts under the pointer. */
@@ -81,6 +85,9 @@
   /* The width of one band in the hatch that stands in for a picture not made yet. */
   --hatch-band: 0.5rem;
 
+  /* How far a star swells as it is turned on. */
+  --star-swell: 1.35;
+
   /* The tallest a picture stands in the pane at its own shape, so a panorama never runs away. */
   --pane-media-max: 70dvh;
   /* The most files the pane shows at once: a count, set from frame rate measured with that many. */
@@ -90,8 +97,8 @@
   --frame-nav: 15.625rem;
   --frame-nav-min: 10rem;
   --frame-nav-max: 24rem;
-  --frame-pane: 20rem;
-  --frame-pane-min: 14rem;
+  --frame-pane: 21.125rem;
+  --frame-pane-min: 16rem;
   --frame-pane-max: 40rem;
   --frame-grid-min: 20rem;
 
@@ -207,6 +214,8 @@
   --radius-box: 7px;
   --radius-nested: 8px;
   --radius-control: 9px;
+  /* What lies across a picture's foot: a video's controls, and why a file is not shown. */
+  --radius-plate: 10px;
   /* What lies over the window. */
   --radius-overlay: 12px;
 
@@ -220,7 +229,7 @@
      narrower than this keeps the mark alone. */
   --container-bar-name: 24.5rem;
   /* A filmstrip frame's shape, whatever the picture's own. */
-  --aspect-strip: 4 / 3;
+  --aspect-strip: 37 / 29;
 
   /* The three rows round the grid give way in a window short for its text, never below what they
      hold. DECISIONS.md "The window". */
@@ -255,6 +264,8 @@
   --spacing-row-name-min: 3rem;
   --spacing-chevron: 1.25rem;
   --spacing-control: 2rem;
+  /* What lies across a picture's foot. */
+  --spacing-plate: 2.5rem;
   /* A video's volume column, as tall as the speed list's four options. */
   --spacing-volume: 9.1875rem;
   --spacing-chip: 1.625rem;
@@ -303,11 +314,15 @@
   --spacing-band-cover-height: 6.75rem;
   /* A picture the cover picker offers, three to a row. */
   --spacing-cover-choice: 3.25rem;
-  --spacing-strip: 6rem;
-  --spacing-strip-inset: 0.375rem;
-  --spacing-strip-step: 1.5rem;
-  --spacing-strip-step-height: 3.25rem;
-  --spacing-strip-fade: 3rem;
+  /* Round the picture in the pane, its outline inside it. This and the strip's frames give way in a
+     window short for its text, as the rows round the grid do. */
+  --spacing-stage: clamp(0.375rem, 3dvh, 0.875rem);
+  --spacing-strip-frame: clamp(1.25rem, 15.5dvh - 1rem, 3.625rem);
+  /* The least the pane's open details give way to, before the pane itself scrolls. */
+  --spacing-details-least: 5rem;
+  /* Between two frames, and how far either end of the strip fades over. */
+  --spacing-strip-gap: 0.5625rem;
+  --spacing-strip-step: 1.75rem;
   /* The least a file in the pane's set is drawn, shorter side then longer, so its × and mute fit. */
   --spacing-pane-set-least: 2.25rem;
   --spacing-pane-set-least-long: 4rem;
@@ -490,11 +505,13 @@
   translate: 0 calc(var(--push-lift) * -1);
   transition:
     grid-template-rows var(--motion-size) var(--ease-out),
+    min-height var(--motion-size) var(--ease-out),
     translate var(--motion-size) var(--ease-out),
     opacity var(--motion-size) var(--ease-out),
     visibility var(--motion-size);
 
   &[data-open="true"] {
+    min-height: var(--push-floor, 0);
     grid-template-rows: 1fr;
     visibility: visible;
     opacity: 1;
@@ -844,6 +861,81 @@
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
+  }
+}
+
+/* A frame of the filmstrip: its ring is a shadow outside its outline, as a tile's is, and it sits
+   back until it is under the pointer or in the pane. DESIGN.md "Components". */
+@utility strip-frame {
+  border: var(--outline) solid var(--color-line);
+  border-radius: var(--radius-box);
+  background-color: var(--color-wash);
+  box-shadow: 0 0 0 0 transparent;
+  opacity: var(--strip-rest);
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    box-shadow var(--motion-size) var(--ease-out);
+
+  :hover > &,
+  &[data-shown] {
+    opacity: 1;
+  }
+
+  &[data-shown] {
+    box-shadow: 0 0 0 var(--strip-ring) var(--color-in-pane);
+  }
+
+  [data-keys] & {
+    transition-duration: var(--motion-quick), var(--motion-key);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The strip's two ends, fading over the room its frames leave there. */
+@utility strip-ends {
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 var(--spacing-strip-gap) calc(100% - var(--spacing-strip-gap)),
+    transparent
+  );
+}
+
+/* A picture or a video in the pane. Its outline is a shadow outside it, so it covers none of the
+   picture and what is measured to zoom or to place its plate is the picture alone. */
+@utility pane-picture {
+  border-radius: calc(var(--radius-control) - var(--outline));
+  box-shadow: 0 0 0 var(--outline) var(--color-line);
+}
+
+/* A picture arriving in the pane. */
+@utility pane-arrive {
+  transition: opacity var(--motion-swap) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* A star just turned on swells and settles. */
+@utility star-swell {
+  animation: star-swell calc(var(--motion-size) * 1.6) var(--ease-out);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes star-swell {
+  40% {
+    scale: var(--star-swell);
   }
 }
 

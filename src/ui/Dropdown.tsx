@@ -4,6 +4,7 @@ import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { KINDS, MARKS } from "./kinds";
 import { IN_WINDOW, keepEscape } from "./Menu";
+import { PLATE_BUTTON } from "./Plate";
 import { Still } from "./Still";
 import { CHOSEN, OPTION, OVER, RULE, SURFACE, UNDER } from "./surface";
 import { Tick } from "./Tick";
@@ -32,10 +33,10 @@ type Props<T extends string> = {
    */
   shows?: { word: boolean; caret: boolean; piece: string };
   /**
-   * On a video's plate: the choice alone as a figure, full ink while `active`, with the menu
-   * opening upward, its right edge on the plate's.
+   * On a video's plate: the choice alone as a figure, with the menu opening upward, its right edge
+   * on the plate's.
    */
-  plate?: { active: boolean };
+  plate?: boolean;
 };
 
 const RAISED = `group/trigger focus-ring raise shrink-0 rounded-control ${KINDS.plain}`;
@@ -43,8 +44,7 @@ const RAISED = `group/trigger focus-ring raise shrink-0 rounded-control ${KINDS.
 const TRIGGER = {
   control: `${RAISED} flex h-control min-w-0 items-center whitespace-nowrap pr-2 pl-2.5 font-bold text-ui`,
   glyph: `${RAISED} grid size-control place-items-center`,
-  plate:
-    "focus-ring flex h-full shrink-0 items-center whitespace-nowrap rounded-badge tabular-nums transition-colors duration-(--motion-quick) motion-reduce:transition-none",
+  plate: `${PLATE_BUTTON} hover-wash tabular-nums`,
 };
 
 /** One named choice among a few: a button showing it, opening a menu of all of them. DESIGN.md "Components". */
@@ -58,7 +58,7 @@ export function Dropdown<T extends string>({
   title,
   act,
   shows,
-  plate,
+  plate = false,
 }: Props<T>) {
   const id = useId();
   const listId = `${id}-list`;
@@ -101,7 +101,7 @@ export function Dropdown<T extends string>({
   };
 
   return (
-    <Still anchor={anchor} tall={plate !== undefined}>
+    <Still anchor={anchor} tall={plate}>
       <button
         ref={trigger}
         type="button"
@@ -115,11 +115,7 @@ export function Dropdown<T extends string>({
           event.preventDefault();
           if (!menu.current?.matches(":popover-open")) menu.current?.showPopover();
         }}
-        className={
-          plate
-            ? `${TRIGGER.plate} ${plate.active ? "text-on-veil" : "text-on-veil-mid hover:text-on-veil"}`
-            : TRIGGER[shape]
-        }
+        className={TRIGGER[shape]}
         data-piece={shows?.piece}
       >
         <span className="sr-only">{label}: </span>
@@ -152,7 +148,7 @@ export function Dropdown<T extends string>({
                 positionAnchor: anchor,
                 bottom: "anchor(top)",
                 right: "anchor(right)",
-                positionTryFallbacks: "flip-block",
+                positionTryFallbacks: IN_WINDOW,
               }
             : {
                 positionAnchor: anchor,
@@ -163,7 +159,7 @@ export function Dropdown<T extends string>({
                 positionTryFallbacks: IN_WINDOW,
               }) as CSSProperties
         }
-        className={`max-h-[calc(100dvh-2*var(--drop))] ${SURFACE} ${plate ? `-mr-tile-gap ${OVER.end}` : UNDER[align]}`}
+        className={`max-h-[calc(100dvh-2*var(--drop))] ${SURFACE} ${plate ? `-mr-3.5 ${OVER.end}` : UNDER[align]}`}
       >
         <div
           id={listId}

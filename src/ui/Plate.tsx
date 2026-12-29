@@ -4,6 +4,10 @@ import type { ReactNode } from "react";
 const SHAPE =
   "flex h-badge items-center gap-1 whitespace-nowrap rounded-badge glass px-1.75 text-on-veil";
 
+/** What can be pressed on a video's plate: no wider in its row than its glyph, its ground reaching past. */
+export const PLATE_BUTTON =
+  "focus-ring-inset -mx-1.5 flex h-7 shrink-0 items-center whitespace-nowrap rounded-badge px-1.5";
+
 type Props = {
   children: ReactNode;
   /** Where it sits on the picture; a plate is always placed by what holds it. */

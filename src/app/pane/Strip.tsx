@@ -3,8 +3,10 @@ import {
   type KeyboardEvent,
   type ReactElement,
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -12,15 +14,17 @@ import {
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import { useContextMenu } from "../../ui/Menu";
 import { StepButton } from "../../ui/StepButton";
-import { THUMB_FRAME, ThumbFace } from "../../ui/Thumb";
 import { useGridItems } from "../grid/useGridItems";
 import { keyIsFree } from "../key-free";
 import { itemMenu } from "../menus/item-menu";
-import type { Place } from "../place";
+import { type Place, placeKey } from "../place";
 import { answerOnStrip } from "./act-focus";
 import { getFullScreen } from "./full-screen";
+import { pressedByPointer } from "./last-press";
 import { showInPane, usePaneItem, usePaneOrigin, usePaneSet } from "./pane-store";
 import { focusPicture } from "./picture-focus";
+
+const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /** A frame for each item in the place the shown one was chosen in, stepped through in order. */
 export function Strip() {
@@ -46,14 +50,15 @@ function Track({ items, current, from }: TrackProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const cellProbe = useRef<HTMLSpanElement>(null);
   const gapProbe = useRef<HTMLSpanElement>(null);
-  const view = useTrackView(scroller, cellProbe, gapProbe);
+  const { view, step, at, look } = useTrackView(scroller, cellProbe, gapProbe);
   // Every file the pane shows wears the ring; the first is the one the strip stands on.
   const inPane = new Set(usePaneSet());
   const refocus = useRef(false);
   // A frame is a tile, and gets the tile's menu.
   const context = useContextMenu();
-  const index = items.findIndex((item) => item.id === current);
-  const step = view.cell + view.gap;
+  const index = useMemo(() => items.findIndex((item) => item.id === current), [items, current]);
+  const place = placeKey(from);
+  const stood = useRef<{ current: number | null; place: string } | null>(null);
 
   const show = (at: number, byKeyboard = false) => {
     const item = items[Math.min(Math.max(at, 0), items.length - 1)];
@@ -62,12 +67,31 @@ function Track({ items, current, from }: TrackProps) {
     showInPane(item.id, from);
   };
 
-  // The shown frame comes to the middle whenever it changes or the strip is resized.
+  // The shown frame comes to the middle whenever it changes or the strip is resized: gliding there
+  // after a click, and at once otherwise. DECISIONS.md "The pane".
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element || step === 0 || index < 0) return;
-    element.scrollLeft = view.pad + index * step + view.cell / 2 - view.width / 2;
-  }, [index, step, view.pad, view.cell, view.width]);
+    const before = stood.current;
+    stood.current = { current, place };
+    const middle = view.pad + index * step + view.cell / 2 - view.width / 2;
+    const to = Math.min(Math.max(middle, 0), element.scrollWidth - view.width);
+    const glides =
+      before !== null &&
+      before.current !== current &&
+      before.place === place &&
+      pressedByPointer() &&
+      !still.matches;
+    if (glides) {
+      // From further than it is wide it starts one width short, so no strip is run through whole.
+      const away = to - element.scrollLeft;
+      if (Math.abs(away) > view.width) {
+        element.scrollTo({ left: to - Math.sign(away) * view.width, behavior: "instant" });
+      }
+    }
+    element.scrollTo({ left: to, behavior: glides ? "smooth" : "instant" });
+    look();
+  }, [current, place, index, step, view, look]);
 
   // A keyboard step keeps focus on the frame shown, once it is drawn.
   useEffect(() => {
@@ -117,40 +141,52 @@ function Track({ items, current, from }: TrackProps) {
   const frames: ReactElement[] = [];
   if (step > 0) {
     // A strip's width either side is drawn ahead of the scroll, so a step never shows a gap.
-    const first = Math.max(0, Math.floor((view.left - view.width) / step));
-    const last = Math.min(items.length - 1, Math.ceil((view.left + view.width * 2) / step));
+    const across = Math.ceil(view.width / step);
+    const first = Math.max(0, at - across);
+    const last = Math.min(items.length - 1, at + 2 * across + 1);
     const stop = index >= 0 ? index : first;
     const drawn = new Set<number>();
-    for (let at = first; at <= last; at += 1) drawn.add(at);
+    for (let each = first; each <= last; each += 1) drawn.add(each);
     drawn.add(stop);
-    for (const at of drawn) {
-      const item = items[at];
+    for (const each of drawn) {
+      const item = items[each];
       if (!item) continue;
       frames.push(
         <div
           key={item.id}
           className="absolute top-0 h-full aspect-strip"
-          style={{ left: at * step }}
+          style={{ left: each * step }}
         >
           <button
             type="button"
             role="option"
-            aria-selected={at === index}
-            aria-posinset={at + 1}
+            aria-selected={each === index}
+            aria-posinset={each + 1}
             aria-setsize={items.length}
             aria-label={item.diskName}
             title={item.diskName}
-            tabIndex={at === stop ? 0 : -1}
-            onClick={() => show(at)}
+            tabIndex={each === stop ? 0 : -1}
+            onClick={() => show(each)}
             onContextMenu={(event) =>
-              context.open(event, item.diskName, { groups: itemMenu(item, () => show(at)) })
+              context.open(event, item.diskName, { groups: itemMenu(item, () => show(each)) })
             }
-            className={`focus-ring block size-full ${THUMB_FRAME} transition-opacity duration-(--motion-quick) ease-out motion-reduce:transition-none ${inPane.has(item.id) ? "" : "opacity-(--strip-rest) hover:opacity-100"}`}
+            // A layer of its own, so its focus ring is drawn over the picture and not under it.
+            className="focus-ring-inset isolate block size-full rounded-box [--ring-in:var(--outline)]"
           >
-            <ThumbFace
-              src={item.thumb ? convertFileSrc(item.thumb) : undefined}
-              current={inPane.has(item.id)}
-            />
+            <span
+              data-shown={inPane.has(item.id) || undefined}
+              className="strip-frame block size-full overflow-hidden"
+            >
+              {item.thumb && (
+                <img
+                  src={convertFileSrc(item.thumb)}
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  className="size-full object-cover"
+                />
+              )}
+            </span>
           </button>
         </div>,
       );
@@ -158,24 +194,31 @@ function Track({ items, current, from }: TrackProps) {
   }
 
   return (
-    <div className="relative h-strip shrink-0 border-line border-t bg-panel">
+    <div className="flex shrink-0 items-start gap-1 bg-panel px-3.5 pt-1 pb-2">
       {context.menu}
+      <StepButton
+        side="start"
+        label="Previous"
+        disabled={index <= 0}
+        onClick={() => show(index - 1)}
+      />
       <div
         ref={scroller}
         role="listbox"
         aria-label="Filmstrip"
         aria-orientation="horizontal"
+        data-keys={!pressedByPointer() || undefined}
         onKeyDown={onKeyDown}
         onWheel={(event) => {
           // A wheel turned up and down runs the strip along, as it has no height to scroll.
           if (scroller.current && Math.abs(event.deltaY) > Math.abs(event.deltaX))
             scroller.current.scrollLeft += event.deltaY;
         }}
-        // The ends are padded clear of the steps, so the first and last frames can be reached.
-        className="size-full overflow-x-auto overflow-y-hidden px-[calc(var(--spacing-strip-step)+var(--spacing-strip-inset)*2)] py-strip-inset [&::-webkit-scrollbar]:hidden"
+        // The scrollbar's room is kept with nothing to scroll, so no picture is another height for it.
+        className="strip-ends min-w-0 flex-1 overflow-x-scroll overflow-y-hidden px-strip-gap pt-1.25 pb-strip-gap"
       >
         <div
-          className="relative mx-auto h-full"
+          className="relative mx-auto h-strip-frame"
           style={{ width: Math.max(0, items.length * step - view.gap) }}
         >
           <span
@@ -183,25 +226,10 @@ function Track({ items, current, from }: TrackProps) {
             aria-hidden="true"
             className="invisible absolute h-full aspect-strip"
           />
-          <span ref={gapProbe} aria-hidden="true" className="invisible absolute w-tile-gap" />
+          <span ref={gapProbe} aria-hidden="true" className="invisible absolute w-strip-gap" />
           {frames}
         </div>
       </div>
-      {/* The panel fades in over each end, so the steps stand on something and the strip runs on. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 w-strip-fade bg-linear-to-r from-15% from-panel to-transparent"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 w-strip-fade bg-linear-to-l from-15% from-panel to-transparent"
-      />
-      <StepButton
-        side="start"
-        label="Previous"
-        disabled={index <= 0}
-        onClick={() => show(index - 1)}
-      />
       <StepButton
         side="end"
         label="Next"
@@ -223,38 +251,49 @@ function stepsFrom(event: globalThis.KeyboardEvent, strip: HTMLElement | null) {
   return getFullScreen() || target?.closest('[aria-label="Pane"]') != null;
 }
 
-/** The track's scroll and width, and the frame and gap sizes the stylesheet gives, in pixels. */
+/**
+ * The track's width, the frame and gap sizes the stylesheet gives, in pixels, and the first frame in
+ * sight, which is all a scroll changes: it draws again only once another frame is the first.
+ */
 function useTrackView(
   scroller: RefObject<HTMLElement | null>,
   cellProbe: RefObject<HTMLElement | null>,
   gapProbe: RefObject<HTMLElement | null>,
 ) {
-  const [view, setView] = useState({ left: 0, width: 0, cell: 0, gap: 0, pad: 0 });
+  const [view, setView] = useState({ width: 0, cell: 0, gap: 0, pad: 0 });
+  const [at, setAt] = useState(0);
+  const step = view.cell + view.gap;
 
   useLayoutEffect(() => {
     const element = scroller.current;
     const cell = cellProbe.current;
     const gap = gapProbe.current;
     if (!element || !cell || !gap) return;
-    const measure = () =>
-      setView({
-        left: element.scrollLeft,
+    const measure = () => {
+      const next = {
         width: element.clientWidth,
         cell: cell.getBoundingClientRect().width,
         gap: gap.getBoundingClientRect().width,
         pad: Number.parseFloat(getComputedStyle(element).paddingLeft) || 0,
-      });
+      };
+      setView((held) => (JSON.stringify(held) === JSON.stringify(next) ? held : next));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     observer.observe(cell);
     observer.observe(gap);
-    element.addEventListener("scroll", measure, { passive: true });
-    return () => {
-      observer.disconnect();
-      element.removeEventListener("scroll", measure);
-    };
+    return () => observer.disconnect();
   }, [scroller, cellProbe, gapProbe]);
 
-  return view;
+  const look = useCallback(() => {
+    if (scroller.current && step > 0) setAt(Math.floor(scroller.current.scrollLeft / step));
+  }, [scroller, step]);
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    element?.addEventListener("scroll", look, { passive: true });
+    return () => element?.removeEventListener("scroll", look);
+  }, [scroller, look]);
+
+  return { view, step, at, look };
 }

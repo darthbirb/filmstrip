@@ -16,7 +16,7 @@ const OPEN = "Open with Default App";
 
 // A video's own plate at rest. DESIGN.md "Shapes".
 const PLATE =
-  "flex h-control items-center gap-tile-gap whitespace-nowrap rounded-control glass font-bold text-small";
+  "flex h-plate items-center gap-2 whitespace-nowrap rounded-plate glass font-bold text-on-veil text-ui";
 
 type Load = { file: string; path: string; away: boolean; attempt: number; failed: boolean };
 
@@ -78,7 +78,7 @@ export function unshownMessage(item: ItemDetail, offline: SourceSummary | null) 
 
 /** What stands in for a file the window cannot show: its thumbnail, or the hatch where none was made. */
 export function Still({ item, alt = "" }: { item: ItemDetail; alt?: string }) {
-  const shape = "block size-full rounded-control";
+  const shape = "block size-full rounded-[inherit]";
   return item.thumb ? (
     <img
       className={`${shape} object-cover`}
@@ -116,7 +116,7 @@ export function Unshown({ item, area }: { item: ItemDetail; area: RefObject<HTML
       style={{ containerType: "size" }}
     >
       <div
-        className="relative"
+        className="pane-picture pane-arrive relative"
         style={{ width: `min(${fits.join(", ")})`, aspectRatio: width / height }}
       >
         <Still item={item} alt={item.diskName} />
@@ -153,15 +153,18 @@ function UnshownPlate({ item }: { item: ItemDetail }) {
 
   useLayoutEffect(() => (leaves ? leadHeader(item.id) : undefined), [leaves, item.id]);
 
-  const said = <span className="text-on-veil">{unshownMessage(item, null)}</span>;
+  const said = <span>{unshownMessage(item, null)}</span>;
   const extended = (
-    <span data-piece="extension" className="text-key text-on-veil-mid">
+    <span data-piece="extension" className="text-on-veil-mid">
       {extension}
     </span>
   );
-  const edges = acts ? "pr-1 pl-2.5" : "px-2.5";
+  const edges = acts ? "pr-1.5 pl-3.5" : "px-3.5";
   return (
-    <div ref={row} className="absolute inset-x-0 bottom-0 flex justify-center p-tile-gap">
+    <div
+      ref={row}
+      className="absolute inset-x-0 bottom-[min(0px,calc(50%-var(--spacing-plate)/2-var(--spacing-tile-gap)))] flex justify-center p-tile-gap"
+    >
       {/* The whole line out of sight, with both faces of the button, so what leaves is measured. */}
       <div
         inert
@@ -175,7 +178,7 @@ function UnshownPlate({ item }: { item: ItemDetail }) {
             <>
               <Face piece="words">{OPEN}</Face>
               <Face piece="glyph">
-                <Glyph name="openExternal" className="text-glyph" />
+                <Glyph name="openExternal" className="text-glyph-bar" />
               </Face>
             </>
           )}
@@ -190,9 +193,9 @@ function UnshownPlate({ item }: { item: ItemDetail }) {
             aria-label={OPEN}
             title={OPEN}
             onClick={() => void openItem(item.id).catch(failed(openFailed(item.diskName)))}
-            className={`focus-ring-inset ml-auto flex h-chip items-center rounded-badge text-on-veil-mid transition-colors duration-(--motion-quick) hover:text-on-veil motion-reduce:transition-none ${shed === 0 ? "px-1.5" : "px-1"}`}
+            className={`focus-ring-inset hover-wash ml-auto flex h-7 items-center rounded-badge ${shed === 0 ? "px-2" : "px-1.5"}`}
           >
-            {shed === 0 ? OPEN : <Glyph name="openExternal" className="text-glyph" />}
+            {shed === 0 ? OPEN : <Glyph name="openExternal" className="text-glyph-bar" />}
           </button>
         )}
       </div>
@@ -203,7 +206,7 @@ function UnshownPlate({ item }: { item: ItemDetail }) {
 /** One face of the button, as wide as it is drawn. */
 function Face({ piece, children }: { piece: "words" | "glyph"; children: ReactNode }) {
   return (
-    <span data-piece={piece} className={`flex ${piece === "words" ? "px-1.5" : "px-1"}`}>
+    <span data-piece={piece} className={`flex ${piece === "words" ? "px-2" : "px-1.5"}`}>
       {children}
     </span>
   );
@@ -255,7 +258,7 @@ export function UnshownInSet({ item, message }: { item: ItemDetail; message: str
         <span
           ref={plate}
           data-plate="unshown"
-          className={`${PLATE} mt-auto min-w-max shrink-0 px-2.5 text-on-veil ${fits ? "" : "invisible"}`}
+          className={`${PLATE} mt-auto min-w-max shrink-0 px-3.5 ${fits ? "" : "invisible"}`}
         >
           {message}
         </span>

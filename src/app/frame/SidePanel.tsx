@@ -66,7 +66,8 @@ export function SidePanel({
   children,
 }: Props) {
   const copy = COPY[side];
-  const own = `${layout.widths[side]}rem`;
+  // Over the grid it is never wider than the window, so nothing in it is out of reach.
+  const own = `min(${layout.widths[side]}rem, 100vw)`;
   const limits = layout.metrics[side];
   const Region = side === "nav" ? "nav" : "aside";
   const regionRef = useRef<HTMLElement>(null);
@@ -89,7 +90,7 @@ export function SidePanel({
   const body = (
     <>
       <div
-        className={`flex h-header shrink-0 items-center justify-end gap-1.5 ${side === "nav" ? "px-3" : "border-line border-b-(length:--outline) px-1.5"}`}
+        className={`flex h-header shrink-0 items-center justify-end gap-2.25 ${side === "nav" ? "px-3" : "px-3.5"} ${full ? "border-line border-b-(length:--outline)" : ""}`}
       >
         {copy.caption && (
           <span className="min-w-0 flex-1 truncate text-fg text-heading">{copy.caption}</span>
@@ -119,9 +120,7 @@ export function SidePanel({
   const unfold = () => (open ? layout.close() : layout.show(side));
   const railColumn = (
     <>
-      <div
-        className={`grid h-header w-full shrink-0 place-items-center ${side === "nav" ? "" : "border-line border-b-(length:--outline)"}`}
-      >
+      <div className="grid h-header w-full shrink-0 place-items-center">
         <GlyphButton
           glyph="panel"
           flip={copy.flip}
@@ -293,7 +292,7 @@ function useFloor(
       const edge = box.offsetWidth - box.clientWidth;
       const panel = face.getBoundingClientRect().width + edge;
       let needed = 0;
-      for (const label of face.querySelectorAll("button .truncate")) {
+      for (const label of face.querySelectorAll("button [data-label]")) {
         // Only a label with something cut off it has anything to say about the width.
         const cut = label.scrollWidth - label.clientWidth;
         if (cut > 0) needed = Math.max(needed, panel + cut);

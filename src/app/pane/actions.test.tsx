@@ -80,8 +80,29 @@ test("favourite reports itself, and says so by its filled star and by turning ye
     .toBe("rgb(255, 213, 79)");
 });
 
+test("the star swells as it is turned on, and not where it was on already or is turned off", async () => {
+  const screen = await render(<Actions item={{ ...sample, id: 9_000, favorite: false }} />);
+  const swells = (name: string) => {
+    const star = screen.getByRole("button", { name, exact: true }).element().firstElementChild;
+    return getComputedStyle(star as Element).animationName;
+  };
+  expect(swells("Favourite")).toBe("none");
+  await screen.getByRole("button", { name: "Favourite" }).click();
+  await expect.element(screen.getByRole("button", { name: "Remove Favourite" })).toBeVisible();
+  expect(swells("Remove Favourite")).toBe("star-swell");
+  await screen.unmount();
+
+  const again = await render(<Actions item={{ ...sample, id: 9_001, favorite: true }} />);
+  const on = again.getByRole("button", { name: "Remove Favourite" });
+  expect(getComputedStyle(on.element().firstElementChild as Element).animationName).toBe("none");
+  await on.click();
+  const off = again.getByRole("button", { name: "Favourite", exact: true });
+  await expect.element(off).toBeVisible();
+  expect(getComputedStyle(off.element().firstElementChild as Element).animationName).toBe("none");
+});
+
 test("what does not fit moves into the menu, and stays out of the bar", async () => {
-  const screen = await renderBar(280);
+  const screen = await renderBar(300);
   await expect.element(screen.getByRole("button", { name: "Show in Explorer" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Copy" }).elements()).toHaveLength(0);
 

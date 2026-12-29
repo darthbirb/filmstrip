@@ -2,14 +2,14 @@ import { Fragment, type ReactNode } from "react";
 
 export type Fact = readonly [term: string, value: ReactNode];
 
-/** Terms in a column as wide as the longest, beside their values; each row a chip high. */
+/** Terms in a column beside their values, each row a chip high. DESIGN.md "Components". */
 export function Facts({ facts }: { facts: readonly Fact[] }) {
   return (
-    <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
+    <dl className="m-0 grid grid-cols-[minmax(--spacing(13),max-content)_minmax(0,1fr)] gap-x-3 gap-y-2.25">
       {facts.map(([term, value]) => (
         <Fragment key={term}>
-          <dt className="text-eyebrow text-fg-dim leading-(--spacing-chip)">{term}</dt>
-          <dd className="m-0 min-w-0 break-words text-fg-mid text-ui tabular-nums leading-(--spacing-chip)">
+          <dt className="font-semibold text-fg-dim text-ui leading-(--spacing-chip)">{term}</dt>
+          <dd className="m-0 min-w-0 break-words font-semibold text-fg text-ui tabular-nums leading-(--spacing-chip)">
             {value}
           </dd>
         </Fragment>

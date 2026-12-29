@@ -150,7 +150,8 @@ unless the machine falls behind with them; then the ones added last pause until 
 mode, not a preview mode and a grid mode. A folder can be shown there too, from its menu: its
 cover, its files and its details, so it can be looked at without leaving the place you are in.
 
-Along the pane's foot, a filmstrip steps through the place the item was clicked in. The pane
+Along the pane's foot, a filmstrip steps through the place the item was clicked in, with Previous and
+Next either side of it. It glides to the item after a click and is there at once for a key. The pane
 keeps both while the user looks somewhere else.
 
 ## Triage

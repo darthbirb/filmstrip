@@ -115,10 +115,13 @@ export function PaneSet({ items }: { items: readonly ItemDetail[] }) {
       ref={area}
       role="group"
       aria-label={formatCounted(items.length, "File")}
-      className="relative min-h-0 min-w-0 flex-1 overflow-auto"
+      className="relative min-h-0 min-w-0 flex-1 overflow-auto p-stage"
     >
       <span aria-hidden="true" className="invisible absolute top-0 left-0 h-0">
-        <span ref={probes.gap} className="absolute w-tile-gap" />
+        <span
+          ref={probes.gap}
+          className="absolute w-[calc(var(--spacing-grid-gap)+2*var(--outline))]"
+        />
         <span ref={probes.short} className="absolute w-pane-set-least" />
         <span ref={probes.long} className="absolute w-pane-set-least-long" />
       </span>
@@ -217,7 +220,7 @@ function SetFile(props: FileProps) {
         onFocus={onFocus}
         onKeyDown={onKeyDown}
         onContextMenu={onContextMenu}
-        className="focus-ring relative block shrink-0 rounded-control"
+        className={`focus-ring relative block shrink-0 rounded-box ${shown || message || item.kind !== "image" ? "pane-picture" : ""}`}
         style={{ width: placed.drawn.width, height: placed.drawn.height }}
       >
         {message ? (
@@ -234,7 +237,7 @@ function SetFile(props: FileProps) {
         ) : item.kind === "image" ? (
           <img
             key={attempt}
-            className={`block size-full rounded-control ${shown ? "" : "opacity-0"}`}
+            className={`pane-arrive block size-full rounded-[inherit] ${shown ? "" : "opacity-0"}`}
             src={convertFileSrc(item.path)}
             alt={item.diskName}
             decoding="async"
@@ -299,7 +302,7 @@ function SetClip({ item, voiced, playing, onOwn, onError }: ClipProps) {
   return (
     <video
       ref={video}
-      className="block size-full rounded-control object-cover"
+      className="block size-full rounded-[inherit] object-cover"
       src={convertFileSrc(item.path)}
       poster={item.thumb ? convertFileSrc(item.thumb) : undefined}
       preload="auto"
@@ -318,7 +321,7 @@ function SetClip({ item, voiced, playing, onOwn, onError }: ClipProps) {
 /** What is drawn for a file with nothing to draw: its extension on the hatch. */
 export function StandIn({ ext }: { ext: string }) {
   return (
-    <span className="hatch grid size-full place-items-center rounded-control text-fg-dim text-small">
+    <span className="hatch grid size-full place-items-center rounded-[inherit] text-fg-dim text-small">
       {ext.toUpperCase() || "File"}
     </span>
   );
@@ -339,8 +342,10 @@ function useRoom(
     const width = (probe: RefObject<HTMLElement | null>) =>
       probe.current?.getBoundingClientRect().width ?? 0;
     const measure = () => {
+      // Inside its padding, which is in what scrolls so the files' outlines are not cut.
+      const inset = 2 * (Number.parseFloat(getComputedStyle(box).paddingLeft) || 0);
       const next = {
-        area: { width: box.clientWidth, height: box.clientHeight },
+        area: { width: box.clientWidth - inset, height: box.clientHeight - inset },
         gap: width(gap),
         least: { short: width(short), long: width(long) },
       };

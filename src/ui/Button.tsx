@@ -66,7 +66,9 @@ export function Button({
       className={`${SHAPE} ${SIZES[small ? "chip" : "control"]} ${KINDS[kind]}`}
     >
       {glyph && <Glyph name={glyph} filled={filled} className="text-glyph" />}
-      <span className="min-w-0 truncate">{children}</span>
+      <span data-label className="min-w-0 truncate">
+        {children}
+      </span>
       {detail && <span className="shrink-0 text-fg-dim tabular-nums">{detail}</span>}
     </button>
   );

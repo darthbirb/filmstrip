@@ -682,6 +682,11 @@ shadow and its line need: 36px for the bar and 44 for the other two, at 100%. At
 are as drawn in any window 480px tall or more. The share is of the window and not of
 what is left, so the headers of the three columns always agree and their lines meet.
 
+**In the pane the picture's margin and the strip's frames give way the same way**, and after them the
+open details, which scroll in what they have left. The rows of controls keep their height. The picture
+always keeps room for a video's plate. In the smallest window at 200% with the details open that is
+still more than there is, and there alone the pane scrolls.
+
 ## The frame
 
 **Three docked columns — navigation, the grid, the pane — each with a header row of its own.** The
@@ -707,7 +712,9 @@ that. How much of a label is cut right now is how much narrower than its content
 been made, which is what the panel measures. A floor that fell again the moment it was met would
 fight the pointer, so within the same content the floor only ever rises, and it starts over when
 the content or the text size changes. Nothing else in a panel sets a floor: a row's name, a path
-and a count are all free to be cut, and say so by truncating.
+and a count are all free to be cut, and say so by truncating. So is a tag, which can be a sentence long:
+a floor under it would push the pane past the grid's room, fold it, find nothing to hold it open and
+unfold it, over and over.
 
 **Clicking a picture opens the pane** when it is folded or hidden, since showing something in a
 pane nobody can see does nothing: it docks where it fits, and opens over the grid where it does
@@ -1074,14 +1081,21 @@ keyboard has the one tab stop, and a sheet hung from the header gives the focus 
 - **The picture takes the rest**, at its own shape, standing on the panel. A recessed well would be
   a fixed box, which a picture of another shape would show as black bars above and below, and a well
   sized to the picture would be a mount board around someone's photograph. The picture carries the
-  app's one corner and nothing is drawn behind it.
+  outline and the corner every tile has, and nothing is drawn behind it. The outline is a shadow
+  outside it, since a border would shrink the box that the zoom and a video's plate are measured from.
 - **The filmstrip runs through the place the item was clicked in**, not whatever the grid shows
   now: the pane keeps what it shows while the user looks elsewhere, and its strip keeps with it.
   Like the grid, it draws only the frames near the scroll, so a folder of thousands costs what a
   folder of ten does.
-- **Its steps float over its ends**, with the panel fading in behind them. Two buttons beside the
-  strip would take 88px of a 320px pane and stand on nothing; the fade says the strip runs on, and
-  shows two more frames.
+- **Its steps stand beside its ends, not over them.** Over the frames they covered two pictures, and a
+  press meant for one landed on the other. They cost 64px of the pane, which is 18px wider for it, and
+  the fade at either end still says the strip runs on.
+- **The strip glides after a click and jumps for a key.** A click moves the frame out from under the
+  pointer, and the glide shows where it went. A key is pressed again and again, and a held one would
+  outrun a glide, so the frame is there at once. So is one in another place, where the frames are other
+  files, and any under reduced motion. **A glide never runs through a folder**: from further than the
+  strip is wide it starts one width short, so it draws the same few frames in a folder of forty
+  thousand. A scroll draws the strip again only once another frame is the first in sight.
 - **Nothing is drawn with nothing behind it.** The drawing's back arrow and mode switch still wait
   for history and sets to exist, and PRODUCT.md "The three panels" keeps one mode.
 
@@ -1089,8 +1103,8 @@ keyboard has the one tab stop, and a sheet hung from the header gives the focus 
 and open filling in from the right. **What fits is measured, never written down** — each button that
 does not fit moves into a menu under a ⋯ glyph, so the list of what the app can do to a file never
 depends on the width of the window. That menu is on screen always, because Rename lives in it.
-**Favourite's star is yellow while it is on**, the one colour a favourite has anywhere, and filled on
-a raised plate too, as every other toggle is, so the state does not rest on the colour.
+**Favourite is yellow while it is on**, the one colour a favourite has anywhere, and its star is filled
+too, as every other toggle is, so the state does not rest on the colour.
 
 **Move to… is the one worded button**, and stays beside Favourite at every width: the two change the
 library. **Delete keeps its place beside the ⋯ at every width**, as every bar on the Pane sheet
@@ -1156,13 +1170,16 @@ pane emptied, hands it on to the grid the same way. The Trash's and a search's g
 that way only, and are still no tab stop of their own.
 
 **A video plays on a plate of the app's own**, in place of the controls the window brings with it:
-play, the track, the time and the mute on the one dark glass, over the picture's foot and as wide as
-the picture. **Its glyphs are one size, the scale's `glyph`**: the drawing had the steps and the
-mute at two sizes the scale does not name, and play is told apart by being the one filled and in
-white, not by a size of its own. **What fits is measured, as in the action bar.** The total leaves
-first, its slash with it, because the header row above already reads the same length; then the mute.
-The elapsed is on screen nowhere else, so it never leaves, nor do play and the track, which holds a
-least width of its own. Paused, the plate stays up; playing, it goes a moment after the pointer
+play, the time gone, the track, the length and the mute on the one dark glass, over the picture's foot
+and as wide as the picture. **Its glyphs are one size, the scale's `glyph-bar`**, and one white: play is
+told apart by being the one filled. **What fits is measured, as in the action bar**, across the picture
+and not across the plate, which is never narrower than what cannot leave it. The length leaves
+first, because the header row above already reads the same; then the mute.
+The time gone is on screen nowhere else, so it never leaves, nor do play and the track, which holds a
+least width of its own. **Over a clip narrower or shorter than the plate, the plate runs past it**, as a
+file's that cannot be shown does: a plate held inside it would cut its own buttons. **The volume is in
+the top layer**, since a wide clip leaves less over its plate than the column is tall. Nothing on the
+plate blurs what is under it, which would be drawn again with every frame of the video. Paused, the plate stays up; playing, it goes a moment after the pointer
 leaves the picture, and comes back for the keyboard.
 
 **A frame step is a frame of the file's own rate, never a guess.** The probe records one frame's
@@ -2963,6 +2980,9 @@ is a darker shade. `tokens.test.ts` measures each ink on each surface it stands 
 so the glass, its inks, a video's track and the box before it is ticked do not either. Full screen's
 ground is black for the same reason, and the bars round it stay the theme's.
 
+**The figures in the details are plain words.** On white plates they could not be told from Light's white
+panel, and a plate round a figure reads as something to press.
+
 **A mark on a picture is a ring outside it and a plate in a corner of its own.** The ring is where the
 picture is not, so nothing is covered and nothing moves, and the four corners never compete: the box,
 the star, the eye and a video's length. The eye has no word, since the ring round it is the thing seen
@@ -3008,6 +3028,22 @@ figure in a box reads as one more of them, and pressing it would do nothing.
   drop every button's words at once.
 - **The header gives way in its own measured order**, DESIGN.md "Components", where the drawings drop
   its buttons' words at one width.
+- **The pane's open header says Details, and its figures are the details' File row**, where the drawings
+  keep them in the header and have no such row. The same figures would otherwise stand twice, or be
+  gone from the details, where the codec and the dates are looked up.
+- **The details give all three dates**, and a name is shown whole on as many lines as it takes, where
+  the drawings have one date and cut the name: this is the one place either can be read.
+- **The pane's header drops its last figures when it is too narrow for them.** The drawings are of files
+  whose three figures fit.
+- **A frame of the strip keeps the keyboard's ring**, inside its outline. The drawings draw no ring
+  there, and the frame with the focus need not be the one in the pane.
+- **A picture arriving fades in, and the one before it is gone at once**, where the drawings fade one
+  into the other: the new original is still loading, and "The pane" lets nothing stand in for it.
+- **A video's plate has frame steps and a handle on its track**, which it had before and the drawings do
+  not show, and its volume rises from the mute. What cannot fit leaves in a measured order.
+- **The plate of a file that cannot be shown** is the video's plate, a state the drawings do not have.
+- **The strip's frames and the margin round the picture are smaller in a short window**, as "The window"
+  says, and the pane is at least 16rem wide, the least its buttons fit.
 
 **Its fonts ship inside the app**, since the content security policy forbids fetching one: Archivo in
 four weights (SIL OFL 1.1, `@fontsource/archivo`, Latin), IBM Plex Mono for paths alone (SIL OFL

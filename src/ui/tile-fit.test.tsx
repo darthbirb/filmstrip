@@ -89,8 +89,8 @@ for (const size of [12.8, 16, 32]) {
 
 test("what matters most stays longest: the box and the eye, then the star, then the length", async () => {
   const all = { current: true, starred: true, duration: "12:34:56" };
-  const names = async (width: number, height: number) => {
-    const screen = await render(<Tile width={width} height={height} {...all} />);
+  const names = async (width: number, height: number, state: Shown = all) => {
+    const screen = await render(<Tile width={width} height={height} {...state} />);
     const shown = marksOn(screen.getByRole("button").element() as HTMLElement);
     await screen.unmount();
     return shown.map(([name]) => name).sort();
@@ -103,7 +103,11 @@ test("what matters most stays longest: the box and the eye, then the star, then 
   expect(await names(486, 61)).toEqual(whole);
   expect(await names(170, 61)).toEqual(three);
   expect(await names(101, 61)).toEqual(["box", "eye"]);
-  expect(await names(71, 61)).toEqual(["box", "star"]);
+  for (const width of [70, 71]) {
+    expect(await names(width, 61)).toEqual(["box"]);
+    expect(await names(width, 61, { starred: true })).toEqual(["box", "star"]);
+  }
+  expect(await names(72, 61)).toEqual(["box", "eye"]);
   expect(await names(24, 128)).toEqual(["box", "eye"]);
   expect(await names(240, 160)).toEqual(whole);
 });

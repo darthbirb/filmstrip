@@ -65,7 +65,7 @@ test("on the glass over a picture the ring keeps one colour, and a menu opened f
         options={[{ value: "1", label: "1×" }]}
         value="1"
         onChange={none}
-        plate={{ active: false }}
+        plate
       />
     </div>,
   );

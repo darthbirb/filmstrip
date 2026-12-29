@@ -7,6 +7,16 @@ import { updatePreferences, usePreferences } from "../preferences";
 /** The details' section, whichever the pane shows; one at a time, so one id. */
 export const DETAILS_ID = "pane-details";
 
+/** What the details lie on, under the header and over the picture. */
+export const DETAILS =
+  "relative h-full overflow-auto border-line border-b-(length:--outline) bg-panel px-4 pt-1 pb-4";
+
+/** The box they open in: half the pane at most, and less where the rows under it need the room. */
+export const DETAILS_BOX = "max-h-1/2 shrink [--push-floor:var(--spacing-details-least)]";
+
+/** Where what is shown stands. It keeps the room a video's plate takes, and past that the pane scrolls. */
+export const STAGE = "min-h-[calc(var(--spacing-plate)+2*var(--spacing-stage))] flex-1";
+
 /**
  * The pane header's row: the way into full screen, then what is shown summed up, as the disclosure
  * that opens onto its details. The open state is the saved preference.
@@ -14,18 +24,18 @@ export const DETAILS_ID = "pane-details";
 export function DetailsToggle({ into, children }: { into: ReactNode; children: ReactNode }) {
   const open = usePreferences().details ?? false;
   return (
-    <div className="flex min-w-0 items-center gap-1.5">
+    <div className="flex min-w-0 items-center gap-2.25">
       {into}
       <button
         type="button"
         aria-expanded={open}
         aria-controls={DETAILS_ID}
         onClick={() => updatePreferences({ details: !open })}
-        className={`focus-ring raise flex h-control w-full min-w-0 items-center gap-2 rounded-control px-2 text-left font-bold text-ui tabular-nums ${KINDS.plain}`}
+        className={`focus-ring raise flex h-control w-full min-w-0 items-center gap-1.75 rounded-control px-2.75 text-left font-bold text-ui tabular-nums ${KINDS.plain}`}
       >
         <Glyph
-          name="chevronRight"
-          className={`text-fg-dim text-icon transition-transform duration-(--motion-quick) ease-out motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+          name="chevronDown"
+          className={`text-fg-dim text-glyph-small transition-[rotate] duration-(--motion-quick) ease-out motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
         />
         {children}
       </button>

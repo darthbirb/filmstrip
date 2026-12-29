@@ -8,7 +8,7 @@ type Props = {
   onClick: () => void;
 };
 
-/** A step along a strip, raised over its end. DESIGN.md "Components". */
+/** A step along a strip, raised beside its end and level with its frames. DESIGN.md "Components". */
 export function StepButton({ side, label, disabled, onClick }: Props) {
   return (
     <button
@@ -17,7 +17,7 @@ export function StepButton({ side, label, disabled, onClick }: Props) {
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className={`focus-ring raise absolute top-1/2 grid h-strip-step-height w-strip-step -translate-y-1/2 place-items-center rounded-nested text-glyph ${KINDS.plain} ${side === "start" ? "left-strip-inset" : "right-strip-inset"}`}
+      className={`focus-ring raise mt-1.25 grid h-strip-frame w-strip-step shrink-0 place-items-center rounded-control text-glyph-bar ${KINDS.plain}`}
     >
       <Glyph name={side === "start" ? "chevronLeft" : "chevronRight"} />
     </button>
