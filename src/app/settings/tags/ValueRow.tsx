@@ -7,8 +7,9 @@ import { formatCounted } from "../../../lib/format";
 import { labelTerm } from "../../../lib/queryTerm";
 import { Chip } from "../../../ui/Chip";
 import { Glyph } from "../../../ui/Glyph";
+import { Term } from "../../../ui/RowQuestion";
 import { TermField, TypedTerm } from "../../../ui/TermField";
-import { byName, comesOff, EditRow, Term, useCommit, useEdit } from "./edit";
+import { byName, comesOff, EditRow, useCommit, useEdit } from "./edit";
 
 export function ValueRow({ keyRow: key, value }: { keyRow: KeyRow; value: Value }) {
   const row = `value:${value.tagId}`;

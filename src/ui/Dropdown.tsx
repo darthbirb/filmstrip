@@ -42,7 +42,7 @@ type Props<T extends string> = {
 const RAISED = `group/trigger focus-ring raise shrink-0 rounded-control ${KINDS.plain}`;
 
 const TRIGGER = {
-  control: `${RAISED} flex h-control min-w-0 items-center whitespace-nowrap pr-2 pl-2.5 font-bold text-ui`,
+  control: `${RAISED} flex h-control min-w-0 max-w-full items-center whitespace-nowrap pr-2 pl-2.5 font-bold text-ui`,
   glyph: `${RAISED} grid size-control place-items-center`,
   plate: `${PLATE_BUTTON} hover-wash tabular-nums`,
 };
@@ -159,7 +159,7 @@ export function Dropdown<T extends string>({
                 positionTryFallbacks: IN_WINDOW,
               }) as CSSProperties
         }
-        className={`max-h-[calc(100dvh-2*var(--drop))] ${SURFACE} ${plate ? `-mr-3.5 ${OVER.end}` : UNDER[align]}`}
+        className={`max-h-[calc(100dvh-2*var(--drop))] max-w-[calc(100dvw-2*var(--drop))] ${SURFACE} ${plate ? `-mr-3.5 ${OVER.end}` : UNDER[align]}`}
       >
         <div
           id={listId}
@@ -183,7 +183,7 @@ export function Dropdown<T extends string>({
                 {option.glyph && (
                   <Glyph name={option.glyph} className={`text-glyph ${MARKS.plain}`} />
                 )}
-                {option.label}
+                <span className="min-w-0 truncate">{option.label}</span>
                 {selected && <Tick />}
               </button>
             );

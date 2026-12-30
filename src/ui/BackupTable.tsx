@@ -1,30 +1,33 @@
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { Bar } from "./Bar";
-
-/** When it was taken and how, then its size in the `count` column, then the row's one button. */
-const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_var(--spacing-count)_var(--spacing-row-action)] items-center gap-x-4";
+import { BOX, UNDER_ROW } from "./surface";
 
 /**
- * Backups in the settings' `panel` group under their headings, the list scrolling inside it so the
- * dialog never grows. DESIGN.md "Components".
+ * When it was taken and how, then its size in the `count` column, then the row's one button. Where
+ * they do not fit, the last two go under it.
+ */
+const COLUMNS =
+  "grid narrow:flex narrow:flex-wrap grid-cols-[minmax(0,1fr)_var(--spacing-count)_var(--spacing-row-action)] items-center gap-x-4";
+
+/**
+ * Backups in a box of their own under their headings, the list scrolling inside it so the dialog
+ * never grows, but where the section is too low for that. DESIGN.md "Components".
  */
 export function BackupGroup({ label, children }: { label: string; children: ReactNode }) {
   const heading = "flex h-chip items-center text-eyebrow text-fg-dim";
   return (
-    <section
-      aria-label={label}
-      className="flex min-h-0 flex-1 flex-col rounded-control bg-panel inset-ring inset-ring-line"
-    >
+    <section aria-label={label} className={`flex min-h-0 flex-1 shallow:flex-none flex-col ${BOX}`}>
       <div
-        className={`${COLUMNS} shrink-0 overflow-hidden border-rule border-b py-0.5 pr-1.5 pl-2 [scrollbar-gutter:stable]`}
+        className={`${COLUMNS} shrink-0 shallow:overflow-visible overflow-hidden border-rule border-b-(length:--outline) py-1 pr-2 narrow:pl-2 pl-3 [scrollbar-gutter:stable]`}
       >
-        <span className={heading}>Taken</span>
-        <span className={`${heading} justify-end`}>Size</span>
+        <span className={`${heading} narrow:basis-full`}>Taken</span>
+        <span className={`${heading} narrow:w-count justify-end`}>Size</span>
         <span />
       </div>
-      <div className="min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]">{children}</div>
+      <div className="min-h-0 flex-1 shallow:overflow-visible overflow-auto [scrollbar-gutter:stable]">
+        {children}
+      </div>
     </section>
   );
 }
@@ -40,7 +43,7 @@ type RowProps = {
   action?: ReactNode;
   /** A row that will go at the next backup: its time steps back to `fg-mid`. */
   going?: boolean;
-  /** Asking, or restoring, on the row: a `line-danger` ring round it and what it says under it. */
+  /** What the row asks, or says while it is restored, under it. */
   asking?: ReactNode;
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
 };
@@ -52,14 +55,15 @@ export function BackupRow({ when, how, size, action, going, asking, onKeyDown }:
     <div
       data-question={asking ? "" : undefined}
       onKeyDown={onKeyDown}
-      className={`not-first:border-rule not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
+      // The row being written, over the first, is a line of its own only while there is one.
+      className="border-rule not-first:border-t-(length:--outline) [[data-open=false]+&]:border-t-0"
     >
       <div
-        className={`${COLUMNS} min-h-row py-1.5 pr-1.5 pl-2 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${asking ? "" : "hover:bg-wash"}`}
+        className={`${COLUMNS} min-h-row gap-y-1 py-1.5 pr-2 narrow:pl-2 pl-3 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${asking ? "" : "hover:bg-wash"}`}
       >
-        <span className="flex min-w-0 items-baseline gap-2">
+        <span className="flex min-w-0 narrow:basis-full narrow:flex-wrap items-baseline gap-x-2">
           <span
-            className={`shrink-0 whitespace-nowrap text-ui tabular-nums ${going ? "text-fg-mid" : "text-fg"}`}
+            className={`shrink-0 whitespace-nowrap font-bold text-ui tabular-nums ${going ? "text-fg-mid" : "text-fg"}`}
           >
             {when}
           </span>
@@ -67,22 +71,22 @@ export function BackupRow({ when, how, size, action, going, asking, onKeyDown }:
             {how}
           </span>
         </span>
-        <span className="whitespace-nowrap text-right text-fg-mid text-small tabular-nums">
+        <span className="narrow:w-count whitespace-nowrap text-right text-fg-mid text-small tabular-nums">
           {size}
         </span>
-        <span className="flex justify-end">{action}</span>
+        <span className="flex narrow:ml-auto justify-end">{action}</span>
       </div>
       {asking}
     </div>
   );
 }
 
-/** Work on the row, under it in its ring: what is happening, how far, and the bar. */
+/** Work on the row, under it: what is happening, how far, and the bar. */
 export function RowProgress({ sentence, percent }: { sentence: string; percent: number }) {
   return (
-    <div className="flex flex-col gap-1.5 bg-panel px-2 pt-1.5 pb-2.5">
+    <div className={`flex flex-col gap-1.5 ${UNDER_ROW}`}>
       <span className="flex items-baseline gap-2 text-fg-mid text-small">
-        <span className="min-w-0 flex-1 truncate">{sentence}</span>
+        <span className="wrap-anywhere min-w-0 flex-1 text-pretty">{sentence}</span>
         <span className="text-fg tabular-nums">{percent}%</span>
       </span>
       <Bar percent={percent} />

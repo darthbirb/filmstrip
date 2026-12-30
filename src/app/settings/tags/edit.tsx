@@ -11,7 +11,8 @@ import type { Batch } from "../../../ipc/bindings/Batch";
 import { files, formatCounted } from "../../../lib/format";
 import { Button } from "../../../ui/Button";
 import type { MenuGroups } from "../../../ui/Menu";
-import { RowQuestion, TermRow, type TermSort } from "../../../ui/TermTable";
+import { RowQuestion } from "../../../ui/RowQuestion";
+import { TermRow, type TermSort } from "../../../ui/TermTable";
 
 export type Mode = "rename" | "merge" | "askMerge" | "askDelete";
 /** The row being acted on, for a merge the term it goes into, and what a rename onto it typed. */
@@ -42,10 +43,6 @@ export function useEdit(row: string) {
 }
 
 export const byName = (a: string, b: string) => a.localeCompare(b);
-
-export const Term = ({ children }: { children: ReactNode }) => (
-  <span className="text-fg">{children}</span>
-);
 
 /** What is said after a chip: whose name it is, how many values, or that nothing carries it. */
 export function Said({ children }: { children: ReactNode }) {
@@ -122,19 +119,16 @@ export function EditRow(props: Props) {
     if (nothingToAsk) putBack();
   }, [nothingToAsk]);
 
-  const cancel = <Button onClick={() => stop()}>Cancel</Button>;
   let asking: ReactNode = null;
   if (now?.mode === "askMerge" && props.merge) {
     const { run, failed, question } = props.merge;
     asking = (
       <RowQuestion
-        answers={
-          <>
-            <Button glyph="merge" kind="tag" onClick={() => void act(run, failed, row)}>
-              Merge {props.nouns}
-            </Button>
-            {cancel}
-          </>
+        onCancel={() => stop()}
+        answer={
+          <Button wraps glyph="merge" kind="tag" onClick={() => void act(run, failed, row)}>
+            Merge {props.nouns}
+          </Button>
         }
       >
         {question}
@@ -143,17 +137,16 @@ export function EditRow(props: Props) {
   } else if (now?.mode === "askDelete") {
     asking = (
       <RowQuestion
-        answers={
-          <>
-            <Button
-              kind="danger"
-              glyph="trash"
-              onClick={() => void act(props.remove.run, props.remove.failed, row)}
-            >
-              Delete {noun}
-            </Button>
-            {cancel}
-          </>
+        onCancel={() => stop()}
+        answer={
+          <Button
+            wraps
+            kind="danger"
+            glyph="trash"
+            onClick={() => void act(props.remove.run, props.remove.failed, row)}
+          >
+            Delete {noun}
+          </Button>
         }
       >
         {props.remove.question}

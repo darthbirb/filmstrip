@@ -1,18 +1,21 @@
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-  type Ref,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from "react";
 
 import { formatCount } from "../lib/format";
 import { Glyph } from "./Glyph";
+import { BOX } from "./surface";
 
-/** The name, then two counts at the `count` column's width, then the row's ⋯. */
+/**
+ * The name, then two counts at the `count` column's width, then the row's ⋯. Where they do not fit,
+ * the counts are on a line of their own.
+ */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_var(--spacing-count)_var(--spacing-count)_var(--spacing-bar-field)] items-center gap-x-4";
+  "grid narrow:grid-cols-[var(--spacing-count)_minmax(0,1fr)_var(--spacing-bar-field)] grid-cols-[minmax(0,1fr)_var(--spacing-count)_var(--spacing-count)_var(--spacing-bar-field)] items-center narrow:gap-x-2 gap-x-4";
+const PLACES = {
+  name: "narrow:col-span-2",
+  files: "narrow:row-start-2",
+  folders: "narrow:col-span-2 narrow:row-start-2",
+  more: "narrow:col-start-3 narrow:row-start-1",
+};
 
 export type SortColumn = "name" | "files" | "folders";
 export type TermSort = { by: SortColumn; dir: "asc" | "desc" };
@@ -34,8 +37,8 @@ type GroupProps = {
 };
 
 /**
- * Terms in the settings' `panel` group under headings that sort it, each count in a column of its
- * own so the figures line up from row to row. DESIGN.md "Components".
+ * Terms in a box of their own under headings that sort them, each count in a column of its own so
+ * the figures line up from row to row. DESIGN.md "Components".
  */
 export function TermGroup({ label, heading, sort, onSort, children }: GroupProps) {
   const column = (by: SortColumn, label: string, end = false) => {
@@ -46,7 +49,7 @@ export function TermGroup({ label, heading, sort, onSort, children }: GroupProps
         aria-label={`Sort by ${label}`}
         aria-pressed={on}
         onClick={() => onSort(nextSort(sort, by))}
-        className={`focus-ring-inset -mx-1 flex h-chip items-center gap-1 whitespace-nowrap rounded-badge px-1 text-eyebrow transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none ${end ? "justify-end" : ""} ${on ? "text-fg-mid" : "text-fg-dim"}`}
+        className={`focus-ring-inset -mx-1 flex h-chip items-center gap-1 whitespace-nowrap rounded-badge px-1 text-eyebrow transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none ${end ? "justify-end" : ""} ${on ? "text-fg-mid" : "text-fg-dim"}`}
       >
         {label}
         {on && (
@@ -59,15 +62,16 @@ export function TermGroup({ label, heading, sort, onSort, children }: GroupProps
     );
   };
   return (
-    <section
-      aria-label={label}
-      className="flex shrink-0 flex-col rounded-control bg-panel inset-ring inset-ring-line"
-    >
-      <div className={`${COLUMNS} border-rule border-b py-0.5 pr-1 pl-2`}>
-        <span className="flex">{column("name", heading)}</span>
-        <span className="flex justify-end">{column("files", "Files", true)}</span>
-        <span className="flex justify-end">{column("folders", "Folders", true)}</span>
-        <span />
+    <section aria-label={label} className={`flex shrink-0 flex-col ${BOX}`}>
+      <div
+        className={`${COLUMNS} border-rule border-b-(length:--outline) py-1 narrow:pl-2 pr-1.5 pl-3`}
+      >
+        <span className={`flex ${PLACES.name}`}>{column("name", heading)}</span>
+        <span className={`flex justify-end ${PLACES.files}`}>{column("files", "Files", true)}</span>
+        <span className={`flex justify-end ${PLACES.folders}`}>
+          {column("folders", "Folders", true)}
+        </span>
+        <span className={PLACES.more} />
       </div>
       {children}
     </section>
@@ -83,7 +87,7 @@ type RowProps = {
   nested?: boolean;
   /** The row's ⋯, or nothing for a row that has no acts. */
   more?: ReactNode;
-  /** Asking on the row: a `line-danger` ring round it and the question under it. */
+  /** What the row asks, under it. */
   asking?: ReactNode;
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
 };
@@ -95,15 +99,17 @@ export function TermRow({ name, files, folders, nested, more, asking, onKeyDown 
     <div
       data-question={asking ? "" : undefined}
       onKeyDown={onKeyDown}
-      className={`not-first:border-rule not-first:border-t ${asking ? "inset-ring inset-ring-line-danger" : ""}`}
+      className="border-rule not-first:not-nth-2:border-t-(length:--outline)"
     >
       <div
-        className={`${COLUMNS} min-h-row py-1 pr-1 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${nested ? "pl-7" : "pl-2"} ${asking ? "" : "hover:bg-wash has-[[data-open]]:bg-wash"}`}
+        className={`${COLUMNS} min-h-row gap-y-1 py-1.5 pr-1.5 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${nested ? "narrow:pl-4 pl-8" : "narrow:pl-2 pl-3"} ${asking ? "" : "hover:bg-wash has-[[data-open]]:bg-wash"}`}
       >
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{name}</span>
-        <Figure count={files} />
-        <Figure count={folders} />
-        <span className="flex justify-end">
+        <span className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${PLACES.name}`}>
+          {name}
+        </span>
+        <Figure count={files} place={PLACES.files} />
+        <Figure count={folders} place={PLACES.folders} />
+        <span className={`flex justify-end ${PLACES.more}`}>
           {more ?? <span aria-hidden="true" className="size-bar-field" />}
         </span>
       </div>
@@ -112,10 +118,10 @@ export function TermRow({ name, files, folders, nested, more, asking, onKeyDown 
   );
 }
 
-function Figure({ count }: { count: number }) {
+function Figure({ count, place }: { count: number; place: string }) {
   return (
     <span
-      className={`whitespace-nowrap text-right text-small tabular-nums ${count === 0 ? "text-fg-dim" : "text-fg-mid"}`}
+      className={`whitespace-nowrap text-right text-small tabular-nums ${place} ${count === 0 ? "text-fg-dim" : "text-fg-mid"}`}
     >
       {formatCount(count)}
     </span>
@@ -145,34 +151,5 @@ export function MoreButton({ label, open, onOpen, ref }: MoreProps) {
     >
       <Glyph name="more" />
     </button>
-  );
-}
-
-type QuestionProps = {
-  /** The question, the terms it names in `fg`. */
-  children: ReactNode;
-  /** Its answers, the one that acts first. */
-  answers: ReactNode;
-};
-
-/**
- * A question on the row it is about, in the source row's remove shape: the warning glyph and the
- * question, over its answers. DESIGN.md "Components".
- */
-export function RowQuestion({ children, answers }: QuestionProps) {
-  const box = useRef<HTMLDivElement>(null);
-  // What had the focus has just gone, so it goes to the answer that keeps: the last.
-  useLayoutEffect(() => {
-    const buttons = box.current?.querySelectorAll("button");
-    buttons?.[buttons.length - 1]?.focus();
-  }, []);
-  return (
-    <div ref={box} className="flex flex-col gap-2 bg-panel px-2 pt-1.5 pb-2.5">
-      <p className="m-0 flex items-start gap-2 text-fg-mid text-ui text-pretty">
-        <Glyph name="warning" className="shrink-0 text-danger-ink text-icon" />
-        <span className="min-w-0 flex-1">{children}</span>
-      </p>
-      <div className="flex gap-1.5 pl-6.5">{answers}</div>
-    </div>
   );
 }

@@ -27,8 +27,8 @@ import { Dropdown } from "../../ui/Dropdown";
 import { EmptyState } from "../../ui/EmptyState";
 import { Line } from "../../ui/Line";
 import { PushDown } from "../../ui/PushDown";
-import { RowQuestion } from "../../ui/TermTable";
-import { Figures, type Wording } from "../../ui/Upright";
+import { RowQuestion, Term } from "../../ui/RowQuestion";
+import { type Wording, WrappedFigures } from "../../ui/Upright";
 import { failed, sayFailed, unasked } from "../failure";
 import { libraryChanged } from "../library";
 import { setNews } from "../navigation/foot-slot";
@@ -36,7 +36,7 @@ import { useWork } from "../navigation/work-store";
 import { overlapping } from "../overlapping";
 import { whyFailed } from "../undo/lines";
 import { howTaken, notBackedUp } from "./backup-words";
-import { Rows } from "./Rows";
+import { ROOM, Rows, Said } from "./Rows";
 import { binStays, listed } from "./recycle-words";
 import {
   finishRestore,
@@ -53,9 +53,7 @@ import {
 
 const KEPT = [3, 7, 14, 30].map((kept) => ({ value: String(kept), label: String(kept) }));
 
-const Term = ({ children }: { children: ReactNode }) => <span className="text-fg">{children}</span>;
-
-type Said = { kind: "line"; sentence: string } | { kind: "band"; sentence: string; path?: string };
+type News = { kind: "line"; sentence: string } | { kind: "band"; sentence: string; path?: string };
 
 const UNREAD = "Could not read the backups.";
 
@@ -65,7 +63,7 @@ export function Backups() {
   const [asking, setAsking] = useState<string | null>(null);
   const [forgets, setForgets] = useState<Forgets | "unknown" | null>(null);
   const { restoring, ended } = useRestore();
-  const [said, setSaid] = useState<Said | null>(null);
+  const [said, setSaid] = useState<News | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const root = useRef<HTMLDivElement>(null);
@@ -170,13 +168,12 @@ export function Backups() {
     } else if (asking === backup.name) {
       under = (
         <RowQuestion
-          answers={
-            <>
-              <Button kind="danger" glyph="undo" onClick={() => restore(backup)}>
-                Restore Index
-              </Button>
-              <Button onClick={() => cancel(backup.name)}>Cancel</Button>
-            </>
+          long
+          onCancel={() => cancel(backup.name)}
+          answer={
+            <Button wraps kind="move" glyph="undo" onClick={() => restore(backup)}>
+              Restore Index
+            </Button>
           }
         >
           Restore the index from <Term>{said}</Term>? Tags, labels, notes, statuses, covers,
@@ -225,14 +222,11 @@ export function Backups() {
     );
   };
 
-  // Then nothing in the section scrolls of its own, so all of it does.
   const none = backups.length === 0 && pending === null;
 
   return (
     <div ref={root} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
-      <div
-        className={`flex min-h-0 flex-1 flex-col gap-2.5 px-6 pt-1.5 pb-4 ${none ? "overflow-auto" : ""}`}
-      >
+      <div className={`${ROOM} gap-1`}>
         <Head count={count} onBackUp={backUp} />
         <Rows
           rows={[
@@ -256,7 +250,7 @@ export function Backups() {
           ]}
         />
         {none ? (
-          <div className="min-h-fit flex-1 rounded-control bg-panel inset-ring inset-ring-line">
+          <div className="min-h-fit flex-1">
             <EmptyState glyph="backups" title="No Backups Yet" />
           </div>
         ) : (
@@ -274,11 +268,14 @@ export function Backups() {
           </BackupGroup>
         )}
       </div>
-      {said?.kind === "line" && (
-        <Line glyph="done" sentence={said.sentence} onDismiss={() => setSaid(null)} />
-      )}
-      {said?.kind === "band" && (
-        <Band sentence={said.sentence} path={said.path} onDismiss={() => setSaid(null)} />
+      {said && (
+        <Said>
+          {said.kind === "line" ? (
+            <Line glyph="done" sentence={said.sentence} onDismiss={() => setSaid(null)} />
+          ) : (
+            <Band sentence={said.sentence} path={said.path} onDismiss={() => setSaid(null)} />
+          )}
+        </Said>
       )}
     </div>
   );
@@ -360,11 +357,13 @@ function stopping(copies: number, moves: number, exports: number) {
 /** How many it keeps and what they weigh, and Back Up Now. */
 function Head({ count, onBackUp }: { count: Wording; onBackUp: () => void }) {
   return (
-    <header className="flex shrink-0 items-center gap-2">
-      <span className="min-w-0 flex-1 truncate text-fg-dim text-small tabular-nums">
-        <Figures parts={count} />
+    <header className="flex shrink-0 flex-wrap items-center gap-x-4.5 gap-y-2">
+      <span className="min-w-0 flex-auto text-fg-dim text-small tabular-nums">
+        <WrappedFigures parts={count} />
       </span>
-      <Button onClick={onBackUp}>Back Up Now</Button>
+      <Button wraps onClick={onBackUp}>
+        Back Up Now
+      </Button>
     </header>
   );
 }

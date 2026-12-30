@@ -28,19 +28,20 @@ export function Figures({ parts }: { parts: readonly ReactNode[] }) {
 }
 
 /**
- * The same over as many lines as they need. Each figure brings the upright before it, and one that
- * starts a line has its upright cut off with the edge, so none hangs at either end.
+ * The same over as many lines as they need, one figure over two only where it is wider than its
+ * place. Each figure brings the upright before it, and one that starts a line has its upright cut off
+ * with the edge, so none hangs at either end.
  */
 export function WrappedFigures({ parts }: { parts: readonly ReactNode[] }) {
   return (
     <span className="block overflow-hidden">
-      <span className="-ml-[calc(--spacing(4)+var(--outline))] flex flex-wrap">
+      <span data-hangs className="-ml-[calc(--spacing(4)+var(--outline))] flex flex-wrap">
         {present(parts).map((part, at) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the parts have no other name, and never reorder.
-          <span key={at} className="whitespace-nowrap">
+          <span key={at} className="flex max-w-full">
             {at > 0 && <span className="sr-only">, </span>}
-            <span aria-hidden="true" className="upright" />
-            <span>{part}</span>
+            <span aria-hidden="true" className="upright shrink-0 self-center" />
+            <span className="min-w-0">{part}</span>
           </span>
         ))}
       </span>

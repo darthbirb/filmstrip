@@ -10,7 +10,9 @@ import { Dropdown } from "../../ui/Dropdown";
 import { EmptyState } from "../../ui/EmptyState";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
+import { RowQuestion, Term } from "../../ui/RowQuestion";
 import { Segmented } from "../../ui/Segmented";
+import { BOX } from "../../ui/surface";
 import { Upright } from "../../ui/Upright";
 import { failed } from "../failure";
 import { libraryChanged } from "../library";
@@ -47,17 +49,11 @@ export function Sources({ asking }: { asking?: number }) {
   }, [refused]);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5">
       {held.length === 0 ? (
-        <div className="rounded-control bg-panel py-6 inset-ring inset-ring-line">
-          <EmptyState glyph="folders" title="No Sources Yet" />
-        </div>
+        <EmptyState glyph="folders" title="No Sources Yet" />
       ) : (
-        <div className="flex flex-col gap-1.5">
-          {held.map((source) => (
-            <Row key={source.id} source={source} asking={source.id === asking} />
-          ))}
-        </div>
+        held.map((source) => <Row key={source.id} source={source} asking={source.id === asking} />)
       )}
       {refused && (
         <Band
@@ -70,11 +66,11 @@ export function Sources({ asking }: { asking?: number }) {
       {!refused && ended && (
         <Band boxed sentence={ended.sentence} onDismiss={() => finishRemove(null)} />
       )}
-      <div className="flex gap-1.5">
-        <Button glyph="plus" kind="add" onClick={() => void addFolder("library")}>
+      <div className="flex flex-wrap gap-2.25">
+        <Button wraps glyph="plus" kind="add" onClick={() => void addFolder("library")}>
           Add Source…
         </Button>
-        <Button glyph="plus" kind="add" onClick={() => void addFolder("sorting")}>
+        <Button wraps glyph="plus" kind="add" onClick={() => void addFolder("sorting")}>
           Add Sorting Source…
         </Button>
       </div>
@@ -117,35 +113,81 @@ function DeleteDefault({ sources }: { sources: readonly SourceSummary[] }) {
     />
   );
   return (
-    <div className="mt-2 flex flex-col gap-1.5">
+    <div className="mt-2 flex flex-col">
       <Caption>Deleting a Folder</Caption>
       <Rows rows={[{ label: "Move Its Files To", control }]} />
     </div>
   );
 }
 
+/**
+ * A source in a box of its own. Asked to go, it keeps its name, its folder and its count, so the
+ * question under them says which it means; Escape puts the row back and leaves Settings open.
+ */
 function Row({ source, asking: opened }: { source: SourceSummary; asking: boolean }) {
   const [asking, setAsking] = useState(opened);
-  return asking ? (
-    <Asking source={source} onCancel={() => setAsking(false)} />
+  const { removing } = useRemove();
+  const cancel = () => setAsking(false);
+  const name = asking ? (
+    <span className="min-w-0 truncate px-1 font-bold text-fg text-row">{source.title}</span>
   ) : (
-    <Settled source={source} onRemove={() => setAsking(true)} />
+    <Name source={source} />
+  );
+  const what = (
+    <>
+      <div className="flex flex-col gap-1 narrow:px-2 px-3 py-2.5">
+        <div className="flex min-h-control flex-wrap items-center gap-x-2.5 gap-y-2">
+          <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
+            <Glyph
+              name={source.kind === "sorting" ? "sortingBox" : "source"}
+              filled
+              className="text-fg-dim text-icon"
+            />
+            {name}
+          </span>
+          {!asking && <Controls source={source} onRemove={() => setAsking(true)} />}
+        </div>
+        <Folder source={source} />
+      </div>
+      {asking && (
+        <RowQuestion
+          onCancel={cancel}
+          answer={
+            <Button wraps kind="danger" onClick={() => void removeNow(source, cancel)}>
+              Remove Source
+            </Button>
+          }
+        >
+          <Costs trashed={source.trashCount} />
+        </RowQuestion>
+      )}
+    </>
+  );
+  if (!asking) return <div className={BOX}>{what}</div>;
+  return (
+    <fieldset
+      data-question
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        if (removing !== source.id) cancel();
+      }}
+      className={`m-0 min-w-0 p-0 ${BOX}`}
+    >
+      <legend className="sr-only">Remove {source.title}?</legend>
+      {what}
+    </fieldset>
   );
 }
 
-function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => void }) {
-  const { progress } = useWork();
+/** Its name, the app's own label for it, and a field in its place once clicked. DESIGN.md "Shapes". */
+function Name({ source }: { source: SourceSummary }) {
   const [naming, setNaming] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   // Clicking the name turns it into a field, so the keyboard has to follow it there.
   useEffect(() => {
     if (naming) field.current?.select();
   }, [naming]);
-  const walking = progress?.walkedSource === source.id;
-  const left = progress ? progress.pending + progress.running : 0;
-  const done = progress?.completed ?? 0;
-  const percent = done + left > 0 ? Math.round((done / (done + left)) * 100) : 0;
-
   const rename = async (title: string) => {
     setNaming(false);
     if (title.trim() && title.trim() !== source.title) {
@@ -155,56 +197,57 @@ function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => 
       await libraryChanged();
     }
   };
-
+  if (!naming) {
+    return (
+      <button
+        type="button"
+        onClick={() => setNaming(true)}
+        title="Rename"
+        className="focus-ring min-w-0 flex-1 truncate rounded-nested px-1 text-left font-bold text-fg text-row transition-colors duration-(--motion-quick) hover:bg-wash motion-reduce:transition-none"
+      >
+        {source.title}
+      </button>
+    );
+  }
   return (
-    <div className="flex flex-col gap-1 rounded-control bg-panel px-2.5 py-2 inset-ring inset-ring-line">
-      <div className="flex items-center gap-2">
-        <Glyph name="source" filled className="shrink-0 text-fg-dim text-icon" />
-        {naming ? (
-          <input
-            // The app's own label for it, not the folder's name on disk. DESIGN.md "Shapes".
-            ref={field}
-            aria-label={`Rename ${source.title}`}
-            defaultValue={source.title}
-            onBlur={(event) => void rename(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void rename(event.currentTarget.value);
-              if (event.key === "Escape") setNaming(false);
-            }}
-            className="field focus-ring-field h-control min-w-0 flex-1 rounded-control px-1.5 text-fg text-ui"
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setNaming(true)}
-            title="Rename"
-            className="focus-ring min-w-0 flex-1 truncate rounded-nested px-1 text-left text-fg text-ui hover:bg-wash"
-          >
-            {source.title}
-          </button>
-        )}
-        <span className="flex shrink-0 items-baseline gap-2 text-fg-mid text-small tabular-nums">
-          {walking ? (
-            <>
-              Indexing {formatCount(left)}…<span className="text-fg">{percent}%</span>
-            </>
-          ) : (
-            files(source.itemCount)
-          )}
-        </span>
-        {/* A kind has nothing to move while the walk is still finding out what is in the folder. */}
-        {!walking && (
-          <Segmented
-            label={`Kind of ${source.title}`}
-            options={KINDS}
-            value={source.kind}
-            onChange={(kind) => {
-              void setSourceKind(source.id, kind)
-                .then(libraryChanged)
-                .catch(failed(kindFailed(source.title, kind)));
-            }}
-          />
-        )}
+    <input
+      ref={field}
+      aria-label={`Rename ${source.title}`}
+      defaultValue={source.title}
+      onBlur={(event) => void rename(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") void rename(event.currentTarget.value);
+        if (event.key === "Escape") setNaming(false);
+      }}
+      className="field focus-ring-field h-control w-full min-w-0 flex-1 rounded-control px-1.5 text-fg text-ui"
+    />
+  );
+}
+
+const useWalking = (source: SourceSummary) => {
+  const { progress } = useWork();
+  return progress?.walkedSource === source.id ? progress : null;
+};
+
+function Controls({ source, onRemove }: { source: SourceSummary; onRemove: () => void }) {
+  const walking = useWalking(source);
+  return (
+    <>
+      {/* A kind has nothing to move while the walk is still finding out what is in the folder. */}
+      {!walking && (
+        <Segmented
+          label={`Kind of ${source.title}`}
+          stacks
+          options={KINDS}
+          value={source.kind}
+          onChange={(kind) => {
+            void setSourceKind(source.id, kind)
+              .then(libraryChanged)
+              .catch(failed(kindFailed(source.title, kind)));
+          }}
+        />
+      )}
+      <span className="flex gap-2.25">
         {source.reachable ? (
           <GlyphButton
             glyph="folderOpen"
@@ -215,78 +258,58 @@ function Settled({ source, onRemove }: { source: SourceSummary; onRemove: () => 
           <span aria-hidden className="size-control shrink-0" />
         )}
         <GlyphButton glyph="minusCircle" label={`Remove ${source.title}`} onClick={onRemove} />
-      </div>
-      <span
-        className="truncate pl-7 font-mono font-normal text-fg-dim text-small"
-        title={source.root}
-      >
-        {source.root}
+      </span>
+    </>
+  );
+}
+
+/** Where it is, whether its drive is away, and how many files it has or how far the walk has got. */
+function Folder({ source }: { source: SourceSummary }) {
+  const walking = useWalking(source);
+  const left = walking ? walking.pending + walking.running : 0;
+  const done = walking?.completed ?? 0;
+  const percent = done + left > 0 ? Math.round((done / (done + left)) * 100) : 0;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-4 narrow:pl-0 pl-7.5 text-fg-dim text-small">
+      <span className="flex min-w-0 flex-1 basis-32 items-baseline">
+        <span className="min-w-0 truncate font-mono font-normal" title={source.root}>
+          {source.root}
+        </span>
         {!source.reachable && (
           <>
-            <Upright />
-            offline
+            <span className="shrink-0">
+              <Upright />
+            </span>
+            <span className="shrink-0">offline</span>
           </>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums">
+        {walking ? (
+          <>
+            Indexing {formatCount(left)}…<span className="text-fg">{percent}%</span>
+          </>
+        ) : (
+          files(source.itemCount)
         )}
       </span>
     </div>
   );
 }
 
-/**
- * The warning, at the moment it matters and on the row it is about: the name and the count stay,
- * so the question says which source it means. Escape puts the row back and leaves Settings open.
- */
-function Asking({ source, onCancel }: { source: SourceSummary; onCancel: () => void }) {
-  const cancel = useRef<HTMLButtonElement>(null);
-  const { removing } = useRemove();
-  const here = removing === source.id;
-  const stays = binStays(source.trashCount);
-  // The remove button that had the focus has just gone, so the focus goes to the answer that keeps.
-  useEffect(() => {
-    cancel.current?.focus();
-  }, []);
-
+/** What removing it costs. */
+function Costs({ trashed }: { trashed: number }) {
+  const stays = binStays(trashed);
   return (
-    <fieldset
-      data-question
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        if (!here) onCancel();
-      }}
-      className="m-0 flex min-w-0 flex-col gap-1.5 rounded-control border-0 bg-panel px-2.5 py-2 inset-ring inset-ring-line-danger"
-    >
-      <legend className="sr-only">Remove {source.title}?</legend>
-      <div className="flex items-center gap-2">
-        <Glyph name="warning" className="shrink-0 text-danger-ink text-icon" />
-        <span className="min-w-0 flex-1 truncate px-1 text-fg text-ui">{source.title}</span>
-        <span className="shrink-0 text-fg-mid text-small tabular-nums">
-          {files(source.itemCount)}
-        </span>
-      </div>
-      <p className="m-0 pl-7 text-fg-mid text-small">
-        The folder stays on disk. Its tags and notes are lost.
-        {stays && (
-          <>
-            {" "}
-            Its <span className="text-fg">{stays.files}</span> {stays.verb} there, out of the app.
-          </>
-        )}
-      </p>
-      <div className="flex gap-1.5 pl-7">
-        <Button
-          kind="danger"
-          onClick={() => {
-            void removeNow(source, onCancel);
-          }}
-        >
-          Remove Source
-        </Button>
-        <Button ref={cancel} onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </fieldset>
+    <>
+      The folder stays on disk. Its tags and notes are lost.
+      {stays && (
+        <>
+          {" "}
+          Its <Term>{stays.files}</Term> {stays.verb} there, out of the app.
+        </>
+      )}
+    </>
   );
 }
 

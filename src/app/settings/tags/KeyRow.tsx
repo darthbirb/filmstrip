@@ -7,9 +7,10 @@ import { deleteLabelKey, mergeLabelKeys, renameLabelKey } from "../../../ipc/com
 import { formatCount, formatCounted } from "../../../lib/format";
 import { KeyOnlyChip } from "../../../ui/Chip";
 import { Glyph } from "../../../ui/Glyph";
+import { Term } from "../../../ui/RowQuestion";
 import { TermField, TypedTerm } from "../../../ui/TermField";
 import type { TermSort } from "../../../ui/TermTable";
-import { byName, comesOff, EditRow, order, Said, Term, useCommit, useEdit } from "./edit";
+import { byName, comesOff, EditRow, order, Said, useCommit, useEdit } from "./edit";
 import { ValueRow } from "./ValueRow";
 
 /** What one key cannot merge into, each with the band's words for why. */
@@ -70,7 +71,7 @@ export function KeyRow({
       aria-expanded={open}
       aria-label={`${open ? "Hide" : "Show"} the values of ${key.key}`}
       onClick={onToggle}
-      className="focus-ring grid h-chip w-chevron shrink-0 place-items-center rounded-badge text-fg-dim text-glyph-small hover:text-fg"
+      className="focus-ring grid h-chip w-chevron shrink-0 place-items-center rounded-badge text-fg-dim text-glyph-small transition-colors duration-(--motion-quick) hover:ground-chosen hover:text-fg motion-reduce:transition-none"
     >
       <Glyph name={open ? "chevronDown" : "chevronRight"} />
     </button>

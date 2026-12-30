@@ -86,17 +86,18 @@ test("the grid's layout is chosen in Settings, and the grid follows and remember
 
 test("the theme is one of four, Dark until another is chosen, and the page wears it", async () => {
   const screen = await render(<Harness />);
-  await screen.getByRole("button", { name: "Theme: Dark" }).click();
-  const themes = screen.getByRole("listbox", { name: "Theme" }).getByRole("option");
-  expect(themes.elements().map((option) => option.firstChild?.textContent)).toEqual([
+  const themes = screen.getByRole("group", { name: "Theme" }).getByRole("radio");
+  await expect.element(themes.first()).toBeInTheDocument();
+  expect(themes.elements().map((one) => one.parentElement?.textContent)).toEqual([
     "System",
     "Dark",
     "Light",
     "Black",
   ]);
+  await expect.element(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
 
-  await screen.getByRole("option", { name: "Light" }).click();
-  await expect.element(screen.getByRole("button", { name: "Theme: Light" })).toBeVisible();
+  await screen.getByRole("group", { name: "Theme" }).getByText("Light").click();
+  await expect.element(screen.getByRole("radio", { name: "Light" })).toBeChecked();
   await expect.poll(() => document.documentElement.dataset.theme).toBe("light");
   expect(getPreferences().theme).toBe("light");
 });

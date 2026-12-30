@@ -17,7 +17,6 @@ colors:
   rule: "#111111"
   line-off: "#383838"
   line-strong: "#868686"
-  line-danger: "rgb(255 141 133 / 0.7)"
   fg: "#f3f3f3"
   fg-mid: "#cecece"
   fg-dim: "#a8a8a8"
@@ -686,13 +685,13 @@ components:
     height: "{spacing.row}"
   settings-section-chosen:
     backgroundColor: "{colors.chosen}"
-  settings-group:
-    backgroundColor: "{colors.panel}"
-    rounded: "{rounded.control}"
   settings-row:
     textColor: "{colors.fg}"
-    typography: "{typography.ui}"
-    height: "{spacing.toolbar}"
+    typography: "{typography.row}"
+  settings-box:
+    backgroundColor: "{colors.panel}"
+    borderColor: "{colors.line}"
+    rounded: "{rounded.overlay}"
 ---
 
 # Design
@@ -714,9 +713,9 @@ for hours, in a quiet, photo-first language.
 **The reference is [docs/design/LOOK.md](design/LOOK.md)** and the drawings beside it, built a step
 at a time. The colours, the type, the icons, the buttons, the tags, the fields, the scrollbars, what
 opens over the window, navigation, the window bar, the grid with everything round it, the pane with its
-filmstrip, a folder's details, the messages, search, the Trash, the empty places and what is dragged are
-the new look's; full screen and the sections inside Settings are still laid out as the older sheets in
-`docs/design/` draw them. Where the build departs from the drawings, DECISIONS.md "The look" says so.
+filmstrip, a folder's details, the messages, search, the Trash, the empty places, what is dragged and
+every section of Settings are the new look's; full screen is still laid out as the older sheets in
+`docs/design/` draw it. Where the build departs from the drawings, DECISIONS.md "The look" says so.
 
 The chrome is neutral grey with black lines, and the type is heavy. The pictures are most of the
 colour on screen. **There is no accent, and a colour says what kind of act it is:** green adds, yellow
@@ -735,7 +734,7 @@ neutral in all three, never tinted.
 | Role | For |
 | --- | --- |
 | `ground` | The window body, the grid's surround, the gap a splitter sits in; a source heading its folders in navigation or a picker; and what is sunk: a field, a label chip's key half, a trough, a key chip, a progress track. |
-| `panel` | The bar, navigation, the pane, the grid's header row, the filmstrip, Settings' rail; a group of settings, an inherited tag that searches, a tile still being read. |
+| `panel` | The bar, navigation, the pane, the grid's header row, the filmstrip, Settings' rail and the boxes in its sections; an inherited tag that searches, a tile still being read. |
 | `card` | What opens over the window: a menu, a picker, a dropdown's list, a sheet, Settings, what is dragged; and a message over the grid or beside the folded rail. |
 | `raised`, `raised-hi` | A control at rest, and under the pointer, open or on. |
 | `wash` | A row or a control that is not raised under the pointer, or while what it opened is open; an inherited tag that cannot be pressed; a tile under its picture. It is opaque, so a control that stands on one takes `chosen` instead. |
@@ -757,7 +756,6 @@ neutral in all three, never tinted.
 | `in-pane` | The item the pane shows: the ring on its tile and frame, and the plate its eye is on. |
 | `danger` | A button that deletes or forgets. |
 | `danger-ink` | Words and glyphs that failed or were refused, the icon of an option that deletes, and the outline of a field, a tag or a key that was. |
-| `line-danger` | The ring round a question asked on its row in Settings. |
 | `on-act` | Near-black words and glyphs on any of the act colours, in every theme. |
 | `stage` | Full screen's ground, black behind the picture in every theme. The header, the details, the actions and the filmstrip stay on `panel`. |
 | `veil`, `veil-wash` | Dark glass over a picture, for what must read on any photograph, and the white laid over it under the pointer. |
@@ -1050,9 +1048,10 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   in `on-act`. Anything else is `plain`, `fg` on `raised`: copying, exporting, opening, undoing,
   saving, cancelling. A plain one stays `raised-hi` while the sheet it opened is open, and a coloured
   one keeps the lighter fill the pointer gives it. Every button that acts takes a kind, the glyph
-  button too. Its label is Title Case, as every label is: "Words" above. A label never wraps: too
+  button too. Its label is Title Case, as every label is: "Words" above. A label does not wrap: too
   little room ends it in an ellipsis, and the panel it sits in stops before it comes to that.
-  DECISIONS.md "The frame". A row's own button, as a backup's Restore… is, and a field's own Cancel
+  DECISIONS.md "The frame". Only in Settings, which no panel's width protects, a named act goes over
+  lines and the button grows with it. A row's own button, as a backup's Restore… is, and a field's own Cancel
   and Save, are the small one: `chip`-tall at the `nested` corner, `small` text. Disabled, either size
   of any kind lies flat and the pointer lights nothing, as Empty Trash… does while its question is
   open.
@@ -1158,15 +1157,14 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   alone, the `rule` goes, and last the word "selected"; the count, that button and × never leave.
 - **Dismiss.** A flat `control` square holding ×, `fg-mid` with no outline, the `wash` and `fg` under
   the pointer: the way to put something away.
-- **Key chip.** A destination key drawn as a key: its digit in bold `key` in `fg`, a `badge` square
-  at the `badge` corner on `ground` in a `line` outline, flat. It heads its row in Settings › Destination Keys and
+- **Key chip.** A destination key drawn as a key: its digit in bold `ui` in `fg`, a `chip` square
+  at the `box` corner on `ground` in a `line` outline, flat. It heads its row in Settings › Destination Keys and
   is drawn nowhere else; a key whose folder has gone is `danger-ink` in an outline of the same.
-- **Place button.** A folder as a plain button that picks another: `bar-field` tall at the `nested`
-  corner, the filled folder in `fg-dim`, the name in bold `ui` `fg`, the
-  folder it is in after it in `small` `fg-dim` as Move to… says it, and a caret at its end. With
-  nothing chosen it reads Choose Folder… in `fg-dim` with the Move to… glyph; for a folder that has gone
-  its name and its outline are `danger-ink`, with the dashed folder, the name `fg` under the pointer. A destination key's row in Settings
-  is the key chip, this and a dismiss.
+- **Place button.** A folder as a plain button that picks another: `control` tall at the `control`
+  corner, the folder's glyph in `fg-mid`, the name in bold `ui` `fg`, the folder it is in after it in
+  `small` `fg-dim` as Move to… says it, and a caret at its end. With nothing chosen it reads Choose
+  Folder… in `fg-mid`, with neither glyph nor caret; for a folder that has gone its name and its
+  outline are `danger-ink`, with the dashed folder, the name `fg` under the pointer.
 - **Search field.** The bar's field, `bar-search` wide and `control` tall at the `control` corner, on
   `ground` in a `line` outline, a `wash` under the pointer until it has the caret. From the left: the
   glass in `glyph-bar` `fg-dim`, the terms as chips, then the words in `ui` `fg`, or the word Search in
@@ -1572,63 +1570,72 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   comes back open holding what was written, its outline red, "Not saved." and why in `key`
   `danger-ink` where the keys were.
 - **Settings.** The `overlay` surface over the `scrim`, in two parts with an `--outline` of `line`
-  between them. On `panel`, the rail: Settings in `dialog`, a filter field on `ground`, then the
-  sections as flat `row`-tall rows in `row` type grouped under `eyebrow` captions, a filled glyph
-  in `fg-dim` before each, the `wash` under the pointer and the one shown on `chosen` at 800, its glyph
-  in `fg`. Beside it the
-  section under its own name in `dialog`, the close button in the corner across from it, its settings
-  as rows in a `panel` group, each a label and its control, scrolling under the name. A section whose
-  body is its own, as Sources is, can close with a caption of its own over such rows. Sources' rows
-  end in its two doorways side by side, `add` buttons with the plus glyph: Add Source… and Add
-  Sorting Source…. Tags fills the section: what it holds in `small` `fg-dim`, and a list that
-  scrolls inside it, so the dialog never grows; its Line stands at the section's foot. Backups fills
-  it the same way, with Back Up Now at the end of that line, and its Band stands where the Line does.
-  Trash begins with how many files the library has in the Recycle Bin and their size, or Nothing in it,
-  over two lines on where a deleted file goes: the recycle glyph, and the
-  usb glyph for a drive with no bin, in `glyph`, each sentence in `small` `fg-dim`. Empty Trash…, a
-  destroying button, ends that line while it holds anything, and asks under it in the row
-  question's shape, its own `line-danger` ring round it, disabled while it asks. Emptying, the line
-  counts as it goes from the job's line and the `progress` bar, `head-progress` wide, stands where
-  the button was.
-- **Filter field.** Narrows the list under it as you type: `bar-field` tall on `ground` at the
-  `nested` corner, the search glyph
-  before it in `fg-dim` and "3 of 228" at its end in `small` tabular figures once something is
-  typed. Esc empties it before it leaves anything.
-- **Term table.** The tags screen's list, in the settings' `panel` group: a heading row in `eyebrow`
-  over a `rule`, each heading a button that sorts, the one it is on in `fg-mid` with its direction's
-  glyph; then rows `row` tall, each the chip, the files and the folders right-aligned in `count`
-  columns in `small` `fg-mid` tabular figures, a zero in `fg-dim`, and a `bar-field` square for ⋯. ⋯
-  stands at rest in `fg-dim`; under the pointer the row takes the `wash`, and ⋯ is `chosen` under
-  the pointer and while its menu is open, and the menu opens a tile-gap under it, right edges met. A
-  folder's name is the sunk name chip, "name of Cairo" after it in `small` `fg-dim`, and has no ⋯; a
-  tag nothing carries says "unused". A label's key is the key half alone, on `ground` at the
-  `nested` corner, behind the tree's chevron and "3 values"; its values sit under it, clear
-  of the chevron, as split chips.
+  between them. On `panel`, the rail: Settings in `dialog`, a filter field, then the
+  sections as flat `row`-tall rows in `row` type grouped under `eyebrow` captions, a filled `icon`
+  glyph in `fg-dim` before each, the `wash` under the pointer and the one shown on `chosen` at 800,
+  its glyph in `fg`. Beside it the section under its own name in `dialog`, the close button in the
+  corner across from it. What the section holds scrolls under its name, with the scrollbar's room
+  kept, and what failed or was done is said at its foot, in two fifths of its height at most.
+  - **A setting** is a row on the dialog's own ground: its label in bold `row`, its control at the
+    far end, an `--outline` of `rule` between two rows. Where the two do not fit on one line the
+    control goes under its label, and a segmented one stacks.
+  - **A thing the library has is a box**, `settings-box`: flat on `panel` in an `--outline` of `line`
+    at the `overlay` corner, 10px from the next. A source and a destination key have one each, the
+    Trash has one, and the tags and the backups stand in one as a list, their rows parted by an
+    `--outline` of `rule`. Where a section has nothing yet the empty state stands there without a box.
+  - **Sources** end in their two doorways side by side, `add` buttons with the plus glyph, Add
+    Source… and Add Sorting Source…, then Deleting a Folder, a caption over a setting of its own. **A
+    destination key** is the key chip, the place button and a dismiss.
+  - **Tags** and **Backups** say what they hold in `small` `fg-dim` over a list that scrolls inside
+    the section, so the dialog never grows; Back Up Now ends that line of the backups.
+  - **Trash** is one box: how many files the library has in the Recycle Bin and their size in bold
+    `row`, or Nothing in it, with Empty Trash…, a destroying button, at the end while it holds
+    anything, disabled while its question stands under it. Emptying, the line counts as it goes and the
+    `progress` bar, `head-progress` wide, stands where the button was. Under the box two lines say
+    where a deleted file goes, the recycle glyph and the usb glyph for a drive with no bin before
+    them, in `small` `fg-dim`.
+  - **A section under 20rem wide**, as at 200% in a small window, puts a row's columns over two lines
+    and gives up part of its margin. **One under 20rem tall** scrolls whole, its list with it.
+- **Filter field.** Narrows the list under it as you type: a field `control` tall at the `control`
+  corner, the search glyph before it in `fg-dim` and "3 of 228" at its end in `small` tabular figures
+  once something is typed. Over the tags, Esc empties it before it leaves anything.
+- **Term table.** The tags screen's list, in a box of Settings: a heading row in `eyebrow`, each
+  heading a button that sorts, on the `wash` under the pointer, the one it is on in `fg-mid` with its
+  direction's glyph; then rows at least `row` tall, each the chip, the files and the folders
+  right-aligned in `count` columns in `small` `fg-mid` tabular figures, a zero in `fg-dim`, and a
+  `bar-field` square for ⋯. ⋯ stands at rest in `fg-dim`; under the pointer the row takes the `wash`,
+  and ⋯ is `chosen` under the pointer and while its menu is open, and the menu opens a tile-gap under
+  it, right edges met. A folder's name is the sunk name chip, "name of Cairo" after it in `small`
+  `fg-dim`, and has no ⋯; a tag nothing carries says "unused". A label's key is the key half alone, on
+  `ground` at the `nested` corner, behind the tree's chevron and "3 values"; its values sit under it,
+  clear of the chevron, as split chips. In a narrow section the two counts go under the chip.
 - **Term field.** A chip becomes the field that renames it, in its own shape on `ground`, its
   text selected; for Merge Into… it comes after the chip and an arrow, empty, with
   what the library has offered under it in the tag field's list, less what it cannot take. What
   cannot be taken turns the outline red and says why underneath in `key` `danger-ink`, and so
   does Enter on a word nothing offered begins with. While its row asks to merge, the
   field's shape holds what was typed, as it was typed.
-- **Backup table.** Settings › Backups' list, in the settings' `panel` group: a heading row in
-  `eyebrow`, Taken and Size, over a `rule`; then rows with a `tile-gap` over and under their button, each when it was
-  taken in `ui` `fg`, never cut, and how after it in `small` `fg-dim`, the first to give way, then
-  its size right-aligned in the `count` column in `small` `fg-mid` tabular figures, then the small
-  Restore… in a `row-action` column, which a row without one keeps empty. The heading row keeps
-  the list's scrollbar gutter, so Size stands over its figures whether the list scrolls or not.
-  A row that will go at the next backup says so where how it was taken goes, its time in
-  `fg-mid`; one that cannot be read says unreadable and has no Restore…; one being written
-  arrives at the top as a push-down, "Backing up…" and the `progress` bar in place of its size.
-  Restore… asks in the row question's shape, naming in `fg` each source it forgets with files in the Recycle Bin and counting the
-  files, which stay there; when what it forgets cannot be read, it says any source added since is
-  forgotten and its files stay in the bin, with no names or count, and while it restores the answers give way to the walk's line and bar inside the same
-  ring, and Settings holds still: the rail's sections and its filter field are disabled, those
-  not shown in `fg-dim`, and Esc and the close wait. The list scrolls inside the group, and No Backups Yet takes its
-  place when there are none, the whole section then scrolling where it is too short for that.
-- **Row question.** A question on the row it is about, in the source row's remove shape: the row and
-  the question inside one `line-danger` ring, the `warning` glyph in `danger-ink` at `icon` and the
-  question in `ui` `fg-mid` with the terms it names in `fg`, over its answers at the question's
-  indent, the one that acts first and Cancel, which has the focus. Esc puts the row back.
+- **Backup table.** Settings › Backups' list, in a box: a heading row in `eyebrow`, Taken and Size;
+  then rows with a `tile-gap` over and under their button, each when it was taken in bold `ui` `fg`,
+  never cut, and how after it in `small` `fg-dim`, the first to give way, then its size right-aligned
+  in the `count` column in `small` `fg-mid` tabular figures, then the small Restore… in a
+  `row-action` column, which a row without one keeps empty. The heading row keeps the list's scrollbar
+  gutter, so Size stands over its figures whether the list scrolls or not. In a narrow section the
+  size and the button go under the time. A row that will go at the next backup says so where how it
+  was taken goes, its time in `fg-mid`; one that cannot be read says unreadable and has no Restore…;
+  one being written arrives at the top as a push-down, "Backing up…" and the `progress` bar in place
+  of its size. Restore… asks as a row question, its answers under it, naming each source it forgets
+  with files in the Recycle Bin and counting the files, which stay there; when what it forgets cannot
+  be read, it says any source added since is forgotten and its files stay in the bin, with no names or
+  count. Restore Index is `move`, since it puts something back. While it restores the question gives
+  way to the walk's line and bar, and Settings holds still: the rail's sections and its filter field
+  are disabled, those not shown in `fg-dim`, and Esc and the close wait.
+- **Row question.** A question on the row it is about, which stays as it is over it. Under a line of
+  `rule` the width of what the row holds comes the question in `ui` at 600 in `fg`, the terms it names
+  at 800, then at the far end Cancel, which has the focus, and the answer that acts, in the colour of
+  its act. Where the words would have less than 15rem beside the answers, and for a long question at
+  any width, the answers go under them. It pushes down over `--motion-size`, scrolled no further than
+  it takes to see it, and its Cancel is always in sight. Esc puts the row back.
 - **Band.** What could not be done, at the foot of the panel it was asked from: flat, under an
   `--outline` of `line` with no ground of its own, a `danger-ink` `warning` at `icon`, the sentence in
   `ui` at 600, why in `small` `fg-dim` or the folder's path in mono under it, and a dismiss, as when
@@ -1700,20 +1707,22 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   it is on has a `chosen` ground that slides to the next, so every segment is as wide as the widest;
   the others are `fg-mid`. Real radios, so the arrow keys move between them. Its
   segments sit flush in the trough, so the keyboard's ring is drawn inside the segment. In a sheet it
-  fills the width. A folder's status **stacks**: where its place is too narrow for the words side by side,
+  fills the width. A folder's status, the theme and a source's kind **stack**: where the place is too narrow for the words side by side,
   one answer stands over another and the ground slides down.
-- **Source row.** In Settings, two lines: the source's glyph, its name as a field where it stands,
-  its count — or the walk, while one reads this source — its kind as a segmented group, then
-  reveal and remove; its path beneath in `--font-mono`. One that cannot be read keeps its remove and loses its reveal,
-  whose `control` square stays empty so its kind and remove keep the column of the rows above.
-  Remove asks on the row: a `line-danger` ring, the glyph becomes the warning, the kind and the
-  buttons give up their space, and the path gives way to what removing forgets, over **Remove
-  source** and **Cancel**. The name and the count stay, and Esc puts the row back. A source
-  with files in the Trash adds that they stay in the Recycle Bin, out of the app, their count in
-  `fg`; Remove source sends nothing, so the row simply goes, with no bar, band or line.
+- **Source row.** A source's box in Settings, two lines: its glyph, the Sorting Box's own for a sorting
+  source, its name in bold `row`, a field where it stands once clicked, its kind as a segmented
+  group, then reveal and remove as glyph buttons; under the name its path in `--font-mono`, "offline"
+  after an upright line while its drive is away, and at the end its count, or the walk while one reads
+  it, when it has no kind to choose. One that is offline keeps its remove and loses its reveal, whose
+  `control` square stays empty so its kind and remove keep the column of the boxes above. Remove asks
+  as a row question: the kind and the buttons go, the name, the path and the count stay, and under
+  them stands what removing forgets, with **Cancel** and **Remove Source**. One with files in the
+  Trash adds that they stay in the Recycle Bin, out of the app; Remove Source sends nothing, so the
+  box simply goes, with no bar, band or line.
 - **Push-down.** A box arriving under the row above it: it grows from no height, lifts the
   `--push-lift` it started above where it settles, and fades, all as one move. Closed, it is out of
-  sight and out of the tab order rather than sitting at no height. The pane's details and the
+  sight and out of the tab order rather than sitting at no height. A row's question is put there with its words
+  and grows all the same. The pane's details and the
   indexing line are the same shape, and so is the folder's band.
 
 **Three durations, and what moves is a box changing size.** `--motion-size` (180ms) is every box

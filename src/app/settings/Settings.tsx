@@ -11,9 +11,11 @@ import type { Theme } from "../../ipc/bindings/Theme";
 import { Band } from "../../ui/Band";
 import { Dropdown } from "../../ui/Dropdown";
 import { EmptyRoom, NothingMatches } from "../../ui/EmptyState";
+import { FilterField } from "../../ui/FilterField";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import type { GlyphName } from "../../ui/glyphs";
+import { Segmented } from "../../ui/Segmented";
 import { wholeWhenCut } from "../../ui/tooltip";
 import { whenFaded } from "../../ui/when-faded";
 import { DEFAULT_LAYOUT, type LayoutMode } from "../grid/layout";
@@ -23,7 +25,7 @@ import { SCALES, updatePreferences, usePreferences } from "../preferences";
 import { DEFAULT_THEME, THEMES } from "../theme";
 import { Backups } from "./Backups";
 import { Keys } from "./Keys";
-import { Caption, type Row, Rows } from "./Rows";
+import { Caption, ROOM, type Row, Rows, Said } from "./Rows";
 import { Sources } from "./Sources";
 import { settingsHeld, useSettingsHeld } from "./settings-store";
 import { Trash } from "./Trash";
@@ -73,9 +75,9 @@ function useSections(asking?: number): Section[] {
         {
           label: "Theme",
           control: (
-            <Dropdown
+            <Segmented
               label="Theme"
-              align="end"
+              stacks
               options={THEME_CHOICES}
               value={theme}
               onChange={(next) => updatePreferences({ theme: next })}
@@ -205,7 +207,7 @@ export function Settings({ open, onClose, section, asking }: Props) {
       onClick={(event) => {
         if (event.target === event.currentTarget && beyond(event) && !settingsHeld()) onClose();
       }}
-      className="overlay m-auto h-dialog-height w-dialog overflow-hidden p-0 backdrop:bg-scrim"
+      className="overlay m-auto h-dialog-height w-dialog overflow-clip p-0 backdrop:bg-scrim"
     >
       {drawn && (
         <Body key={drawn.opened} onClose={onClose} section={drawn.section} asking={drawn.asking} />
@@ -218,7 +220,11 @@ export function Settings({ open, onClose, section, asking }: Props) {
 function Failed() {
   const news = useNews();
   if (news?.kind !== "failed") return null;
-  return <Band sentence={news.line} onDismiss={() => setNews(null)} />;
+  return (
+    <Said>
+      <Band sentence={news.line} onDismiss={() => setNews(null)} />
+    </Said>
+  );
 }
 
 function Body({ onClose, section, asking }: Omit<Props, "open">) {
@@ -254,27 +260,15 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
         aria-label="Sections"
         className="flex w-dialog-rail max-w-1/2 shrink-0 flex-col gap-0.75 overflow-auto border-line border-r-(length:--outline) bg-panel px-2.5 py-3"
       >
-        <h2 id="settings-title" className="m-0 shrink-0 truncate px-2 pt-1.5 pb-2.5 text-dialog">
+        <h2 id="settings-title" className="m-0 shrink-0 truncate px-2.25 pt-1.5 pb-2.5 text-dialog">
           Settings
         </h2>
-        <label className="relative mb-1 flex shrink-0">
-          <span className="sr-only">Find a setting</span>
-          <Glyph
-            name="search"
-            className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-fg-dim text-glyph"
-          />
-          <input
-            type="search"
-            value={query}
-            disabled={held}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find a setting"
-            className="field focus-ring-field h-control w-full min-w-0 rounded-control pr-2 pl-7 text-fg text-ui placeholder:text-fg-dim disabled:text-fg-dim"
-          />
-        </label>
+        <div className="mb-1 shrink-0">
+          <FilterField label="Find a setting" value={query} disabled={held} onChange={setQuery} />
+        </div>
         {groups.map((group) => (
           <Fragment key={group}>
-            <p className="m-0 px-2 pt-2 pb-0.5 text-eyebrow text-fg-dim">{group}</p>
+            <p className="m-0 px-2.25 pt-2 pb-0.5 text-eyebrow text-fg-dim">{group}</p>
             {found
               .filter((section) => section.group === group)
               .map((section) => {
@@ -286,12 +280,12 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
                     aria-current={current || undefined}
                     disabled={held}
                     onClick={() => setChosen(section.id)}
-                    className={`focus-ring-inset flex h-row shrink-0 items-center gap-2 rounded-control px-2 text-left text-row transition-colors duration-(--motion-quick) motion-reduce:transition-none ${current ? "ground-chosen font-extrabold text-fg" : "text-fg enabled:hover:bg-wash disabled:text-fg-dim"}`}
+                    className={`focus-ring-inset flex h-row shrink-0 items-center gap-2.25 rounded-control px-2.25 text-left text-row transition-colors duration-(--motion-quick) motion-reduce:transition-none ${current ? "ground-chosen font-extrabold text-fg" : "text-fg enabled:hover:bg-wash disabled:text-fg-dim"}`}
                   >
                     <Glyph
                       name={section.glyph}
                       filled
-                      className={`text-glyph ${current ? "" : "text-fg-dim"}`}
+                      className={`text-icon ${current ? "" : "text-fg-dim"}`}
                     />
                     <span className="min-w-0 flex-1 truncate" {...wholeWhenCut(section.title)}>
                       {section.title}
@@ -304,10 +298,13 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         {shown ? (
-          <section aria-label={shown.title} className="flex min-h-0 flex-1 flex-col">
+          <section
+            aria-label={shown.title}
+            className="flex min-h-0 flex-1 flex-col [container-type:size]"
+          >
             {/* Clear of the close button, which stands over this corner. */}
             <h3
-              className="m-0 shrink-0 truncate pt-4.5 pr-16 pb-1 pl-6 text-dialog"
+              className="m-0 shrink-0 narrow:pl-2.5 truncate pt-4.5 pr-16 pb-1 pl-6 text-dialog"
               {...wholeWhenCut(shown.title)}
             >
               {shown.title}
@@ -315,7 +312,7 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
             {shown.fill ? (
               shown.body
             ) : (
-              <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-auto px-6 pt-1.5 pb-4">
+              <div className={ROOM}>
                 {shown.caption && <Caption>{shown.caption}</Caption>}
                 {shown.body ?? <Rows rows={shown.rows} />}
               </div>

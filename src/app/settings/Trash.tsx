@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { Counted } from "../../ipc/bindings/Counted";
@@ -9,8 +9,9 @@ import { Bar } from "../../ui/Bar";
 import { Button } from "../../ui/Button";
 import { Glyph } from "../../ui/Glyph";
 import type { GlyphName } from "../../ui/glyphs";
-import { RowQuestion } from "../../ui/TermTable";
-import { Figures, type Wording } from "../../ui/Upright";
+import { RowQuestion, Term } from "../../ui/RowQuestion";
+import { BOX } from "../../ui/surface";
+import { type Wording, WrappedFigures } from "../../ui/Upright";
 import { failed } from "../failure";
 import { libraryChanged } from "../library";
 import { setNews } from "../navigation/foot-slot";
@@ -75,43 +76,41 @@ export function Trash() {
     );
   } else if (held && held.count > 0) {
     action = (
-      <Button ref={button} kind="danger" disabled={asking !== null} onClick={ask}>
+      <Button wraps ref={button} kind="danger" disabled={asking !== null} onClick={ask}>
         Empty Trash…
       </Button>
     );
   }
   return (
     <div ref={root} tabIndex={-1} className="flex flex-col gap-2.5 outline-none">
-      <header className="flex min-h-control shrink-0 items-center gap-2">
-        <span
-          title={said.join(" · ")}
-          className="min-w-0 flex-1 truncate text-fg-dim text-small tabular-nums"
-        >
-          <Figures parts={said} />
-        </span>
-        {action}
-      </header>
-      {asking && !emptying && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: Escape from either answer puts the question away.
-        <div
-          data-question
-          onKeyDown={questionKeys}
-          className="overflow-hidden rounded-control border border-line-danger"
-        >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Escape from either answer puts the question away. */}
+      <div
+        data-question={asking && !emptying ? "" : undefined}
+        onKeyDown={asking ? questionKeys : undefined}
+        className={BOX}
+      >
+        <header className="flex flex-wrap items-center gap-x-4.5 gap-y-2 narrow:px-2 px-3 py-2.5">
+          <span
+            title={said.join(" · ")}
+            className="flex min-h-control min-w-0 flex-auto items-center font-bold text-fg text-row tabular-nums"
+          >
+            <WrappedFigures parts={said} />
+          </span>
+          {action}
+        </header>
+        {asking && !emptying && (
           <RowQuestion
-            answers={
-              <>
-                <Button kind="danger" onClick={() => answer(asking)}>
-                  Empty Trash
-                </Button>
-                <Button onClick={cancel}>Cancel</Button>
-              </>
+            onCancel={cancel}
+            answer={
+              <Button wraps kind="danger" onClick={() => answer(asking)}>
+                Empty Trash
+              </Button>
             }
           >
             <Pieces said={emptyQuestion(asking.held)} />
           </RowQuestion>
-        </div>
-      )}
+        )}
+      </div>
       <Note glyph="recycle">
         Deleted files go to the Windows Recycle Bin, on their own drive. Restore brings them back
         from the Trash.
@@ -163,22 +162,16 @@ export async function afterEmptied({ emptied, stopped }: Extract<Deleted, { kind
   showReport(first ? { sentence: emptiedBannerLine(emptied), rows: emptied.stayed } : null);
 }
 
-/** A sentence in pieces, the terms it names in `fg`. */
+/** A sentence in pieces, the terms it names set apart. */
 function Pieces({ said }: { said: Said }) {
-  return (
-    <>
-      {said.map((part, index) =>
-        typeof part === "string" ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one sentence, in order.
-          <span key={index}>{part}</span>
-        ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one sentence, in order.
-          <span key={index} className="whitespace-nowrap text-fg">
-            {part.term}
-          </span>
-        ),
-      )}
-    </>
+  return said.map((part, index) =>
+    typeof part === "string" ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one sentence, in order.
+      <Fragment key={index}>{part}</Fragment>
+    ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one sentence, in order.
+      <Term key={index}>{part.term}</Term>
+    ),
   );
 }
 

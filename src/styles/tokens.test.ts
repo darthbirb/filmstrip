@@ -64,7 +64,6 @@ const MARKS: Record<string, readonly string[]> = {
   "on-veil-faint": ["stage"],
   "fg-faint": ["ground", "panel", "card"],
   "line-strong": ["ground", "panel", "card", "raised", "wash"],
-  "line-danger": ["ground", "panel", "card", "raised"],
   "add-ink": SURFACES,
   "favourite-ink": SURFACES,
   "tag-ink": SURFACES,
