@@ -1272,7 +1272,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   over while it is open, opening the menu's surface beneath it with an option for every choice.
   The chosen one is on `chosen` at 800 and ends in the `done` glyph in `fg-dim`, which is `fg-mid`
   there; the rest are at 600. The keyboard opens it with the arrows and Esc
-  puts it away. One act among the choices follows them after a `rule`, its glyph in `fg-mid` and a
+  puts it away. A choice that is cut has its whole words as a tooltip, on the button and in the list.
+  Where something stands beside it in a row of several, as a source's kind does, it is as wide on every
+  choice as on its longest. One act among the choices follows them after a `rule`, its glyph in `fg-mid` and a
   hint at its end in `key` `fg-dim`, as Clear Cover follows the cover picker's pictures. The tile
   size is one, with the grid glyph before its step. A menu with no room above or below its button
   slides along the window's edge, and one taller than the window scrolls.
@@ -1608,7 +1610,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   it, right edges met. A folder's name is the sunk name chip, "name of Cairo" after it in `small`
   `fg-dim`, and has no ⋯; a tag nothing carries says "unused". A label's key is the key half alone, on
   `ground` at the `nested` corner, behind the tree's chevron and "3 values"; its values sit under it,
-  clear of the chevron, as split chips. In a narrow section the two counts go under the chip.
+  clear of the chevron, as split chips. In a narrow section the two counts go under the chip, and their headings
+  under the first.
 - **Term field.** A chip becomes the field that renames it, in its own shape on `ground`, its
   text selected; for Merge Into… it comes after the chip and an arrow, empty, with
   what the library has offered under it in the tag field's list, less what it cannot take. What
@@ -1635,7 +1638,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   at 800, then at the far end Cancel, which has the focus, and the answer that acts, in the colour of
   its act. Where the words would have less than 15rem beside the answers, and for a long question at
   any width, the answers go under them. It pushes down over `--motion-size`, scrolled no further than
-  it takes to see it, and its Cancel is always in sight. Esc puts the row back.
+  it takes to see it, and its Cancel is always in sight. It is a group named by its own words, so a
+  screen reader says them as the keyboard comes to Cancel. Esc or Cancel puts it away and gives the
+  keyboard back to the button that asked.
 - **Band.** What could not be done, at the foot of the panel it was asked from: flat, under an
   `--outline` of `line` with no ground of its own, a `danger-ink` `warning` at `icon`, the sentence in
   `ui` at 600, why in `small` `fg-dim` or the folder's path in mono under it, and a dismiss, as when
@@ -1707,18 +1712,20 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   it is on has a `chosen` ground that slides to the next, so every segment is as wide as the widest;
   the others are `fg-mid`. Real radios, so the arrow keys move between them. Its
   segments sit flush in the trough, so the keyboard's ring is drawn inside the segment. In a sheet it
-  fills the width. A folder's status, the theme and a source's kind **stack**: where the place is too narrow for the words side by side,
+  fills the width. A folder's status and the theme **stack**: where the place is too narrow for the words side by side,
   one answer stands over another and the ground slides down.
 - **Source row.** A source's box in Settings, two lines: its glyph, the Sorting Box's own for a sorting
-  source, its name in bold `row`, a field where it stands once clicked, its kind as a segmented
-  group, then reveal and remove as glyph buttons; under the name its path in `--font-mono`, "offline"
-  after an upright line while its drive is away, and at the end its count, or the walk while one reads
-  it, when it has no kind to choose. One that is offline keeps its remove and loses its reveal, whose
-  `control` square stays empty so its kind and remove keep the column of the boxes above. Remove asks
-  as a row question: the kind and the buttons go, the name, the path and the count stay, and under
-  them stands what removing forgets, with **Cancel** and **Remove Source**. One with files in the
-  Trash adds that they stay in the Recycle Bin, out of the app; Remove Source sends nothing, so the
-  box simply goes, with no bar, band or line.
+  source, its name in bold `row`, a field where it stands once clicked, its kind as a dropdown as wide
+  on either word, then reveal and remove as glyph buttons, the three going under the name together
+  where they do not fit beside it; under the name its path in `--font-mono`, "offline" after an
+  upright line while its drive is away, and at the end its count, or the walk while one reads it, when
+  it has no kind to choose. One that is offline keeps its remove and loses its reveal, whose `control`
+  square stays empty so its kind and remove keep the column of the boxes above. Remove asks as a row
+  question: the whole row stays where it was, its name, kind and buttons disabled, and under it stands
+  what removing forgets, with **Cancel** and **Remove Source**. One with files in the Trash adds that
+  they stay in the Recycle Bin, out of the app; Remove Source sends nothing, so the box simply goes,
+  with no bar, band or line, and the keyboard goes to the next source's remove, or the one before, or
+  Add Source… when none is left.
 - **Push-down.** A box arriving under the row above it: it grows from no height, lifts the
   `--push-lift` it started above where it settles, and fades, all as one move. Closed, it is out of
   sight and out of the tab order rather than sitting at no height. A row's question is put there with its words

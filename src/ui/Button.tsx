@@ -35,7 +35,8 @@ type Props = {
   ref?: Ref<HTMLButtonElement>;
 };
 
-// A label goes over lines only where it `wraps`, and a panel stops before it would be cut. DECISIONS.md "The frame".
+// A label keeps to one line unless the button `wraps`: a panel stops before one would be cut.
+// DECISIONS.md "The frame".
 const SHAPE = "focus-ring raise flex max-w-full shrink-0 items-center gap-1.5 font-bold";
 
 const SIZES = {

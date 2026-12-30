@@ -299,6 +299,8 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
       <div className="flex min-w-0 flex-1 flex-col">
         {shown ? (
           <section
+            // Each starts at its own top, not where the one before it was scrolled to.
+            key={shown.id}
             aria-label={shown.title}
             className="flex min-h-0 flex-1 flex-col [container-type:size]"
           >

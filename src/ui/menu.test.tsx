@@ -439,3 +439,66 @@ test("a menu that only just fits under its button opens over it, since its shado
     await userEvent.keyboard("{Escape}");
   }
 });
+
+const LONG = "Pictures from the long weekend at grandmother's house in Alexandria and after it";
+
+test("a dropdown says the whole of a choice it cuts, on its button and in its list, and of no other", async () => {
+  await page.viewport(320, 480);
+  await render(
+    <div style={{ width: 200 }}>
+      <Dropdown
+        label="Folder"
+        options={[
+          { value: "long", label: LONG },
+          { value: "short", label: "Lisbon" },
+        ]}
+        value="long"
+        onChange={() => {}}
+      />
+    </div>,
+  );
+  const button = page.getByRole("button", { name: /^Folder:/ });
+  const shown = button.getByText(LONG);
+  await userEvent.hover(shown);
+  await expect.element(shown).toHaveAttribute("title", LONG);
+  await button.click();
+  const option = page.getByRole("option", { name: LONG }).getByText(LONG);
+  await userEvent.hover(option);
+  await expect.element(option).toHaveAttribute("title", LONG);
+  const whole = page.getByRole("option", { name: "Lisbon" }).getByText("Lisbon");
+  await userEvent.hover(whole);
+  await expect.element(option).not.toHaveAttribute("title");
+  expect(whole.element().hasAttribute("title")).toBe(false);
+});
+
+test("a steady dropdown is as wide on each choice, names only the one it is on, and can be off", async () => {
+  const KIND = [
+    { value: "library", label: "Library" },
+    { value: "sorting", label: "Sorting Box" },
+  ];
+  const kind = (value: string, disabled = false) => (
+    <Dropdown
+      label="Kind"
+      steady
+      disabled={disabled}
+      options={KIND}
+      value={value}
+      onChange={() => {}}
+    />
+  );
+  const width = () => page.getByRole("button").element().getBoundingClientRect().width;
+  const screen = await render(kind("library"));
+  await expect
+    .element(page.getByRole("button", { name: "Kind: Library", exact: true }))
+    .toBeVisible();
+  const library = width();
+  await screen.rerender(kind("sorting"));
+  await expect
+    .element(page.getByRole("button", { name: "Kind: Sorting Box", exact: true }))
+    .toBeVisible();
+  expect(width()).toBe(library);
+  await screen.rerender(kind("sorting", true));
+  await expect.element(page.getByRole("button")).toBeDisabled();
+  (page.getByRole("button").element() as HTMLElement).click();
+  expect(page.getByRole("listbox").query()).toBeNull();
+});

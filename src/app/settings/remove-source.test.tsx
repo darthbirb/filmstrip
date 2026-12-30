@@ -69,7 +69,7 @@ async function asking(title: string) {
   await render(<Settings open onClose={() => undefined} section="sources" />);
   const section = page.getByRole("region", { name: "Sources" });
   await section.getByRole("button", { name: `Remove ${title}` }).click();
-  return section.getByRole("group", { name: `Remove ${title}?` });
+  return section.getByRole("group", { name: new RegExp(`^Remove ${title}\\?`) });
 }
 
 test("the question counts the source's files in the Recycle Bin, which stay there", async () => {

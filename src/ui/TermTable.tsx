@@ -9,7 +9,11 @@ import { BOX } from "./surface";
  * the counts are on a line of their own.
  */
 const COLUMNS =
-  "grid narrow:grid-cols-[var(--spacing-count)_minmax(0,1fr)_var(--spacing-bar-field)] grid-cols-[minmax(0,1fr)_var(--spacing-count)_var(--spacing-count)_var(--spacing-bar-field)] items-center narrow:gap-x-2 gap-x-4";
+  "grid grid-cols-[minmax(0,1fr)_var(--spacing-count)_var(--spacing-count)_var(--spacing-bar-field)] items-center gap-x-4";
+const NARROW =
+  "narrow:grid-cols-[var(--spacing-count)_minmax(0,1fr)_var(--spacing-bar-field)] narrow:gap-x-2";
+/** Narrow, the headings share their line by their own widths: the one with the arrow is the wider. */
+const HEADINGS = "narrow:grid-cols-[minmax(0,1fr)_auto] narrow:gap-x-3";
 const PLACES = {
   name: "narrow:col-span-2",
   files: "narrow:row-start-2",
@@ -49,7 +53,7 @@ export function TermGroup({ label, heading, sort, onSort, children }: GroupProps
         aria-label={`Sort by ${label}`}
         aria-pressed={on}
         onClick={() => onSort(nextSort(sort, by))}
-        className={`focus-ring-inset -mx-1 flex h-chip items-center gap-1 whitespace-nowrap rounded-badge px-1 text-eyebrow transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none ${end ? "justify-end" : ""} ${on ? "text-fg-mid" : "text-fg-dim"}`}
+        className={`focus-ring-inset -mr-1 flex h-chip items-center whitespace-nowrap rounded-badge pr-1 text-eyebrow transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none ${end ? "justify-end gap-0.5 pl-0.5" : "-ml-1 gap-1 pl-1"} ${on ? "text-fg-mid" : "text-fg-dim"}`}
       >
         {label}
         {on && (
@@ -64,14 +68,14 @@ export function TermGroup({ label, heading, sort, onSort, children }: GroupProps
   return (
     <section aria-label={label} className={`flex shrink-0 flex-col ${BOX}`}>
       <div
-        className={`${COLUMNS} border-rule border-b-(length:--outline) py-1 narrow:pl-2 pr-1.5 pl-3`}
+        className={`${COLUMNS} ${HEADINGS} border-rule border-b-(length:--outline) py-1 narrow:pl-2 pr-1.5 pl-3`}
       >
         <span className={`flex ${PLACES.name}`}>{column("name", heading)}</span>
         <span className={`flex justify-end ${PLACES.files}`}>{column("files", "Files", true)}</span>
-        <span className={`flex justify-end ${PLACES.folders}`}>
+        <span className="flex narrow:col-start-2 narrow:row-start-2 justify-end">
           {column("folders", "Folders", true)}
         </span>
-        <span className={PLACES.more} />
+        <span className="narrow:hidden" />
       </div>
       {children}
     </section>
@@ -102,7 +106,7 @@ export function TermRow({ name, files, folders, nested, more, asking, onKeyDown 
       className="border-rule not-first:not-nth-2:border-t-(length:--outline)"
     >
       <div
-        className={`${COLUMNS} min-h-row gap-y-1 py-1.5 pr-1.5 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${nested ? "narrow:pl-4 pl-8" : "narrow:pl-2 pl-3"} ${asking ? "" : "hover:bg-wash has-[[data-open]]:bg-wash"}`}
+        className={`${COLUMNS} ${NARROW} min-h-row gap-y-1 py-1.5 pr-1.5 transition-colors duration-(--motion-quick) motion-reduce:transition-none ${nested ? "narrow:pl-4 pl-8" : "narrow:pl-2 pl-3"} ${asking ? "" : "hover:bg-wash has-[[data-open]]:bg-wash"}`}
       >
         <span className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${PLACES.name}`}>
           {name}

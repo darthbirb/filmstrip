@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 
 import { Button } from "./Button";
 import { nearest } from "./Notice";
@@ -22,14 +22,20 @@ export const Term = ({ children }: { children: ReactNode }) => (
 
 /**
  * A question on the row it is about, under a line across the row: the question, then Cancel, which
- * has the keyboard, and the answer that acts. DESIGN.md "Components".
+ * has the keyboard, and the answer that acts. A group named by its words, so they are read out as
+ * the keyboard comes to Cancel. DESIGN.md "Components".
  */
 export function RowQuestion({ children, answer, onCancel, long = false }: Props) {
-  const asked = useRef<HTMLDivElement>(null);
+  const said = useId();
+  const asked = useRef<HTMLFieldSetElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   // What had the focus has just gone, so it goes to the answer that keeps, in sight as the row grows.
   useLayoutEffect(() => {
-    cancel.current?.focus({ preventScroll: true });
+    if (cancel.current) {
+      // In a dialog not shown yet nothing takes the focus; showModal() gives it to what has this.
+      cancel.current.autofocus = true;
+      cancel.current.focus({ preventScroll: true });
+    }
     const growing = asked.current?.parentElement;
     if (!growing) return;
     const observer = new ResizeObserver(() => {
@@ -41,12 +47,14 @@ export function RowQuestion({ children, answer, onCancel, long = false }: Props)
   }, []);
   return (
     <PushDown open arrives>
-      <div
+      <fieldset
         ref={asked}
+        aria-labelledby={said}
         data-asked
-        className={`flex flex-wrap items-center gap-x-5.75 gap-y-2.75 [&_button]:scroll-my-3 ${UNDER_ROW}`}
+        className={`flex min-w-0 flex-wrap items-center gap-x-5.75 gap-y-2.75 [&_button]:scroll-my-3 ${UNDER_ROW}`}
       >
         <p
+          id={said}
           className={`wrap-anywhere m-0 min-w-0 flex-1 text-pretty font-semibold text-fg text-ui ${long ? "basis-full" : "basis-60"}`}
         >
           {children}
@@ -57,7 +65,7 @@ export function RowQuestion({ children, answer, onCancel, long = false }: Props)
           </Button>
           {answer}
         </span>
-      </div>
+      </fieldset>
     </PushDown>
   );
 }

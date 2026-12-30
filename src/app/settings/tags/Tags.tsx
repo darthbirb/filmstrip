@@ -25,6 +25,7 @@ import { neighbour } from "../../pane/move-on";
 import { addToSearch, searchFor } from "../../search/search";
 import { afterAct, redo, undo, undoKeyOf } from "../../undo/undo";
 import { isUndoNews, undoNews } from "../../undo/undo-news";
+import { focusFell } from "../focus-fell";
 import { ROOM, Said } from "../Rows";
 import { closeSettings } from "../settings-store";
 import { type Edit, EditContext, type Editing, order } from "./edit";
@@ -80,9 +81,7 @@ export function Tags() {
 
   // Back to the row's ⋯ once a field or a question has gone. DECISIONS.md "The tags screen".
   useEffect(() => {
-    const now = document.activeElement;
-    const fell = now === null || now === document.body;
-    if (!back || !fell) return;
+    if (!back || !focusFell()) return;
     const { row, orders } = back;
     const listed = new Set(mores.current.keys());
     const to = listed.has(row)
@@ -270,7 +269,7 @@ export function Tags() {
                   <NothingMatches term={filter.trim()} />
                 </EmptyRoom>
               ) : (
-                <div className="-mr-[calc(var(--scrollbar)+var(--spacing))] flex min-h-0 flex-1 shallow:flex-none flex-col gap-2.5 shallow:overflow-visible overflow-auto pr-1 [scrollbar-gutter:stable]">
+                <div className="-mr-[calc(var(--scrollbar)+var(--spacing))] flex min-h-0 flex-1 shallow:flex-none flex-col gap-2.5 shallow:mr-0 shallow:overflow-visible overflow-auto shallow:pr-0 pr-1 [scrollbar-gutter:stable]">
                   {shownTags.length > 0 && (
                     <TermGroup
                       label="Tags in the library"

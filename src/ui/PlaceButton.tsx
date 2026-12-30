@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, Ref } from "react";
 
 import { Glyph } from "./Glyph";
 import { KINDS } from "./kinds";
@@ -14,16 +14,18 @@ type Props = {
   /** What it names has gone: in the red. */
   broken?: boolean;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 /**
  * A folder as a button that picks another, as a destination key's row names its folder. It reads
  * as the folder, a caret after it saying it opens a choice. DESIGN.md "Components".
  */
-export function PlaceButton({ label, detail, empty = false, broken = false, onClick }: Props) {
+export function PlaceButton({ label, detail, empty = false, broken = false, onClick, ref }: Props) {
   const ink = empty ? "text-fg-mid" : broken ? "text-danger-ink" : "";
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       className={`group focus-ring raise flex h-control min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 text-left font-bold text-ui ${KINDS.plain} ${broken ? "[--edge:var(--color-danger-ink)]" : ""}`}

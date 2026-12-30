@@ -3077,9 +3077,8 @@ and the × still has its words in its tooltip.
 - **A menu's option keeps the ring for the keyboard**, inside its edge, where the drawings light its
   ground alone: the pointer lights the same ground, and could be resting on another.
 - **Settings keeps the captions over its sections**, App and Library, and over a group of settings.
-- **A source keeps its count, its way to Explorer and both answers to its kind in sight**, where the
-  drawings have a dropdown for the kind and no count: either word means little
-  without the other, and "Places, not queries" has Sources as where a kind is corrected.
+- **A source keeps its count and its way to Explorer**, which the drawings leave out, since a redraw takes
+  nothing away.
 - **A destination key's folder keeps its caret and names only the folder it is in**, as Move to… does,
   where the drawings give the whole path: the longest of them would leave the name no room.
 - **What a question in Settings says stays the app's own**, since it counts what is lost or stays in the

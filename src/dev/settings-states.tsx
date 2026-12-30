@@ -49,7 +49,7 @@ const source = (id: number, title: string, more: Partial<SourceSummary> = {}): S
   favorite: false,
   ...more,
 });
-const SOURCES = [
+export const SOURCES = [
   source(1, "Pictures", { trashCount: 214 }),
   source(2, LONG),
   source(3, "Archive", { reachable: false }),
@@ -138,7 +138,7 @@ const IDLE: Progress = {
   thumbed: [],
 };
 
-const ANSWERS: Record<string, unknown> = {
+export const ANSWERS: Record<string, unknown> = {
   list_sources: SOURCES,
   list_folders: [],
   folder_children: [],
@@ -229,6 +229,12 @@ export const STATES: State[] = [
     open: () => setNews({ kind: "failed", line: `Could not take key 2 off ${LONG}.` }),
   },
   { what: "Tags", section: "tags", shown: "dawn" },
+  {
+    what: "Tags sorted by folders",
+    section: "tags",
+    shown: "dawn",
+    open: () => button("Sort by Folders").first().click(),
+  },
   {
     what: "Tags with a key open",
     section: "tags",

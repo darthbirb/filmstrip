@@ -61,9 +61,11 @@ const where = () => withoutGlyphs(row("Where")?.textContent ?? "");
 async function makeKind(title: string, kind: "Library" | "Sorting") {
   openSettings({ section: "sources" });
   const section = page.getByRole("region", { name: "Sources" });
-  const group = section.getByRole("group", { name: `Kind of ${title}` });
-  await group.getByText(kind, { exact: true }).click();
-  await expect.element(group.getByRole("radio", { name: kind })).toBeChecked();
+  await section.getByRole("button", { name: new RegExp(`^Kind of ${title}:`) }).click();
+  await section.getByRole("option", { name: kind }).click();
+  await expect
+    .element(section.getByRole("button", { name: `Kind of ${title}: ${kind}`, exact: true }))
+    .toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(section).not.toBeInTheDocument();
 }

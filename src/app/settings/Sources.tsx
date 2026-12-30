@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type Ref, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { SourceKind } from "../../ipc/bindings/SourceKind";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
@@ -11,8 +12,8 @@ import { EmptyState } from "../../ui/EmptyState";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { RowQuestion, Term } from "../../ui/RowQuestion";
-import { Segmented } from "../../ui/Segmented";
 import { BOX } from "../../ui/surface";
+import { wholeWhenCut } from "../../ui/tooltip";
 import { Upright } from "../../ui/Upright";
 import { failed } from "../failure";
 import { libraryChanged } from "../library";
@@ -20,9 +21,11 @@ import { addFolder, refusalSentence } from "../navigation/add-source";
 import { useIndex } from "../navigation/index-store";
 import { setRefused, useRefused } from "../navigation/refusal-store";
 import { useWork } from "../navigation/work-store";
+import { neighbour } from "../pane/move-on";
 import { updatePreferences, usePreferences } from "../preferences";
 import { shownFailed, whyFailed } from "../undo/lines";
 import { settleLine } from "../undo/undo";
+import { focusFell } from "./focus-fell";
 import { Caption, Rows } from "./Rows";
 import { binStays } from "./recycle-words";
 import {
@@ -44,16 +47,41 @@ export function Sources({ asking }: { asking?: number }) {
   const refused = useRefused();
   const { ended } = useRemove();
   const held = sources ?? [];
+  const removes = useRef(new Map<number, HTMLButtonElement>());
+  const add = useRef<HTMLButtonElement>(null);
+  const [order, setOrder] = useState<number[]>([]);
   useEffect(() => {
     if (refused) finishRemove(null);
   }, [refused]);
+
+  // A source that goes takes the keyboard with it: on to the next one's Remove.
+  useEffect(() => {
+    const now = (sources ?? []).map((source) => source.id);
+    const gone = order.filter((id) => !now.includes(id));
+    if (gone.length === 0 && now.length === order.length) return;
+    setOrder(now);
+    if (gone.length === 0 || !focusFell()) return;
+    const free = new Set([...removes.current].filter(([, one]) => !one.disabled).map(([id]) => id));
+    const next = neighbour(order, gone, free);
+    ((next !== null && removes.current.get(next)) || add.current)?.focus();
+  }, [sources, order]);
 
   return (
     <div className="flex flex-col gap-2.5">
       {held.length === 0 ? (
         <EmptyState glyph="folders" title="No Sources Yet" />
       ) : (
-        held.map((source) => <Row key={source.id} source={source} asking={source.id === asking} />)
+        held.map((source) => (
+          <Row
+            key={source.id}
+            source={source}
+            asking={source.id === asking}
+            remove={(button) => {
+              if (button) removes.current.set(source.id, button);
+              else removes.current.delete(source.id);
+            }}
+          />
+        ))
       )}
       {refused && (
         <Band
@@ -67,7 +95,7 @@ export function Sources({ asking }: { asking?: number }) {
         <Band boxed sentence={ended.sentence} onDismiss={() => finishRemove(null)} />
       )}
       <div className="flex flex-wrap gap-2.25">
-        <Button wraps glyph="plus" kind="add" onClick={() => void addFolder("library")}>
+        <Button wraps ref={add} glyph="plus" kind="add" onClick={() => void addFolder("library")}>
           Add Source…
         </Button>
         <Button wraps glyph="plus" kind="add" onClick={() => void addFolder("sorting")}>
@@ -120,21 +148,43 @@ function DeleteDefault({ sources }: { sources: readonly SourceSummary[] }) {
   );
 }
 
+type RowProps = {
+  source: SourceSummary;
+  asking: boolean;
+  remove: (button: HTMLButtonElement | null) => void;
+};
+
 /**
- * A source in a box of its own. Asked to go, it keeps its name, its folder and its count, so the
- * question under them says which it means; Escape puts the row back and leaves Settings open.
+ * A source in a box of its own. Asked to go, it stays as it is over the question, with nothing in it
+ * to press; Escape puts the question away and leaves Settings open.
  */
-function Row({ source, asking: opened }: { source: SourceSummary; asking: boolean }) {
+function Row({ source, asking: opened, remove }: RowProps) {
   const [asking, setAsking] = useState(opened);
   const { removing } = useRemove();
-  const cancel = () => setAsking(false);
-  const name = asking ? (
-    <span className="min-w-0 truncate px-1 font-bold text-fg text-row">{source.title}</span>
-  ) : (
-    <Name source={source} />
-  );
-  const what = (
-    <>
+  const row = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const putBack = () => {
+    const here = focusFell() || row.current?.contains(document.activeElement);
+    // The button is disabled until the question goes, and a disabled button cannot take the focus.
+    flushSync(() => setAsking(false));
+    if (here) button.current?.focus();
+  };
+  const cancel = () => {
+    if (removing !== source.id) putBack();
+  };
+  const questionKeys = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    cancel();
+  };
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape from either answer puts the question away.
+    <div
+      ref={row}
+      data-question={asking ? "" : undefined}
+      onKeyDown={asking ? questionKeys : undefined}
+      className={BOX}
+    >
       <div className="flex flex-col gap-1 narrow:px-2 px-3 py-2.5">
         <div className="flex min-h-control flex-wrap items-center gap-x-2.5 gap-y-2">
           <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
@@ -143,9 +193,17 @@ function Row({ source, asking: opened }: { source: SourceSummary; asking: boolea
               filled
               className="text-fg-dim text-icon"
             />
-            {name}
+            <Name source={source} asking={asking} />
           </span>
-          {!asking && <Controls source={source} onRemove={() => setAsking(true)} />}
+          <Controls
+            source={source}
+            asking={asking}
+            remove={(element) => {
+              button.current = element;
+              remove(element);
+            }}
+            onRemove={() => setAsking(true)}
+          />
         </div>
         <Folder source={source} />
       </div>
@@ -153,41 +211,33 @@ function Row({ source, asking: opened }: { source: SourceSummary; asking: boolea
         <RowQuestion
           onCancel={cancel}
           answer={
-            <Button wraps kind="danger" onClick={() => void removeNow(source, cancel)}>
+            <Button wraps kind="danger" onClick={() => void removeNow(source, putBack)}>
               Remove Source
             </Button>
           }
         >
+          <span className="sr-only">Remove {source.title}? </span>
           <Costs trashed={source.trashCount} />
         </RowQuestion>
       )}
-    </>
-  );
-  if (!asking) return <div className={BOX}>{what}</div>;
-  return (
-    <fieldset
-      data-question
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        if (removing !== source.id) cancel();
-      }}
-      className={`m-0 min-w-0 p-0 ${BOX}`}
-    >
-      <legend className="sr-only">Remove {source.title}?</legend>
-      {what}
-    </fieldset>
+    </div>
   );
 }
 
 /** Its name, the app's own label for it, and a field in its place once clicked. DESIGN.md "Shapes". */
-function Name({ source }: { source: SourceSummary }) {
+function Name({ source, asking }: { source: SourceSummary; asking: boolean }) {
   const [naming, setNaming] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   // Clicking the name turns it into a field, so the keyboard has to follow it there.
   useEffect(() => {
     if (naming) field.current?.select();
   }, [naming]);
+  /** Out of the field by a key, which leaves the keyboard on the name. */
+  const leave = () => {
+    flushSync(() => setNaming(false));
+    button.current?.focus();
+  };
   const rename = async (title: string) => {
     setNaming(false);
     if (title.trim() && title.trim() !== source.title) {
@@ -200,12 +250,16 @@ function Name({ source }: { source: SourceSummary }) {
   if (!naming) {
     return (
       <button
+        ref={button}
         type="button"
+        disabled={asking}
         onClick={() => setNaming(true)}
-        title="Rename"
-        className="focus-ring min-w-0 flex-1 truncate rounded-nested px-1 text-left font-bold text-fg text-row transition-colors duration-(--motion-quick) hover:bg-wash motion-reduce:transition-none"
+        title={asking ? undefined : "Rename"}
+        className="focus-ring flex min-w-0 flex-1 rounded-nested px-1 text-left font-bold text-fg text-row transition-colors duration-(--motion-quick) enabled:hover:bg-wash motion-reduce:transition-none"
       >
-        {source.title}
+        <span className="min-w-0 truncate" {...wholeWhenCut(source.title)}>
+          {source.title}
+        </span>
       </button>
     );
   }
@@ -216,8 +270,12 @@ function Name({ source }: { source: SourceSummary }) {
       defaultValue={source.title}
       onBlur={(event) => void rename(event.target.value)}
       onKeyDown={(event) => {
-        if (event.key === "Enter") void rename(event.currentTarget.value);
-        if (event.key === "Escape") setNaming(false);
+        if (event.key !== "Enter" && event.key !== "Escape") return;
+        // Else Escape closes Settings, and Enter presses the name it lands on.
+        event.preventDefault();
+        const typed = event.currentTarget.value;
+        leave();
+        if (event.key === "Enter") void rename(typed);
       }}
       className="field focus-ring-field h-control w-full min-w-0 flex-1 rounded-control px-1.5 text-fg text-ui"
     />
@@ -229,15 +287,24 @@ const useWalking = (source: SourceSummary) => {
   return progress?.walkedSource === source.id ? progress : null;
 };
 
-function Controls({ source, onRemove }: { source: SourceSummary; onRemove: () => void }) {
+type ControlsProps = {
+  source: SourceSummary;
+  asking: boolean;
+  remove: Ref<HTMLButtonElement>;
+  onRemove: () => void;
+};
+
+function Controls({ source, asking, remove, onRemove }: ControlsProps) {
   const walking = useWalking(source);
   return (
-    <>
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2">
       {/* A kind has nothing to move while the walk is still finding out what is in the folder. */}
       {!walking && (
-        <Segmented
+        <Dropdown
           label={`Kind of ${source.title}`}
-          stacks
+          align="end"
+          steady
+          disabled={asking}
           options={KINDS}
           value={source.kind}
           onChange={(kind) => {
@@ -252,14 +319,21 @@ function Controls({ source, onRemove }: { source: SourceSummary; onRemove: () =>
           <GlyphButton
             glyph="folderOpen"
             label={`Show ${source.title} in Explorer`}
+            disabled={asking}
             onClick={() => void revealSource(source.id).catch(failed(shownFailed(source.title)))}
           />
         ) : (
           <span aria-hidden className="size-control shrink-0" />
         )}
-        <GlyphButton glyph="minusCircle" label={`Remove ${source.title}`} onClick={onRemove} />
+        <GlyphButton
+          ref={remove}
+          glyph="minusCircle"
+          label={`Remove ${source.title}`}
+          disabled={asking}
+          onClick={onRemove}
+        />
       </span>
-    </>
+    </span>
   );
 }
 

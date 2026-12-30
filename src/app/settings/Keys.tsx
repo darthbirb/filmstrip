@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import type { DestinationKey } from "../../ipc/bindings/DestinationKey";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import { removeDestinationKey } from "../../ipc/commands";
@@ -10,6 +12,7 @@ import { DIGITS } from "../keys";
 import { refreshIndex, useIndex } from "../navigation/index-store";
 import { MovePickerHost, openMovePicker } from "../pane/move-picker";
 import { saidPath, saidWhere } from "../sorting-box";
+import { focusFell } from "./focus-fell";
 
 /**
  * All ten destination keys, bound or free, so which are left is read at a glance: each its
@@ -37,6 +40,16 @@ export function Keys() {
 type RowProps = { digit: string; held?: DestinationKey; sources: readonly SourceSummary[] };
 
 function KeyRow({ digit, held, sources }: RowProps) {
+  const place = useRef<HTMLButtonElement>(null);
+  const free = async () => {
+    try {
+      await removeDestinationKey(digit);
+      await refreshIndex();
+      if (focusFell()) place.current?.focus();
+    } catch (error) {
+      failed(`Could not take key ${digit} off ${name}.`)(error);
+    }
+  };
   const said = held ? saidPath(held.path, held.sourceId, sources) : [];
   const name = said.at(-1) ?? "";
   const parent = said.at(-2);
@@ -56,6 +69,7 @@ function KeyRow({ digit, held, sources }: RowProps) {
       <span className="flex min-w-0 narrow:col-span-full narrow:row-start-2">
         {held ? (
           <PlaceButton
+            ref={place}
             label={name}
             // Where it was, for one that has gone: an undo of the delete brings it back.
             detail={held.gone ? (parent ? `gone from ${where}` : "gone") : where}
@@ -64,6 +78,7 @@ function KeyRow({ digit, held, sources }: RowProps) {
           />
         ) : (
           <PlaceButton
+            ref={place}
             label="Choose Folder…"
             empty
             onClick={(event) => choose(event.currentTarget)}
@@ -76,11 +91,7 @@ function KeyRow({ digit, held, sources }: RowProps) {
           <DismissButton
             label={`Remove Key ${digit}`}
             title="Remove Key"
-            onClick={() =>
-              void removeDestinationKey(digit)
-                .then(() => refreshIndex())
-                .catch(failed(`Could not take key ${digit} off ${name}.`))
-            }
+            onClick={() => void free()}
           />
         )}
       </span>
