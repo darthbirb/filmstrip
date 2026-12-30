@@ -47,7 +47,8 @@ export function EmptyState({ glyph, title, note, path, children }: Props) {
 
 /**
  * A place of its own for an empty state with something else above or below it, where nothing round
- * them scrolls: it takes the room that is left and scrolls inside it.
+ * them scrolls: it takes the room that is left and scrolls inside it. In a section of Settings too
+ * low for that it takes what it needs, and the section scrolls.
  */
 export function EmptyRoom({
   className = "",
@@ -58,7 +59,7 @@ export function EmptyRoom({
 }) {
   return (
     <div
-      className={`focus-ring-inset min-h-0 flex-1 overflow-auto [container-type:size] ${className}`}
+      className={`focus-ring-inset min-h-0 flex-1 shallow:flex-none shallow:overflow-visible overflow-auto [container-type:size] shallow:[container-type:inline-size] ${className}`}
     >
       {children}
     </div>

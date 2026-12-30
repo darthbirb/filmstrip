@@ -35,7 +35,8 @@ export type Regions = {
 
 /**
  * The grid's column: the header, a folder's details, the messages, the grid and the bar for ticked
- * files. The two in the middle grow alike up to what they hold, on what the rest leaves them.
+ * files. The two in the middle grow alike up to what they hold, on what the rest leaves them, and
+ * where even the least of each is too tall the column scrolls.
  * DECISIONS.md "The window".
  */
 const ROWS =
@@ -85,14 +86,14 @@ export function Frame({
       </SidePanel>
       <main
         inert={full}
-        className={`grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] ${ROWS} ${full ? "opacity-0" : "opacity-100"} ${
+        className={`grid min-w-0 flex-1 overflow-y-auto overflow-x-hidden grid-cols-[minmax(0,1fr)] ${ROWS} ${full ? "opacity-0" : "opacity-100"} ${
           layout.settled
             ? "transition-opacity duration-(--motion-swap) ease-out motion-reduce:transition-none"
             : ""
         }`}
       >
         <div className="flex items-center bg-panel">{location}</div>
-        <div className="flex min-h-0 flex-col border-line border-b-(length:--outline) bg-panel">
+        <div className="flex min-h-0 flex-col border-line border-b-(length:--outline) bg-panel has-[.push-down[data-open=true]]:min-h-band-least">
           {band}
         </div>
         <div

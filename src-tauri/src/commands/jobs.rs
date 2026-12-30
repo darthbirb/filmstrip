@@ -5,6 +5,7 @@ use crate::db::jobs::{self as job_table, Failure};
 use crate::error::Result;
 use crate::jobs::{self, Progress};
 use crate::theme::{self, Theme};
+use crate::window;
 
 /// The walk the app runs at launch, aimed at one folder and everything under it.
 #[tauri::command]
@@ -52,4 +53,13 @@ pub async fn dress_window(app: AppHandle, theme: Theme) -> Result<()> {
         Some(window) => Ok(theme::dress(&window, theme)?),
         None => Ok(()),
     }
+}
+
+/// The least the window goes to follows the interface size.
+#[tauri::command]
+pub async fn set_interface_size(app: AppHandle, size: f64) -> Result<()> {
+    if let Some(window) = app.get_webview_window("main") {
+        window::set_interface_size(&window, size);
+    }
+    Ok(())
 }

@@ -275,23 +275,23 @@ test("at the panel's least the line drops a word, then the size, and never cuts 
   const at = async (all: LibraryTotals["all"]) => {
     await holding(SOURCES, { ...TOTALS, all });
     return render(
-      <div style={{ width: "10rem" }}>
+      <div style={{ width: "12rem" }}>
         <Foot />
       </div>,
     );
   };
 
-  const long = "412,360 files · 312 GB";
-  const first = await at({ count: 412_360, bytes: 312 * GB });
+  const long = "12,412,360 files · 312 GB";
+  const first = await at({ count: 12_412_360, bytes: 312 * GB });
   const trimmed = first.getByRole("button", { name: long });
-  await expect.poll(() => wordsOf(trimmed)).toBe("412,360, 312 GB");
+  await expect.poll(() => wordsOf(trimmed)).toBe("12,412,360, 312 GB");
   await expect.element(trimmed).toHaveAttribute("title", long);
   first.unmount();
 
-  const huge = "12,604,388 files · 1,186 TB";
-  const second = await at({ count: 12_604_388, bytes: 1186 * 1024 * GB });
+  const huge = "1,112,604,388 files · 11,186 TB";
+  const second = await at({ count: 1_112_604_388, bytes: 11_186 * 1024 * GB });
   const alone = second.getByRole("button", { name: huge });
-  await expect.poll(() => wordsOf(alone)).toBe("12,604,388");
+  await expect.poll(() => wordsOf(alone)).toBe("1,112,604,388");
   await expect.element(alone).toHaveAttribute("title", huge);
   const words = alone.element().querySelector(".overflow-hidden") as HTMLElement;
   expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
@@ -523,11 +523,11 @@ test("the rail's own line for a key that did nothing stays out of sight while th
 const NO_FILES = "The clipboard holds no files.";
 
 test("folded at the narrowest window, a failed undo naming a long file wraps short of the edge, its reason whole", async () => {
-  await page.viewport(640, 480);
+  await page.viewport(480, 326);
   const name = `${"a".repeat(251)}.jpg`;
   const reason = "The index is busy. Try again in a moment.";
   await render(
-    <div style={{ width: "2.75rem", height: 460, display: "flex", alignItems: "end" }}>
+    <div style={{ width: "2.75rem", height: 306, display: "flex", alignItems: "end" }}>
       <Foot rail />
     </div>,
   );

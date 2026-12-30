@@ -51,11 +51,14 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_System_WindowsProgramming",
 ] }
 # IFileOperation and the progress sink that stops it deleting a file outright; windows-core is
-# what the sink's `#[implement]` expands to. Both already come in through Tauri's WebView2.
+# what the sink's `#[implement]` expands to. Both already come in through Tauri's WebView2. Then
+# Windows' text size and whether the window is maximised or dragged, for the least it goes to.
 windows = { version = "=0.62.2", features = [
+    "UI_ViewManagement",
     "Win32_Foundation",
     "Win32_System_Com",
     "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 windows-core = "=0.62.2"
 

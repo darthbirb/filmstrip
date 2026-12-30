@@ -174,7 +174,26 @@ Three ways, cheapest first.
   `e2e-failures-<attempt>`, kept seven days. The run's Summary page lists it, or
   `gh run download <run-id> -p "e2e-failures-*" -D <folder outside the repository>` fetches it.
 - **A check proves something at more than one size.** Sweep widths, and fail on any console
-  error. One size proves one size.
+  error. One size proves one size: "Sizes to check" says which.
+
+### Sizes to check
+
+A surface has to hold in the smallest window the app allows, which depends on the interface size and the
+screen: DECISIONS.md "The smallest window". Check it at each of these, with both panels open and folded:
+
+| Page | Interface | What it is |
+| --- | --- | --- |
+| 480×326 | 100% | The least, on a 1920×1080 screen at 150% display scaling |
+| 624×326 | 200% | The least at the largest interface size, on the same screen |
+| 480×480 | 100% | The least, on a screen that is not scaled |
+| 640×480 | 100% and 200% | A small window that is not the least |
+| 960×600 | 100% and 200% | Half a screen |
+| 1280×800 | 100% and 200% | As the window opens |
+
+The first three are `LEAST` in `src/dev/least.ts`, and a test in `src-tauri/src/window.rs` holds them to the
+rule. Full screen always has the whole screen, so nothing in it is checked at those. A dev build
+has a row of readings under the frame, 25px tall at 100%, which a release does not: `asReleased` hides it
+in a test that measures what the smallest window has room for.
 
 ## The command boundary
 

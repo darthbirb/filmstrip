@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { Naming } from "../ipc/bindings/Naming";
 import type { Sort } from "../ipc/bindings/Sort";
 import type { Theme } from "../ipc/bindings/Theme";
-import { setUiPreferences, uiPreferences } from "../ipc/commands";
+import { setInterfaceSize, setUiPreferences, uiPreferences } from "../ipc/commands";
 import { isSortKey } from "../ipc/sort";
 import { failed, unasked } from "./failure";
 import type { LayoutMode } from "./grid/layout";
@@ -69,10 +69,12 @@ export function getPreferences() {
 }
 
 export function updatePreferences(change: Partial<Preferences>) {
-  const { theme } = current;
+  const { theme, scale } = current;
   current = { ...current, ...change };
   applyScale();
   if (current.theme !== theme) wearTheme(current.theme ?? DEFAULT_THEME);
+  // The window's least follows it. DECISIONS.md "The smallest window".
+  if (current.scale !== scale) void setInterfaceSize(current.scale).catch(unasked);
   notify();
   clearTimeout(pendingSave);
   pendingSave = setTimeout(() => {

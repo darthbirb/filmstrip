@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { asReleased } from "../../dev/least";
 import { settled } from "../../dev/places";
 import { recording } from "../../dev/recording";
 import { createFolder, listSources, undoLast } from "../../ipc/commands";
@@ -25,6 +26,7 @@ const CAIRO: Place = {
 
 beforeEach(async () => {
   while (await undoLast()) {}
+  // Narrower than the panel goes, so it opens at its least.
   updatePreferences({ widths: { nav: 10, pane: 20 }, hidden: undefined });
   setPlace(CAIRO);
   resetIndex();
@@ -81,12 +83,42 @@ test("in the narrowest panel a folder three deep still says its name, inside its
   await expect.element(cairo).toBeVisible();
   await settled();
   const scroller = tree.element().parentElement as HTMLElement;
-  expect(box(screen.getByRole("navigation", { name: "Navigation" }).element()).width).toBe(160);
+  expect(box(screen.getByRole("navigation", { name: "Navigation" }).element()).width).toBe(192);
 
   const name = nameIn(cairo.element());
   expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
   expectContained(scroller);
 });
+
+for (const rem of [16, 32]) {
+  test(`in the narrowest panel at ${rem / 0.16}% a folder four deep stands further in than each above it`, async () => {
+    const khan = (await createFolder(6, "Khan el-Khalili")).folderId;
+    await createFolder(khan, "Rooftops at dusk");
+    await loadIndex();
+    openFolders([1, 4, 6, khan]);
+    document.documentElement.style.fontSize = `${rem}px`;
+    await page.viewport(1800, 1000);
+    const screen = await render(<App />);
+    const row = (name: string) => screen.getByRole("treeitem", { name, exact: true });
+    await expect.element(row("Rooftops at dusk")).toBeInTheDocument();
+    await Promise.all([...document.fonts].map((face) => face.load()));
+    const scroller = screen.getByRole("tree").element().parentElement as HTMLElement;
+    const full = 1.125 * rem;
+    for (const taken of SCROLLBARS) {
+      scroller.style.paddingRight = `${taken}px`;
+      await settled();
+      const [first = 0, second = 0, third = 0, fourth = 0] = [
+        "Trips",
+        "Cairo",
+        "Khan el-Khalili",
+        "Rooftops at dusk",
+      ].map((name) => box(nameIn(row(name).element())).left);
+      expect(second - first).toBeCloseTo(full, 0);
+      expect(third - second).toBeCloseTo(full, 0);
+      expect(fourth - third).toBeGreaterThan(full / 2);
+    }
+  });
+}
 
 test("however deep it is, a folder keeps three rem of its name, and its indent gives way", async () => {
   let parent = 6;
@@ -123,7 +155,7 @@ for (const [zoom, rem] of [
           const row = screen.getByRole("treeitem", { name: `Sorting Box ${said} waiting` });
           await expect.element(row).toBeVisible();
           const scroller = screen.getByRole("tree").element().parentElement as HTMLElement;
-          expect(box(scroller).width).toBe(10 * rem - 2);
+          expect(box(scroller).width).toBe(12 * rem - 2);
           const count = row.getByText(said, { exact: true }).element();
           const name = row.getByText("Sorting Box", { exact: true }).element();
           for (const taken of SCROLLBARS) {
@@ -197,7 +229,7 @@ for (const rem of [16, 32]) {
     await Promise.all([...document.fonts].map((face) => face.load()));
     const why = document.getElementById(`folder-${deep}-taken`) as HTMLElement;
     const scroller = screen.getByRole("tree").element().parentElement as HTMLElement;
-    expect(box(scroller).width).toBe(10 * rem - 2);
+    expect(box(scroller).width).toBe(12 * rem - 2);
     const words = why.firstChild as Text;
     for (const taken of SCROLLBARS) {
       scroller.style.paddingRight = `${taken}px`;
@@ -311,7 +343,7 @@ for (const [panel, width, said] of [
 }
 
 test("a rail's count hangs over its corner, and clears the scrollbar of a rail that scrolls", async () => {
-  await page.viewport(640, 480);
+  await page.viewport(624, 326);
   document.documentElement.style.fontSize = "32px";
   const screen = await render(<App />);
   const sorting = screen.getByRole("button", { name: "Sorting Box" });
@@ -332,7 +364,8 @@ test("a rail's count hangs over its corner, and clears the scrollbar of a rail t
 });
 
 test("in a short window at twice the size, the folded rail scrolls and its foot is its own", async () => {
-  await page.viewport(640, 480);
+  asReleased();
+  await page.viewport(624, 326);
   document.documentElement.style.fontSize = "32px";
   const screen = await render(<App />);
   const folders = screen.getByRole("button", { name: "Show Folders" });

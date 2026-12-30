@@ -20,20 +20,26 @@ type Props = {
 /**
  * What a drag carries, following the pointer: the top picture with the rest stacked behind it, and
  * words that say what letting go will do. It goes to the pointer's left, or over it, where the
- * window has no room on the side it keeps to, and never past an edge. DESIGN.md "Components".
+ * window has no room on the side it keeps to, and never past an edge; a window too low for all the
+ * words on either side of the pointer has two lines of them. DESIGN.md "Components".
  */
 export function DragGhost({ x, y, thumb, stacked, refused, label }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const [side, setSide] = useState({ left: false, over: false });
+  const words = useRef<HTMLSpanElement>(null);
+  const [side, setSide] = useState({ left: false, over: false, cut: false });
 
   useLayoutEffect(() => {
     const ghost = ref.current;
-    if (!ghost) return;
+    if (!ghost || !words.current) return;
     const { clientWidth, clientHeight } = document.documentElement;
     const inset = inPixels("--spacing-tile-inset");
     const left = x + inPixels("--ghost-x") + ghost.offsetWidth > clientWidth - inset;
     const over = y + inPixels("--ghost-y") + ghost.offsetHeight > clientHeight - inset;
-    if (left !== side.left || over !== side.over) setSide({ left, over });
+    // From what the words need and not what they have, or cutting them would undo itself for ever.
+    const { scrollHeight, clientHeight: shown } = words.current;
+    const whole = ghost.offsetHeight + scrollHeight - shown;
+    const cut = whole + inPixels("--ghost-y") + inset > clientHeight / 2;
+    if (left !== side.left || over !== side.over || cut !== side.cut) setSide({ left, over, cut });
   });
 
   const across = side.left ? `${x}px - var(--ghost-x) - 100%` : `${x}px + var(--ghost-x)`;
@@ -53,7 +59,12 @@ export function DragGhost({ x, y, thumb, stacked, refused, label }: Props) {
         {thumb && <img src={thumb} alt="" draggable={false} className="size-full object-cover" />}
       </span>
       {refused && <Glyph name="prohibit" className="text-danger-ink text-glyph" />}
-      <span className="wrap-anywhere min-w-0 text-pretty">{label}</span>
+      <span
+        ref={words}
+        className={`wrap-anywhere min-w-0 text-pretty ${side.cut ? "line-clamp-2" : ""}`}
+      >
+        {label}
+      </span>
     </div>
   );
 }

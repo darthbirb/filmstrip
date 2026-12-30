@@ -278,7 +278,7 @@ test("Back Up Now writes a new row at the top, and the oldest past the number le
   expect(rowText(1)).toMatch(/^Today, 09:14\s+by hand/);
 });
 
-test("at the window's least the time is never cut and how it was taken gives way first", async () => {
+test("in a small window the time is never cut and how it was taken gives way first", async () => {
   await page.viewport(640, 480);
   await opened();
   await expect.poll(() => rows().length).toBe(7);

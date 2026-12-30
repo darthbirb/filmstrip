@@ -263,6 +263,9 @@ test.each([
   ["the window", 1440, 900, 100, { left: 0, top: 0, width: 1440, height: 900 }],
   ["the window", 640, 480, 200, { left: 0, top: 0, width: 640, height: 480 }],
   ["a button", 640, 480, 200, { left: 88, top: 206, height: 64 }],
+  ["the window", 624, 326, 200, { left: 0, top: 0, width: 624, height: 326 }],
+  ["a button", 624, 326, 200, { left: 88, top: 131, height: 64 }],
+  ["a picture", 480, 326, 100, { left: 58, top: 80, width: 364, height: 202 }],
 ] as const)(
   "a picker from %s with no room beside it, at %i by %i and %i%, goes over it and has the window's height",
   async (_, width, height, size, place) => {

@@ -670,10 +670,6 @@ is turned off everywhere but in a field, where cut, copy, paste and the spell-ch
 app does not reimplement them. A field keeps its own text whatever it sits in. The pane's details do
 not select either: fields are the only exception, and copying a file is the bar's.
 
-**The 640×480 minimum holds**: the bar, the grid's header, the bar for ticked files and the Settings
-dialog fit it at 200%, as the tests measure. Whether a smaller window would also hold is not yet
-measured.
-
 **The rows round the grid give up height before the grid does.** At 200% in a 480px window the bar,
 the header and the bar for ticked files would take 336px as drawn and leave the pictures 144. So each
 is a share of the window's height, no taller than it is drawn and never shorter than a control, its
@@ -684,17 +680,57 @@ what is left, so the headers of the three columns always agree and their lines m
 **In the pane the picture's margin and the strip's frames give way the same way**, and after them the
 open details, which scroll in what they have left. The rows of controls keep their height. The picture
 always keeps room for a video's plate. **A folder's cover and a message's list** are a share of the
-height too. In the smallest window all of it fits up to 150% with the details open, and at 200% with
-them shut. At 200% with them open it needs a window about 610px tall, and in a shorter one the pane
-scrolls.
+height too. At 100% all of it fits the smallest window, details open or shut. At 200% with them open it
+needs a window about 610px tall, and in a shorter one the pane scrolls.
 
 **What is short is shared between a folder's details and the messages.** The header and the bar for
 ticked files are always whole, and the grid keeps a least height that shrinks with the window and
 grows no taller for larger text. The two grow alike on what is left, each up to what it holds and to
 half the column: a rule in grid tracks, since a flex column would shrink them by what they hold and
 let forty rows crowd out four facts. The messages keep a button and its focus ring over the details,
-because a question waits to be answered and the details do not. At 200% in the smallest window that
-leaves the details a sliver.
+because a question waits to be answered and the details do not.
+
+**Where even the least of each is taller than the column, the column scrolls**, header and all, so that
+nothing is pushed out of reach. That takes large text in a low window, about 440px tall at 200%, with the
+details, a question and ticked files up together. Only there do open details keep a least height as well: in a
+column that scrolls it costs the others nothing, and without it they would have none at all.
+
+## The smallest window
+
+**The window's least follows the interface size and never passes half the screen.** The page is at least
+480×480 at 100%, times the interface size and Windows' text size, and the whole window at most half the
+work area each way. A fixed 640×480 was both too small and too large: at 200% it held half of what it
+held at 100%, and at 150% display scaling it was taller than half a 1080p screen, so two windows could
+not be stacked.
+
+**480 is measured.** Across, the grid's least of 20rem between two folded rails is 436px, and under
+that something is cut. Down, 480px is where the rows round the grid are drawn at full height; they give
+way from there to about 330px, which still shows a full row of pictures over the bar for ticked files.
+Microsoft asks that a window go down to 500 effective pixels wide so that every snap layout takes it,
+and lets a Store app ask for no more than 500×500. With its frame ours is 496×489.
+
+**Half wins where the two disagree.** Being able to put the app beside or over another matters more
+than comfort, so on a small or scaled screen the least is under what is comfortable and the layout has
+to hold there: both panels fold, rows give way, and what has no room scrolls. On a 1920×1080 screen that
+is a page of 480×326 at 100%, and of 624×326 at 200%, both at 150% display scaling. A snapped window is
+measured with its unseen border, so the border is counted in the half.
+
+**Windows' text size counts.** WebView2 scales the whole page by it, so text at 200% there leaves as
+little room as an interface at 200%.
+
+**The app grows a window that is too small.** Tauri checks a size against the least only as the pointer
+drags an edge, so a new least leaves a window that is already smaller as it was. It grows to the least
+and moves only as far as keeps it on its screen, as the interface size is chosen, as it reaches a screen
+of another size or scale, and before it first shows. A window with room enough is told nothing, and
+under a drag the size is left to the pointer.
+
+**A maximised or full-screen window is left alone until it is restored**, since setting a least takes a
+maximised one out of that.
+
+**What Windows says nothing about is caught as the window is next activated.** A new scale resizes the
+window, but a new resolution alone, or a taskbar that moves or hides, sends it nothing Tauri passes on.
+So the least is worked out again each time the app is come back to, as it is on a move or a resize. Until
+then, in a window that stays the active one, the old least holds.
 
 ## The frame
 
@@ -789,6 +825,11 @@ however deep it is. The Sorting Box's alone goes below that: it has its glyph an
 told by, and a count short of a digit reads as another count. The list never scrolls sideways: nothing
 in a row lies outside it. In a panel too narrow for the word, an offline source changes its glyph to
 an unplugged one.
+
+**The panel is never under 12rem**, the narrowest at which three levels under a source stand a full step
+apart and the fourth can still be told from them, beside a scrollbar too. At 10rem every level past the
+second stood at one indent, and "Photographs" or "Exporting" in the lines at the foot broke in two. The
+smallest window has no room for it beside the grid, so there it is laid over the grid.
 
 **Choosing a row goes there; only its chevron, Right or a double-click opens it.** The tree is
 one tab stop and follows the ARIA tree pattern: the arrow keys move and open, Enter goes. A

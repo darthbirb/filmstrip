@@ -207,7 +207,7 @@ export function Settings({ open, onClose, section, asking }: Props) {
       onClick={(event) => {
         if (event.target === event.currentTarget && beyond(event) && !settingsHeld()) onClose();
       }}
-      className="overlay m-auto h-dialog-height w-dialog overflow-clip p-0 backdrop:bg-scrim"
+      className="overlay m-auto h-dialog-height max-h-[calc(100dvh-var(--spacing-dialog-clear))] w-dialog overflow-clip p-0 backdrop:bg-scrim"
     >
       {drawn && (
         <Body key={drawn.opened} onClose={onClose} section={drawn.section} asking={drawn.asking} />

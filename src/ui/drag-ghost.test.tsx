@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
-
 import { colour, faint } from "../dev/ink";
+import { LEAST } from "../dev/least";
 import { DragGhost } from "./DragGhost";
 
 // What is dragged says what letting go will do, wherever the pointer is. DESIGN.md "Components".
@@ -43,6 +43,7 @@ for (const [width, height, size] of [
   [1280, 800, 32],
   [640, 480, 16],
   [640, 480, 32],
+  ...LEAST,
 ] as const) {
   test(`in ${width} by ${height} at ${size}px text it is whole at every edge, and off the pointer`, async () => {
     await page.viewport(width, height);

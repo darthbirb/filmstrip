@@ -132,6 +132,7 @@ to be drawn. **Not started** — neither.
 | --- | --- | --- |
 | Three panels, splitters, folding, the rail | Built | |
 | The app's own window chrome | Built | |
+| A smallest window that fits half the screen | Built | `set_interface_size`, `window.rs`: follows the interface size, Windows' text size and the screen, and grows a window that is under it: DECISIONS.md "The smallest window" |
 | System, Dark, Light and Black themes | Built | `dress_window`, Settings › Appearance; Dark until another is chosen, in place before the window shows, System following Windows as it changes: DECISIONS.md "The look" |
 | Settings | Built, with Appearance, Sources, Destination Keys, Tags, Backups and Trash in it | |
 | The app's own right-click menus | Built | on a tile, a set of checked tiles, a frame, the pane's picture, a folder and a source, every verb included, each row ending in its key while the key would do the same: DECISIONS.md "Right-click menus" |

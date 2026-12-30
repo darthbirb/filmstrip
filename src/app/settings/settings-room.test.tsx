@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
-
 import { faint } from "../../dev/ink";
+import { LEAST } from "../../dev/least";
 import { broken, cutOff, overlapping, past, shortened, slides, touching } from "../../dev/room";
 import {
   button,
@@ -44,7 +44,7 @@ const SIZES = [
   [960, 600, 16],
   [960, 600, 32],
   [640, 480, 16],
-  [640, 480, 32],
+  ...LEAST,
 ] as const;
 
 for (const state of STATES) {
@@ -105,7 +105,7 @@ function troubles(state: State, size: number) {
 }
 
 test("in the narrowest section a key's × stays at the end of its line", async () => {
-  await page.viewport(640, 480);
+  await page.viewport(624, 326);
   root.style.fontSize = "32px";
   await standing(STATES.find((one) => one.what === "Destination Keys") as State, () => {
     const dismiss = box(button("Remove Key 1").element());

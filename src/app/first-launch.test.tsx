@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { asReleased, LEAST } from "../dev/least";
 import { failCommand, stopWalk } from "../dev/mock";
 import { SOURCES } from "../dev/mock/library";
 import { holding, recording } from "../dev/recording";
@@ -484,16 +485,21 @@ test("a search from here finds nothing and Escape comes back; a source added und
   await expect.element(main.getByRole("button", { name: /^Tile Size/ })).toBeVisible();
 });
 
-// Width, height and interface size, then whether the two ways stand side by side and are whole.
-const WINDOWS: [number, number, number, boolean, boolean][] = [
-  [1280, 720, 100, true, true],
-  [640, 480, 100, false, true],
-  [640, 480, 200, false, false],
+// Width, height and text size, whether the two ways stand side by side, and what there is room for.
+const WINDOWS: [number, number, number, boolean, "all" | "title" | "ways"][] = [
+  [1280, 720, 16, true, "all"],
+  [640, 480, 16, false, "all"],
+  [640, 480, 32, false, "title"],
+  [...LEAST[0], true, "title"],
+  [...LEAST[1], false, "ways"],
+  [...LEAST[2], false, "all"],
 ];
-for (const [width, height, size, beside, whole] of WINDOWS) {
-  test(`both ways are on screen in a ${width} × ${height} window at ${size}%`, async () => {
+for (const [width, height, size, beside, shown] of WINDOWS) {
+  const whole = shown === "all";
+  test(`both ways are on screen in a ${width} × ${height} window at ${size / 0.16}%`, async () => {
+    asReleased();
     await page.viewport(width, height);
-    document.documentElement.style.fontSize = `${(size * 16) / 100}px`;
+    document.documentElement.style.fontSize = `${size}px`;
     const { main, title, add, addSorting } = await launch();
     await expect.element(title).toBeVisible();
     await expect.poll(() => words(main, KEPT).elements().length).toBe(whole ? 1 : 0);
@@ -504,7 +510,10 @@ for (const [width, height, size, beside, whole] of WINDOWS) {
     const grid = main.element().querySelector('[data-drop="grid"]') as HTMLElement;
     expect(grid.scrollHeight).toBe(grid.clientHeight);
     expect(grid.scrollWidth).toBe(grid.clientWidth);
-    expect(box(title.element()).top).toBeGreaterThanOrEqual(box(grid).top);
+    if (shown === "ways") expect(title.element().className).toBe("sr-only");
+    else expect(box(title.element()).height).toBeGreaterThanOrEqual(1.5 * size);
+    expect(box(title.element()).top).toBeGreaterThanOrEqual(box(grid).top - 1);
+    expect(box(add.element()).top).toBeGreaterThanOrEqual(box(grid).top);
     expect(second.bottom).toBeLessThanOrEqual(box(grid).bottom);
     for (const way of [add, addSorting]) {
       const label = way.element().querySelector(".truncate") as HTMLElement;

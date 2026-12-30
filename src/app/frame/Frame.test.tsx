@@ -207,7 +207,7 @@ test("the grid meets a folded panel's rail, whose splitter still brings the pane
 test("nothing overflows at any width or text size", async () => {
   const screen = await renderFrame();
   const frame = screen.container.firstElementChild as HTMLElement;
-  for (const width of [640, 1024, 1600]) {
+  for (const width of [480, 640, 1024, 1600]) {
     for (const size of ["16px", "24px"]) {
       await page.viewport(width, 700);
       document.documentElement.style.fontSize = size;

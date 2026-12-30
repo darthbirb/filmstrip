@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-
 import { faint } from "../dev/ink";
+import { asReleased, LEAST } from "../dev/least";
 import { SOURCES } from "../dev/mock/library";
 import { settled } from "../dev/places";
 import { recording } from "../dev/recording";
@@ -71,6 +71,7 @@ const SIZES = [
   [1280, 800, 32],
   [960, 600, 32],
   [640, 480, 32],
+  ...LEAST,
 ] as const;
 
 const root = document.documentElement;
@@ -136,14 +137,14 @@ for (const [width, height, size] of SIZES) {
 }
 
 test("with a folder's details open and a message over it, an empty place still scrolls from its top", async () => {
-  await page.viewport(640, 480);
   await recording(async () => {
     updatePreferences({ hidden: { nav: true, pane: true } });
     setPlace(PICTURES);
     setBandOpen(true);
     await render(<App />);
     showReport({ sentence: "2 files stayed", rows: [STAYED, { ...STAYED, id: 2 }] });
-    for (const size of [16, 32]) {
+    for (const [width, height, size] of [[640, 480, 16], [640, 480, 32], ...LEAST] as const) {
+      await page.viewport(width, height);
       root.style.fontSize = `${size}px`;
       await expect.element(page.getByText("2 files stayed")).toBeInTheDocument();
       await expect.element(title("No Pictures Here")).toBeInTheDocument();
@@ -159,6 +160,7 @@ test("with a folder's details open and a message over it, an empty place still s
 
 for (const [width, height, size] of SIZES) {
   test(`at ${width} by ${height}, ${size / 0.16}%, the first launch is whole, its ways ringed in sight`, async () => {
+    asReleased();
     has();
     resetIndex();
     setPlace(null);

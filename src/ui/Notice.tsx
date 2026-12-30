@@ -28,9 +28,16 @@ export function comeIntoSight(message: Element) {
   const asked = keyboard?.closest("[data-question]");
   for (const one of new Set([message, asked && messages.contains(asked) ? asked : message])) {
     nearest(one);
-    nearest(one.querySelector("[data-said]"));
+    const said = one.querySelector("[data-said]");
+    if (said && said.clientHeight > messages.clientHeight) fromItsTop(said, messages);
+    else nearest(said);
   }
   if (keyboard !== asked) keyboardIntoSight(messages);
+}
+
+/** A sentence taller than where it is said is read from its first line, not its last. */
+function fromItsTop(said: Element, within: Element) {
+  within.scrollTop += said.getBoundingClientRect().top - within.getBoundingClientRect().top;
 }
 
 /** Scrolls to the control that has the keyboard, if `within` holds it. */

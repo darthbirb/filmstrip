@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { painted } from "../dev/ink";
 import { settled } from "../dev/places";
+import { broken, past } from "../dev/room";
 import { contrast } from "../lib/contrast";
 import { Band } from "./Band";
 import { Banner, LIST_HEADING, LIST_ROW, LIST_WHY, ListName, listRow } from "./Banner";
@@ -338,3 +339,22 @@ test("answers that may stack do so only when their place is too narrow, and go b
   await screen.rerender(wide("30rem"));
   await expect.poll(rows).toBe(1);
 });
+
+for (const rem of [16, 32]) {
+  test(`work under way breaks no word in the narrowest navigation at ${rem / 0.16}%`, async () => {
+    document.documentElement.style.fontSize = `${rem}px`;
+    const cancel = { label: "Cancel", onCancel: none };
+    const screen = await render(
+      <div style={{ width: "calc(var(--frame-nav-min) - var(--outline))" }}>
+        <WorkLine what="Exporting Photographs.zip" percent={100} cancel={cancel} />
+        <WorkLine what="Deleting 12,604 files permanently" percent={100} cancel={cancel} />
+        <WorkLine what="Moving 12,604 files back" percent={100} cancel={cancel} />
+        <WorkLine what="Indexing 412,360" percent={100} />
+      </div>,
+    );
+    await Promise.all([...document.fonts].map((face) => face.load()));
+    await settled();
+    expect(broken(screen.container)).toEqual([]);
+    expect(past(screen.container)).toEqual([]);
+  });
+}

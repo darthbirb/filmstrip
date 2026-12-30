@@ -100,7 +100,7 @@
 
   /* Panel widths in rem; the frame reads them to decide what fits. */
   --frame-nav: 15.625rem;
-  --frame-nav-min: 10rem;
+  --frame-nav-min: 12rem;
   --frame-nav-max: 24rem;
   --frame-pane: 21.125rem;
   --frame-pane-min: 16rem;
@@ -234,6 +234,9 @@
   --container-search-glass: 7rem;
   /* A folder a search found narrower than this has its picture over its words. */
   --container-card: 16rem;
+  /* A folder's details narrower than this have each term over its value: beside it, the button that
+     adds a label has no room. */
+  --container-facts: 11.5rem;
   /* The name beside the mark, the search field at its least and the caption buttons. A window bar
      narrower than this keeps the mark alone. */
   --container-bar-name: 24.5rem;
@@ -245,7 +248,8 @@
   --spacing-caption: clamp(2.25rem, 10dvh, 3rem);
   --spacing-header: clamp(2.75rem, 12.5dvh, 3.625rem);
   --spacing-tick-bar: clamp(2.75rem, 13dvh, 3.875rem);
-  --spacing-caption-button: 2.875rem;
+  /* Narrower where the window is too narrow for four of them and the search field's word. */
+  --spacing-caption-button: min(2.875rem, 14dvw);
   --spacing-mark: 1.5rem;
   --spacing-rail: 3.625rem;
   --spacing-rail-button: 2.375rem;
@@ -335,6 +339,8 @@
      second is a control and its focus ring. */
   --spacing-grid-least: max(2rem, 40dvh - 4rem);
   --spacing-messages-least: 3rem;
+  /* As much for a folder's open details, only where the window is so low that the column scrolls. */
+  --spacing-band-least: clamp(0rem, 15rem - 100dvh, 3rem);
   /* The list under a message over the grid, before it scrolls. */
   --spacing-notice-list: min(11.25rem, 37.5dvh);
   /* A picture the cover picker offers, three to a row. */
@@ -360,6 +366,11 @@
   --spacing-source: 2.5rem;
   --spacing-dialog: 47.5rem;
   --spacing-dialog-height: 28.75rem;
+  /* What a dialog leaves of the window above and below it, together: nothing where it is too short
+     for its text. */
+  --spacing-dialog-clear: clamp(0rem, 20dvh - 3rem, 2.375rem);
+  /* What is said at a section's foot, before it scrolls, however low the section is. */
+  --spacing-said-least: 3.5rem;
   --spacing-dialog-rail: 13rem;
   /* The measure of the line under an empty state's title, so it never runs the grid's width. */
   --spacing-note: 34ch;

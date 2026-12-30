@@ -62,7 +62,7 @@ export function FolderBand() {
         // Positioned, so the radios a segmented group hides are clipped with the rest of it.
         <div className="relative flex h-full flex-wrap content-start items-start gap-x-4.5 gap-y-3 overflow-y-auto px-3.5 pt-0.5 pb-4 [--term:--spacing(15.5)]">
           <Cover detail={detail} title={folderTitle(detail, source)} source={source} />
-          <div className="min-w-0 flex-1 basis-60">
+          <div className="@container min-w-0 flex-1 basis-60">
             <FolderFacts detail={detail} source={source} />
           </div>
         </div>

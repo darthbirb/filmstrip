@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import { asReleased, LEAST } from "../dev/least";
 import { serveFiles } from "../dev/media";
 import { ITEMS, SOURCES } from "../dev/mock/library";
 import { settled } from "../dev/places";
@@ -24,6 +25,7 @@ const box = (element: Element) => element.getBoundingClientRect();
 let stopServing = () => {};
 
 beforeEach(async () => {
+  asReleased();
   resetIndex();
   await loadIndex();
 });
@@ -159,6 +161,8 @@ for (const full of [false, true]) {
     [1280, 800, 32],
     [640, 480, 16],
     [640, 480, 32],
+    // Full screen has the whole screen, never the window at its least.
+    ...(full ? [] : LEAST),
   ] as const) {
     for (const { what, title, show, answer } of PLACES) {
       if (full && !what.includes("drive") && !what.includes("source")) continue;

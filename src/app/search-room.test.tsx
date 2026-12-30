@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-
 import { faint } from "../dev/ink";
+import { LEAST } from "../dev/least";
 import { settled } from "../dev/places";
 import { recording } from "../dev/recording";
 import { overlapping, past, shortened, slides } from "../dev/room";
@@ -179,6 +179,7 @@ const SIZES = [
   [1280, 800, 32],
   [960, 600, 32],
   [640, 480, 32],
+  ...LEAST,
 ] as const;
 
 for (const [width, height, size] of SIZES) {
