@@ -42,7 +42,7 @@ const WINDOWS = [
 
 const root = document.documentElement;
 let film = "";
-let named: Record<string, ItemDetail> = {};
+const named: Record<string, ItemDetail> = {};
 let tags: EffectiveTag[] = [];
 beforeAll(async () => {
   film = await clip(160, 90, 300);

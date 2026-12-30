@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { colour } from "../../dev/ink";
 import { settled } from "../../dev/places";
 import { folderItems, undoLast } from "../../ipc/commands";
 import { App } from "../App";
@@ -207,6 +208,23 @@ test("Tab reaches the bars from the picture, which stay while a button there has
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
   expect(reachable()).toBe(true);
   expect(bar("top").contains(document.activeElement)).toBe(true);
+});
+
+test("the picture's ring comes and goes with the bars, with a dark line beside it", async () => {
+  await entered();
+  const ring = () => getComputedStyle(area().element(), "::after").boxShadow;
+  expect(ring()).toBe("none");
+  // Back on the picture by the keyboard.
+  await userEvent.keyboard("{Tab}{Shift>}{Tab}{/Shift}");
+  await expect.element(area()).toHaveFocus();
+  expect(reachable()).toBe(true);
+  // The light line stands against the dark one on a white picture; tokens.test.ts measures the two.
+  expect(ring()).toContain(colour("focus-on-veil"));
+  expect(ring()).toContain(colour("veil"));
+  await middle();
+  pause();
+  await expect.poll(reachable).toBe(false);
+  expect(ring()).toBe("none");
 });
 
 test("a bar that goes hands the focus a click left in it to the picture, never to the page", async () => {

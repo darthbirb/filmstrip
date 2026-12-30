@@ -90,6 +90,13 @@ export function answerOnStrip(
   }
 }
 
+/** A pane with no file left is about to leave full screen, and the grid has the focus after it. */
+export function keepFocusForGrid() {
+  drop();
+  wanted = { frame: null };
+  document.addEventListener("focusin", onFocusIn);
+}
+
 /** A pane left with no file hands the focus to the grid. */
 export function answerOnEmpty() {
   if (wanted === null || "inGrid" in wanted) return;

@@ -24,12 +24,12 @@ const FITS = "pane-arrive max-h-full max-w-full";
 const PICTURE = `pane-picture ${FITS}`;
 
 /**
- * The ring of what fills the window: inside its edge, in the ink for a picture. At rest there is
+ * The ring of what fills the window, a video's drawn round the window as a picture's is. At rest there is
  * only the picture, so it comes with the bars. DECISIONS.md "Full screen".
  */
 const RING = {
   docked: "focus-ring rounded-control",
-  in: "focus-ring-inset [--color-focus:var(--color-focus-on-veil)]",
+  in: "focus-ring-window",
   out: "outline-none",
 };
 
@@ -79,6 +79,12 @@ export function Media({ item, fill = false }: Props) {
     context.open(event, item.diskName, { groups }, at);
   };
 
+  // The figure that was pressed goes with the zoom, and may have had the focus.
+  const toFit = () => {
+    zoom.fit();
+    area.current?.focus({ preventScroll: true });
+  };
+
   let body: ReactNode;
   if (unshown) {
     body = offline ? (
@@ -91,7 +97,7 @@ export function Media({ item, fill = false }: Props) {
       <Video
         key={attempt}
         className={picture}
-        ring={ring}
+        ring={full && fill ? "outline-none" : ring}
         style={{ aspectRatio: aspect(item) }}
         src={convertFileSrc(item.path)}
         poster={item.thumb ? convertFileSrc(item.thumb) : undefined}
@@ -148,7 +154,7 @@ export function Media({ item, fill = false }: Props) {
         } ${ring} ${zoom.zoomed ? "overflow-clip" : ""} ${zoom.cursor}`}
       >
         {body}
-        {zoom.zoomed && <ZoomPlate percent={zoom.percent} onFit={zoom.fit} />}
+        {zoom.zoomed && <ZoomPlate percent={zoom.percent} onFit={toFit} />}
       </div>
       {/* Beside the area, not in it: a wheel over the open menu is not a wheel over the picture. */}
       {context.menu}

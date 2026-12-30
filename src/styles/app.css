@@ -623,6 +623,26 @@
   }
 }
 
+/* The ring of a picture that fills the window, inside its edge, or of a video there: a dark line
+   beside the light one, so it is seen over a white picture as over a black one. */
+@utility focus-ring-window {
+  &:focus-visible {
+    outline: var(--focus-width) solid transparent;
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+
+  &:focus-visible::after,
+  &:has(> video:focus-visible)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 var(--focus-width) var(--color-focus-on-veil),
+      inset 0 0 0 calc(var(--focus-width) * 2) var(--color-veil);
+  }
+}
+
 /* The scrollbar of a list that runs to its panel's edge: a column of its own behind a line. */
 @utility scroll-column {
   &::-webkit-scrollbar {

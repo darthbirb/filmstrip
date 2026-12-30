@@ -8,7 +8,7 @@ import { whileFree } from "../key-free";
 import { useIndex } from "../navigation/index-store";
 import { usePreferences } from "../preferences";
 import { Actions } from "./Actions";
-import { answerOnEmpty } from "./act-focus";
+import { answerOnEmpty, keepFocusForGrid } from "./act-focus";
 import { useFullBars } from "./bars";
 import { Details } from "./Details";
 import { DetailsToggle } from "./DetailsToggle";
@@ -124,8 +124,10 @@ function Empty({ gone }: { gone: { path: string | null } | null }) {
   const nothing = usePaneItem() === null;
   // With nothing to look at there is nothing to fill the screen with, and the grid has the focus next.
   useLayoutEffect(() => {
-    if (full && nothing) setFullScreen(false);
-    else answerOnEmpty();
+    if (full && nothing) {
+      keepFocusForGrid();
+      setFullScreen(false);
+    } else answerOnEmpty();
   }, [full, nothing]);
   // With no sources there is nothing to choose, so the pane is as bare as its header.
   if (sources?.length === 0) return null;

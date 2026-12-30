@@ -78,7 +78,7 @@ test("at fit nothing is on the picture; one notch in brings the figure, starting
   wheel(area, -100);
   await expect.poll(() => figure(area)).toBe(Math.round(fitOf(area) * NOTCH_IN * 100));
   // Clipped by the media area's own corner, never running to the pane's edge.
-  expect(getComputedStyle(area).overflow).toBe("hidden");
+  expect(getComputedStyle(area).overflow).toBe("clip");
   expect(getComputedStyle(area).borderRadius).toBe("9px");
 });
 
