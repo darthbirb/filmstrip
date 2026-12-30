@@ -60,7 +60,9 @@ pub fn move_watched(
     move_each(conn, item_ids, folder_id, batch_id, control, true)
 }
 
-fn move_each(
+/// The moves themselves, each under a turn of its own when `turn_each`, and otherwise under the
+/// caller's.
+pub(super) fn move_each(
     conn: &Connection,
     item_ids: &[i64],
     folder_id: i64,
@@ -201,8 +203,11 @@ fn move_one(
     }
     let from = paths::item_path(conn, file.folder_id, &file.disk_name)?;
     let to = paths::folder_dir(conn, folder_id)?.join(&file.disk_name);
-    if let Some(halt) =
-        relocate::relocate_watched(&from, &to, control).map_err(relocate::taken_as(taken))?
+    if let Some(halt) = relocate::relocate_watched(&from, &to, control)
+        .map_err(relocate::taken_as(taken))
+        .map_err(|err| {
+            crate::fs::folders::missing_as(conn, &from, file.folder_id, folder_id, err)
+        })?
     {
         return Ok(Went::Halted(halt));
     }

@@ -78,6 +78,28 @@ pub fn refuse_forbidden(typed: &str) -> Result<()> {
     }
 }
 
+/// Whether Windows takes a name for a device: `CON`, and `NUL.txt` with anything after a dot.
+fn is_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    RESERVED.iter().any(|r| r.eq_ignore_ascii_case(stem))
+}
+
+/// A folder title typed as Windows would not take it is refused with why, as Explorer does, rather
+/// than made under another name. A full stop or space at its end is dropped, as Explorer drops it.
+pub fn refuse_folder_title(typed: &str) -> Result<()> {
+    refuse_forbidden(typed)?;
+    let name = typed.trim_start().trim_end_matches(['.', ' ']);
+    if is_reserved(name) {
+        return Err(AppError::refused(Reason::ReservedName {
+            name: name.to_string(),
+        }));
+    }
+    if units(name) > MAX_UNITS {
+        return Err(AppError::refused(Reason::NameTooLong));
+    }
+    Ok(())
+}
+
 /// A folder title as a directory name. Case is preserved exactly; this only
 /// removes what a directory name cannot hold at all.
 pub fn folder_title(raw: &str) -> String {
@@ -139,6 +161,27 @@ mod tests {
         assert_eq!(forbidden("Cairo: day 2?"), Some(':'));
         assert_eq!(forbidden("tab\there"), Some('\t'));
         assert_eq!(forbidden("Giza (2).jpg"), None);
+    }
+
+    #[test]
+    fn a_folder_title_windows_would_not_take_is_refused_with_why() {
+        let why = |typed: &str| match refuse_folder_title(typed) {
+            Ok(()) => None,
+            Err(err) => Some(Reason::of(&err)),
+        };
+        let reserved = |name: &str| Some(Reason::ReservedName { name: name.into() });
+        assert_eq!(why("CON"), reserved("CON"));
+        assert_eq!(why(" nul.txt "), reserved("nul.txt"));
+        assert_eq!(why("Aux."), reserved("Aux"));
+        assert_eq!(why("com1 .old.jpg"), reserved("com1 .old.jpg"));
+        assert_eq!(why(&"é".repeat(256)), Some(Reason::NameTooLong));
+        let colon = Reason::ForbiddenCharacter {
+            character: ":".into(),
+        };
+        assert_eq!(why("CON:"), Some(colon));
+        for fine in ["Khan. . ", "Console", "Con man", "COM10", &"é".repeat(255)] {
+            assert_eq!(why(fine), None, "{fine}");
+        }
     }
 
     #[test]

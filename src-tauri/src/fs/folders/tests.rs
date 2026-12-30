@@ -56,6 +56,29 @@ fn a_name_holding_a_character_windows_refuses_is_refused_with_it_named() {
 }
 
 #[test]
+fn a_name_windows_keeps_or_cannot_hold_is_refused_and_no_other_is_taken_instead() {
+    let (conn, root, _, trips) = library("reserved");
+    let cairo = folders::child_id(&conn, trips, "Cairo").unwrap().unwrap();
+    let reserved = Reason::ReservedName {
+        name: "NUL.txt".into(),
+    };
+    for (name, why) in [
+        ("NUL.txt", reserved),
+        (&*"k".repeat(256), Reason::NameTooLong),
+    ] {
+        let made = create(&conn, trips, name, &journal::new_batch()).unwrap_err();
+        let renamed = rename(&conn, cairo, name, &journal::new_batch()).unwrap_err();
+        assert_eq!(
+            (Reason::of(&made), Reason::of(&renamed)),
+            (why.clone(), why)
+        );
+    }
+    let left: Vec<_> = std::fs::read_dir(root.join("Trips")).unwrap().collect();
+    assert_eq!(left.len(), 1, "only Cairo");
+    assert_eq!(journal::latest_batch(&conn).unwrap(), None);
+}
+
+#[test]
 fn a_name_taken_in_the_index_or_only_on_disk_is_refused_and_nothing_is_made() {
     let (conn, root, _, trips) = library("taken");
     assert!(create(&conn, trips, "cairo", &journal::new_batch()).is_err());

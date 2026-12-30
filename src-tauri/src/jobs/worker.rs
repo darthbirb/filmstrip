@@ -17,7 +17,7 @@ use crate::fs::folders::{DeleteOutcome, DeleteReport};
 use crate::fs::paste::{self, Halt};
 use crate::fs::stayed::Stayed;
 use crate::fs::trash::TrashReport;
-use crate::fs::{items as fs_items, paths, redo as fs_redo, undo as fs_undo, walk};
+use crate::fs::{fill, items as fs_items, paths, redo as fs_redo, undo as fs_undo, walk};
 use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
     ForGoodPayload, ItemPayload, MovePayload, RedoPayload, TrashPayload, UndoPayload,
@@ -191,11 +191,13 @@ fn announce_move(
     payload: &MovePayload,
     ended: Ended,
 ) -> Result<()> {
+    let unmade = fill::take_away_unfilled(conn, &payload.batch_id)?;
     (inner.listeners.moved)(&Moved {
         job_id,
         folder_id: payload.into,
         to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
         batch: batch_of(conn, &payload.batch_id)?,
+        unmade,
         whole: ended.whole,
         refused: ended.refused,
         cancelled: ended.cancelled,

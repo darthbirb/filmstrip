@@ -65,14 +65,15 @@ back to the parent, the picker still open; a second Esc closes it. A click on an
 the files there as ever, and nothing is made.
 
 **It is one act**: one line at the foot, one Undo, one Redo. The lines are the two acts' own,
-joined, for a folder, Restore to… and a destination key as for files:
+joined, for a folder and Restore to… as for files. Giving a folder a key says no line and is not
+undone, so for a destination key only the new folder's is left, "Created Khan in Trips.":
 
 | After | The line |
 | --- | --- |
 | the act, and its redo | Created Khan in Trips and moved 3 files to it. |
 | one file | Created Khan in Trips and moved nile.jpg to it. |
 | Undo | 3 files are back in Cairo. Khan is gone from Trips. |
-| Undo, with something else in Khan since | 3 files are back in Cairo. Khan holds other files, so it stayed in Trips. |
+| Undo, with something else in Khan since | 3 files are back in Cairo. Khan is not empty, so it stayed in Trips. |
 
 The grid stays where it is, and Khan heads Recent the next time the picker opens. Where some files
 cannot follow, the folder is made, the rest go and the banner is the move's own: "2 of 3 files moved

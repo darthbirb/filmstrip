@@ -69,6 +69,7 @@ const ended = {
   refused: [],
   cancelled: false,
   stopped: null,
+  unmade: null,
 };
 
 test("a move cancelled partway says what went, against what it carried, with its Undo", async () => {

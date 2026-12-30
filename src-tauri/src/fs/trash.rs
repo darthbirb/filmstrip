@@ -506,6 +506,16 @@ pub fn restore_items(
     batch_id: &str,
 ) -> Result<RestoreReport> {
     let _turn = super::turn();
+    restore_each(conn, item_ids, to, batch_id)
+}
+
+/// `restore_items` for a caller that has the disk's turn.
+pub(super) fn restore_each(
+    conn: &Connection,
+    item_ids: &[i64],
+    to: Option<i64>,
+    batch_id: &str,
+) -> Result<RestoreReport> {
     let mut report = RestoreReport::default();
     for &item_id in item_ids {
         match restore_unjournalled(conn, item_id, to, Some(batch_id)) {

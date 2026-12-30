@@ -224,6 +224,7 @@ test("a move between drives that lands before its start is answered still moves 
       refused: [],
       cancelled: false,
       stopped: null,
+      unmade: null,
     };
     await emit("move-done", moved);
     await expect.poll(getNews).toMatchObject({ batchId: done.batch.batchId });

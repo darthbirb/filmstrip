@@ -44,6 +44,7 @@ pub fn run() {
             commands::folders::reveal_held,
             commands::jobs::read_folder_again,
             commands::folders::create_folder,
+            commands::folders::fill_new_folder,
             commands::folders::rename_folder,
             commands::folders::move_folder,
             commands::items::move_items,

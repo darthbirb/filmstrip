@@ -5,7 +5,6 @@
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::db::journal::{
     self, Entry, FolderCopied, FolderCreated, FolderDeleted, FolderMoved, FolderRenamed,
@@ -14,12 +13,12 @@ use crate::db::journal::{
 };
 use crate::db::{now, tags, vocabulary};
 use crate::error::{AppError, Reason, Result};
-use crate::fs::acts::{self, Batch};
+use crate::fs::acts::{self, Act, Batch};
 use crate::fs::paste::Halt;
 use crate::fs::relocate::{Control, Unwatched};
 use crate::fs::stayed::{self, Stayed};
 use crate::fs::undo::{self, UndoReport, Undoing};
-use crate::fs::{folders, items, trash};
+use crate::fs::{fill, folders, items, trash};
 
 /// Carries out one batch the redo holds again, by id.
 pub fn redo_batch(conn: &Connection, batch_id: &str) -> Result<UndoReport> {
@@ -150,8 +149,6 @@ impl Carried {
 enum Again {
     /// As it did.
     Same,
-    /// Under new ids, as a folder made again is.
-    As(Value),
     /// Journalled afresh by the act itself.
     Journalled,
     /// Not begun, as a halt within its copy leaves it.
@@ -183,8 +180,24 @@ fn replay(conn: &Connection, batch_id: &str) -> Result<UndoReport> {
             &mut went,
             &mut stayed,
         )?;
+        if refused_again(conn, entry)? {
+            break;
+        }
+    }
+    if fills_a_folder(&batch) && fill::unfill_again(conn, &batch)? {
+        went.1 = went.1.saturating_sub(1);
     }
     Ok(report(batch, went, stayed, stopped))
+}
+
+fn fills_a_folder(batch: &Batch) -> bool {
+    matches!(batch.act, Act::FillFolder { .. })
+}
+
+/// Whether a row that makes a folder is still the redo's once its turn has come: nothing of its act
+/// has anywhere to go, and the folder alone says why.
+fn refused_again(conn: &Connection, entry: &Entry) -> Result<bool> {
+    Ok(entry.op == journal::FOLDER_CREATE && journal::still_undone(conn, entry.id)?)
 }
 
 /// How a redo on the queue ended: what went again and what stayed, and why it ended before its
@@ -213,6 +226,12 @@ pub fn redo_watched(
             Ok((halted, overtaken)) => (halted, overtaken, None),
             Err(err) => (None, false, Some(Reason::of(&err))),
         };
+    if fills_a_folder(batch) && halted != Some(Halt::Stop) {
+        let _turn = super::turn();
+        if let Err(err) = fill::unfill_again(conn, batch) {
+            stopped.get_or_insert(Reason::of(&err));
+        }
+    }
     let went = carried.went(conn, &batch.batch_id).unwrap_or_else(|err| {
         stopped.get_or_insert(Reason::of(&err));
         (0, 0)
@@ -265,6 +284,9 @@ fn again_each(
             stayed,
         )? {
             return Ok((Some(halt), false));
+        }
+        if refused_again(conn, &entry)? {
+            break;
         }
         done = (done + files).min(whole);
         control.progress(done, whole);
@@ -325,8 +347,7 @@ fn go_again(
     };
     match row {
         Again::Halted(halt) => return Ok(Some(halt)),
-        Again::Same => journal::redone(conn, batch_id, entry, None)?,
-        Again::As(now) => journal::redone(conn, batch_id, entry, Some(&now))?,
+        Again::Same => journal::redone(conn, batch_id, entry)?,
         Again::Journalled => journal::drop_entry(conn, entry.id)?,
     }
     went.0 += files;
@@ -357,15 +378,8 @@ fn again(
     match entry.op.as_str() {
         journal::FOLDER_CREATE => {
             let made: FolderCreated = forward(entry)?;
-            let title = journal::kept(entry)
-                .title
-                .ok_or_else(|| AppError::refused(Reason::NotIndexed))?;
-            let folder_id = folders::make(conn, made.parent_id, &title, None)?;
-            let now = FolderCreated {
-                folder_id,
-                parent_id: made.parent_id,
-            };
-            Ok(Again::As(serde_json::to_value(now)?))
+            folders::remake(conn, made.folder_id)?;
+            Ok(Again::Same)
         }
         journal::FOLDER_RENAME => {
             let renamed: FolderRenamed = forward(entry)?;

@@ -31,6 +31,8 @@ export const state = {
   goneForGood: [] as ItemRow[],
   /** Folders deleted with nothing journalled, every file in them permanently deleted. */
   foldersGoneForGood: [] as { node: FolderNode; parent: number }[],
+  /** Files and folders open in another app, by name, which a move leaves where they are. */
+  staysPut: new Set<string>(),
   undoFailing: false,
   lookupFailing: false,
   redoFailing: false,

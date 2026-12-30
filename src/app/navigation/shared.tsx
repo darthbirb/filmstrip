@@ -114,15 +114,6 @@ export function addFolderRows(walk: Walk, parent: Crumb[], level: number) {
   }
 }
 
-/** The name a new folder starts with: the first of Windows' own that is free there. */
-export function freshTitle(siblings: readonly FolderNode[]) {
-  const held = new Set(siblings.map((one) => one.title.toLowerCase()));
-  for (let n = 1; ; n++) {
-    const title = n === 1 ? "New folder" : `New folder (${n})`;
-    if (!held.has(title.toLowerCase())) return title;
-  }
-}
-
 /**
  * A favourite place's row, in a group of its own between the app's places and the sources: a
  * filled star, its name, and the folder it is in; a source has none. DECISIONS.md "Navigation".

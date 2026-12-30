@@ -274,6 +274,16 @@ fn record<T: Serialize>(
             AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.batch_id = ?1 AND j.undone IS NOT NULL)",
         params![batch_id],
     )?;
+    insert(conn, batch_id, op, forward, inverse)
+}
+
+fn insert<T: Serialize>(
+    conn: &Connection,
+    batch_id: &str,
+    op: &str,
+    forward: &T,
+    inverse: &T,
+) -> Result<()> {
     conn.execute(
         "INSERT INTO journal (batch_id, op, forward, inverse, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -299,6 +309,21 @@ pub fn record_folder_create(
         parent_id,
     };
     record(conn, batch_id, FOLDER_CREATE, &made, &made)
+}
+
+/// `record_folder_create` for a folder made for what follows it under the same batch. The redo stays
+/// until the first of that is journalled, so an act nothing followed leaves it as it was.
+pub fn record_folder_to_fill(
+    conn: &Connection,
+    batch_id: &str,
+    folder_id: i64,
+    parent_id: i64,
+) -> Result<()> {
+    let made = FolderCreated {
+        folder_id,
+        parent_id,
+    };
+    insert(conn, batch_id, FOLDER_CREATE, &made, &made)
 }
 
 pub fn record_folder_rename(
@@ -459,8 +484,8 @@ pub fn undone_batch(conn: &Connection, batch_id: &str) -> Result<Vec<Entry>> {
 }
 
 /// Rows read oldest first, in the order their act needs: a folder's delete after all else, the
-/// deepest folder first, and what a copy brought in after the folders it made to hold it. Their ids
-/// alone stop saying so once a redo has carried out only some. DECISIONS.md "Undo".
+/// deepest folder first, and what an act put in a folder it made after that folder. Their ids alone
+/// stop saying so once a redo has carried out only some. DECISIONS.md "Undo".
 fn in_order(conn: &Connection, rows: Vec<Entry>) -> Result<Vec<Entry>> {
     let (deletes, mut rows): (Vec<Entry>, Vec<Entry>) =
         rows.into_iter().partition(|row| row.op == FOLDER_DELETE);
@@ -482,11 +507,11 @@ fn deepest_first(conn: &Connection, deletes: Vec<Entry>) -> Result<Vec<Entry>> {
     Ok(placed.into_iter().map(|(_, row)| row).collect())
 }
 
-/// Sorts rows by age, a copy's as no older than those of the folders it made above them.
+/// Sorts rows by age, each as no older than those of the folders its act made above what it names.
 fn after_folders_made(rows: &mut [Entry]) {
     let made: HashMap<i64, (i64, i64)> = rows
         .iter()
-        .filter(|row| row.op == FOLDER_COPY)
+        .filter(|row| [FOLDER_COPY, FOLDER_CREATE].contains(&row.op.as_str()))
         .filter_map(|row| Some((named(row, "folderId")?, (row.id, named(row, "parentId")?))))
         .collect();
     let newest_down_to = |folder_id: i64| {
@@ -501,8 +526,11 @@ fn after_folders_made(rows: &mut [Entry]) {
         made.keys().map(|&id| (id, newest_down_to(id))).collect();
     rows.sort_by_cached_key(|row| {
         let within = match row.op.as_str() {
-            FOLDER_COPY => named(row, "parentId"),
+            FOLDER_COPY | FOLDER_CREATE => named(row, "parentId"),
             ITEM_COPY => named(row, "folderId"),
+            ITEM_MOVE => named(row, "fromFolderId"),
+            FOLDER_MOVE => named(row, "fromParentId"),
+            ITEM_RESTORE => named(row, "toFolderId"),
             _ => None,
         };
         match within.and_then(|folder_id| placed.get(&folder_id)) {
@@ -512,6 +540,7 @@ fn after_folders_made(rows: &mut [Entry]) {
     });
 }
 
+/// An id a row names, read from what reverses it, where a move's folders are swapped.
 fn named(row: &Entry, key: &str) -> Option<i64> {
     row.inverse.get(key).and_then(Value::as_i64)
 }
@@ -599,13 +628,10 @@ pub fn drop_entry(conn: &Connection, entry_id: i64) -> Result<()> {
     Ok(())
 }
 
-/// What a row's redo needs that the undo took away with it: the title of a folder made, whose row
-/// went, and when a folder a copy made was retired.
+/// What a row's redo needs that the undo took away with it: when a folder a copy made was retired.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Kept {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retired_at: Option<i64>,
 }
@@ -636,6 +662,15 @@ pub fn set_undone(conn: &Connection, entry_id: i64, undo: i64, kept: &Kept) -> R
     Ok(())
 }
 
+/// The number a batch's rows the redo holds are marked with; none when it holds none of them.
+pub fn undone_as(conn: &Connection, batch_id: &str) -> Result<Option<i64>> {
+    Ok(conn.query_row(
+        "SELECT MAX(undone) FROM journal WHERE batch_id = ?1",
+        params![batch_id],
+        |r| r.get(0),
+    )?)
+}
+
 /// What an undo kept on a row for its redo.
 pub fn kept(entry: &Entry) -> Kept {
     entry
@@ -645,20 +680,14 @@ pub fn kept(entry: &Entry) -> Kept {
         .unwrap_or_default()
 }
 
-/// Journals a row its redo carried out again, as the newest, so an undo takes it back once more;
-/// `as_now` is the row as it reads after the redo, when that changed. Written from the row in hand,
-/// so a file that went is journalled even when a new act dropped the redo meanwhile.
-pub fn redone(
-    conn: &Connection,
-    batch_id: &str,
-    entry: &Entry,
-    as_now: Option<&Value>,
-) -> Result<()> {
-    let mut forward = as_now.unwrap_or(&entry.forward).clone();
+/// Journals a row its redo carried out again, as the newest, so an undo takes it back once more.
+/// Written from the row in hand, so a file that went is journalled even when a new act dropped the
+/// redo meanwhile.
+pub fn redone(conn: &Connection, batch_id: &str, entry: &Entry) -> Result<()> {
+    let mut forward = entry.forward.clone();
     if let Some(row) = forward.as_object_mut() {
         row.remove("redo");
     }
-    let inverse = as_now.unwrap_or(&entry.inverse);
     crate::db::in_transaction(conn, |tx| {
         tx.execute(
             "INSERT INTO journal (batch_id, op, forward, inverse, created_at)
@@ -667,7 +696,7 @@ pub fn redone(
                 batch_id,
                 entry.op,
                 serde_json::to_string(&forward)?,
-                serde_json::to_string(inverse)?,
+                serde_json::to_string(&entry.inverse)?,
                 now()
             ],
         )?;
@@ -1844,6 +1873,22 @@ mod tests {
     }
 
     #[test]
+    fn what_an_act_put_in_a_folder_it_made_goes_after_it_whatever_order_its_rows_are_in() {
+        let moved = |by: &str, id: i64, under: &str| json!({ by: id, under: 10 });
+        let within = [
+            (ITEM_MOVE, moved("itemId", 1, "fromFolderId")),
+            (FOLDER_MOVE, moved("folderId", 2, "fromParentId")),
+            (ITEM_RESTORE, moved("itemId", 3, "toFolderId")),
+        ];
+        let conn = conn();
+        for (op, about) in within {
+            let made = json!({ "folderId": 10, "parentId": 1 });
+            let rows = [(FOLDER_CREATE, made), (op, about)];
+            read_in_order(&conn, &rows, &[(0, 1)]);
+        }
+    }
+
+    #[test]
     fn an_act_s_rows_are_read_as_written_when_no_redo_has_left_any_behind() {
         let conn = conn();
         let batch_id = new_batch();
@@ -1859,8 +1904,8 @@ mod tests {
         write(ITEM_COPY, json!({ "itemId": 2, "folderId": 11 }));
         write(FOLDER_COPY, copied(12, 1));
         write(ITEM_COPY, json!({ "itemId": 3, "folderId": 1 }));
+        write(FOLDER_CREATE, json!({ "folderId": 20, "parentId": 1 }));
         for op in [
-            FOLDER_CREATE,
             FOLDER_RENAME,
             FOLDER_MOVE,
             ITEM_MOVE,
@@ -1871,10 +1916,10 @@ mod tests {
             ITEMS_UNTAG,
             RETAG,
             FOLDER_MOVE,
-            FOLDER_CREATE,
         ] {
             write(op, json!({ "itemId": 1, "folderId": 10, "parentId": 11 }));
         }
+        write(FOLDER_CREATE, json!({ "folderId": 21, "parentId": 20 }));
         write(FOLDER_DELETE, json!({ "folderId": 7 }));
         assert_eq!(as_redone(&conn, &batch_id), written);
     }

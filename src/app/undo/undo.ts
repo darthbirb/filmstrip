@@ -23,7 +23,9 @@ import { getNews, sayOnce, setNews } from "../navigation/foot-slot";
 import { goingUntilEnd, jobEnded } from "../pane/going";
 import {
   actLine,
+  keptItsFolder,
   letGo,
+  notRemade,
   redoBannerLine,
   redoCancelledLine,
   redoFailedLine,
@@ -96,14 +98,14 @@ export async function undo(batchId?: string, earlier: readonly Stayed[] = []) {
 }
 
 /**
- * What came back: the line with Redo, or the banner for what stayed. A cancelled undo counts what
- * came back against its act, and says nothing when nothing did; one a newer act overtook has no
- * Redo.
+ * What came back: the line with Redo, or the banner for what stayed, but for a folder the act made
+ * that is no longer empty, which the line names. A cancelled undo counts what came back against its
+ * act, and says nothing when nothing did; one a newer act overtook has no Redo.
  */
 function answer(report: UndoReport, earlier: readonly Stayed[], cancelled = false, redo = true) {
   const left = report.stayed.filter((row) => !letGo(row));
   const gone = [...earlier, ...report.stayed.filter(letGo)];
-  if (left.length + gone.length === 0) {
+  if (left.length + gone.length === 0 || (keptItsFolder(report) && gone.length === 0)) {
     if (cancelled && report.filesBack + report.foldersBack === 0) return;
     const line = cancelled ? undoCancelledLine(report) : undoneLine(report);
     const { batchId } = report.batch;
@@ -226,6 +228,8 @@ function answerRedo(
   showReport({
     sentence: redoBannerLine(report),
     rows: [...left, ...gone],
+    // Where it is to be made, there is no folder yet to be still anywhere.
+    heading: notRemade(report) ? "Not Made" : undefined,
     retry: left.length > 0 && !report.stopped ? () => void redo(again, gone) : undefined,
   });
 }

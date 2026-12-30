@@ -10,6 +10,7 @@ import {
   revealSource,
   setFolderFavorite,
 } from "../../ipc/commands";
+import { freshTitle } from "../../lib/folder-name";
 import { pathTerm } from "../../lib/queryTerm";
 import type { HeadedMenu, MenuAction } from "../../ui/Menu";
 import { Tree, type TreeRow } from "../../ui/Tree";
@@ -50,7 +51,6 @@ import {
   favouritePlace,
   favouriteRow,
   folderRowId,
-  freshTitle,
   libraries,
   NoLibrary,
   QUIET_ROWS,

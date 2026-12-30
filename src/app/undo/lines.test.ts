@@ -27,12 +27,15 @@ import {
   forGoodLine,
   forGoodPartLine,
   holdsLine,
+  keptItsFolder,
   letGo,
   movedBannerLine,
   movedFailed,
+  moveStoppedLine,
   nameOrCount,
   noBinDetail,
   noBinHead,
+  notRemade,
   pathsFailed,
   reasonSentence,
   reasonText,
@@ -114,6 +117,96 @@ test("each act has its line, and another after undoing it", () => {
     expect(actLine(batch(act, files))).toBe(after);
     expect(undoneLine(undone(act, files))).toBe(back);
   }
+});
+
+/** A folder made in Trips and `filled`, as one act. */
+const khan = (filled: Act): Act => ({ kind: "fillFolder", name: "Khan", parent: "Trips", filled });
+const FROM_CAIRO: Act = { kind: "move", from: "Cairo", to: "Khan", one: null };
+const NILE: Act = { ...FROM_CAIRO, one: "nile.jpg" };
+const LISBON: Act = { kind: "moveFolder", name: "Lisbon", from: "Pictures", to: "Khan" };
+const RESTORED: Act = { kind: "restore", to: "Khan", one: null };
+/** The folder made, still there with something else in it or for `reason`. */
+const khanStayed = (reason: Reason = { kind: "holds", name: "theirs.jpg", more: 0 }): Stayed => ({
+  ...inFolder("Trips", reason),
+  kind: "folder",
+  name: "Khan",
+});
+
+test("a folder made for what was sent to it is one line with it, and one after the undo", () => {
+  const rows: [Act, number, string, string][] = [
+    [FROM_CAIRO, 3, "moved 3 files to it.", "3 files are back in Cairo."],
+    [NILE, 1, "moved nile.jpg to it.", "nile.jpg is back in Cairo."],
+    [LISBON, 41, "moved Lisbon to it.", "Lisbon is back in Pictures."],
+    [RESTORED, 3, "restored 3 files to it.", "3 files are back in the Trash."],
+    [
+      { ...RESTORED, one: "nile.jpg" },
+      1,
+      "restored nile.jpg to it.",
+      "nile.jpg is back in the Trash.",
+    ],
+  ];
+  for (const [filled, files, after, back] of rows) {
+    expect(actLine(batch(khan(filled), files))).toBe(`Created Khan in Trips and ${after}`);
+    expect(undoneLine(undone(khan(filled), files))).toBe(`${back} Khan is gone from Trips.`);
+  }
+});
+
+test("a folder only some could follow into says how many did, and what is true of the rest", () => {
+  const act = khan(FROM_CAIRO);
+  const cairo = inFolder("Cairo");
+  const gone = inFolder("Cairo", { kind: "notOnDisk", name: "a.jpg" });
+  const rows: [Act, number, Stayed[], string][] = [
+    [act, 2, [cairo], "moved 2 of 3 files to it. 1 stayed in Cairo."],
+    [act, 1, [cairo, cairo], "moved 1 of 3 files to it. 2 stayed in Cairo."],
+    [act, 2, [gone], "moved 2 of 3 files to it. 1 was not moved."],
+    [act, 1, [cairo, gone], "moved 1 of 3 files to it. 2 were not moved."],
+    [khan(RESTORED), 2, [inTrash], "restored 2 of 3 files to it. 1 stayed in the Trash."],
+    [khan(RESTORED), 1, [emptied, emptied], "restored 1 of 3 files to it. 2 were not restored."],
+  ];
+  for (const [filled, went, stayed, line] of rows) {
+    expect(actLine(batch(filled, went), stayed)).toBe(`Created Khan in Trips and ${line}`);
+  }
+  expect(moveStoppedLine(batch(khan(NILE), 1), 3, "Khan")).toBe(
+    "Created Khan in Trips and moved 1 of 3 files to it.",
+  );
+  const alone: Act = { kind: "createFolder", name: "Khan", parent: "Trips" };
+  expect(moveStoppedLine(batch(alone), 3, "Khan")).toBe("Created Khan in Trips.");
+});
+
+test("an undo that leaves the folder says why where something else is in it, and lists the rest", () => {
+  const act = khan(FROM_CAIRO);
+  const theirs = undone(act, 3, 3, [khanStayed()]);
+  expect(keptItsFolder(theirs)).toBe(true);
+  expect(undoneLine(theirs)).toBe(
+    "3 files are back in Cairo. Khan is not empty, so it stayed in Trips.",
+  );
+
+  const held = undone(act, 3, 3, [khanStayed({ kind: "inUse" })]);
+  expect(keptItsFolder(held), "an undo can try again").toBe(false);
+  expect(undoBannerLine(held)).toBe("3 files are back in Cairo. Khan is still in Trips");
+
+  const both = undone(act, 3, 2, [inFolder("Khan"), khanStayed()]);
+  expect(keptItsFolder(both)).toBe(false);
+  expect(undoBannerLine(both)).toBe(undoBannerLine(undone(FROM_CAIRO, 3, 2, [inFolder("Khan")])));
+  expect(undoCancelledLine(undone(act, 3, 1))).toBe("1 of 3 files is back in Cairo.");
+});
+
+test("a redo that cannot make the folder says it is not back, and one done in part what went", () => {
+  const act = khan(FROM_CAIRO);
+  const taken: Reason = { kind: "nameTaken", place: "Trips", name: "Khan", folder: true };
+  const refused = undone(act, 3, 0, [khanStayed(taken)]);
+  expect(notRemade(refused)).toBe(true);
+  expect(redoBannerLine(refused)).toBe("Khan could not come back to Trips");
+
+  const part = undone(act, 3, 2, [inFolder("Cairo")]);
+  expect(notRemade(part)).toBe(false);
+  expect(redoBannerLine(part)).toBe("2 of 3 files moved to Khan");
+  expect(redoCancelledLine(undone(act, 3, 2))).toBe(
+    "Created Khan in Trips and moved 2 of 3 files to it.",
+  );
+  expect(redoStoppedLine(undone(act, 3, 2))).toBe(
+    "Created Khan in Trips and moved 2 of 3 files to it. A newer act stopped the redo.",
+  );
 });
 
 test("a cancelled undo on the queue counts what came back against its act", () => {
@@ -289,6 +382,8 @@ const EVERY: { [K in Reason["kind"]]: Extract<Reason, { kind: K }> } = {
   unreadable: { kind: "unreadable" },
   noFfmpeg: { kind: "noFfmpeg" },
   forbiddenCharacter: { kind: "forbiddenCharacter", character: ":" },
+  reservedName: { kind: "reservedName", name: "NUL.txt" },
+  nameTooLong: { kind: "nameTooLong" },
   nameClash: {
     kind: "nameClash",
     path: ["Pictures", "Trips"],

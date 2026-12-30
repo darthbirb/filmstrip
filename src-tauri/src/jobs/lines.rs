@@ -6,6 +6,7 @@ use crate::fs::acts::Batch;
 use crate::fs::binless::GoneReport;
 use crate::fs::empty::Emptied;
 use crate::fs::export::End;
+use crate::fs::fill::Unmade;
 use crate::fs::folders::{Contents, DeleteReport};
 use crate::fs::stayed::Stayed;
 use crate::fs::trash::TrashReport;
@@ -114,6 +115,8 @@ pub struct Moved {
     pub to: String,
     /// What went, as one batch; nothing when nothing did.
     pub batch: Option<Batch>,
+    /// The folder the move had made, taken away again when nothing went, for a retry to make.
+    pub unmade: Option<Unmade>,
     /// Every file the move carried, those that stayed included.
     pub whole: u32,
     pub refused: Vec<Stayed>,

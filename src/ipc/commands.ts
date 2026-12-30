@@ -16,6 +16,8 @@ import type { EffectiveTag } from "./bindings/EffectiveTag";
 import type { ExportStart } from "./bindings/ExportStart";
 import type { Failure } from "./bindings/Failure";
 import type { FavouritePlace } from "./bindings/FavouritePlace";
+import type { Filled } from "./bindings/Filled";
+import type { Filling } from "./bindings/Filling";
 import type { FolderDeleted } from "./bindings/FolderDeleted";
 import type { FolderDetail } from "./bindings/FolderDetail";
 import type { FolderEntry } from "./bindings/FolderEntry";
@@ -93,6 +95,10 @@ export const readFolderAgain = (folderId: number) =>
 
 export const createFolder = (parentId: number, title: string) =>
   invoke<FolderMade>("create_folder", { parentId, title });
+
+/** Makes a folder and puts `filling` in it as one act; nothing is left of it when none could go. */
+export const fillNewFolder = (parentId: number, title: string, filling: Filling) =>
+  invoke<Filled>("fill_new_folder", { parentId, title, filling });
 
 export const renameFolder = (folderId: number, title: string) =>
   invoke<Batch | null>("rename_folder", { folderId, title });

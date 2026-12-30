@@ -527,7 +527,13 @@ fn undo_keeps_a_folder_it_could_not_remove_on_a_drive_with_no_bin_without_blamin
     let first = undo::undo_batch(&conn, &batch).unwrap();
     assert_eq!((first.files_back, first.folders_back), (0, 0));
     assert_eq!(first.stayed.len(), 1, "{:?}", first.stayed);
-    assert_eq!(first.stayed[0].reason, Reason::Other);
+    assert_eq!(
+        first.stayed[0].reason,
+        Reason::Holds {
+            name: "theirs.jpg".into(),
+            more: 0
+        }
+    );
     assert!(theirs.is_file(), "an undo never destroys");
     assert!(undo::can_undo(&conn, &batch).unwrap());
     assert_eq!(journal::latest_batch(&conn).unwrap(), Some(batch.clone()));
@@ -537,6 +543,13 @@ fn undo_keeps_a_folder_it_could_not_remove_on_a_drive_with_no_bin_without_blamin
     assert!(again.stayed.is_empty(), "{:?}", again.stayed);
     assert_eq!(again.folders_back, 1);
     settles_to(&dir.join("library/Trips/Lisbon"), &["tram.jpg"]);
+}
+
+fn holding(name: &str) -> Reason {
+    Reason::Holds {
+        name: name.into(),
+        more: 0,
+    }
 }
 
 #[test]
@@ -569,7 +582,10 @@ fn undo_keeps_a_pasted_folder_holding_only_a_file_of_theirs_on_a_drive_with_no_b
     let no_bin = Reason::NoBin {
         drive: "USB Drive (E:)".into(),
     };
-    assert_eq!(stayed, [("Alexandria", Reason::Other), ("a.jpg", no_bin)]);
+    assert_eq!(
+        stayed,
+        [("Alexandria", holding("theirs.jpg")), ("a.jpg", no_bin)]
+    );
     assert!(
         bin.asked.borrow().is_empty(),
         "nothing is handed to the shell"
@@ -614,7 +630,7 @@ fn undo_on_a_drive_with_no_bin_does_not_take_a_file_of_theirs_for_a_forgotten_on
         .iter()
         .map(|one| (one.name.as_str(), one.reason.clone()))
         .collect();
-    assert_eq!(stayed, [("Alexandria", Reason::Other)]);
+    assert_eq!(stayed, [("Alexandria", holding("theirs.jpg"))]);
     assert!(theirs.is_file(), "an undo never destroys");
     assert!(folders::is_live(&conn, alexandria).unwrap());
     assert!(undo::can_undo(&conn, &batch).unwrap());
@@ -645,7 +661,10 @@ fn undo_keeps_a_pasted_tree_whose_subfolder_it_could_not_remove_on_a_drive_with_
     stayed.sort_by_key(|(name, _)| *name);
     assert_eq!(
         stayed,
-        [("Alexandria", Reason::Other), ("Sub", Reason::Other)]
+        [
+            ("Alexandria", holding("Sub")),
+            ("Sub", holding("theirs.jpg"))
+        ]
     );
     assert!(theirs.is_file(), "an undo never destroys");
     assert_eq!(journal::batch(&conn, &batch).unwrap().len(), 2);

@@ -894,7 +894,11 @@ A label may be contracted, **Can’t Play Here**; a sentence is not: "A name can
 extension does not fit either, it leads the figures in the header. With no sources the grid says
 **No Sources Yet**, "Add a folder of pictures and videos to start. Your files stay where they are,
 on this computer." A move into a folder made on the way is one line, "Created Khan in Trips and
-moved 3 files to it.", and one Undo, "3 files are back in Cairo. Khan is gone from Trips."
+moved 3 files to it.", and one Undo, "3 files are back in Cairo. Khan is gone from Trips." With
+something else in the folder since, the undo's line ends "Khan is not empty, so it stayed in Trips."
+A folder goes in as "…and moved Lisbon to it.", files out of the Trash as "…and restored 3 files to
+it.", and one done in part counts as any act does: "Created Khan in Trips and moved 2 of 3 files to it.
+1 stayed in Cairo."
 
 A key is written as Windows menus write it: Esc, Delete, F2, Ctrl+Shift+C. It ends a menu's row in
 `key` `fg-dim`, and ends a tooltip after a middle dot, "Undo · Ctrl+Z". **It is shown only where

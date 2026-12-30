@@ -63,6 +63,12 @@ pub enum Act {
         name: String,
         parent: String,
     },
+    /// A folder made, and what the same act then put in it.
+    FillFolder {
+        name: String,
+        parent: String,
+        filled: Box<Act>,
+    },
     /// Files taken out of the trash; `to` is `None` when they went to more than one folder.
     Restore {
         to: Option<String>,
@@ -225,13 +231,21 @@ fn act(conn: &Connection, entries: &[Entry]) -> Result<Act> {
     }
     if let Some(entry) = of(journal::FOLDER_CREATE).next() {
         let made: FolderCreated = forward(entry)?;
-        let name = match journal::kept(entry).title {
-            Some(title) => title,
-            None => places.name(made.folder_id)?,
-        };
-        return Ok(Act::CreateFolder {
-            name,
-            parent: places.name(made.parent_id)?,
+        let name = places.name(made.folder_id)?;
+        let parent = places.name(made.parent_id)?;
+        let put_in: Vec<Entry> = entries
+            .iter()
+            .filter(|entry| entry.op != journal::FOLDER_CREATE)
+            .cloned()
+            .collect();
+        return Ok(if put_in.is_empty() {
+            Act::CreateFolder { name, parent }
+        } else {
+            Act::FillFolder {
+                name,
+                parent,
+                filled: Box::new(act(conn, &put_in)?),
+            }
         });
     }
     if let Some(entry) = of(journal::ITEM_RENAME).next() {

@@ -46,6 +46,11 @@ export function actLine(batch: Batch, rows: readonly Stayed[] = [], left = rows.
       return `Renamed ${act.from} to ${act.to}.`;
     case "createFolder":
       return `Created ${act.name} in ${act.parent}.`;
+    case "fillFolder": {
+      const line = filledLine(act, carried, whole);
+      const done = act.filled.kind === "restore" ? "restored" : "moved";
+      return left > 0 ? `${line} ${leftLine(left, rows, done)}` : line;
+    }
     case "moveFolder":
       return `Moved ${act.name} to ${act.to}.`;
     case "restore": {
@@ -97,10 +102,60 @@ export function copiedBannerLine(came: number, whole: number, to: string, one?: 
   return `${one ?? `The ${files(whole)}`} could not come into ${to}`;
 }
 
+type FillAct = Extract<Batch["act"], { kind: "fillFolder" }>;
+
+/** A folder made and what went into it, its files counted against `whole` when some did not. */
+function filledLine({ name, parent, filled }: FillAct, carried: number, whole = carried) {
+  const one = "one" in filled ? filled.one : null;
+  const what =
+    filled.kind === "moveFolder"
+      ? filled.name
+      : carried < whole
+        ? `${formatCount(carried)} of ${files(whole)}`
+        : (one ?? files(carried));
+  const verb = filled.kind === "restore" ? "restored" : "moved";
+  return `Created ${name} in ${parent} and ${verb} ${what} to it.`;
+}
+
+/** What a fill's report says of what went in, without the folder made for it. */
+const inside = (report: UndoReport, act: FillAct, stayed = report.stayed): UndoReport => ({
+  ...report,
+  batch: { ...report.batch, act: act.filled },
+  stayed,
+});
+
+/**
+ * What an undo left of what went into a folder made for it, and the row of the folder itself, the
+ * last to go, when it stayed.
+ */
+function undoneInside({ stayed }: UndoReport, act: FillAct) {
+  const last = stayed.at(-1);
+  const made = last?.kind === "folder" && last.at.kind === "folder" && last.name === act.name;
+  return { rest: made ? stayed.slice(0, -1) : stayed, made: made ? last : undefined };
+}
+
+/**
+ * Whether an undo left only the folder its act had made, for something else that is in it: all
+ * the act moved is back, so its line says so and there is nothing to try again.
+ */
+export function keptItsFolder(report: UndoReport) {
+  const { act } = report.batch;
+  if (act.kind !== "fillFolder") return false;
+  const { rest, made } = undoneInside(report, act);
+  return rest.length === 0 && made?.reason.kind === "holds";
+}
+
 /** The line after an undo that brought all of its act back. */
-export function undoneLine({ batch }: UndoReport): string {
+export function undoneLine(report: UndoReport): string {
+  const { batch } = report;
   const { act, files: carried } = batch;
   switch (act.kind) {
+    case "fillFolder": {
+      const folder = keptItsFolder(report)
+        ? `${act.name} is not empty, so it stayed in ${act.parent}.`
+        : `${act.name} is gone from ${act.parent}.`;
+      return `${undoneLine(inside(report, act, []))} ${folder}`;
+    }
     case "move":
     case "delete": {
       const what = act.one ?? files(carried);
@@ -138,8 +193,10 @@ export function undoneLine({ batch }: UndoReport): string {
  * The line after an undo moving files back that was cancelled: what came back, counted against
  * its act. Only a move's files, or those of a folder deleted into another, go back on the queue.
  */
-export function undoCancelledLine({ batch, filesBack }: UndoReport): string {
+export function undoCancelledLine(report: UndoReport): string {
+  const { batch, filesBack } = report;
   const { act, files: carried } = batch;
+  if (act.kind === "fillFolder") return undoCancelledLine(inside(report, act));
   const back = formatCount(filesBack);
   if (act.kind === "deleteFolder") {
     if (filesBack === 0) return `${act.name} is back in ${act.parent}.`;
@@ -151,9 +208,15 @@ export function undoCancelledLine({ batch, filesBack }: UndoReport): string {
 }
 
 /** The banner's sentence for an undo that came back in part: counted, or turned round when none did. */
-export function undoBannerLine({ batch, filesBack, stayed }: UndoReport): string {
+export function undoBannerLine(report: UndoReport): string {
+  const { batch, filesBack, stayed } = report;
   const { act, files: carried } = batch;
   switch (act.kind) {
+    case "fillFolder": {
+      const { rest, made } = undoneInside(report, act);
+      if (rest.length > 0 || !made) return undoBannerLine(inside(report, act, rest));
+      return `${undoneLine(inside(report, act, []))} ${act.name} is still in ${act.parent}`;
+    }
     case "move":
     case "delete": {
       const home = act.from ? `back in ${act.from}` : "back where they were";
@@ -196,6 +259,18 @@ export function undoBannerLine({ batch, filesBack, stayed }: UndoReport): string
   }
 }
 
+/** Whether a redo stopped at the folder it had to make first, which is then its one row. */
+export function notRemade({ batch: { act }, stayed }: UndoReport) {
+  const [first] = stayed;
+  return (
+    act.kind === "fillFolder" &&
+    first?.kind === "folder" &&
+    first.at.kind === "folder" &&
+    first.name === act.name &&
+    first.at.path.at(-1) === act.parent
+  );
+}
+
 /**
  * The banner's sentence for a redo that went in part: counted, or turned round when none went,
  * as the act's own banner says it, then that a newer act stopped it, when one did.
@@ -206,9 +281,14 @@ export function redoBannerLine(report: UndoReport): string {
   return `${line.endsWith(".") ? line : `${line}.`} A newer act stopped the redo.`;
 }
 
-function redoneInPart({ batch, filesBack, stayed }: UndoReport): string {
+function redoneInPart(report: UndoReport): string {
+  const { batch, filesBack, stayed } = report;
   const { act, files: carried } = batch;
   switch (act.kind) {
+    case "fillFolder":
+      return notRemade(report)
+        ? `${act.name} could not come back to ${act.parent}`
+        : redoneInPart(inside(report, act));
     case "move":
       return movedBannerLine(filesBack, carried, act.to, act.one ?? undefined);
     case "delete":
@@ -322,6 +402,9 @@ function retagUndone(change: Change, fileCount: number, folderCount: number) {
  * what it carried.
  */
 export function moveStoppedLine(batch: Batch, whole: number, to: string): string {
+  if (batch.act.kind === "fillFolder") return filledLine(batch.act, batch.files, whole);
+  // The folder made for them is all there is: something else came into it, so it stays.
+  if (batch.act.kind === "createFolder") return actLine(batch);
   return `Moved ${formatCount(batch.files)} of ${files(whole)} to ${to}.`;
 }
 
@@ -739,6 +822,10 @@ export function reasonText(reason: Reason): string {
       return "ffmpeg not found";
     case "forbiddenCharacter":
       return `A name cannot contain ${character(reason.character)}`;
+    case "reservedName":
+      return `Windows keeps the name ${reason.name} for itself`;
+    case "nameTooLong":
+      return "That name is too long";
     case "nameClash":
       return `${reason.first} and ${reason.second} are one name in ${reason.path.join(" › ")}`;
     case "other":
@@ -824,6 +911,8 @@ export const redoStopped = "A newer act stopped the redo.";
  */
 export function redoStoppedLine({ batch, filesBack, foldersBack }: UndoReport): string {
   const { act, files: whole } = batch;
+  if (act.kind === "fillFolder" && filesBack > 0)
+    return `${filledLine(act, filesBack, whole)} ${redoStopped}`;
   const stop = redoStopped;
   const part = `${formatCount(filesBack)} of ${files(whole)}`;
   switch (act.kind) {
@@ -849,6 +938,7 @@ export function redoStoppedLine({ batch, filesBack, foldersBack }: UndoReport): 
  */
 export function redoCancelledLine({ batch, filesBack }: UndoReport): string {
   const { act, files: whole } = batch;
+  if (act.kind === "fillFolder") return filledLine(act, filesBack, whole);
   if (act.kind === "move")
     return `Moved ${formatCount(filesBack)} of ${files(whole)} to ${act.to}.`;
   return `Redid part of “${actLine(batch).replace(/\.$/, "")}”.`;
