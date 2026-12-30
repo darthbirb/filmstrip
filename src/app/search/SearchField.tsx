@@ -258,8 +258,9 @@ export function SearchField() {
   const marked = fault && marksCharacter(fault.why) ? fault.at - prefix : -1;
   const marking = marked >= 0 && marked < text.length;
   const resting = !focused && chips.length === 0 && text === "";
-  // The words keep room for the caret, but not from the terms while Backspace has lit the last.
-  const roomy = (focused || text !== "") && !plated;
+  // The words keep room for the caret, but not from the terms while Backspace has lit the last; at
+  // rest they need no more than they are long.
+  const words = plated ? "0px" : focused ? "100%" : `${text.length && text.length + 1}ch`;
   const ring = fault
     ? "inset-ring-danger-ink"
     : focused && !ringed
@@ -280,14 +281,13 @@ export function SearchField() {
         }
       }}
     >
-      <Glyph name="search" className="text-fg-dim text-glyph-bar" />
+      <Glyph
+        name="search"
+        className={`text-fg-dim text-glyph-bar ${chips.length > 0 ? "@max-search-glass:hidden" : ""}`}
+      />
       {resting && <span className="truncate text-fg-dim text-ui">Search</span>}
       {chips.length > 0 && (
-        <TermLine
-          keep="last"
-          className={roomy ? "@max-words-only:hidden" : ""}
-          whole={chips.map((chip) => chip.text).join(" ")}
-        >
+        <TermLine keep="last" held={plated} whole={chips.map((chip) => chip.text).join(" ")}>
           {chips.map((chip, index) => (
             <TermChip
               key={chip.text}
@@ -305,7 +305,8 @@ export function SearchField() {
       )}
       {/* Resting, the field is its one word; the input lies over it all, unseen, to take the click. */}
       <div
-        className={`h-full ${resting ? "absolute inset-0 opacity-0" : `relative flex-1 overflow-clip ${roomy ? "min-w-16 @max-words-only:min-w-0" : "min-w-0"}`}`}
+        style={{ "--words": words } as CSSProperties}
+        className={`h-full text-ui ${resting ? "absolute inset-0 opacity-0" : "relative min-w-[min(--spacing(16),100%---spacing(6),var(--words))] flex-1 overflow-clip"}`}
       >
         {marking && (
           <div
@@ -373,7 +374,7 @@ export function SearchField() {
           title={withKey(`Search Only in ${placeName(here)}`, tabTakes ? "Tab" : null)}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void takeOffer()}
-          className={`flex h-term min-w-0 max-w-1/2 items-center gap-1.25 whitespace-nowrap rounded-nested border-(length:--outline) border-line-strong border-dashed pl-1.5 font-bold text-fg-mid text-small transition-colors duration-(--motion-quick) @max-words-only:hidden hover:bg-wash hover:text-fg motion-reduce:transition-none ${tabTakes ? "pr-0.5" : "pr-1.5"}`}
+          className={`flex h-term min-w-0 max-w-1/2 items-center gap-1.25 whitespace-nowrap rounded-nested border-(length:--outline) border-line-strong border-dashed pl-1.5 font-bold text-fg-mid text-small transition-colors duration-(--motion-quick) @max-offer:hidden hover:bg-wash hover:text-fg motion-reduce:transition-none ${tabTakes ? "pr-0.5" : "pr-1.5"}`}
         >
           <Glyph name={OFFER_GLYPHS[here.kind]} className="text-glyph-small" />
           <span className="truncate">in {placeName(here)}</span>

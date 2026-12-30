@@ -12,7 +12,7 @@ import type { Vocabulary } from "../../../ipc/bindings/Vocabulary";
 import { labelKeyClashes, listTags } from "../../../ipc/commands";
 import { formatCount, formatCounted } from "../../../lib/format";
 import { fold } from "../../../lib/queryTerm";
-import { EmptyState, NothingMatches } from "../../../ui/EmptyState";
+import { EmptyRoom, EmptyState, NothingMatches } from "../../../ui/EmptyState";
 import { FilterField } from "../../../ui/FilterField";
 import { ContextMenu, type MenuAnchor, type MenuGroups } from "../../../ui/Menu";
 import { MoreButton, TermGroup, type TermSort } from "../../../ui/TermTable";
@@ -252,7 +252,9 @@ export function Tags() {
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-6 pt-1.5 pb-4">
           <Held count={headCount} />
           {tags.length === 0 && keys.length === 0 ? (
-            <EmptyState glyph="tag" title="No Tags Yet" />
+            <EmptyRoom className="-mx-6 -mb-4">
+              <EmptyState glyph="tag" title="No Tags Yet" />
+            </EmptyRoom>
           ) : (
             <>
               <FilterField
@@ -262,7 +264,9 @@ export function Tags() {
                 count={term ? `${formatCount(found)} of ${formatCount(total)}` : undefined}
               />
               {shownTags.length === 0 && shownKeys.length === 0 ? (
-                <NothingMatches term={filter.trim()} />
+                <EmptyRoom className="-mx-6 -mb-4">
+                  <NothingMatches term={filter.trim()} />
+                </EmptyRoom>
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto">
                   {shownTags.length > 0 && (

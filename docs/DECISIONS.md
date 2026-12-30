@@ -3116,8 +3116,8 @@ and the × still has its words in its tooltip.
 - **A search's terms that cannot be pressed have no outline**, in its header and its list, nor do the
   field's, where only the × is pressed. The drawings outline some; LOOK.md rules that what cannot be
   pressed is flat.
-- **Terms with no room give way to a …**, whole ones at a time, and the narrowest field shows its words
-  alone. The drawings' queries all fit.
+- **Terms with no room give way to a …**, whole ones at a time, and in the narrowest field and header all
+  of them: a term cut to a letter says less. The drawings' queries all fit.
 - **The glass on a folder's card lights `chosen`**, where the drawings have the `wash`: the card is
   already lighter than the wash while the pointer is on it. In a card too narrow for both, the picture
   goes over the words.

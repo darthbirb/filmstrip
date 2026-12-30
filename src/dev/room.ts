@@ -15,6 +15,17 @@ export function past(within: Element) {
     .map((one) => `${one.tagName} ${one.textContent?.slice(0, 40)}`);
 }
 
+/** Whether any words in `within` end in an ellipsis, a hair too long for their place included. */
+export function shortened(within: Element) {
+  return [within, ...within.querySelectorAll("*")]
+    .filter((one) => getComputedStyle(one).textOverflow === "ellipsis")
+    .some((one) => {
+      const words = document.createRange();
+      words.selectNodeContents(one);
+      return box(words as unknown as Element).width > box(one).width + 0.01;
+    });
+}
+
 /** What of an element is in sight inside `within`, once each scroller between has cut it. */
 function seen(one: Element, within: Element) {
   let { left, right, top, bottom } = box(one);

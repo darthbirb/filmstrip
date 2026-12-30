@@ -226,9 +226,10 @@
   --ease-pop: cubic-bezier(0.3, 1.5, 0.5, 1);
   /* A panel narrower than this says a source is offline with its glyph alone. */
   --container-offline: 12.5rem;
-  /* A search field narrower than this has no room for its terms, or for the offer of where you
-     stand, beside the words being typed. */
-  --container-words-only: 10rem;
+  /* A search field narrower than these has no room beside the words being typed for the offer of
+     where you stand, and then for its own glyph beside the … that stands for its terms. */
+  --container-offer: 10rem;
+  --container-search-glass: 7rem;
   /* A folder a search found narrower than this has its picture over its words. */
   --container-card: 16rem;
   /* The name beside the mark, the search field at its least and the caption buttons. A window bar
@@ -259,7 +260,8 @@
   --spacing-bar-search: 32.5rem;
   /* The narrowest the search field gets, before the name beside the mark goes instead. */
   --spacing-bar-search-min: 5rem;
-  /* The shortest the grid's header cuts the name of the place it shows. */
+  /* The shortest the grid's header cuts the name of the place it shows, and a line of terms the only
+     one it has room for. */
   --spacing-header-name-min: 4.5rem;
   --spacing-row: 2.25rem;
   --spacing-row-inset: 0.5rem;
@@ -797,6 +799,9 @@
   top: --spacing(-1.25);
   right: max(--spacing(-1.75), --spacing(0.5) - (100cqi - var(--spacing-rail-button)) / 2);
 }
+
+/* An empty state in an `EmptyRoom` too short for its glyph over its words. */
+@custom-variant short (@container (height < 8rem));
 
 /* The short faint line between two figures. DESIGN.md "Shapes". */
 @utility upright {

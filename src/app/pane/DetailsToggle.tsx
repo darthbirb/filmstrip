@@ -14,8 +14,9 @@ export const DETAILS =
 /** The box they open in: half the pane at most, and less where the rows under it need the room. */
 export const DETAILS_BOX = "max-h-1/2 shrink [--push-floor:var(--spacing-details-least)]";
 
-/** Where what is shown stands. It keeps the room a video's plate takes, and past that the pane scrolls. */
-export const STAGE = "min-h-[calc(var(--spacing-plate)+2*var(--spacing-stage))] flex-1";
+/** Where what is shown stands. It keeps the room a video's plate takes, and past that the pane scrolls. An empty place there keeps all of its own height. */
+export const STAGE =
+  "min-h-[calc(var(--spacing-plate)+2*var(--spacing-stage))] flex-1 has-data-empty:min-h-fit";
 
 /**
  * The pane header's row: the way into full screen, then what is shown summed up, as the disclosure

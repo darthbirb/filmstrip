@@ -99,7 +99,9 @@ export function Media({ item, fill = false }: Props) {
   }
 
   return (
-    <figure className={`m-0 flex flex-col ${fill ? "min-h-0 min-w-0 flex-1" : "w-full"}`}>
+    <figure
+      className={`m-0 flex flex-col ${fill ? "min-h-0 min-w-0 flex-1 has-data-empty:min-h-fit" : "w-full"}`}
+    >
       {/* A box that can be smaller than what it holds, so a tall picture shrinks to it rather than
           running past the actions below. DESIGN.md "Shapes". */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the right-click menu repeats the bar's verbs, which the keyboard reaches there; a zoomable picture is a focusable group */}
@@ -110,7 +112,7 @@ export function Media({ item, fill = false }: Props) {
         onContextMenu={(event) =>
           context.open(event, item.diskName, { groups: itemMenu(item, () => {}) })
         }
-        className={`relative flex min-h-0 items-center justify-center ${fill ? "flex-1" : "max-h-(--pane-media-max) w-full"} ${own ? "focus-ring rounded-control" : ""} ${zoom.zoomed ? "overflow-hidden" : ""} ${zoom.cursor}`}
+        className={`relative flex min-h-0 items-center justify-center ${fill ? "flex-1 has-data-empty:min-h-fit" : "max-h-(--pane-media-max) w-full"} ${own ? "focus-ring rounded-control" : ""} ${zoom.zoomed ? "overflow-hidden" : ""} ${zoom.cursor}`}
       >
         {body}
         {zoom.zoomed && <ZoomPlate percent={zoom.percent} onFit={zoom.fit} />}

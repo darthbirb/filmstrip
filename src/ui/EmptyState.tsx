@@ -23,10 +23,13 @@ const LINE =
  */
 export function EmptyState({ glyph, title, note, path, children }: Props) {
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-1.75 p-5 text-center">
+    <div
+      data-empty
+      className="flex min-h-full flex-col items-center justify-center gap-1.75 px-2 py-5 text-center short:py-2"
+    >
       <Glyph
         name={glyph}
-        className="mb-1 in-[.bg-stage]:text-on-veil-faint text-fg-dim text-glyph-large"
+        className="mb-1 short:hidden in-[.bg-stage]:text-on-veil-faint text-fg-dim text-glyph-large"
       />
       <p className="wrap-anywhere m-0 text-pretty in-[.bg-stage]:text-on-veil text-empty text-fg">
         {title}
@@ -38,6 +41,26 @@ export function EmptyState({ glyph, title, note, path, children }: Props) {
           {children}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * A place of its own for an empty state with something else above or below it, where nothing round
+ * them scrolls: it takes the room that is left and scrolls inside it.
+ */
+export function EmptyRoom({
+  className = "",
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`focus-ring-inset min-h-0 flex-1 overflow-auto [container-type:size] ${className}`}
+    >
+      {children}
     </div>
   );
 }

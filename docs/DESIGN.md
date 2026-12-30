@@ -1175,9 +1175,10 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   where you stand is offered at its end: `term` tall at the `nested` corner in a dashed `line-strong`
   outline, its place's outlined glyph and "in Cairo" in bold `small` `fg-mid`, then, only while Tab
   would take it, "Tab" in `key` `fg-dim` on `panel` at the `badge` corner; under the pointer it takes
-  the `wash` and `fg`. It takes half the field at most, a long name cut. The words keep 4rem while there
-  are any or the caret is in them, and in a field narrower than `--container-words-only` they have it to themselves,
-  the terms and the offer gone. A query that does not read turns the outline
+  the `wash` and `fg`. It takes half the field at most, a long name cut. The words keep 4rem while the
+  caret is in them, and at rest no more than they are long. A field narrower than `--container-offer`
+  makes no offer, and one narrower than `--container-search-glass` that holds terms leaves out the
+  glass, so the … that stands for them always has its place. A query that does not read turns the outline
   `danger-ink`, underlines the character in it, and hangs one sentence below it, flat on `card` in an
   `--outline` of `line` with the `danger-ink` warning glyph: only what is wrong is red.
 - **Suggestion list.** Under the search field while a word is being typed, at the field's width and
@@ -1198,7 +1199,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `fg-mid` with `panel` ink before removing it. Words are never chips.
 - **Line of terms.** What has no room is cut between two terms and never through one, and a … in
   `fg-mid` stands where it was, its tooltip the whole query. The field keeps the last terms, where the
-  next is added, and the results' header the first. A term alone and still too long ends in an ellipsis.
+  next is added, and the results' header the first. The only term there is
+  room for ends in an ellipsis, down to `header-name-min`; under that a letter of it would say less, and
+  the … stands for them all, though a term Backspace has lit stays. A term out of sight is still read aloud.
 - **Results header.** The grid's header for a search: the back glyph button, then the query's
   terms read-only and in its order, words in `title` `fg` and every other term its chip, the count after them in
   `small` `fg-dim`, and Search Everywhere as a button while the query holds a scope.
@@ -1434,7 +1437,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   count, a name, a path, a query or a reason — `ui` at 600 in `fg-mid`, held to a `note` measure, a
   query in `fg` at 800, a path in `--font-mono` — or there is no line; it never explains the app. Where there is one move worth offering it follows as
   buttons: a folder's folders, and Add Sorting Source… under Nothing to Sort; most
-  places have none. One taller than its place scrolls from its glyph down.
+  places have none. One taller than its place scrolls from its glyph down:
+  in the grid with the grid, in the pane with the pane, and under a filter field or a section's name, as
+  in Settings, in the room left to it, `EmptyRoom`. In a room under 8rem tall it leaves out its glyph.
 - **First launch.** The empty state of the grid with no sources, and the one that says what to do:
   its line in `welcome`, its lead in `ui` at 600 in `fg-mid`, then the ways in, `first-ways` across
   between them, each an `add` button with its `plus` over the line saying what it is for, left-aligned.
@@ -1617,7 +1622,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   files, which stay there; when what it forgets cannot be read, it says any source added since is
   forgotten and its files stay in the bin, with no names or count, and while it restores the answers give way to the walk's line and bar inside the same
   ring, and Settings holds still: the rail's sections and its filter field are disabled, those
-  not shown in `fg-dim`, and Esc and the close wait. The list scrolls inside the group, and No Backups Yet takes its place when there are none.
+  not shown in `fg-dim`, and Esc and the close wait. The list scrolls inside the group, and No Backups Yet takes its
+  place when there are none, the whole section then scrolling where it is too short for that.
 - **Row question.** A question on the row it is about, in the source row's remove shape: the row and
   the question inside one `line-danger` ring, the `warning` glyph in `danger-ink` at `icon` and the
   question in `ui` `fg-mid` with the terms it names in `fg`, over its answers at the question's

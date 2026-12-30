@@ -5,7 +5,7 @@ import { render } from "vitest-browser-react";
 import { faint } from "../dev/ink";
 import { settled } from "../dev/places";
 import { recording } from "../dev/recording";
-import { overlapping, past, slides } from "../dev/room";
+import { overlapping, past, shortened, slides } from "../dev/room";
 import type { FolderMatch } from "../ipc/bindings/FolderMatch";
 import type { Matched } from "../ipc/bindings/Matched";
 import type { QueryTerm } from "../ipc/bindings/QueryTerm";
@@ -105,7 +105,9 @@ const frame = () => field().element().closest(".cursor-text") as HTMLElement;
 
 /** Each term that is cut through: neither whole in its line nor whole on the one out of sight. */
 function cutThrough(line: Element) {
-  const { left, right, top, bottom } = box(line);
+  const { left, right, top, bottom, width } = box(line);
+  // All of them gave way; `standing` looks for the … that then stands alone.
+  if (width === 0) return [];
   return [...line.children]
     .map((one) => ({ at: box(one), name: one.textContent }))
     .filter(({ at }) => {
@@ -116,13 +118,31 @@ function cutThrough(line: Element) {
     .map(({ name }) => name);
 }
 const termLine = (within: Element) =>
-  [...within.querySelectorAll("[data-terms]")].filter(
-    (one) => !one.closest("[inert]") && box(one).width > 0,
+  [...within.querySelectorAll("[data-terms]")].filter((one) => !one.closest("[inert]"));
+
+/** The terms of a line in sight, and what stands for the others: a … whose tooltip is all of them. */
+function standing(within: Element) {
+  const [line] = termLine(within);
+  if (!line) return "no line of terms";
+  const at = box(line);
+  const seen = [...line.children].filter(
+    (one) => at.width > 0 && box(one).top < at.bottom && box(one).bottom > at.top,
   );
+  const least = Number.parseFloat(getComputedStyle(root).fontSize) * 4.4;
+  if (seen.some((one) => shortened(one) && box(one).width < least)) return "a term cut to a letter";
+  if (seen.length === line.children.length) return "every term";
+  const dots = line.parentElement?.querySelector("[data-terms-cut]") as HTMLElement;
+  const whole = box(dots);
+  const edge = box(within);
+  if (whole.width === 0 || !dots.checkVisibility()) return "terms with nothing for them";
+  if (whole.left < edge.left || whole.right > edge.right) return "a … out of sight";
+  return dots.title.split(" ").length < line.children.length ? "a … that names too few" : "a …";
+}
 
 /** The empty room a cut line of terms keeps beside the last of those in sight. */
 function idle(line: Element) {
-  const { left, right, bottom } = box(line);
+  const { left, right, bottom, width } = box(line);
+  if (width === 0) return 0;
   const shown = [...line.children]
     .map(box)
     .filter((at) => at.top < bottom && at.bottom > box(line).top);
@@ -176,7 +196,7 @@ for (const [width, height, size] of SIZES) {
           await settled();
 
           // The header cuts between two terms, and the cards keep inside the grid.
-          expect(termLine(main())).toHaveLength(1);
+          expect(standing(main())).toBe("a …");
           await expect.poll(() => termLine(main()).flatMap(cutThrough)).toEqual([]);
           for (const line of termLine(main())) expect(idle(line)).toBeLessThan(2);
           expect(past(grid())).toEqual([]);
@@ -212,12 +232,14 @@ for (const [width, height, size] of SIZES) {
           await expect.element(field()).toHaveValue("dahab");
           await expect.poll(() => termLine(frame()).flatMap(cutThrough)).toEqual([]);
           for (const line of termLine(frame())) expect(idle(line)).toBeLessThan(2);
+          expect(standing(frame())).toBe("a …");
           expect(touching()).toEqual([]);
           await field().click();
           await userEvent.keyboard("{End} re");
           const listbox = page.getByRole("listbox", { name: "Suggestions" });
           await expect.element(listbox).toBeVisible();
           await settled();
+          expect(standing(frame())).toBe("a …");
           expect(termLine(frame()).flatMap(cutThrough)).toEqual([]);
           expect(touching()).toEqual([]);
           inWindow(listbox.element(), 4);
@@ -244,6 +266,7 @@ for (const [width, height, size] of SIZES) {
           await settled();
           inWindow(alert.element());
           expect(past(alert.element())).toEqual([]);
+          expect(standing(frame())).toBe("a …");
           expect(touching()).toEqual([]);
         },
         (cmd, args) => {
@@ -260,6 +283,33 @@ for (const [width, height, size] of SIZES) {
     });
   }
 }
+
+test("a field holding one folder and no words says so at every size, focused and at rest", async () => {
+  await render(<App />);
+  for (const [width, height, size] of SIZES) {
+    await page.viewport(width, height);
+    root.style.fontSize = `${size}px`;
+    for (const words of ["", " giza"]) {
+      setPlace({ kind: "search", query: `path:Pictures/Trips${words}`, back: TRIPS });
+      await expect.element(field()).toHaveValue(words.trim());
+      await expect.poll(() => termLine(frame())).toHaveLength(1);
+      await expect.element(page.getByRole("banner").getByText("Trips")).toBeInTheDocument();
+      for (const focus of [true, false]) {
+        if (focus) await field().click();
+        else (field().element() as HTMLElement).blur();
+        await settled();
+        const at = `${width} by ${height} at ${size}px${words}, ${focus ? "focused" : "at rest"}`;
+        await expect.poll(() => standing(frame()), { message: at }).toMatch(/^(every term|a …)$/);
+        expect(touching(), at).toEqual([]);
+        const input = field().element() as HTMLInputElement;
+        expect(input.scrollWidth, at).toBeLessThanOrEqual(input.clientWidth);
+        // While there is a term's width to spare at rest, the term itself is there.
+        if (!focus && box(frame()).width > size * 10)
+          expect(standing(frame()), at).toBe("every term");
+      }
+    }
+  }
+});
 
 test("where you stand is offered beside the words at every size, its long name cut and never them", async () => {
   await render(<App />);
