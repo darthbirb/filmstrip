@@ -1,6 +1,6 @@
 import { copyItemPaths, openItem, revealItem } from "../../ipc/commands";
 import { formatCounted } from "../../lib/format";
-import type { HeadedMenu, MenuAction, MenuGroups } from "../../ui/Menu";
+import type { HeadedMenu, MenuAction, MenuAnchor, MenuGroups } from "../../ui/Menu";
 import type { Key } from "../../ui/tooltip";
 import { escapeKey } from "../escape";
 import { exportChecked } from "../export/export";
@@ -11,6 +11,7 @@ import { fileKey } from "../keys";
 import { deleteFiles } from "../pane/delete";
 import { getFullScreen, setFullScreen } from "../pane/full-screen";
 import { openMovePicker } from "../pane/move-picker";
+import { paneShowsAlone } from "../pane/pane-store";
 import { startRename } from "../pane/rename";
 import { restoreFiles } from "../pane/restore";
 import { copyFiles } from "../paste/clipboard";
@@ -27,7 +28,8 @@ type Item = {
 };
 
 // The menu has handed the focus back by now, so the picker opens against the file.
-const anchor = () => {
+const anchor = (against?: MenuAnchor): MenuAnchor => {
+  if (against) return against;
   const element = document.activeElement;
   return element instanceof HTMLElement ? { element } : { x: 0, y: 0 };
 };
@@ -118,13 +120,14 @@ export function setMenu(items: readonly Item[], trash: boolean): HeadedMenu {
 
 /**
  * A file's right-click menu: the pane's bar in its own order, with only the verbs that exist.
- * `show` puts this item in the pane, as a click on it would, and `renameKey` is F2 on a tile that
- * has the focus. DECISIONS.md "Right-click menus".
+ * `show` puts this item in the pane, as a click on it would, `renameKey` is F2 on a tile that
+ * has the focus, and `against` where a picker opens for a file too large to hang one off.
+ * DECISIONS.md "Right-click menus".
  */
 export function itemMenu(
   item: Item & { diskName: string },
   show: () => void,
-  renameKey: Key | null = null,
+  { renameKey = null, against }: { renameKey?: Key | null; against?: MenuAnchor } = {},
 ): MenuGroups {
   const favourite = isFavourite(item.id, item.favorite);
   const saying = (work: Promise<void>, what: string) => void work.catch(failed(what));
@@ -140,6 +143,8 @@ export function itemMenu(
         id: "full",
         label: "Full Screen",
         glyph: "fullScreen",
+        // F11 is for what the pane shows, which is this file only while it stands there alone.
+        shortcut: paneShowsAlone(item.id) ? "F11" : null,
         onSelect: () => {
           show();
           setFullScreen(true);
@@ -163,7 +168,11 @@ export function itemMenu(
           glyph: "moveTo",
           kind: "move",
           onSelect: () =>
-            openMovePicker({ restoring: [item.id], folderId: item.folderId, anchor: anchor() }),
+            openMovePicker({
+              restoring: [item.id],
+              folderId: item.folderId,
+              anchor: anchor(against),
+            }),
         },
       ],
     ];
@@ -185,7 +194,7 @@ export function itemMenu(
         glyph: "moveTo",
         kind: "move",
         onSelect: () =>
-          openMovePicker({ itemIds: [item.id], folderId: item.folderId, anchor: anchor() }),
+          openMovePicker({ itemIds: [item.id], folderId: item.folderId, anchor: anchor(against) }),
       },
     ],
     [

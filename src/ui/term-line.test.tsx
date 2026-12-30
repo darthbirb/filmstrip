@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeAll, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
@@ -20,6 +20,10 @@ const ENDS = [
   ["last", false],
 ] as const;
 
+// A weight that arrives between two measurements changes the widths they compare.
+beforeAll(async () => {
+  await Promise.all([...document.fonts].map((face) => face.load()));
+});
 afterEach(() => {
   document.documentElement.style.fontSize = "";
 });

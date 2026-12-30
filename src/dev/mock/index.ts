@@ -11,8 +11,10 @@ import { type Args, drawn, type Handlers } from "./library";
 import { commands as search } from "./search";
 import { commands as sources } from "./sources";
 import { commands as tags } from "./tags";
+import { commands as ownWindow } from "./window";
 
 export { stopWalk } from "./walk";
+export { fillOutside, windowFilled } from "./window";
 
 // The dev mock: every area's commands in one map, answered through Tauri's own mocks.
 // DEVELOPMENT.md "Seeing the app".
@@ -52,8 +54,9 @@ mockWindows("main");
 // Events are the mock's own, so the copies it makes can say how they ended.
 mockIPC(
   (cmd, payload) => {
-    if (cmd.startsWith("plugin:")) return undefined;
-    const command = COMMANDS[cmd];
+    const plugin = cmd.startsWith("plugin:");
+    const command = plugin ? ownWindow[cmd] : COMMANDS[cmd];
+    if (!command && plugin) return undefined;
     if (!command) throw new Error(`the dev mock does not know the command "${cmd}"`);
     const reason = failureOf(cmd);
     if (reason) return Promise.reject<AppError>({ kind: "io", reason });

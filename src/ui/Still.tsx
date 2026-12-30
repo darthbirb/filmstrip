@@ -38,11 +38,15 @@ export function anchorTo(element: HTMLElement, name: string) {
   };
 }
 
-/** Where an element stands at rest, whatever its lift or press has moved it by just now. */
+/**
+ * Where an element stands at rest, whatever its lift or press has moved it by just now, or the bar
+ * it is in as that slides in over a picture.
+ */
 export function restingBox(element: HTMLElement) {
   const box = element.getBoundingClientRect();
-  const { transform } = getComputedStyle(element);
-  if (transform === "none") return box;
-  const { e, f } = new DOMMatrixReadOnly(transform);
-  return new DOMRect(box.x - e, box.y - f, box.width, box.height);
+  const { e, f } = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+  const bar = element.closest<HTMLElement>("[data-bars]");
+  const over = bar?.offsetParent?.getBoundingClientRect();
+  const slid = bar && over ? bar.getBoundingClientRect().top - over.top - bar.offsetTop : 0;
+  return new DOMRect(box.x - e, box.y - f - slid, box.width, box.height);
 }

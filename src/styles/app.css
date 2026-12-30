@@ -35,8 +35,11 @@
   --motion-swap: 220ms;
   /* A wait, not a motion: how long a dragged ghost rests on a closed row before it opens. */
   --hold: 600ms;
-  /* How long a playing video's plate stays up once the pointer has left the picture. */
+  /* How long a playing video's plate stays up once the pointer has left the picture, and in full
+     screen the bars once nothing holds them. */
   --linger: 1500ms;
+  /* How long a message stays over the picture there, long enough to read and to reach its Undo. */
+  --linger-message: 6000ms;
   /* How far a filmstrip frame other than the one shown sits back. */
   --strip-rest: 0.55;
   /* The ring round the frame of what the pane shows. */
@@ -273,6 +276,11 @@
   --spacing-control: 2rem;
   /* What lies across a picture's foot. */
   --spacing-plate: 2.5rem;
+  /* A video's controls in full screen, and a message there, at their widest. */
+  --spacing-plate-full: 40rem;
+  --spacing-message-full: 28rem;
+  /* What the open details leave there over the bar at the foot: a plate and what is left round it. */
+  --spacing-over-foot: 4.5rem;
   /* A video's volume column, as tall as the speed list's four options. */
   --spacing-volume: 9.1875rem;
   --spacing-chip: 1.625rem;
@@ -699,6 +707,26 @@
     position: absolute;
     z-index: -1;
     inset: var(--reach);
+  }
+}
+
+/* The ring of a picture that fills the window, inside its edge, or of a video there: a dark line
+   beside the light one, so it is seen over a white picture as over a black one. */
+@utility focus-ring-window {
+  &:focus-visible {
+    outline: var(--focus-width) solid transparent;
+    outline-offset: calc(var(--focus-width) * -1);
+  }
+
+  &:focus-visible::after,
+  &:has(> video:focus-visible)::after {
+    content: "";
+    position: absolute;
+    inset: var(--ring-top, 0px) 0 var(--ring-foot, 0px);
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 var(--focus-width) var(--color-focus-on-veil),
+      inset 0 0 0 calc(var(--focus-width) * 2) var(--color-veil);
   }
 }
 

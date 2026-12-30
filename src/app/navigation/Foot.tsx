@@ -34,6 +34,7 @@ import type { Wording } from "../../ui/Upright";
 import { WorkLine } from "../../ui/WorkLine";
 import { whenFaded } from "../../ui/when-faded";
 import { failed } from "../failure";
+import { useFullScreen } from "../pane/full-screen";
 import { showInPane } from "../pane/pane-store";
 import { setPlace } from "../place";
 import { dirName, shownFailed } from "../undo/lines";
@@ -48,9 +49,12 @@ import { useWork } from "./work-store";
 export function Foot({ rail = false }: { rail?: boolean }) {
   const { progress } = useWork();
   const news = useNews();
+  const full = useFullScreen();
   const anchor = `--foot-${useId().replace(/[^\w-]/g, "")}`;
-  // Folded, a line that has been answered leaves: the grid is what shows the files are back.
-  const shown = news !== null && !(rail && (news.kind === "undone" || news.kind === "said"));
+  // Folded, a line that has been answered leaves: the grid is what shows the files are back. In
+  // full screen all of it is said over the picture.
+  const answered = rail && (news?.kind === "undone" || news?.kind === "said");
+  const shown = news !== null && !answered && !full;
 
   // Newest highest, above the walk, as the foot is ordered by permanence from the bottom.
   const jobs: Job[] = [
@@ -276,7 +280,7 @@ function troubleIn(news: FootNews): { sentence: string; detail?: string; path?: 
 }
 
 /** The slot's one piece of news: a refusal, or what an act or an undo did. DECISIONS.md "Undo". */
-function News({ news, rail }: { news: FootNews; rail: boolean }) {
+export function News({ news, rail }: { news: FootNews; rail: boolean }) {
   const { sources } = useIndex();
   const dismiss = () => setNews(null);
   const trouble = troubleIn(news);

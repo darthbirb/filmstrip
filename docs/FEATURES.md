@@ -78,7 +78,7 @@ drawn. **Not started** — neither.
 | Show each file while arrowing through the grid | Built | #485, while the pane is open and holds one file or none; a key held shows only its first file and the one it stops at: DECISIONS.md "The grid" |
 | Details, and the tags on an item | Built | |
 | A filmstrip of the place it came from | Built | #225, Previous and Next either side of it and a scrollbar under it, gliding after a click and jumping for a key; Left and Right step it and Home and End go to its ends wherever the focus is in the pane, and anywhere in full screen; DECISIONS.md "The pane" |
-| Full screen | Built | |
+| Full screen | Built | #245, #488, Windows' own: the picture alone on black, its bars in over it with the pointer near an edge or the keyboard on a button; F11 goes in and out, Esc out: DECISIONS.md "Full screen" |
 | Zoom and pan a picture | Built | DECISIONS.md "The pane" |
 | Video playback | Built, on a plate of its own | DECISIONS.md "The pane"; volume and mute are saved preferences |
 | Say when a file cannot be shown | Built | #232, Can’t Play Here or Can’t Show Here on the file's still, with its extension and Open with Default App; the words alone in a set; tried again once the file changes: DECISIONS.md "The pane" |

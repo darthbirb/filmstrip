@@ -5,6 +5,7 @@ export type Key =
   | "Esc"
   | "Delete"
   | "F2"
+  | "F11"
   | "Tab"
   | "Space"
   | ","

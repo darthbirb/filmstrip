@@ -101,7 +101,9 @@ export function Picker({
   useLayoutEffect(() => {
     const element = surface.current;
     if (!element || !list.current) return;
-    back.current = "element" in anchor ? anchor.element : null;
+    const focus = document.activeElement;
+    if ("element" in anchor) back.current = anchor.element;
+    else if (focus instanceof HTMLElement && focus !== document.body) back.current ??= focus;
     if (!element.matches(":popover-open")) element.showPopover();
     setAt(placement(anchor, element, least(element, list.current)));
   }, [anchor]);

@@ -180,6 +180,8 @@ files have gone sends nothing more.
 - **Ctrl+Z** undoes the newest act, and **Ctrl+Y** or **Ctrl+Shift+Z** redoes what it undid,
   until a new act replaces it. The line at the foot after an undo offers Redo too.
 - **Ctrl+A** checks the whole place, and **Esc** clears it.
+- **F11** gives the picture in the pane the whole screen, and brings the window back; **Esc** brings it
+  back too. In full screen the bars show with the pointer near the top or the foot, or on **Tab**.
 - **Ctrl+F** goes to the search field.
 - **1 to 0** move the files to the folders bound to them.
 - **Ctrl+wheel** over the grid steps the tile size; **Ctrl+=**, **Ctrl+-** and **Ctrl+0** set the

@@ -4,29 +4,35 @@ import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
 import { Files, formatBytes, formatDimensions, formatDuration } from "../../lib/format";
 import { EmptyState } from "../../ui/EmptyState";
 import { GlyphButton } from "../../ui/GlyphButton";
-import { PushDown } from "../../ui/PushDown";
-import { escapeKey } from "../escape";
 import { whileFree } from "../key-free";
 import { useIndex } from "../navigation/index-store";
 import { usePreferences } from "../preferences";
 import { Actions } from "./Actions";
-import { answerOnEmpty } from "./act-focus";
+import { answerOnEmpty, keepFocusForGrid } from "./act-focus";
+import { useFullBars } from "./bars";
 import { Details } from "./Details";
-import { DETAILS, DETAILS_BOX, DETAILS_ID, DetailsToggle, STAGE } from "./DetailsToggle";
+import { DetailsToggle } from "./DetailsToggle";
 import { FolderPane, FolderPaneHeader } from "./FolderPane";
-import { setFullScreen, useFullScreen } from "./full-screen";
+import {
+  fullScreenKey,
+  setFullScreen,
+  useFullScreen,
+  useFullScreenFocus,
+  useFullScreenKey,
+} from "./full-screen";
 import { HeaderFigures } from "./HeaderFigures";
 import { useHeaderExtension } from "./header-extension";
 import { Media } from "./Media";
+import { Gone, PaneDetails, PaneFoot, Stage } from "./PaneBars";
 import { PaneSet } from "./PaneSet";
 import { usePaneDetail, usePaneFolderDetail, usePaneSetDetail } from "./pane-detail";
-import { usePaneSet } from "./pane-store";
+import { usePaneItem, usePaneSet } from "./pane-store";
 import { Strip } from "./Strip";
 
 /**
  * The pane's header row: the way into full screen, then the item's shape and size, opening onto
  * everything else known about it, which then says them. Both go with the item, so an empty pane's
- * header holds only its fold.
+ * header holds only its fold, and in full screen only the way out.
  */
 export function PaneHeader() {
   const shown = usePaneDetail();
@@ -41,11 +47,12 @@ export function PaneHeader() {
       glyph={full ? "leaveFullScreen" : "fullScreen"}
       label={full ? "Exit Full Screen" : "Full Screen"}
       pressed={full}
-      shortcut={whileFree(() => escapeKey("fullScreen"))}
+      shortcut={whileFree(fullScreenKey)}
       onClick={() => setFullScreen(!full)}
     />
   );
-  if (folder.status !== "empty") return <FolderPaneHeader shown={folder} into={into} />;
+  if (folder.status === "ready") return <FolderPaneHeader shown={folder} into={into} />;
+  if (folder.status !== "empty") return full ? into : null;
   // Details are about one file, so a set's header counts them and is not a disclosure.
   if (set.length > 1) {
     return (
@@ -57,7 +64,7 @@ export function PaneHeader() {
       </div>
     );
   }
-  if (shown.status !== "ready") return null;
+  if (shown.status !== "ready") return full ? into : null;
   return (
     <DetailsToggle into={into}>
       {open ? (
@@ -75,15 +82,19 @@ export function Pane() {
   const set = usePaneSet();
   const several = usePaneSetDetail();
   const folder = usePaneFolderDetail();
-  const open = usePreferences().details ?? false;
+  useFullBars();
+  useFullScreenFocus();
+  useFullScreenKey(folder.status === "ready" || set.length > 1 || shown.status === "ready");
   if (folder.status !== "empty") return <FolderPane shown={folder} />;
   if (set.length > 1) {
     // The bar goes, as wherever there is no one file to act on. Pane › several.
     return (
       <div className="flex h-full flex-col">
         <h2 className="sr-only">{Files(set.length)}</h2>
-        <div className={`flex ${STAGE}`}>{several && <PaneSet items={several} />}</div>
-        <Strip />
+        <Stage place="between">{several && <PaneSet items={several} />}</Stage>
+        <PaneFoot>
+          <Strip />
+        </PaneFoot>
       </div>
     );
   }
@@ -93,28 +104,37 @@ export function Pane() {
   return (
     <div className="flex h-full flex-col">
       <h2 className="sr-only">{item.diskName}</h2>
-      <PushDown open={open} className={DETAILS_BOX}>
-        <section id={DETAILS_ID} aria-label="Details" className={DETAILS}>
-          <Details item={item} tags={tags} />
-        </section>
-      </PushDown>
-      {/* The gap around the picture is the pane itself, so it is the pane's own inset. */}
-      <div className={`flex p-stage ${STAGE}`}>
+      <PaneDetails>
+        <Details item={item} tags={tags} />
+      </PaneDetails>
+      <Stage place="whole" inset>
         <Media key={item.id} item={item} fill />
-      </div>
-      <Actions key={item.id} item={item} />
-      <Strip />
+      </Stage>
+      <PaneFoot>
+        <Actions key={item.id} item={item} />
+        <Strip />
+      </PaneFoot>
     </div>
   );
 }
 
 function Empty({ gone }: { gone: { path: string | null } | null }) {
   const { sources } = useIndex();
-  useLayoutEffect(answerOnEmpty, []);
+  const full = useFullScreen();
+  const nothing = usePaneItem() === null;
+  // With nothing to look at there is nothing to fill the screen with, and the grid has the focus next.
+  useLayoutEffect(() => {
+    if (full && nothing) {
+      keepFocusForGrid();
+      setFullScreen(false);
+    } else answerOnEmpty();
+  }, [full, nothing]);
   // With no sources there is nothing to choose, so the pane is as bare as its header.
   if (sources?.length === 0) return null;
   return gone ? (
-    <EmptyState glyph="image" title="This File Has Gone" path={gone.path ?? undefined} />
+    <Gone>
+      <EmptyState glyph="image" title="This File Has Gone" path={gone.path ?? undefined} />
+    </Gone>
   ) : (
     <EmptyState glyph="image" title="Nothing Chosen Yet" />
   );

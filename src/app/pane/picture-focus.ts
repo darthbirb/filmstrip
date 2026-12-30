@@ -19,6 +19,29 @@ export function focusPicture(id: number) {
   if (drawn?.id === id) answer(id, drawn.area);
 }
 
+/**
+ * What the pane shows takes the focus now: its picture, the file a set's one tab stop is on, or
+ * the place a folder's cover stands in.
+ */
+export function focusStage() {
+  const stage = document.querySelector<HTMLElement>("[data-stage]");
+  const to = drawn?.area ?? stage?.querySelector<HTMLElement>('[data-file][tabindex="0"]') ?? stage;
+  to?.focus({ preventScroll: true });
+}
+
+/** A video answers its own keys, so a focus given to the place it stands in is passed on to it. */
+export function passToVideo(area: HTMLElement) {
+  if (document.activeElement === area) {
+    area.querySelector<HTMLElement>(":scope > video")?.focus({ preventScroll: true });
+  }
+}
+
+/** Full screen shows nothing else, so a focus that fell to the page is given to what it shows. */
+export function regainFocus() {
+  const now = document.activeElement;
+  if (!now || now === document.body) focusStage();
+}
+
 /** Whatever focus was asked of a picture is no longer wanted. */
 export function forgetPictureFocus() {
   stopWaiting();
@@ -30,7 +53,10 @@ export function holdPicture(id: number, area: HTMLElement) {
   const own = { id, area };
   drawn = own;
   const release = () => {
-    if (drawn === own) drawn = null;
+    if (drawn !== own) return;
+    drawn = null;
+    // The one waiting may hold this area, which has gone; what is drawn next answers the request.
+    stopWaiting();
   };
   // The picture before may be drawn once more on its way out, and is no answer.
   if (getPaneItem() !== id) return release;
@@ -57,7 +83,7 @@ function answer(id: number, area: HTMLElement) {
   wanted = id;
   if (!area.closest("[inert]") && area.checkVisibility({ visibilityProperty: true })) {
     area.focus();
-    if (document.activeElement === area) {
+    if (area.contains(document.activeElement)) {
       wanted = null;
       return;
     }

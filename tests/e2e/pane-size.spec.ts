@@ -34,22 +34,30 @@ async function settled(page: Page) {
   return clears(page);
 }
 
-test("a picture keeps to its own room in full screen, and gives way to the details", async ({
+test("a picture has the window to itself in full screen, and its bars come over it", async ({
   page,
 }) => {
   const pane = await showThePortrait(page);
   await pane.getByRole("button", { name: "Full Screen" }).click();
-  const full = await settled(page);
-  expect(full.bottom).toBeLessThanOrEqual(full.actions);
+  await page.mouse.move(640, 400);
+  const bars = page.locator('[data-bars="top"], [data-bars="foot"]');
+  await expect(bars).toHaveCount(2);
+  for (const bar of await bars.all()) await expect(bar).not.toBeInViewport();
+  const alone = await settled(page);
+  expect(alone.top).toBeCloseTo(0, 0);
+  expect(alone.bottom).toBeCloseTo(800, 0);
 
+  await page.mouse.move(640, 2);
+  for (const bar of await bars.all()) await expect(bar).toBeInViewport({ ratio: 1 });
   await pane.getByRole("button", { expanded: false }).first().click();
-  await expect(page.locator("#pane-details")).not.toHaveCSS("visibility", "hidden");
-  const opened = await settled(page);
-  expect(opened.bottom).toBeLessThanOrEqual(opened.actions);
-  // The details take room from the top, so a picture filling the height shrinks and starts under them.
-  expect(opened.height).toBeLessThan(full.height);
-  const details = await page.locator("#pane-details").boundingBox();
-  expect(opened.top).toBeGreaterThanOrEqual((details?.y ?? 0) + (details?.height ?? 0));
+  await expect(page.locator("#pane-details")).toBeInViewport();
+  const under = await settled(page);
+  expect(under.top).toBeCloseTo(alone.top, 0);
+  expect(under.height).toBeCloseTo(alone.height, 0);
+  expect(under.actions).toBeLessThan(under.bottom);
+
+  await page.mouse.move(640, 400);
+  for (const bar of await bars.all()) await expect(bar).not.toBeInViewport();
 });
 
 test("a picture keeps to its own room in the docked pane", async ({ page }) => {

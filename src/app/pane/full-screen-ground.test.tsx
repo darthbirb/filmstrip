@@ -80,7 +80,7 @@ for (const [what, show, picture] of [
     const pane = screen.getByRole("complementary", { name: "Pane" });
     await expect.element(pane.getByRole("img", { name: picture })).toBeVisible();
     const actions = pane.getByRole("toolbar", { name: "Actions" });
-    const around = () => actions.element().previousElementSibling as Element;
+    const around = () => pane.element().querySelector("[data-stage]") as Element;
     const bars = () => [
       pane.getByRole("region", { name: "Details" }).element(),
       actions.element(),
