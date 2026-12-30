@@ -376,7 +376,8 @@ function Costs({ trashed }: { trashed: number }) {
   const stays = binStays(trashed);
   return (
     <>
-      The folder stays on disk. Its tags and notes are lost.
+      The folder and its files stay on disk. What you added to them in Filmstrip is lost: tags,
+      labels, notes, statuses, favourites, covers and destination keys.
       {stays && (
         <>
           {" "}

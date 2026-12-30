@@ -118,7 +118,7 @@ for (const [how, leave, back] of [
 }
 
 for (const [what, words] of [
-  ["Sources asking to remove one", /^Remove Pictures\? The folder stays on disk\./],
+  ["Sources asking to remove one", /^Remove Pictures\? The folder and its files stay on disk\./],
   ["Tags asking to delete one", /^Delete dawn\?/],
   ["Tags asking to merge one", /^winter is already a tag/],
   ["Backups asking to restore one", /^Restore the index from/],

@@ -11,6 +11,9 @@ import { finishRemove, settingsHeld } from "./settings-store";
 
 // Removing a source forgets its trashed rows; their files stay in the Recycle Bin.
 
+const LOST =
+  "The folder and its files stay on disk. What you added to them in Filmstrip is lost: tags, labels, notes, statuses, favourites, covers and destination keys.";
+
 function source(id: number, title: string, trashCount: number, reachable = true): SourceSummary {
   return {
     id,
@@ -76,7 +79,7 @@ test("the question counts the source's files in the Recycle Bin, which stay ther
   await expect
     .poll(() => question.element().textContent)
     .toContain(
-      "The folder stays on disk. Its tags and notes are lost. Its 2 files in the Recycle Bin stay there, out of the app.",
+      `${LOST} Its 2 files in the Recycle Bin stay there, out of the app.`,
     );
   await expect.element(question.getByText("2 files in the Recycle Bin")).toHaveClass(/text-fg/);
 });
@@ -88,9 +91,9 @@ test("an offline source's one file is counted in the singular", async () => {
     .toContain("Its 1 file in the Recycle Bin stays there, out of the app.");
 });
 
-test("with nothing in the Trash the question is as it was", async () => {
+test("with nothing in the Trash the question names all that is lost and nothing else", async () => {
   const question = await asking("Incoming");
-  await expect.element(question.getByText(/Its tags and notes are lost\./)).toBeVisible();
+  await expect.poll(() => question.element().textContent).toContain(LOST);
   expect(question.element().textContent).not.toContain("Recycle Bin");
 });
 

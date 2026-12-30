@@ -1730,7 +1730,7 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   any scope it held and keeping its other terms, and leaves the caret in the field without running
   anything. A source that is away has none, as it has no Show in Explorer.
 - **Remove Source goes through the question Settings already asks.** It opens Sources with that
-  source's row asking, Cancel focused. Forgetting a source drops the tags and notes on its files;
+  source's row asking, Cancel focused. Forgetting a source drops all that was added to its files;
   a menu row must not do that in one press when the section that owns it asks first.
 - **A checked tile opens the set's menu, and right-clicking never changes the set.** It is counted
   at its head, since it is the one menu that acts on more than one file, and holds the verbs that

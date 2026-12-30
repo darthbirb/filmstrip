@@ -455,7 +455,7 @@ test("pressing remove asks on the row, and Cancel or Escape puts the row back", 
   await section.getByRole("button", { name: "Remove Pictures" }).click();
 
   const question = section.getByRole("group", { name: /^Remove Pictures\?/ });
-  await expect.element(question.getByText(/The folder stays on disk\./)).toBeVisible();
+  await expect.element(question.getByText(/The folder and its files stay on disk\./)).toBeVisible();
   // The row stays whole over it; its kind, reveal and remove cannot be pressed meanwhile.
   await expect.element(section.getByText("Pictures", { exact: true })).toBeVisible();
   await expect.element(section.getByText("6 files")).toBeVisible();
