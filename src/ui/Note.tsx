@@ -1,11 +1,4 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import type { ReactNode } from "react";
 
 import { DismissButton } from "./DismissButton";
 import { Glyph } from "./Glyph";
@@ -31,63 +24,28 @@ const EDGES = {
 
 /**
  * What Line and Band are drawn as: flat, a glyph, what is said, and × to put it away. Where a word
- * has no room between the two, what is said goes under them. DESIGN.md "Components".
+ * has no room between the two, what is said wraps under them. DESIGN.md "Components".
  */
 export function Note({ glyph, ink, children, action, boxed = false, onDismiss }: Props) {
-  const words = useRef<HTMLSpanElement>(null);
-  const under = useUnder(words);
   return (
     <div
-      className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5 border-line pt-2 pr-2 pb-3 pl-3.5 ${boxed ? EDGES.boxed : EDGES.foot}`}
+      className={`@container relative flex flex-wrap items-start gap-x-2 border-line pt-2 pr-2 pb-3 pl-3.5 ${boxed ? EDGES.boxed : EDGES.foot}`}
     >
       <span className="grid h-control place-items-center">
         <Glyph name={glyph} className={`text-icon ${ink}`} />
       </span>
-      <span
-        ref={words}
-        className={`wrap-break-word flex min-w-0 flex-col gap-0.5 ${under ? "col-span-3 row-start-2 pb-1.5" : "py-1.5"}`}
-      >
-        {children}
-      </span>
-      <span className="col-start-3 row-start-1">
-        <DismissButton label="Dismiss" onClick={onDismiss} />
-      </span>
-      {action && (
-        <span className={`flex min-w-0 ${under ? "col-span-3" : "col-span-2 col-start-2"}`}>
-          {action}
+      <div className="flex min-w-0 grow basis-[min-content] flex-col gap-1.5">
+        {/* Keeps the ×'s room beside the glyph and none under it, where this is as wide as the note.
+            Left to the layout: measured and kept in state, a scrollbar flips the answer without end. */}
+        <span className="wrap-break-word flex min-h-control flex-col gap-0.5 py-1.5 pr-[min(var(--spacing-control)+--spacing(2),(100cqi-100%)*9)]">
+          {children}
         </span>
-      )}
+        <span className="absolute top-2 right-2">
+          <DismissButton label="Dismiss" onClick={onDismiss} />
+        </span>
+        {/* Its words ask for no room, so a button never sends what is said under the glyph. */}
+        {action && <span className="flex w-0 min-w-full">{action}</span>}
+      </div>
     </div>
   );
-}
-
-/** Whether the longest word of what is said is wider than the room between the glyph and the ×. */
-function useUnder(words: RefObject<HTMLElement | null>) {
-  const [under, setUnder] = useState(false);
-  const measure = () => {
-    const said = words.current;
-    const note = said?.parentElement;
-    if (!said || !note || note.clientWidth === 0) return;
-    const wide = (one: Element | null) => one?.getBoundingClientRect().width ?? 0;
-    const { paddingLeft, paddingRight, columnGap } = getComputedStyle(note);
-    let room = note.clientWidth;
-    room -= wide(said.previousElementSibling) + wide(said.nextElementSibling);
-    for (const taken of [paddingLeft, paddingRight, columnGap, columnGap])
-      room -= Number.parseFloat(taken);
-    said.style.width = "min-content";
-    const longest = wide(said);
-    said.style.width = "";
-    // Widths come in fractions, and a hair is no word cut.
-    setUnder(longest > room + 0.1);
-  };
-  useLayoutEffect(measure);
-  const resized = useEffectEvent(measure);
-  useLayoutEffect(() => {
-    const observer = new ResizeObserver(() => resized());
-    const note = words.current?.parentElement;
-    if (note) observer.observe(note);
-    void document.fonts.ready.then(() => resized());
-    return () => observer.disconnect();
-  }, [words]);
-  return under;
 }

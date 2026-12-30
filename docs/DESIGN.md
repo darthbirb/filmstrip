@@ -1660,7 +1660,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `--outline` of `line` with no ground of its own, a `danger-ink` `warning` at `icon`, the sentence in
   `ui` at 600, why in `small` `fg-dim` or the folder's path in mono under it, and a dismiss, as when
   the Recycle Bin would not take a file Delete sent it. Where its longest word has no room between the
-  glyph and the ×, the words go under the two, across the panel. A way to go and look stands under why as a
+  glyph and the ×, the words and what stands under them go below the two, across the panel. A way to go and look stands under why as a
   Button. Standing among other things, as in Settings › Sources, it is outlined all round at the
   `control` corner. There is only ever one, and a second refusal replaces it rather than stacking. An
   act that failed is the Band too, "Could not show _DSC4411.ARW in Explorer." then why, and Settings,

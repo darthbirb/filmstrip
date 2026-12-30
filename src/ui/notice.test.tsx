@@ -251,6 +251,50 @@ for (const [what, sentence, line] of [
   });
 }
 
+test("a line settles where a scrollbar decides whether its longest word has room", async () => {
+  await page.viewport(900, 700);
+  const sentence = "Could not undo “Renamed Holidays to Celebrations”. It is open in another app.";
+  const line = (
+    <Band sentence={sentence} action={<Button onClick={none}>Undo</Button>} onDismiss={none} />
+  );
+  const bar = 10;
+  // This browser's scrollbars take no room. A float below `tall` stands in for one: like a
+  // scrollbar, it narrows what is taller than that, and leaves the whole width to what is not.
+  const within = (width: number, tall: number) => (
+    <div style={{ width }}>
+      <div style={{ float: "right", height: tall }} />
+      <div style={{ float: "right", clear: "right", width: bar, height: 1000 }} />
+      {line}
+    </div>
+  );
+  const never = 2000;
+  const screen = await render(within(400, never));
+  await Promise.all([...document.fonts].map((face) => face.load()));
+  const rect = (element: Element) => element.getBoundingClientRect();
+  const said = () => screen.getByText(sentence).element();
+  const note = () => said().closest(".border-line") as HTMLElement;
+  const dismiss = screen.getByRole("button", { name: "Dismiss" });
+  const under = () => rect(said()).top >= rect(dismiss.element()).bottom;
+
+  const longest = Math.max(
+    ...linesOf(said()).map(({ at }) => Math.max(...at.map(({ width }) => width))),
+  );
+  const room = rect(dismiss.element()).left - 8 - rect(said()).left;
+  const width = Math.ceil(400 - room + longest) + 4;
+  await screen.rerender(within(width, never));
+  await expect.poll(under).toBe(false);
+  const beside = rect(note()).height;
+  await screen.rerender(within(width - bar, never));
+  await expect.poll(under).toBe(true);
+  expect(rect(note()).height).toBeLessThan(beside);
+
+  await screen.rerender(within(width, beside - 1));
+  await settled();
+  expect([rect(note()).width, under()]).toEqual([width - bar, true]);
+  await screen.rerender(within(width, beside));
+  expect([rect(note()).width, under()]).toEqual([width, false]);
+});
+
 test("a word longer than its panel breaks, inside it", async () => {
   const long = "IMG_20260614_183422_a_very_long_name_with_nowhere_to_break.jpg";
   const screen = await render(
