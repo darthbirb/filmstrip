@@ -203,6 +203,9 @@ test("a file that cannot be shown keeps its words and its ring, and lifts them c
   await expect.element(words).toBeVisible();
   await settled();
   expect(words.element().closest("[inert]")).toBeNull();
+  const held = document.activeElement as Element;
+  expect(held.contains(words.element())).toBe(true);
+  expect(getComputedStyle(held, "::after").content).not.toBe("none");
   await expect.element(open).toBeInTheDocument();
   await moveTo(640, 795);
   await expect.poll(() => bar("foot").inert).toBe(false);
@@ -214,6 +217,7 @@ test("a file on a drive that is away says so clear of the bars", async () => {
   const pyramid = await id("pyramid.jpg");
   const item = await itemDetail(pyramid);
   undoServe = serveFiles({ "pyramid.jpg": "data:image/jpeg;base64,AAAA" });
+  updatePreferences({ details: true });
   await recording(
     async () => {
       await render(<App />);
@@ -225,7 +229,7 @@ test("a file on a drive that is away says so clear of the bars", async () => {
       await moveTo(640, 795);
       await expect.poll(() => bar("foot").inert).toBe(false);
       await settled();
-      expect(box(said.element()).top).toBeGreaterThanOrEqual(box(bar("top")).bottom);
+      expect(box(said.element()).top).toBeGreaterThanOrEqual(box(bar("details")).bottom);
       expect(box(said.element()).bottom).toBeLessThanOrEqual(box(bar("foot")).top);
       expect(said.element().closest("[inert]")).toBeNull();
     },
@@ -250,6 +254,7 @@ test("a film plays on as the bars go, with its plate over the one at the foot", 
   await moveTo(640, 795);
   await userEvent.click(pane().getByRole("button", { name: "Play" }));
   await expect.poll(() => video.paused).toBe(false);
+  await settled();
   const plate = box(page.getByRole("toolbar", { name: "Playback" }).element());
   expect(plate.bottom).toBeCloseTo(box(bar("foot")).top - 16, 0);
   expect(plate.left).toBeCloseTo(1280 - plate.right, 0);
@@ -262,11 +267,63 @@ test("a film plays on as the bars go, with its plate over the one at the foot", 
   vi.advanceTimersByTime(waitFor("--linger"));
   await expect.poll(() => bar("plate").inert).toBe(true);
   expect(bar("foot").inert).toBe(true);
+  await settled();
   expect([video.paused, halts, JSON.stringify(box(video))]).toEqual([false, 0, drawn]);
   // The click left the focus on Play, which has gone out of reach.
-  expect(document.activeElement).not.toBe(document.body);
-  expect(document.activeElement?.closest("[inert]")).toBeNull();
-  video.pause();
+  await expect.poll(() => document.activeElement).toBe(video);
+  await userEvent.keyboard(" ");
+  await expect.poll(() => video.paused).toBe(true);
+});
+
+test("Space plays and pauses a video entered or stepped to, and the arrows still step", async ({
+  task,
+}) => {
+  const url = await inTime(task, "the recorded test clip", clip(160, 90, 600));
+  undoServe = serveFiles({ "felucca.mp4": url });
+  await entered("felucca.mp4");
+  const video = () => pane().element().querySelector("video") as HTMLVideoElement;
+  const answers = async () => {
+    await expect.poll(() => video()?.readyState).toBeGreaterThan(1);
+    video().loop = true;
+    video().muted = true;
+    await expect.poll(() => document.activeElement).toBe(video());
+    await userEvent.keyboard(" ");
+    await expect.poll(() => video().paused).toBe(false);
+    await userEvent.keyboard(" ");
+    await expect.poll(() => video().paused).toBe(true);
+  };
+  await answers();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(pane().getByRole("img", { name: "pyramid.jpg" })).toBeVisible();
+  await expect.element(area()).toHaveFocus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(pane().getByRole("heading", { name: "felucca.mp4" })).toBeInTheDocument();
+  await answers();
+  expect(bar("foot").inert).toBe(true);
+});
+
+test("the empty ground beside a set takes no focus in the docked pane, and Escape keeps the set", async () => {
+  await render(<App />);
+  showInPane(await id("pyramid.jpg"), CAIRO);
+  addToPane([await id("sphinx.jpg")], CAIRO);
+  await expect.poll(() => pane().element().querySelectorAll("[data-file]").length).toBe(2);
+  await settled();
+  const stage = pane().element().querySelector("[data-stage]") as HTMLElement;
+  const { left, bottom } = box(stage);
+  await userEvent.click(document.body, { position: { x: left + 2, y: bottom - 2 } });
+  const ground = document.elementFromPoint(left + 2, bottom - 2);
+  expect(stage.contains(ground) && !ground?.closest("[data-file]")).toBe(true);
+  expect(stage.contains(document.activeElement)).toBe(false);
+  await userEvent.keyboard("{Escape}");
+  expect(pane().element().querySelectorAll("[data-file]").length).toBe(2);
+
+  // Out of full screen the ground it had there takes no focus along.
+  setFullScreen(true);
+  await expect.poll(() => document.activeElement?.closest("[data-stage]") != null).toBe(true);
+  stage.focus();
+  setFullScreen(false);
+  await expect.poll(() => stage.hasAttribute("tabindex")).toBe(false);
+  expect(document.activeElement).not.toBe(stage);
 });
 
 test("the zoom's figure comes with a change of scale, and goes with the bars", async () => {

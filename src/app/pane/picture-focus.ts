@@ -29,6 +29,13 @@ export function focusStage() {
   to?.focus({ preventScroll: true });
 }
 
+/** A video answers its own keys, so a focus given to the place it stands in is passed on to it. */
+export function passToVideo(area: HTMLElement) {
+  if (document.activeElement === area) {
+    area.querySelector<HTMLElement>(":scope > video")?.focus({ preventScroll: true });
+  }
+}
+
 /** Full screen shows nothing else, so a focus that fell to the page is given to what it shows. */
 export function regainFocus() {
   const now = document.activeElement;
@@ -76,7 +83,7 @@ function answer(id: number, area: HTMLElement) {
   wanted = id;
   if (!area.closest("[inert]") && area.checkVisibility({ visibilityProperty: true })) {
     area.focus();
-    if (document.activeElement === area) {
+    if (area.contains(document.activeElement)) {
       wanted = null;
       return;
     }

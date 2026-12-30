@@ -98,7 +98,10 @@ export function useFullScreenFocus() {
     const now = document.activeElement;
     const back = before;
     before = null;
-    if (back?.isConnected && (!now || now === document.body || now.closest("[inert]"))) {
+    // The stage takes no focus in the docked pane, though it keeps for a moment one it had.
+    const stage = now instanceof HTMLElement && now.matches("[data-stage]");
+    if (stage) now.blur();
+    if (back?.isConnected && (stage || !now || now === document.body || now.closest("[inert]"))) {
       back.focus({ preventScroll: true });
     }
   }, [shown]);

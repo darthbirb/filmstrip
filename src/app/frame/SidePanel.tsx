@@ -166,7 +166,10 @@ export function SidePanel({
   // stays, since a panel widened until it folded is only narrowed again from here.
   const edge = side === "nav" ? "right-0" : "left-0";
   const splitter = (
-    <div className={folded ? `relative ${showRail ? "z-(--z-overlay)" : ""}` : "flex shrink-0"}>
+    <div
+      inert={full}
+      className={folded ? `relative ${showRail ? "z-(--z-overlay)" : ""}` : "flex shrink-0"}
+    >
       <div className={folded ? `absolute inset-y-0 flex ${edge}` : "contents"}>
         <Splitter
           over={folded}

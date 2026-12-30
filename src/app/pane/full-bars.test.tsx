@@ -210,21 +210,111 @@ test("Tab reaches the bars from the picture, which stay while a button there has
   expect(bar("top").contains(document.activeElement)).toBe(true);
 });
 
-test("the picture's ring comes and goes with the bars, with a dark line beside it", async () => {
+/** The picture's ring as it is drawn, or nothing. */
+const ring = () => {
+  const { boxShadow, content } = getComputedStyle(area().element(), "::after");
+  return content === "none" ? null : boxShadow;
+};
+
+test("entering, stepping and the pointer bringing the bars draw no ring on the picture", async () => {
   await entered();
-  const ring = () => getComputedStyle(area().element(), "::after").boxShadow;
-  expect(ring()).toBe("none");
-  // Back on the picture by the keyboard.
-  await userEvent.keyboard("{Tab}{Shift>}{Tab}{/Shift}");
-  await expect.element(area()).toHaveFocus();
+  expect(ring()).toBeNull();
+  await moveTo(640, 795);
   expect(reachable()).toBe(true);
-  // The light line stands against the dark one on a white picture; tokens.test.ts measures the two.
-  expect(ring()).toContain(colour("focus-on-veil"));
-  expect(ring()).toContain(colour("veil"));
+  expect(area().element().matches(":focus-visible")).toBe(true);
+  expect(ring()).toBeNull();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(pane().getByRole("img", { name: "sphinx.jpg" })).toBeVisible();
+  await expect.element(area()).toHaveFocus();
+  expect(ring()).toBeNull();
+});
+
+for (const details of [false, true]) {
+  test(`the keyboard back from a bar rings the picture between the bars, with details ${details ? "open" : "shut"}`, async () => {
+    updatePreferences({ details });
+    await entered();
+    await userEvent.keyboard("{Tab}{Shift>}{Tab}{/Shift}");
+    await expect.element(area()).toHaveFocus();
+    expect(reachable()).toBe(true);
+    // The light line stands against the dark one on a white picture; tokens.test.ts measures the two.
+    expect(ring()).toContain(colour("focus-on-veil"));
+    expect(ring()).toContain(colour("veil"));
+    await settled();
+    const { top, bottom } = getComputedStyle(area().element(), "::after");
+    expect(Number.parseFloat(top)).toBeCloseTo(
+      bar(details ? "details" : "top").getBoundingClientRect().bottom,
+      0,
+    );
+    expect(window.innerHeight - Number.parseFloat(bottom)).toBeCloseTo(
+      bar("foot").getBoundingClientRect().top,
+      0,
+    );
+    await middle();
+    pause();
+    await expect.poll(reachable).toBe(false);
+    expect(ring()).toBeNull();
+    // The pointer bringing them again is not the keyboard coming back.
+    await moveTo(640, 795);
+    expect(reachable()).toBe(true);
+    expect(ring()).toBeNull();
+  });
+}
+
+for (const [back, press] of [
+  ["Tab", "{Tab}"],
+  ["Shift+Tab", "{Shift>}{Tab}{/Shift}"],
+] as const) {
+  test(`${back} goes all the way round full screen and stops at nothing behind the picture`, async () => {
+    updatePreferences({ details: true });
+    await entered();
+    const start = document.activeElement;
+    const stops: string[] = [];
+    // Bounded, so a walk that never comes round fails.
+    for (let step = 0; step < 80; step++) {
+      await userEvent.keyboard(press);
+      const at = document.activeElement as HTMLElement;
+      if (at === start) break;
+      if (at === document.body) continue;
+      await settled();
+      const name = at.getAttribute("aria-label") ?? at.textContent ?? at.tagName;
+      stops.push(name);
+      expect(at.closest("aside"), name).not.toBeNull();
+      const { left, right, top, bottom } = at.getBoundingClientRect();
+      expect(right > left && bottom > top, name).toBe(true);
+      const seen = [left + 1, (left + right) / 2, right - 1].some((x) =>
+        [top + 1, (top + bottom) / 2, bottom - 1].some((y) => {
+          const top = document.elementFromPoint(x, y);
+          return top !== null && (at.contains(top) || top.contains(at));
+        }),
+      );
+      expect(seen, `${name} is on screen`).toBe(true);
+    }
+    expect(document.activeElement).toBe(start);
+    expect(stops).toContain("Exit Full Screen");
+    expect(stops).toContain("Next");
+    expect(stops).not.toContain("Resize Pane");
+  });
+}
+
+test("a press whose release was never heard holds nothing once the pointer moves", async () => {
+  const lost = (target: Element, x: number, y: number) =>
+    target.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, buttons: 1, clientX: x, clientY: y }),
+    );
+  await entered();
+  await moveTo(640, 795);
+  expect(reachable()).toBe(true);
+  lost(bar("foot"), 640, 795);
+  pause();
+  pause();
+  expect(reachable()).toBe(true);
   await middle();
   pause();
   await expect.poll(reachable).toBe(false);
-  expect(ring()).toBe("none");
+
+  lost(area().element(), 640, 400);
+  await moveTo(640, 795);
+  expect(reachable()).toBe(true);
 });
 
 test("a bar that goes hands the focus a click left in it to the picture, never to the page", async () => {
@@ -237,10 +327,10 @@ test("a bar that goes hands the focus a click left in it to the picture, never t
   await expect.poll(reachable).toBe(false);
   await expect.element(area()).toHaveFocus();
 
-  // A press on a bar's own ground takes the focus to the page.
+  // A press on a bar's own ground leaves the focus with nothing, and it goes back at once.
   await moveTo(900, 20);
   await userEvent.click(document.body, { position: { x: 900, y: 20 } });
-  expect(document.activeElement).toBe(document.body);
+  await expect.element(area()).toHaveFocus();
   await middle();
   pause();
   await expect.poll(reachable).toBe(false);

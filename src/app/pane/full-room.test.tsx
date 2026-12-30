@@ -35,6 +35,7 @@ const WINDOWS = [
   [1280, 800, 16],
   [960, 600, 16],
   [640, 480, 16],
+  [960, 540, 24],
   [1280, 800, 32],
   [960, 600, 32],
   [640, 480, 32],
@@ -142,8 +143,10 @@ const NONE = {
 };
 
 /** One bar over another: each keeps to its own part of the window. */
-function clash() {
-  const at = ["top", "details", "plate", "foot"].map(bar).filter((one) => one && box(one).height);
+function clash(...others: string[]) {
+  const at = ["top", "details", "plate", ...others, "foot"]
+    .map(bar)
+    .filter((one) => one && box(one).height);
   return at.slice(1).flatMap((one, index) => {
     const over = box(at[index] as Element).bottom - box(one).top;
     return over > 0.5 ? [`${at[index]?.dataset.bars} over ${one.dataset.bars} by ${over}`] : [];
@@ -182,7 +185,7 @@ for (const at of WINDOWS) {
     );
   });
 
-  test(`in ${where} the details open over the picture keep to the window, and scroll`, async () => {
+  test(`in ${where} the details open over a film keep clear of its plate, and scroll`, async () => {
     const item = { diskName: NAME };
     await filled(
       at,
@@ -192,13 +195,58 @@ for (const at of WINDOWS) {
         const { past: none, ...clean } = NONE;
         expect(rest).toEqual(clean);
         expect(past(bar("details"))).toEqual(none);
-        expect(box(bar("details")).bottom).toBeLessThanOrEqual(box(bar("foot")).top + 0.5);
+        await expect.element(page.getByRole("toolbar", { name: "Playback" })).toBeVisible();
+        expect(clash()).toEqual([]);
         const details = page.getByRole("region", { name: "Details" }).element();
         expect(box(details).height).toBeGreaterThan(2 * size);
       },
       { details: true, item },
     );
   });
+
+  test(`in ${where} what stands over a picture is clear of its open details`, async () => {
+    await filled(
+      at,
+      () => showInPane(id("pyramid.jpg"), CAIRO),
+      async () => {
+        const area = page.getByRole("group", { name: "Zoom" });
+        await expect.element(area).toHaveFocus();
+        await userEvent.keyboard("+");
+        await expect.poll(() => bar("zoom")).not.toBeNull();
+        setNews({ kind: "failed", line: "Could not copy pyramid.jpg." });
+        await expect.poll(() => pane().querySelector("[data-messages]")).not.toBeNull();
+        await settled();
+        expect(clash("zoom")).toEqual([]);
+        const said = box(pane().querySelector("[data-messages]") as Element);
+        expect(said.top).toBeGreaterThanOrEqual(box(bar("top")).bottom - 0.5);
+        const zoom = box(bar("zoom"));
+        expect(said.bottom <= zoom.top + 0.5 || said.left >= zoom.right - 0.5).toBe(true);
+      },
+      { details: true },
+    );
+  });
+
+  for (const shape of [
+    { width: 1920, height: 1080 },
+    { width: 1080, height: 1920 },
+  ]) {
+    test(`in ${where} the words of a file ${shape.width} wide that cannot be shown are clear of its open details`, async () => {
+      undoServe();
+      undoServe = () => {};
+      await filled(
+        at,
+        () => showInPane(id("felucca.mp4"), CAIRO),
+        async () => {
+          await expect.poll(() => pane().querySelector('[data-plate="unshown"]')).not.toBeNull();
+          await settled();
+          const words = box(pane().querySelector('[data-plate="unshown"]') as Element);
+          expect(words.top).toBeGreaterThanOrEqual(box(bar("details")).bottom - 0.5);
+          expect(words.bottom).toBeLessThanOrEqual(box(bar("foot")).top + 0.5);
+        },
+        { details: true, item: shape },
+      );
+    });
+  }
 
   for (const [what, name] of [
     ["wide", "pyramid.jpg"],
@@ -240,6 +288,21 @@ for (const at of WINDOWS) {
           expect(box(one).bottom).toBeLessThanOrEqual(box(bar("foot")).top + 0.5);
         }
       },
+    );
+  });
+
+  test(`in ${where} a folder's cover is clear of its open details`, async () => {
+    await filled(
+      at,
+      () => showFolderInPane(6, 1),
+      async () => {
+        const cover = box(page.getByRole("img", { name: "Cover of Cairo" }).element());
+        expect(box(bar("details")).height).toBeGreaterThan(0);
+        expect(cover.height).toBeGreaterThan(0);
+        expect(cover.top).toBeGreaterThanOrEqual(box(bar("details")).bottom - 0.5);
+        expect(cover.bottom).toBeLessThanOrEqual(box(bar("foot")).top + 0.5);
+      },
+      { details: true },
     );
   });
 

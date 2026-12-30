@@ -102,6 +102,8 @@ function track(event: PointerEvent) {
   if (resting && resting.screenX === screenX && resting.screenY === screenY) return;
   resting = null;
   pointer = { x, y, screenX, screenY };
+  // A release the page never heard of, as one outside the window may be.
+  if (event.buttons === 0) letGo();
   look();
 }
 
@@ -116,9 +118,15 @@ function press(event: PointerEvent) {
   panning = !on;
 }
 
-function release() {
+function letGo() {
   pressed = false;
   panning = false;
+}
+
+function release() {
+  letGo();
+  // A press on a bar's own ground leaves the focus with nothing.
+  if (getFullScreen() && !keeps()) regainFocus();
   stir();
 }
 
@@ -129,6 +137,19 @@ window.addEventListener("pointerout", leave, true);
 window.addEventListener("pointerdown", press, true);
 window.addEventListener("pointerup", release, true);
 window.addEventListener("pointercancel", release, true);
+
+let tabbed = false;
+window.addEventListener(
+  "keydown",
+  (event) => {
+    tabbed = event.key === "Tab";
+  },
+  true,
+);
+
+/** Whether Tab has just moved the focus off this, and it was in a bar. */
+export const tabbedFromBar = (from: Element | null) =>
+  tabbed && !pressedByPointer() && from?.closest(BARS) != null;
 
 /** Tab brings them before the browser looks for where it goes next, which passes what is inert. */
 function reveal(event: KeyboardEvent) {

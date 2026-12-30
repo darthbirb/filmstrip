@@ -14,7 +14,7 @@ export function PaneDetails({ children }: { children: ReactNode }) {
   const place =
     bars === "docked"
       ? "contents"
-      : `top-header flex max-h-[min(50%,100%-var(--spacing-header)-var(--bars-foot,0px))] flex-col ${OVER} ${SLIDES} ${bars === "out" ? "-translate-y-[calc(100%+var(--spacing-header))]" : ""}`;
+      : `top-header flex max-h-[min(50%,100%-var(--spacing-header)-var(--bars-foot,0px)-var(--spacing-over-foot))] flex-col ${OVER} ${SLIDES} ${bars === "out" ? "-translate-y-[calc(100%+var(--spacing-header))]" : ""}`;
   return (
     <div
       ref={room}
@@ -54,8 +54,9 @@ export function PaneFoot({ children }: { children: ReactNode }) {
 const PLACES = {
   /** One picture has the whole window, and the bars come in over it. */
   whole: "absolute inset-0",
-  /** What has controls of its own at its edges keeps to the room between the bars. */
-  between: "absolute inset-x-0 top-header bottom-(--bars-foot,0px) has-data-empty:overflow-auto",
+  /** What has controls of its own at its edges keeps to the room between the bars, open details one of them. */
+  between:
+    "absolute inset-x-0 top-[calc(var(--spacing-header)+var(--bars-details,0px))] bottom-(--bars-foot,0px) has-data-empty:overflow-auto",
 };
 
 /** Where what is shown stands. DECISIONS.md "Full screen". */
@@ -76,7 +77,7 @@ export function Stage({
   return (
     <div
       data-stage
-      tabIndex={-1}
+      tabIndex={full ? -1 : undefined}
       className={`outline-none ${layout} ${gap} ${full ? PLACES[place] : STAGE}`}
     >
       {children}

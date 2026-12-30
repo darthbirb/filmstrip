@@ -1,13 +1,21 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
 import { EmptyState } from "../../ui/EmptyState";
 import { useContextMenu } from "../../ui/Menu";
 import { itemMenu } from "../menus/item-menu";
-import { useBars } from "./bars";
-import { useFullScreen } from "./full-screen";
-import { holdPicture, reachPicture } from "./picture-focus";
+import { tabbedFromBar, useBars } from "./bars";
+import { getFullScreen, useFullScreen } from "./full-screen";
+import { holdPicture, passToVideo, reachPicture } from "./picture-focus";
 import { Unshown, unshownMessage, useUnshown } from "./Unshown";
 import { useZoom, ZoomPlate } from "./useZoom";
 import { Video } from "./VideoPlate";
@@ -23,14 +31,11 @@ type Props = {
 const FITS = "pane-arrive max-h-full max-w-full";
 const PICTURE = `pane-picture ${FITS}`;
 
-/**
- * The ring of what fills the window, a video's drawn round the window as a picture's is. At rest there is
- * only the picture, so it comes with the bars. DECISIONS.md "Full screen".
- */
+/** In full screen the ring stands whole: round the window, and with the bars in, between them. */
 const RING = {
   docked: "focus-ring rounded-control",
-  in: "focus-ring-window",
-  out: "outline-none",
+  in: "focus-ring-window [--ring-top:calc(var(--spacing-header)+var(--bars-details,0px))] [--ring-foot:var(--bars-foot,0px)]",
+  out: "focus-ring-window",
 };
 
 /** The item itself: a picture once its original is in, a video over its poster, or what stands in for either. */
@@ -45,11 +50,14 @@ export function Media({ item, fill = false }: Props) {
   // The item is already the one shown, so its menu's Full screen only has to go there.
   const context = useContextMenu();
   const onError = () => {
-    // What fails may hold the focus, and is about to go.
-    if (area.current?.contains(document.activeElement)) area.current.focus();
-    setShown(false);
-    setOwn(null);
-    fail();
+    // What fails may hold the focus, and has to be gone before its place takes it.
+    const held = area.current?.contains(document.activeElement);
+    flushSync(() => {
+      setShown(false);
+      setOwn(null);
+      fail();
+    });
+    if (held) area.current?.focus();
   };
 
   useEffect(() => {
@@ -60,8 +68,22 @@ export function Media({ item, fill = false }: Props) {
   const full = useFullScreen();
   const bars = useBars();
   const picture = full && fill ? FITS : PICTURE;
-  // A file that cannot be shown has no picture to keep clear of it.
-  const ring = RING[fill ? (unshown && full ? "in" : bars) : "docked"];
+  // At rest there is only the picture, and the pointer asks for no ring: it shows as the keyboard
+  // comes back from a bar, and always round a file with no picture. DECISIONS.md "Full screen".
+  const [back, setBack] = useState(false);
+  if (back && bars !== "in") setBack(false);
+  const place = fill ? bars : "docked";
+  const ring = place === "docked" || back || unshown ? RING[place] : "outline-none";
+  const onFocus = (event: FocusEvent<HTMLElement>) => {
+    const { currentTarget, target, relatedTarget } = event;
+    if (target === currentTarget && getFullScreen()) passToVideo(currentTarget);
+    const picture = target === currentTarget || target instanceof HTMLVideoElement;
+    setBack(picture && tabbedFromBar(relatedTarget));
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a video tried again finds its place with the focus.
+  useEffect(() => {
+    if (full && fill && area.current) passToVideo(area.current);
+  }, [full, fill, unshown, attempt]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: entering full screen is what brings a folded pane within reach.
   useEffect(() => {
     if (fill && area.current) reachPicture(item.id, area.current);
@@ -137,7 +159,7 @@ export function Media({ item, fill = false }: Props) {
     <figure
       className={`m-0 flex flex-col ${fill ? "min-h-0 min-w-0 flex-1" : "w-full"} ${
         full && fill
-          ? "has-data-empty:pt-header has-data-empty:pb-(--bars-foot,0px)"
+          ? "has-data-empty:pt-[calc(var(--spacing-header)+var(--bars-details,0px))] has-data-empty:pb-(--bars-foot,0px)"
           : "has-data-empty:min-h-fit"
       }`}
     >
@@ -148,6 +170,8 @@ export function Media({ item, fill = false }: Props) {
         ref={area}
         tabIndex={fill ? -1 : undefined}
         {...zoom.handlers}
+        onFocus={fill ? onFocus : undefined}
+        onBlur={fill ? () => setBack(false) : undefined}
         onContextMenu={(event) => openMenu(event)}
         className={`relative flex min-h-0 items-center justify-center ${fill ? "flex-1" : "max-h-(--pane-media-max) w-full"} ${
           full && fill ? "has-data-empty:overflow-auto" : "has-data-empty:min-h-fit"

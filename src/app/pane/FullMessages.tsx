@@ -20,8 +20,8 @@ const PASSING: readonly FootNews["kind"][] = [
 ];
 
 /**
- * What the foot of navigation and the messages over the grid would say, over the picture in full
- * screen, which hides both. What failed stays until it is put away, whatever the bars do; what was
+ * What an act came to, over the picture in full screen, which hides the foot of navigation and the
+ * messages over the grid that would say it. What failed stays until it is put away, whatever the bars do; what was
  * done goes after a while, and comes back with them. DECISIONS.md "Full screen".
  */
 export function FullMessages() {
@@ -38,7 +38,7 @@ export function FullMessages() {
 
   if (!full || (!news && !report)) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 bottom-(--bars-foot,0px) z-2 flex flex-col items-end">
+    <div className="pointer-events-none absolute inset-x-0 top-0 bottom-[calc(var(--bars-foot,0px)+var(--spacing-over-foot))] z-2 flex flex-col items-end">
       {/* Clear of the bar and of the details open under it, while there is room for that. */}
       <div
         aria-hidden

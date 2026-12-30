@@ -212,6 +212,7 @@ spacing:
   plate: 2.5rem
   plate-full: 40rem
   message-full: 28rem
+  over-foot: 4.5rem
   chip: 1.625rem
   chip-remove: 1.125rem
   badge: 1.25rem
@@ -777,7 +778,8 @@ since the picture under it does not change. `glass` is the class that lays the `
 the focus ring for its own. `stage` keeps one value in every theme too, and what is written straight
 on it takes the `on-veil` inks: an empty place's glyph and words, or a file's extension. The ring of a
 picture that fills the window is `focus-on-veil` with a line of `veil` inside it, `focus-ring-window`, so
-it is seen on a white picture; every other ring on `stage` stays the theme's `focus`.
+it is seen on a white picture. It is drawn only as the keyboard comes back to the picture from a bar, in
+the room between the bars, and always round a file that cannot be shown; every other ring on `stage` stays the theme's `focus`.
 
 **Contrast is measured, not asserted.** In each theme `src/styles/tokens.test.ts` paints every ink
 on every surface it stands on and fails under 4.5:1 for words and 3:1 for a mark that carries
@@ -1418,17 +1420,21 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   window's top and as tall as the window lets it be.
 - **Full screen.** The picture alone on `stage`, as large as the screen lets it be but never past its own
   pixels, with no corner, outline or margin, and no title bar. Two bars come in over it, on `panel`, edged in `line`: the header at the
-  top, with the open details under it in half the window at most, and the action bar with the filmstrip at
-  the foot. They slide in from their edges over `--motion-size` with the pointer near either edge or the
+  top, with the open details under it in half the window at most and never nearer the bar at the foot than
+  `over-foot`, a plate's room, and the action bar with the filmstrip at the foot. They slide in from their edges over `--motion-size` with the pointer near either edge or the
   keyboard in one, and go `--linger` after nothing holds them. The header's control is a glyph button at
   its left end, an arrow pointing along the edge that moves: left going in, right coming out, where it
   wears the pressed state and the fold button is gone. It goes with the item, so a pane showing nothing
   has none, but in full screen, where it is the way out. The disclosure is there as wide as its figures.
-  A folder's cover, several files and an empty place stand in the room between the bars.
-- **Message in full screen.** What the foot of navigation or the messages over the grid would say, over the
-  picture at the right: `message-full` wide at most, a grid inset from the edges, under the header and the
-  open details, on `panel` in an `--outline` of `line` at the `overlay` corner. What was done goes after
-  `--linger-message` and is back with the bars; what failed stays.
+  A folder's cover, several files and an empty place stand in the room between the bars, open details one
+  of them.
+- **Message in full screen.** What an act came to, which the foot of navigation or the messages over the
+  grid would say, over the picture at the right: `message-full` wide at most, a grid inset from the edges,
+  under the header and the open details and, with room for it, `over-foot` above the bar at the foot, on `panel` in an
+  `--outline` of `line` at the `overlay` corner. What was done goes after `--linger-message` and is back
+  with the bars; what failed stays. The lines of what is still running, a copy or indexing among them, and
+  the banner that files could not be indexed wait behind the picture: they are about the library, and are
+  still there on leaving.
 - **Filmstrip.** A frame for each item in the place, `strip-frame`: outlined in `line` at the `box`
   corner, the one shown centred and carrying the `in-pane` ring, `--strip-ring` (3px) wide outside the
   outline, the rest sitting back at `--strip-rest` until the pointer is on one. A frame never moves
@@ -1492,7 +1498,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `openExternal` glyph with the words as its tooltip, **then the extension**, which begins the
   header's figures instead; the message and the glyph never leave, and over a picture narrower than
   they are the plate runs past its edges. Measured, never at a width written down. It never fades,
-  and in full screen it rises clear of the bar that comes in at the foot. In the Trash it has no button. In a set it is the message
+  and in full screen it moves clear of the bar that comes in at the foot and of the open details. In the Trash it has no button. In a set it is the message
   alone, and a file with no room for that under its × has no plate, only its extension on the hatch
   when it has no thumbnail. A file whose drive is away has the empty state in the picture's place,
   Archive is offline; in a set those words are its plate's message.

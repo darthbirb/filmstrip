@@ -1313,11 +1313,23 @@ the picture as the bar goes, never to the page. **Entered by a key with the poin
 they wait for it to move**, as nobody moved it there to ask. Entered by the button, they stay until the
 pointer has left them.
 
-**What says that something failed never goes with the bars.** The foot of navigation and the messages over
-the grid are behind the picture, so both are said over it instead, at the right, under the header and the
-open details. A failure, a refusal and a report of what stayed behind stand until they are put away. What was done goes after
-`--linger-message`, longer than the bars take, since it is read and its Undo reached, and is back with
-the bars. The words of a file that cannot be shown stay too, and rise clear of the bar at the foot.
+**What an act came to is said over the picture, and a failure never goes with the bars.** The foot of
+navigation and the messages over the grid are behind the picture, so an act's news and its report of what
+stayed behind are said over it instead, at the right, under the header and the open details. A failure, a
+refusal and that report stand until they are put away. What was done goes after `--linger-message`, longer
+than the bars take, since it is read and its Undo reached, and is back with the bars. The words of a file
+that cannot be shown stay too, and rise clear of the bar at the foot.
+
+**What the library is doing waits behind the picture.** The lines of a copy, a move, an export or a delete
+still running, the lines of indexing, and the banner that files could not be indexed are not said in full
+screen. They are about the library and not about what was just done to this picture, they are still there on
+leaving, and nothing is lost by the wait: what a job comes to is news, which is said over the picture as it
+ends.
+
+**The open details leave a plate its room.** They end `over-foot` above the bar at the foot, whatever is
+shown, so that a video's controls, a zoom's figure and the words of a file that cannot be shown are never
+under them, and a message stands above all three while the window is tall enough for it. Those words move
+down as well as up to stay between them.
 **A question docks the pane first**, as "A drive with no Recycle Bin" says, and so does whatever puts the
 caret in navigation or in search: the answer would be typed where nobody can see it.
 
@@ -1326,9 +1338,16 @@ each file of a set its × at its own, and a bar would come in over them; these, 
 place, keep to the room between the bars. That room is there whether the bars are or not, so nothing in
 it moves.
 
-**The picture's ring shows only with the bars.** The focus is on the picture from the first moment, so
-that the arrows step, and a ring round the whole window at rest would be the one thing there that is not
-the picture. A file that cannot be shown keeps its ring, since it has no picture to spoil.
+**The picture's ring shows only as the keyboard comes back to it from a bar.** The focus is on the picture
+from the first moment, so that the arrows step, and a ring at rest would be the one thing there that is not
+the picture. Entering, a step and the pointer bringing the bars draw none: nobody moved the focus, and a
+ring round the window would be cut by both bars into two lines down its sides. Tab back from a bar did move
+it, so the ring shows until the bars go, whole, in the room between them. A file that cannot be shown keeps
+its ring, since it has no picture to spoil.
+
+**A video has the focus itself, and nothing behind the picture can take it.** The place a picture stands in
+has it otherwise, but Space plays and pauses only from the video or its controls. The panels' splitters are
+out of reach with the columns, or Tab would stop at one unseen and an arrow there would resize the pane.
 
 **F11 goes in and out, and Escape only out.** F11 is every Windows viewer's key for it. It is every other
 key's equal: a field, an open menu or list, a question and a dialog keep it, and held down it acts once.

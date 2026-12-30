@@ -125,15 +125,22 @@ export function Unshown({ item, area }: { item: ItemDetail; area: RefObject<HTML
         <Still item={item} alt={item.diskName} />
         <UnshownPlate
           item={item}
-          lift={
-            bars === "in"
-              ? `max(0px, var(--bars-foot, 0px) - (100cqh - min(${fits.join(", ")}) * ${height / width}) / 2)`
-              : undefined
-          }
+          lift={bars === "in" ? lifted(`min(${fits.join(", ")}) * ${height / width}`) : undefined}
         />
       </div>
     </div>
   );
+}
+
+/**
+ * How far the plate rises as the bars come in: until it is clear of the one at the foot, and never so
+ * far, or down as far as it takes, that the open details lie over it.
+ */
+function lifted(still: string) {
+  const row = "(var(--spacing-plate) + 2 * var(--spacing-tile-gap))";
+  const foot = `(50cqh + max(${still}, ${row}) / 2)`;
+  const under = `(var(--spacing-header) + var(--bars-details, 0px) + ${row})`;
+  return `${foot} - clamp(${under}, ${foot}, 100cqh - var(--bars-foot, 0px))`;
 }
 
 /**
@@ -174,7 +181,7 @@ function UnshownPlate({ item, lift }: { item: ItemDetail; lift?: string }) {
   return (
     <div
       ref={row}
-      style={{ translate: lift && `0 calc(-1 * ${lift})` }}
+      style={{ translate: lift && `0 calc(-1 * (${lift}))` }}
       className={`absolute inset-x-0 bottom-[min(0px,calc(50%-var(--spacing-plate)/2-var(--spacing-tile-gap)))] flex justify-center p-tile-gap ${SLIDES}`}
     >
       {/* The whole line out of sight, with both faces of the button, so what leaves is measured. */}
