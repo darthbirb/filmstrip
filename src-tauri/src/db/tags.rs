@@ -555,7 +555,7 @@ pub struct FolderCovers {
 }
 
 /// What a set of files carries: the files found, the tags they hold themselves, the most carried
-/// first, then each folder's, in path order from the source down. Artboards › Tagging a set.
+/// first, then each folder's, in path order from the source down.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

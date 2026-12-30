@@ -3,7 +3,7 @@ import type { Tally } from "../../ipc/bindings/Tally";
 import { files, formatBytes, formatCount } from "../../lib/format";
 import type { Wording } from "../../ui/Upright";
 
-// How Empty Trash… asks, counts and ends. Artboards › The Trash in the Recycle Bin.
+// How Empty Trash… asks, counts and ends. DECISIONS.md "Emptying the Trash".
 
 /** A sentence in pieces, each term it names set apart to be drawn in `fg`. */
 export type Said = readonly (string | { term: string })[];

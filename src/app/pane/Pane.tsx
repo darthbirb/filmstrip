@@ -87,7 +87,7 @@ export function Pane() {
   useFullScreenKey(folder.status === "ready" || set.length > 1 || shown.status === "ready");
   if (folder.status !== "empty") return <FolderPane shown={folder} />;
   if (set.length > 1) {
-    // The bar goes, as wherever there is no one file to act on. Pane › several.
+    // The bar goes, as wherever there is no one file to act on.
     return (
       <div className="flex h-full flex-col">
         <h2 className="sr-only">{Files(set.length)}</h2>

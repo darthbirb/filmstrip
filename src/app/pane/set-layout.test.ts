@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 
 import { EQUAL, type Least, layOutSet, place, scaleLimit } from "./set-layout";
 
-// The boards on Pane › several: a 20rem pane's media area is 304 × 386, a 14rem one's 208 × 386,
-// with the tile-gap between files and pane-set-least at the root size of 16px.
+// A 20rem pane's media area is 304 × 386, a 14rem one's 208 × 386, with the tile-gap
+// between files and pane-set-least at the root size of 16px.
 const WIDE = { width: 304, height: 386 };
 const NARROW = { width: 208, height: 386 };
 const GAP = 6;

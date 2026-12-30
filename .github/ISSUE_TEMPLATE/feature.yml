@@ -24,7 +24,7 @@ body:
     id: design
     attributes:
       label: Design
-      description: The sheet and artboard in docs/design that draw it, or "needs drawing".
+      description: The page in docs/design or the entry in its BACKLOG.md that draws it, or "needs drawing".
     validations:
       required: true
   - type: textarea

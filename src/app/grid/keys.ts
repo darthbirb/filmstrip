@@ -52,7 +52,7 @@ export const MOVES: ReadonlySet<string> = new Set([
 
 /**
  * Where a key moves the ring from `index` among `count` tiles, `page` pixels to a screen; null for
- * a key that does not move it. Reading order across rows. Artboards › Selecting.
+ * a key that does not move it. Reading order across rows. DECISIONS.md "The grid".
  */
 export function step(
   rows: Rows,

@@ -4,9 +4,9 @@ For anyone asking what the app can do today. [All docs](README.md).
 
 Every capability Filmstrip has or is to have, and whether it is built yet.
 
-**The four states.** **Built** — it works in the app. **Drawn** — Claude Design has drawn it and
-it is waiting to be built. **Backlogged** — an entry in `docs/design/BACKLOG.md` waiting to be
-drawn. **Not started** — neither.
+**The four states.** **Built** — it works in the app. **Drawn** — an entry in
+`docs/design/BACKLOG.md` marked DRAWN, waiting to be built. **Backlogged** — an entry there waiting
+to be drawn. **Not started** — neither.
 
 ## The library
 
@@ -135,5 +135,5 @@ drawn. **Not started** — neither.
 | System, Dark, Light and Black themes | Built | `dress_window`, Settings › Appearance; Dark until another is chosen, in place before the window shows, System following Windows as it changes: DECISIONS.md "The look" |
 | Settings | Built, with Appearance, Sources, Destination Keys, Tags, Backups and Trash in it | |
 | The app's own right-click menus | Built | on a tile, a set of checked tiles, a frame, the pane's picture, a folder and a source, every verb included, each row ending in its key while the key would do the same: DECISIONS.md "Right-click menus" |
-| A scrubber for very large folders | Backlogged | |
+| A scrubber for very large folders | Drawn | to be built only if the largest folders still feel unnavigable |
 | Compression review, duplicate detection, a storage screen | Not started | PRODUCT.md "Later" |

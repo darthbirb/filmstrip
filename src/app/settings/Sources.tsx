@@ -389,7 +389,7 @@ function Costs({ trashed }: { trashed: number }) {
 
 /**
  * Forgets a source, its files in the Recycle Bin left there, run outside the row so Settings holds
- * still meanwhile; one that fails puts its row back. Artboards › Sources.
+ * still meanwhile; one that fails puts its row back. DECISIONS.md "The Trash is the Recycle Bin".
  */
 async function removeNow(source: SourceSummary, onKept: () => void) {
   if (settingsHeld()) return;

@@ -16,9 +16,9 @@ coding agent working from the queue.
 | [DECISIONS.md](DECISIONS.md) | Contributor, agent | Why the code is built the way it is. |
 | [SCHEMA.md](SCHEMA.md) | Contributor, agent | The tables, the rules the data keeps, and the query language. |
 | [DESIGN.md](DESIGN.md) | Contributor, agent | How it looks: tokens and shapes. |
-| [design/README.md](design/README.md) | Contributor, agent | The drawn sheets the interface is built from. |
-| [design/LOOK.md](design/LOOK.md) | Contributor, agent | The rules of the new look, while it is being built. |
-| [design/BACKLOG.md](design/BACKLOG.md) | Contributor, agent | What still needs drawing. |
+| [design/README.md](design/README.md) | Contributor, agent | The drawings the interface is built from. |
+| [design/LOOK.md](design/LOOK.md) | Contributor, agent | The rules of the look. |
+| [design/BACKLOG.md](design/BACKLOG.md) | Contributor, agent | What still needs drawing, and what is drawn and not yet built. |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Contributor, agent | Setting up, running and testing the app. |
 | [WORKFLOW.md](WORKFLOW.md) | Visitor, contributor, agent | How work is queued, built and reviewed, and what applies to your pull request. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Contributor, agent | Branches, commits, pull requests and releases. |

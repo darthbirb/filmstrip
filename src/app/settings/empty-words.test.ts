@@ -11,8 +11,6 @@ import {
   skippedLine,
 } from "./empty-words";
 
-// Artboards › The Trash in the Recycle Bin.
-
 const sentence = (said: Said) =>
   said.map((part) => (typeof part === "string" ? part : part.term)).join("");
 

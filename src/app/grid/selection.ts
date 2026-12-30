@@ -21,7 +21,7 @@ export function toggled(selection: Selection, id: number): Selection {
 
 /**
  * The tiles from the last one checked to this one, in the place's order. It replaces what was
- * checked, or `adds` to it; with nothing checked it runs from `from`. Artboards › Selecting.
+ * checked, or `adds` to it; with nothing checked it runs from `from`. DECISIONS.md "The grid".
  */
 export function ranged(
   selection: Selection,
@@ -51,7 +51,7 @@ export function pruned(selection: Selection, present: ReadonlySet<number>): Sele
 }
 
 // A selection belongs to the place it was made in and clears when you leave it. A folder renamed
-// or moved under you is the same place. Artboards › Selecting.
+// or moved under you is the same place. DECISIONS.md "The grid".
 
 /** A checked file, with what the bar, its verbs and a drag read of it. */
 export type CheckedFile = Pick<ItemRow, "id" | "folderId" | "sizeBytes" | "favorite"> & {
@@ -147,7 +147,7 @@ export function keepChecked(listed: readonly ItemRow[]) {
 
 /**
  * Ctrl+A takes the whole place and Escape clears it, from anywhere but a field, a question or
- * Settings. What is open closes first: a menu, a field, full screen. Artboards › Selecting.
+ * Settings. What is open closes first: a menu, a field, full screen. DECISIONS.md "The grid".
  */
 export function useSelectionKeys(order: readonly number[]) {
   useEffect(() => {

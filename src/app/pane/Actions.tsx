@@ -39,7 +39,7 @@ export function Actions({ item }: { item: ItemDetail }) {
 
 /**
  * A file in the Trash has the way back and nothing else, worded and from the left, with no ⋯
- * because there is nothing left for it to hold. Pane sheet "A file in the Trash".
+ * because there is nothing left for it to hold. DECISIONS.md "The pane".
  */
 function InTrash({ item }: { item: ItemDetail }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -82,7 +82,7 @@ function InLibrary({ item }: { item: ItemDetail }) {
   const favorite = useFavourite(item.id, item.favorite);
   useAnswer(bar, item.id);
 
-  // Written in the order the drawing writes them, which is also the order they leave the bar.
+  // Written in the order they leave the bar.
   const actions: Action[] = [
     {
       id: "reveal",

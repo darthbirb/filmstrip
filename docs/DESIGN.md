@@ -837,7 +837,7 @@ Nothing Matches “zebra”. Why something failed or stayed is its
 **Reason**, in every list's column and wherever it is said, never Error, and never the words the
 error came with. An ellipsis only where a choice or
 typing follows before anything happens, and figures for a count. One act has one name everywhere
-it appears; the Components sheet's Words block lists them, with the reason each changed.
+it appears: what a menu's row, a tooltip and a banner's button do alike, they call alike.
 
 Names that drifted are held to one. **Sorting Box** is every sorting source wherever one is said: a
 question's answer, Move to…, the pick a paste or a drop asks, an act's line, a destination key's row

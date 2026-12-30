@@ -84,8 +84,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
       ? (items as Trashed[])
       : null;
   const days = useMemo(() => (trashed ? byDay(trashed) : null), [trashed]);
-  // A search's folders stand before its files, each file saying where it lives. Artboards › A
-  // search is a place.
+  // A search's folders stand before its files, each file saying where it lives. DECISIONS.md "Search".
   const search = place?.kind === "search" ? place : null;
   const outcome = useSearchOutcome(search?.query);
   const found = (search && outcome?.kind === "found" && outcome.folders) || NO_FOLDERS;
@@ -127,7 +126,7 @@ export function Grid({ mode }: { mode: LayoutMode }) {
   const ring = [ringed, inPane, order[0]].find((id) => id != null && indexOf.has(id)) ?? null;
   const focusing = useRef<number | null>(null);
 
-  // A file that leaves the grid leaves the set. Artboards › Selecting.
+  // A file that leaves the grid leaves the set. DECISIONS.md "The grid".
   useEffect(() => {
     if (items) keepChecked(items);
   }, [items]);
@@ -613,7 +612,7 @@ function Tile(props: TileProps) {
               fit={fit}
             />
           </button>
-          {/* Clicking the picture shows it; the box is the other target. Components › Selection checkbox. */}
+          {/* Clicking the picture shows it; the box is the other target. */}
           <SelectBox
             label={`Select ${item.diskName}`}
             checked={checked}

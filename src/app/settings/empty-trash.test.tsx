@@ -24,8 +24,7 @@ import { getReport, showReport } from "../undo/report-store";
 import { Settings } from "./Settings";
 import { getEmptying } from "./settings-store";
 
-// Against the dev mock, whose files are each 2,400,000 bytes; Cairo (6) holds a few. Artboards ›
-// The Trash in the Recycle Bin.
+// Against the dev mock, whose files are each 2,400,000 bytes; Cairo (6) holds a few.
 
 beforeAll(() => watchDeletes());
 

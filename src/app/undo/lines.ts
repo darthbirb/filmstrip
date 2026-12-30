@@ -6,7 +6,7 @@ import type { UndoReport } from "../../ipc/bindings/UndoReport";
 import type { AppError } from "../../ipc/commands";
 import { files, formatBytes, formatCount, formatCounted } from "../../lib/format";
 
-// Every sentence an act and its undo say, as Artboards › Undo words them. DECISIONS.md "Undo".
+// Every sentence an act and its undo say. DECISIONS.md "Undo".
 
 const are = (n: number) => (n === 1 ? "is" : "are");
 /** Lisbon’s, and Trips’: a name that ends in s takes the apostrophe alone. */
@@ -70,7 +70,7 @@ function copiedWhat(act: CopyAct, carried: number) {
 
 /**
  * The line at the foot after a copy that was stopped: what came in, counted against what it
- * carried. Artboards › Bringing files in.
+ * carried.
  */
 export function copyCancelledLine(batch: Batch, whole: number): string {
   const to = batch.act.kind === "copy" ? batch.act.to : "";
@@ -284,7 +284,7 @@ function changed(change: Change): Changed {
   }
 }
 
-/** The line after a rename, a merge or a delete on the tags screen. Artboards › Tags. */
+/** The line after a rename, a merge or a delete on the tags screen. */
 function retagLine(change: Change, fileCount: number, folderCount: number) {
   const { verb, kind, was, is } = changed(change);
   const what = filesAndFolders(fileCount, folderCount);
@@ -406,7 +406,6 @@ const folderOf = (one: Stayed) => (one.at.kind === "folder" ? (one.at.path.at(-1
  * What the foot says when the Recycle Bin would not take files Delete sent it: what went, when
  * any did, out of all it was asked to delete, those no longer in the library, then where the
  * refused stay. `asked` counts those waiting on the question a drive with no Recycle Bin asks.
- * Artboards › The Trash in the Recycle Bin.
  */
 export function binRefusedLine(rows: readonly Stayed[], trashed = 0, asked = 0, gone = 0) {
   const [first] = rows;
@@ -433,7 +432,6 @@ export function noBinDrives(drives: readonly string[]) {
 /**
  * The head of Delete's question about files on drives with no Recycle Bin: the drives, or, when
  * the rest of the selection went to the bin, how many of it are asked about.
- * Artboards › The Trash in the Recycle Bin.
  */
 export function noBinHead(drives: readonly string[], asked: number, whole: number) {
   if (asked === whole) return noBinDrives(drives);

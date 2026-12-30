@@ -158,7 +158,7 @@ export function selectedRowId(place: Place | null) {
   if (!place) return null;
   if (place.kind === "sorting") return SORTING_ID;
   if (place.kind === "trash") return TRASH_ID;
-  // No row is a search's place, so none is lit. Artboards › A search is a place.
+  // No row is a search's place, so none is lit.
   if (place.kind === "search") return null;
   const folder = place.path.at(-1);
   return folder ? folderRowId(folder.id) : null;
@@ -193,7 +193,7 @@ export const QUIET_ROWS: TreeRow[] = [sortingRow([]), TRASH_ROW].map((row) => ({
   disabled: true,
 }));
 
-/** Where the library sources will be, while there is none. Artboards › Sources, first. */
+/** Where the library sources will be, while there is none. */
 export function NoLibrary() {
   return <TreeNote>The folders you add are listed here.</TreeNote>;
 }

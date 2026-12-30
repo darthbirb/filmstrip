@@ -47,7 +47,7 @@ const ENDED = async () => true;
 
 /**
  * Tag…: what a set of checked files carries and whose each tag is, with the shared tag field to
- * add one to all of them. Each add and remove is one batch, with the Line. Artboards › Tagging a set.
+ * add one to all of them. Each add and remove is one batch, with the Line. DECISIONS.md "Undo".
  */
 export function TagSheet({ itemIds, anchor, maxHeight, onClose, onGone }: Props) {
   const id = useId();

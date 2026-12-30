@@ -9,8 +9,8 @@ import { addToPane, paneDrop, paneSetLimit } from "../pane/pane-store";
 import { getPlace } from "../place";
 import type { CheckedFile } from "./selection";
 
-// A tile or a set dragged onto a tree row is Move to… that row. Artboards › Dragging onto a folder.
-// Onto the pane, it adds them to what the pane shows. Pane › several.
+// A tile or a set dragged onto a tree row is Move to… that row. DECISIONS.md "The grid".
+// Onto the pane, it adds them to what the pane shows. DECISIONS.md "Several files in the pane".
 
 /** What a row does with a drop: takes it, opening first if it is shut and held, or says why not. */
 export type Landing =

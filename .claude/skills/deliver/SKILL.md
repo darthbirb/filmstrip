@@ -25,7 +25,7 @@ Label it `in-progress` (`gh issue edit <n> --add-label in-progress`). Nothing `r
 
 ## 3. Understand it
 
-Read the issue, its section of `docs/PRD.md`, its sheet in `docs/design/` and every
+Read the issue, its section of `docs/PRD.md`, its drawing in `docs/design/` and every
 `docs/DECISIONS.md` section the touched code cites. Plan the change before writing it; anything
 in `src-tauri/` that moves the user's files gets its plan written into the pull request.
 
@@ -47,7 +47,7 @@ and `deep` run every gate in `AGENTS.md` "Commands", as CI does. A branch that h
 its tier, by WORKFLOW.md "Review tiers", runs the gates of the tier it is now.
 
 Then look at anything visible: the dev server on 1422 and the Playwright MCP, at several widths,
-against the sheet it was drawn on; and for anything the mock cannot show, the real window
+against its drawing; and for anything the mock cannot show, the real window
 (`docs/DEVELOPMENT.md` "Seeing the app"). Screenshots are evidence for you, never a substitute
 for the gates.
 
@@ -83,8 +83,8 @@ check is root-caused and fixed the same way, never skipped. A finding on the tit
 Label the pull request `needs-human`, say in one comment exactly what is being asked, and
 return; the queue goes on to the next issue. Only for: a change that deletes or moves the user's
 files in a way the app did not before, a migration that rewrites existing data, a new visual
-direction the sheets do not settle, or a requirement the PRD contradicts or leaves open.
-Everything else decides itself by the PRD, the sheets and `DECISIONS.md`.
+direction the drawings do not settle, or a requirement the PRD contradicts or leaves open.
+Everything else decides itself by the PRD, the drawings and `DECISIONS.md`.
 
 ## Keeping the queue going
 

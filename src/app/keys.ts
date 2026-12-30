@@ -127,7 +127,7 @@ async function chosenFiles(what: string) {
   return { files: file ? [file] : [] };
 }
 
-/** A press of one key, answered as Artboards › Destination keys draws each case. */
+/** A press of one key, as DECISIONS.md "Destination keys" answers each case. */
 export async function press(digit: string) {
   const { keys, sources } = getIndex();
   const bound = keys.find((one) => one.key === digit);

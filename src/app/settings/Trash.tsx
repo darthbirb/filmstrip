@@ -30,9 +30,8 @@ import {
 } from "./empty-words";
 import { finishEmptying, getEmptying, startEmptying, useEmptying } from "./settings-store";
 
-// What the library has in the Recycle Bin, where a deleted file goes, and emptying it. Artboards ›
-// The Trash in the Recycle Bin; DECISIONS.md "The Trash is the Recycle Bin" and "Emptying the
-// Trash".
+// What the library has in the Recycle Bin, where a deleted file goes, and emptying it.
+// DECISIONS.md "The Trash is the Recycle Bin" and "Emptying the Trash".
 
 export function Trash() {
   const held = useIndex().totals?.trash;

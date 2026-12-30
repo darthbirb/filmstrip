@@ -165,7 +165,7 @@ export function Navigation() {
   /**
    * What a row does with files dropped on it: a folder, a source or a favourite takes them, but
    * not the files' own folder, not the Trash, not a drive that is away, and the Sorting Box only
-   * when it is one folder. Artboards › Dragging onto a folder.
+   * when it is one folder. DECISIONS.md "The grid".
    */
   const landingFor = (id: string, carried: readonly CheckedFile[]): Landing | null => {
     const refuse = (why: string): Landing => ({ kind: "refuse", why });
@@ -195,7 +195,7 @@ export function Navigation() {
   /**
    * What a row does with files from Explorer: as for a move, a folder, a source or a favourite takes
    * them, the Trash never does, and the Sorting Box asks which source when it has more than one.
-   * Artboards › Bringing files in.
+   * DECISIONS.md "Bringing files in".
    */
   landingOutside.current = (id, paths) => {
     if (id === TRASH_ID) return { kind: "refuse", why: "Only Delete sends to the Trash" };

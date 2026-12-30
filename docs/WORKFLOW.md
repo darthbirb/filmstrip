@@ -10,7 +10,7 @@ can be built.
 
 A pull request a person wrote is held to the same bar as an agent's. These parts apply to it:
 
-- **"Designs"**, when it changes the interface: it is built from the sheets, and a shape it adds
+- **"Designs"**, when it changes the interface: it is built from the drawings, and a shape it adds
   goes in `docs/DESIGN.md`.
 - **"Review"**: the `reviewer` agent posts its findings on the pull request, and a push is reviewed
   again. The queue picks up only the owner's pull requests and Dependabot's by itself, so the owner
@@ -35,17 +35,18 @@ direction, pane, selection, search, menus, settings — each from two to four ca
 picked between in the real window. What won is written into DECISIONS.md.
 
 **Now each capability is an issue**, built from its drawing by the `deliver` skill. Candidates
-come back only when a pull request is labelled `needs-human` for a direction the sheets do not
+come back only when a pull request is labelled `needs-human` for a direction the drawings do not
 settle: the dev readout at the foot of a debug window switches between them, by click or by the
 digit beside each, and its last entry shows every candidate at once. A production build always
 takes the first. When the owner picks, the others and their picker entry are deleted.
 
 ## Designs
 
-The sheets in `docs/design/` are what the interface is built from; its README lists them. The
-`design-pass` skill draws `docs/design/BACKLOG.md` in them directly (DECISIONS.md "The look").
-**A feature that adds a shape adds it to `docs/DESIGN.md`**, and its states are checked on the
-real surface.
+The pages in `docs/design/` draw the look the interface is built from; its README lists them, and
+`LOOK.md` has their rules. What a surface does is in `docs/PRODUCT.md`, and its states and words in
+`docs/DESIGN.md`. The `design-pass` skill draws `docs/design/BACKLOG.md` in the pages directly
+(DECISIONS.md "The look"). **A feature that adds a shape adds it to `docs/DESIGN.md`**, and its
+states are checked on the real surface.
 
 ## Running the queue
 

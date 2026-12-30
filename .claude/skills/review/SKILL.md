@@ -45,7 +45,7 @@ one size. No fixed sleeps, no skipped or loosened tests, no snapshot written to 
 
 **Built from the design system.** No number a token does not supply; colours, sizes and
 durations come from `src/styles/app.css`. A new shape is added to `docs/DESIGN.md`. What is on
-screen matches its sheet in `docs/design/`. Real buttons, labels and roles; the keyboard
+screen matches its drawing in `docs/design/`. Real buttons, labels and roles; the keyboard
 reaches everything; focus is visible and lands somewhere sensible.
 
 **Clean code.** Names say what things are. No dead code, no duplicated logic, no speculative
@@ -78,7 +78,7 @@ description, as Title skips it (DECISIONS.md "The Title check"); neither is a fi
 
 - **`docs`** checks "Docs true", "One outcome" and "Title and description" only: every
   statement is true of the code, every doc pointer resolves, nothing contradicts `docs/PRD.md`
-  or `DECISIONS.md`, and a sheet agrees with `docs/DESIGN.md`. The other headings have nothing
+  or `DECISIONS.md`, and a drawing agrees with `docs/DESIGN.md`. The other headings have nothing
   to check.
 - **`light`** and **`standard`** check every heading.
 - **`deep`** checks every heading, and walks "Keeps the user's files safe" case by case for

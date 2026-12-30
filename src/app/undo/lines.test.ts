@@ -71,7 +71,7 @@ const EMPTY: Act = { kind: "deleteFolder", name: "Egypt", parent: "Trips", into:
 const ADD_TAG: Act = { kind: "addTag", tag: "upper east side" };
 const REMOVE_TAG: Act = { kind: "removeTag", tag: "felucca" };
 
-test("each act's line, and the line after undoing it, read as Artboards › Undo's table does", () => {
+test("each act has its line, and another after undoing it", () => {
   const rows: [Act, number, string, string][] = [
     [MOVE, 3, "Moved 3 files to Cairo.", "3 files are back in Trips."],
     [DELETE, 5, "Moved 5 files to the Recycle Bin.", "5 files are back in Cairo."],
@@ -453,7 +453,7 @@ test("a folder's delete asks, and says what went when the folder stayed, as the 
   expect(folderStayedBanner("Egypt", 0, 0, null)).toBe("Egypt could not go");
 });
 
-test("Restore's line, its undo, and its refusal read as Artboards › Trash words them", () => {
+test("Restore says what came back, whole or in part, and its undo what went", () => {
   const one: Act = { kind: "restore", to: "Cairo", one: "IMG_0031.jpg" };
   expect(actLine(batch(one, 1))).toBe("Restored IMG_0031.jpg to Cairo.");
   expect(undoneLine(undone(one, 1))).toBe("IMG_0031.jpg is back in the Trash.");
@@ -545,7 +545,7 @@ test("a label key's lines name it as a label key, never a key alone", () => {
   expect(undoBannerLine(undone(merged, 0, 0))).toBe("The label key place could not come back");
 });
 
-test("a copy's lines read as Artboards › Bringing files in has them", () => {
+test("a copy says what came in, whole, stopped or in part, and its undo what left", () => {
   const files: Act = { kind: "copy", to: "Lisbon", one: null, folder: null, folders: 0 };
   const lone: Act = { kind: "copy", to: "Lisbon", one: "IMG_5001.jpg", folder: null, folders: 0 };
   const tree: Act = { kind: "copy", to: "Lisbon", one: null, folder: "Alexandria", folders: 1 };

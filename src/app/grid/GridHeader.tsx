@@ -15,8 +15,8 @@ const Tail = () => <span data-piece="tail" className="-ml-2.25 w-1.5 shrink-0" /
 
 /**
  * The grid's header: where the user is, then the order and the tile size. What has no room gives
- * way in a fixed order, the place's own name last. With no place it is a bare strip. Artboards ›
- * The header, narrowing.
+ * way in a fixed order, the place's own name last. With no place it is a bare strip.
+ * DECISIONS.md "Navigation".
  */
 export function GridHeader() {
   const row = useRef<HTMLDivElement>(null);

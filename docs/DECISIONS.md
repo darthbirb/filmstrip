@@ -79,12 +79,11 @@ one inside a source, one holding a source, and the app's own — and each says s
 foot of the panel the add began from. Nothing is added and no row is selected in its place, because
 selecting the row it overlaps would answer a question nobody asked.
 
-**A place follows its folder**, as Artboards › Undo draws it. Each time the index is read again,
-after an act of the app's own or a walk, where you stand is found again by the folder's id among
-every live folder: moved, it takes you with it, with the tree opened down to its new place;
-renamed, the breadcrumb says the new name; gone, you are in the nearest folder above it still
-there. The pane's file went with a folder that went, so the pane empties rather than showing a
-file as gone that the person has just deleted.
+**A place follows its folder.** Each time the index is read again, after an act of the app's own or
+a walk, where you stand is found again by the folder's id among every live folder: moved, it takes
+you with it, with the tree opened down to its new place; renamed, the breadcrumb says the new name;
+gone, you are in the nearest folder above it still there. The pane's file went with a folder that
+went, so the pane empties rather than showing a file as gone that the person has just deleted.
 
 **A kind changed takes the place to where that kind is shown.** A source made sorting in
 Settings › Sources leaves the tree for the Sorting Box, so a folder open in it goes to the Sorting
@@ -669,7 +668,7 @@ that highlights words in blue and a right-click that offers to print or copy a l
 would both say, plainly, that this is a web page. So `body` does not select, and the page's own menu
 is turned off everywhere but in a field, where cut, copy, paste and the spell-checker live and the
 app does not reimplement them. A field keeps its own text whatever it sits in. The pane's details do
-not select either: the drawing names fields as the only exception, and copying a file is the bar's.
+not select either: fields are the only exception, and copying a file is the bar's.
 
 **The 640×480 minimum holds**: the bar, the grid's header, the bar for ticked files and the Settings
 dialog fit it at 200%, as the tests measure. Whether a smaller window would also hold is not yet
@@ -883,8 +882,8 @@ layout and the tile size are kept with the other preferences.
 thumbnail job has read its size.
 
 **While a place is read, stand-ins hold its shape**: rows of blocks in the panel's grey, in
-photograph shapes at the tile size, as the component sheet draws them, never a spinner over the
-grid. A place read again because background work moved on keeps its tiles meanwhile.
+photograph shapes at the tile size, never a spinner over the grid. A place read again because
+background work moved on keeps its tiles meanwhile.
 
 **Background work patches tiles rather than reading the place again**: a place of 40,000 files read
 on every half-second report would spend the window reading rows it already has. Each report names
@@ -1013,13 +1012,12 @@ and the tile never grows to fit it. The Trash counts itself in its header alone,
 
 ## Sorting a place
 
-**A folder, the Sorting Box and a search each run in an order chosen in the grid's header**, as
-Artboards › Sorting a place draws it: Date Taken, Date Added, Size, Length or Random, newest,
-largest or longest first until reversed. Date Taken is the default everywhere and reads when a file
-was taken or else when it was modified, as `year:` does, so a screenshot sits among the photographs
-of its day. **The order is made in SQL**, never on the frontend, so the grid, the filmstrip and the
-pane moving on after a delete all read one list in one order; a folder of 40,000 reorders well
-inside a second.
+**A folder, the Sorting Box and a search each run in an order chosen in the grid's header**: Date
+Taken, Date Added, Size, Length or Random, newest, largest or longest first until reversed. Date
+Taken is the default everywhere and reads when a file was taken or else when it was modified, as
+`year:` does, so a screenshot sits among the photographs of its day. **The order is made in SQL**,
+never on the frontend, so the grid, the filmstrip and the pane moving on after a delete all read one
+list in one order; a folder of 40,000 reorders well inside a second.
 
 **A tie falls to the id, run the same way as the key**, so a reversed order is the first read
 backwards. **Length puts whatever has no length last either way**: reversing turns the videos
@@ -1039,10 +1037,9 @@ glyph, which says the direction, and in the narrowest Reverse is a row of its me
 
 ## A folder's details
 
-**A folder's band is the pane's details one level up**, opened from the grid's header, as
-Artboards › 04 draws it. Same caption column, same row, same chips: a folder and a file both have
-a path, labels and tags, and should not need two vocabularies. The Sorting Box and the Trash keep a
-plain header, having none of these.
+**A folder's band is the pane's details one level up**, opened from the grid's header. Same caption
+column, same row, same chips: a folder and a file both have a path, labels and tags, and should not
+need two vocabularies. The Sorting Box and the Trash keep a plain header, having none of these.
 
 **Details is a button after the name**, because a caret before a path of carets reads as one more
 separator. The whole header still opens the band for a pointer, a larger target than the button; the
@@ -1067,12 +1064,11 @@ keyboard has the one tab stop, and a sheet hung from the header gives the focus 
   which is where it can be taken off. A folder's name is a tag only a rename changes, so it has no
   ×. Tags come several at a time, so the field stays open after each until Escape or a click away,
   which drop what was half typed.
-- **A file's tags are the band's control in the pane's details**, as the Pane sheet's Tagging a
-  file draws it: adding a tag to a folder and to a file is one act on a different thing, so one
-  row serves both and only whose name its refusals use differs. A file takes tags, never a label,
-  since a label is a fact about a place. What a file inherits is its folder's, and comes off
-  there, so it shows grey with no ×. Its own come first in the order they were added, then each
-  folder's from the source down, that folder's name first.
+- **A file's tags are the band's control in the pane's details**: adding a tag to a folder and to a
+  file is one act on a different thing, so one row serves both and only whose name its refusals use
+  differs. A file takes tags, never a label, since a label is a fact about a place. What a file
+  inherits is its folder's, and comes off there, so it shows grey with no ×. Its own come first in
+  the order they were added, then each folder's from the source down, that folder's name first.
 - **A tag may be several words**, such as `new york`. A place is often named in two, and splitting
   it would leave `new` and `york`, each true of far more than New York. It is kept folded, lowercase
   with one space between its words however it was typed, so `New  York` is the tag `new york`; a
@@ -1105,8 +1101,7 @@ keyboard has the one tab stop, and a sheet hung from the header gives the focus 
 
 ## The pane
 
-**The picture, a row that opens onto what is known, and a filmstrip**: the arrangement of
-`docs/design/old-drawing.html`.
+**The picture, a row that opens onto what is known, and a filmstrip**, in one column.
 
 - **The header row carries the item's shape and size**, beside the fold button. It is a
   disclosure: opened, the details push down from under it, and whether it is open is a saved
@@ -1134,8 +1129,8 @@ keyboard has the one tab stop, and a sheet hung from the header gives the focus 
   files, and any under reduced motion. **A glide never runs through a folder**: from further than the
   strip is wide it starts one width short, so it draws the same few frames in a folder of forty
   thousand. A scroll draws the strip again only once another frame is the first in sight.
-- **Nothing is drawn with nothing behind it.** The drawing's back arrow and mode switch still wait
-  for history and sets to exist, and PRODUCT.md "The three panels" keeps one mode.
+- **Nothing is drawn with nothing behind it.** A back arrow waits for history to exist, and
+  PRODUCT.md "The three panels" keeps one mode.
 
 **The action bar holds what the app can do to the file**: favourite at the left, and reveal, copy
 and open filling in from the right. **What fits is measured, never written down** — each button that
@@ -1145,13 +1140,13 @@ depends on the width of the window. That menu is on screen always, because Renam
 too, as every other toggle is, so the state does not rest on the colour.
 
 **Move to… is the one worded button**, and stays beside Favourite at every width: the two change the
-library. **Delete keeps its place beside the ⋯ at every width**, as every bar on the Pane sheet
-draws it; the sheet's ⋯ at 20rem also lists Delete, which would be the one verb in two places at
-once, so the ⋯ holds only what has left the bar. Delete asks nothing, because Undo is the answer to
-a delete. **When the pane was showing the file, it moves on** to the file that takes its tile's
-place, or the one before when it was the last, and to its empty state when none is left; "This File
-Has Gone" is for a file that went outside the app, never for the person's own act. A pane already
-taken to another file while the delete was being sent stays on that one, unless it went too.
+library. **Delete keeps its place beside the ⋯ at every width**. The ⋯ never lists it too, which
+would be the one verb in two places at once: it holds only what has left the bar. Delete asks
+nothing, because Undo is the answer to a delete. **When the pane was showing the file, it moves on**
+to the file that takes its tile's place, or the one before when it was the last, and to its empty
+state when none is left; "This File Has Gone" is for a file that went outside the app, never for the
+person's own act. A pane already taken to another file while the delete was being sent stays on that
+one, unless it went too.
 
 **Rename is the Name row, where the name already is.** From the ⋯ or a file's menu it opens the
 details if they are shut and turns that row into a field, the stem selected and the extension in
@@ -1161,12 +1156,11 @@ is renamed behind the person's back and no suffix is invented. **Enter or Escape
 back to what opened the field**, the ⋯, the tile F2 was pressed on, or the Name row itself, so the
 keyboard is where it was; a click away leaves it where the click put it.
 
-**Copy as Path is a row, never a button**: the bar is drawn with three glyph buttons, and a second
-copy glyph beside the first would be two squares no one could tell apart. It lives in the ⋯ with
-Rename, directly after Copy once Copy has folded in, and in a file's menu and a set's directly after
-Copy, with Copy's glyph, since the sheets draw no glyph for a path. The clipboard gets text, the
-full Windows path, one to a line for a set. The index knows the path, so a source that is away keeps
-the verb.
+**Copy as Path is a row, never a button**: the bar has three glyph buttons, and a second copy glyph
+beside the first would be two squares no one could tell apart. It lives in the ⋯ with Rename,
+directly after Copy once Copy has folded in, and in a file's menu and a set's directly after Copy,
+with Copy's glyph, since a path has no glyph of its own. The clipboard gets text, the full Windows
+path, one to a line for a set. The index knows the path, so a source that is away keeps the verb.
 
 **A file in the Trash has the way back and nothing else.** Its bar holds Restore and Restore to…,
 worded and from the left, and no ⋯, since nothing is left to fold; its menu holds the same two under
@@ -1365,7 +1359,7 @@ window's full screen, `core:window:allow-set-fullscreen`, and nothing wider.
 
 ## Several files in the pane
 
-**Files dragged onto the pane are drawn at one scale**, as Pane › several draws them: one picture
+**Files dragged onto the pane are drawn at one scale**: one picture
 made of several, in the same pane and the same mode. **"One scale" is one pixel scale**, the figure
 the zoom plate reads, so a 640-wide clip stands a tenth as wide as a 6000-wide photograph beside it.
 Equal cells are the tiled compare PRD.md drops, and one height in justified rows is equal cells by
@@ -1638,10 +1632,10 @@ another measure.
 
 ## A folder in the pane
 
-**A folder can stand where a file stands**, as Pane › folder draws it. It is its own thing, not a
-second mode: the pane keeps its four parts, and only what fills them changes, as a video fills them
-differently from a photograph. There is no switch and no way in but Show in Pane; a click on any
-file leaves it, or Enter, and the grid's arrows do not.
+**A folder can stand where a file stands.** It is its own thing, not a second mode: the pane keeps
+its four parts, and only what fills them changes, as a video fills them differently from a
+photograph. There is no switch and no way in but Show in Pane; a click on any file leaves it, or
+Enter, and the grid's arrows do not.
 
 - **Show in Pane heads every folder's and source's menu**, on its row, its favourite's row, the
   grid's ground and a search's folder card, as Full Screen heads a tile's, since both only look;
@@ -1949,7 +1943,7 @@ typed, then folders, tags and labels, eight rows at most:
   would show twice; its row as a folder already stands for it. A tag someone added is offered once
   something still carries it, most carried first.
 - **A typed key narrows the list**: `path:` to folders, `tag:` to tags, a label's key to that key's
-  values. `is:` and the keys that compare offer nothing, as the drawing has no row for them.
+  values. `is:` and the keys that compare offer nothing.
 - **A folder picked replaces the scope**, since a query holds one place; any other pick replaces
   the word. A `-` typed before the word stays on the term.
 - **Folder titles match without case in ASCII only**, which is SQLite's `LIKE`; tags and labels are
@@ -1962,29 +1956,29 @@ taken scope goes with the rest and the field offers it again. **Ctrl+Click adds 
 keeps everything the query holds, scope included, as Ctrl+Click adds a tile to a set; it never
 writes a scope, and a term the query already holds is not added twice.
 
-**A search is a place**, as Artboards › A search is a place draws it, so the grid, the pane and
-the selection work in it as anywhere. Its header names it by its terms and its back arrow, or
-Escape once nothing else is open, returns to where the search began; no row in navigation is lit,
-because none is this place. Folders come first, each saying what it matched. **A matched folder
-has two targets**: the card is the folder, so a click goes into it and leaves the search, as a
-row in navigation does; its glass is the search, so a click asks the same question inside that
-folder, which takes the scope's place while the other terms stay. Each file says where it lives,
-and a trashed one where it came from, keeping the Trash's verbs.
+**A search is a place**, so the grid, the pane and the selection work in it as anywhere. Its header
+names it by its terms and its back arrow, or Escape once nothing else is open, returns to where the
+search began; no row in navigation is lit, because none is this place. Folders come first, each
+saying what it matched. **A matched folder has two targets**: the card is the folder, so
+a click goes into it and leaves the search, as a row in navigation does; its glass is the search, so
+a click asks the same question inside that folder, which takes the scope's place while the other
+terms stay. Each file says where it lives, and a trashed one where it came from, keeping the Trash's
+verbs.
 
 **A search describes all its folders at once.** Each folder's path, counts, cover and what it
 matched come from one statement per kind for the whole result, and every list of ids is bound as
 one JSON array read through `json_each`, never one `?` per id, since SQLite refuses more than
 32,766 `?`s in one statement.
 
-**Results come trashed first, then in the order chosen for searches**, as "Sorting a place"
-says. A trashed file is found only when the query names the Trash; the drawing's Trash
-scope writes `is:trashed`, so the two meet only when someone types both.
+**Results come trashed first, then in the order chosen for searches**, as "Sorting a place" says. A
+trashed file is found only when the query names the Trash, and the offer in the Trash writes
+`is:trashed`, so the two meet only when someone types both.
 
 ## Undo
 
-**Every change the app makes on disk is journalled and can be undone, across a restart**, as
-Artboards › Undo draws it. Two acts delete for good, and both ask first: Empty Trash…, and Delete on
-a drive with no bin (DECISIONS.md "The Trash is the Recycle Bin").
+**Every change the app makes on disk is journalled and can be undone, across a restart.** Two acts
+delete for good, and both ask first: Empty Trash…, and Delete on a drive with no bin
+(DECISIONS.md "The Trash is the Recycle Bin").
 
 - **The line has no timer.** An act ends with one line at the foot of navigation, in the slot the
   refusal band uses, and it stays until dismissed or replaced by the next news: a line gone
@@ -2142,10 +2136,9 @@ a drive with no bin (DECISIONS.md "The Trash is the Recycle Bin").
   a name taken in the same call that would write, and the refusal is reported as the name taken,
   as a check ahead of it would have been. No check is made ahead of it: it would only repeat the
   refusal.
-- **A file keeps its own name wherever it moves.** A clashing name is never suffixed
-  ("IMG_0031 (2).jpg"); Filmstrip refuses that one file and says where the name is taken, and the
-  rest of the selection still moves. The picker drawn on the Pane sheet reports a clash and never
-  resolves it for you.
+- **A file keeps its own name wherever it moves.** A clashing name is never suffixed ("IMG_0031
+  (2).jpg"); Filmstrip refuses that one file and says where the name is taken, and the rest of the
+  selection still moves. The picker reports a clash and never resolves it for you.
 - **An act is described from its own journal rows**: what kind of act, the names and places it
   touched, and how many files and folders it carried. A verb returns that description with its
   batch, and an undo reads it before anything comes back, so the line after yesterday's act,
@@ -2182,7 +2175,6 @@ a drive with no bin (DECISIONS.md "The Trash is the Recycle Bin").
   would give it to all 5,000, and only the journal can put it back on the 3,120, in its place
   among each file's own. Undo works while a drive is away, since tags live in the index. One
   file's tag in the pane is not journalled: Add Tag… and its × are each other's way back.
-  Artboards › Tagging a set.
 - **The tags screen's renames, merges and deletes are journalled too**, one row per act
   (`retag`), for the same reason: a merge of `dawn` into `golden hour` forgets which files held
   which, and only the journal can split them again. DECISIONS.md "The tags screen".
@@ -2192,9 +2184,9 @@ a drive with no bin (DECISIONS.md "The Trash is the Recycle Bin").
 
 ## Bringing files in
 
-**Files from Explorer come in by a copy, never a move**, as Artboards › Bringing files in draws it.
-A paste or a drop takes nothing from where it was: the files are not the library's until they
-arrive, and the originals stay as Explorer left them.
+**Files from Explorer come in by a copy, never a move.** A paste or a drop takes nothing from where
+it was: the files are not the library's until they arrive, and the originals stay as Explorer left
+them.
 
 - **Under their own names, as a move is.** A file keeps its name, never given a fresh one, and a
   name already taken is refused and reported in the banner, never suffixed and never overwritten
@@ -2267,9 +2259,9 @@ arrive, and the originals stay as Explorer left them.
 
 ## Exporting a zip
 
-**A branch or a set leaves the library as one zip, and the library is only read**, as Artboards ›
-Exporting a zip draws it. An export moves, renames and tags nothing, so it is not in the journal,
-has no Undo, never waits for a walk and never makes a move wait for it.
+**A branch or a set leaves the library as one zip, and the library is only read.** An export moves,
+renames and tags nothing, so it is not in the journal, has no Undo, never waits for a walk and never
+makes a move wait for it.
 
 - **Windows' own save dialog comes first**, then one short sheet for the naming: a choice about
   names is only worth making once there is somewhere to write. The dialog opens in the last
@@ -2306,8 +2298,8 @@ has no Undo, never waits for a walk and never makes a move wait for it.
 ## Backing up the index
 
 **The index is backed up beside it, in `data\backups`, and any backup can be restored from
-Settings**, as Artboards › Backing up the index draws it. The index holds everything the disk does
-not: tags, labels, notes, statuses, covers, favourites, keys and the undo journal.
+Settings.** The index holds everything the disk does not: tags, labels, notes, statuses, covers,
+favourites, keys and the undo journal.
 
 - **SQLite's own online backup, never a copy of the file.** A backup is taken while the app runs
   and writes, so it is read in one step of the backup API, as of one moment, and whole even while
@@ -2353,11 +2345,10 @@ not: tags, labels, notes, statuses, covers, favourites, keys and the undo journa
 ## The Trash is the Recycle Bin
 
 **Delete sends a file to the Windows Recycle Bin on its own drive, and the Trash lists what the
-library sent there**, as Artboards › The Trash in the Recycle Bin draws it. A trash folder of the
-app's own beside the executable would copy a file across drives to keep it, refuse one too large for
-it, and keep limits beside the ones Windows already keeps for each drive's bin; and expiry from it
-would still end in the Recycle Bin. This way there is one place a deleted file waits, where Explorer
-can see it too.
+library sent there.** A trash folder of the app's own beside the executable would copy a file across
+drives to keep it, refuse one too large for it, and keep limits beside the ones Windows already
+keeps for each drive's bin; and expiry from it would still end in the Recycle Bin. This way there is
+one place a deleted file waits, where Explorer can see it too.
 
 - **Each trashed row records where the bin keeps its file.** The send already reads the file's
   names before and after the shell takes it (DECISIONS.md "Sending to the Recycle Bin"), and the
@@ -2422,8 +2413,7 @@ can see it too.
 - **A removed source's trashed files stay in the bin**, and so do those a restore of the index
   forgets. Their rows are forgotten; their files are already in the Recycle Bin, on the drive each
   came from, for Explorer to put back or empty. Nothing is sent, so nothing can be refused, and
-  removing a source is the index forgetting rows again. Artboards › Sources, "What removing does
-  with its trashed files".
+  removing a source is the index forgetting rows again.
 - **A drive's own Recycle Bin is never walked.** A source at a drive's root holds `$Recycle.Bin`,
   where Delete sends the library's files; walked, they would come back in as new files in a folder
   of that name.
@@ -2440,9 +2430,8 @@ can see it too.
 ## Emptying the Trash
 
 **Empty Trash… deletes for good the files the library sent to the Recycle Bin, and nothing else in
-it**, as Artboards › The Trash in the Recycle Bin draws it. It lives in Settings › Trash, one
-question away, since the Trash place keeps only the way back; a single file is never purged from the
-app, as Explorer's bin can do that.
+it.** It lives in Settings › Trash, one question away, since the Trash place keeps only the way
+back; a single file is never purged from the app, as Explorer's bin can do that.
 
 - **Only what the question counted.** Asking reads each trashed row and the name the bin keeps its
   file under, `bin_path`; the answer hands those pairs back. A row taken out of the Trash since, or
@@ -2629,9 +2618,8 @@ wherever the drive has hard links.
 ## A drive with no Recycle Bin
 
 **Delete asks before it deletes outright a file on a drive with no Recycle Bin**, a USB stick, an SD
-card or a network share, as Artboards › The Trash in the Recycle Bin draws it. Windows deletes
-outright whatever is sent from such a drive, so the send could only ever refuse it; asking is the
-one way such a file can go.
+card or a network share. Windows deletes outright whatever is sent from such a drive, so the send
+could only ever refuse it; asking is the one way such a file can go.
 
 - **Told apart before anything is sent, by the drive's kind.** Windows keeps a Recycle Bin on a
   fixed drive only, so `fs::recycle::Bin::binless` reads the kind of the volume a file is on
@@ -2655,10 +2643,9 @@ one way such a file can go.
   heard before the start is answered, and the queue can drop the job before its end is heard.
   The question goes with the window, so a launch takes that count from a delete queued before it,
   whose line then says nothing of a banner; the drives stay, since they still name the files.
-- **Asking leaves full screen.** The question is drawn above the grid, which full screen hides
-  and makes inert, and Delete is reachable there from the pane's bar and the file's menu; the
-  sheet draws no question over the pane, so the pane docks again to ask. Deleting a folder asks the
-  same way.
+- **Asking leaves full screen.** The question is drawn above the grid, which full screen hides and
+  makes inert, and Delete is reachable there from the pane's bar and the file's menu; no question
+  lies over the pane, so the pane docks again to ask. Deleting a folder asks the same way.
 - **Delete Permanently removes each file and retires its row**, as a walk retires a file it finds
   gone, keeping its name and tags. Nothing is journalled: there is nothing to bring back, so the
   foot has no Undo and Ctrl+Z reaches the act before it. `delete_for_good` checks each file again
@@ -2723,9 +2710,9 @@ a splitter does. A dialog that can be cancelled implies a draft, and there is no
 
 ## The tags screen
 
-**The vocabulary is a section of Settings, Library › Tags, after Destination Keys**, as Artboards ›
-Tags draws it. It is tended now and then, not while looking, so it does not take a place in
-navigation: everything navigation shows is somewhere on disk, and a list of words is not.
+**The vocabulary is a section of Settings, Library › Tags, after Destination Keys.** It is tended
+now and then, not while looking, so it does not take a place in navigation: everything navigation
+shows is somewhere on disk, and a list of words is not.
 
 - **The counts are what a search finds.** Files is every live file carrying the term, its own or
   from a folder; Folders is every live folder holding it itself. Both come from the index, so a
@@ -2984,8 +2971,9 @@ states, its tokens. Nothing is described ahead of the feature that uses it.
 
 **Drawn in the repository, and built from it.** `docs/design/LOOK.md` says what the look is, and the
 drawings beside it are its source of truth: a design pass draws the backlog in them directly and
-commits them, with no hand-off in between. The look before it, and one turned down before that, stay
-beside them in the older sheets.
+commits them, with no hand-off in between. They settle how things look. What the app does is in
+PRODUCT.md, and its states and words in DESIGN.md, so no fact has two homes. What is drawn and not
+yet built is told in `docs/design/BACKLOG.md`.
 
 **Three themes, and Dark is the one in force.** Light and Black hang on `data-theme` at the root
 element and list only the colours they change, so a surface never knows which theme it is in and

@@ -39,7 +39,7 @@ import {
 
 /**
  * What acts on the files checked in the grid: a row of the grid's own column, under the pictures
- * and never over them, there while anything is checked. Artboards › Selecting.
+ * and never over them, there while anything is checked. DECISIONS.md "The grid".
  */
 export function SelectionBar() {
   const rows = useChecked();
@@ -413,7 +413,7 @@ function Bar({ rows, pieces, verb, sheds, ref }: BarProps) {
   ];
   const spacer = <span data-piece="spacer" className="flex-1" />;
 
-  // Select All, then a rule, then the verbs by their groups, as the drawing's More holds them.
+  // Select All, then a rule, then the verbs by their groups.
   const folded: MenuAction[][] = [gone.has("selectAll") ? [selectAll] : []];
   for (const group of [1, 2]) {
     folded.push(

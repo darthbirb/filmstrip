@@ -10,7 +10,7 @@ import { type Into, openPick, pasteInto, sayNoFiles, sortingPlaces } from "./cop
 
 /**
  * Ctrl+V pastes into the place the grid shows, wherever the focus is but a field, which keeps its
- * own paste; with Settings open it does nothing, as Ctrl+Z does. Artboards › Bringing files in.
+ * own paste; with Settings open it does nothing, as Ctrl+Z does. DECISIONS.md "Bringing files in".
  */
 export function usePasteKey() {
   useEffect(() => {

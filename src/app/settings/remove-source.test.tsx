@@ -9,8 +9,7 @@ import { loadIndex, resetIndex } from "../navigation/index-store";
 import { Settings } from "./Settings";
 import { finishRemove, settingsHeld } from "./settings-store";
 
-// Removing a source forgets its trashed rows; their files stay in the Recycle Bin. Artboards ›
-// Sources, "What removing does with its trashed files".
+// Removing a source forgets its trashed rows; their files stay in the Recycle Bin.
 
 function source(id: number, title: string, trashCount: number, reachable = true): SourceSummary {
   return {

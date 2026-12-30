@@ -197,12 +197,12 @@ describe("check:docs pointers", () => {
     }
   });
 
-  it("leaves the vendored skills and the drawn sheets alone", () => {
+  it("leaves the vendored skills and the drawings alone", () => {
     const dead = FORMS.plain("DECISIONS", "Gone");
     const { pointers, failures } = repo({
       ".claude/skills/design-taste/SKILL.md": dead,
       ".claude/skills/web-design-guidelines/SKILL.md": dead,
-      "docs/design/pane.dc.html": dead,
+      "docs/design/surfaces.html": dead,
     });
     assert.deepEqual(failures, []);
     assert.equal(pointers, 0);

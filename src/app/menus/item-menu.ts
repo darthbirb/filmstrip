@@ -36,7 +36,7 @@ const anchor = (against?: MenuAnchor): MenuAnchor => {
 
 /**
  * The menu on a checked tile: the files it will act on, counted at its head, and only the verbs
- * that mean something for a set. In the Trash, the way back. Components › Right-click.
+ * that mean something for a set. In the Trash, the way back. DECISIONS.md "Right-click menus".
  */
 export function setMenu(items: readonly Item[], trash: boolean): HeadedMenu {
   const ids = items.map((item) => item.id);

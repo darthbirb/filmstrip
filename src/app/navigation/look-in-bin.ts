@@ -6,8 +6,8 @@ import { settleLine } from "../undo/undo";
 
 /**
  * Settles the Trash with the Recycle Bin each time the Trash opens: what was emptied from the bin
- * outside the app leaves it, and what was put back from Explorer is restored. Artboards › The
- * Trash in the Recycle Bin.
+ * outside the app leaves it, and what was put back from Explorer is restored.
+ * DECISIONS.md "The Trash is the Recycle Bin".
  */
 export function watchTrashOpening() {
   let inTrash = getPlace()?.kind === "trash";

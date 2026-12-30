@@ -48,7 +48,7 @@ import {
   useRestore,
 } from "./settings-store";
 
-// The index's backups, taken by hand and restored on their row. Artboards › Backing up the index;
+// The index's backups, taken by hand and restored on their row.
 // DECISIONS.md "Backing up the index".
 
 const KEPT = [3, 7, 14, 30].map((kept) => ({ value: String(kept), label: String(kept) }));

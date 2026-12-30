@@ -17,7 +17,7 @@ pub struct ParseError {
     pub at: usize,
 }
 
-/// The field says each in its own words. Components › "The field holds the query".
+/// The field says each in its own words.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export)]

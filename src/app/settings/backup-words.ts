@@ -7,7 +7,7 @@ import { unasked } from "../failure";
 import { setNews } from "../navigation/foot-slot";
 import { reasonSentence } from "../undo/lines";
 
-// How the index's backups are worded, and the launch's refused. Artboards › Backing up the index.
+// How the index's backups are worded, and the launch's refused.
 
 const HOW: Record<Taken, string> = {
   launch: "at launch",

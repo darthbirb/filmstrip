@@ -16,7 +16,7 @@ import { counted } from "./clipboard";
 import { dropInto, type Into, openPick, sortingPlaces, usePick } from "./copy";
 
 // Files dragged in from Explorer: the app's own ghost says the act before it lands, over a row or
-// a folder's grid, and letting go copies them in. Artboards › Bringing files in.
+// a folder's grid, and letting go copies them in. DECISIONS.md "Bringing files in".
 
 /** What a row or the grid does with files from Explorer: takes them, asks which, or says why not. */
 export type Landing =

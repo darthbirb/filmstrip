@@ -1,7 +1,6 @@
 import { files } from "../../lib/format";
 
-// How a source's files left in the Recycle Bin are worded, as it is removed or a restore forgets
-// it. Artboards › Sources; Artboards › Backups.
+// How a source's files left in the Recycle Bin are worded, as it is removed or a restore forgets it.
 
 /** "2 files in the Recycle Bin" and its verb, for a question to name; nothing with none. */
 export function binStays(count: number) {

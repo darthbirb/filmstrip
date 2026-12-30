@@ -2,13 +2,13 @@
 
 For contributors and agents building or drawing the interface. [All docs](../README.md).
 
-Bold type, black outlines, and hard shadows on what can be pressed. The owner chose it in #475, which
-lists the steps it is built in. `window.html` and `surfaces.html` draw it and `window.css` holds its
-values. `docs/DESIGN.md` describes the app as it is built, so each step moves its part there.
+Bold type, black outlines, and hard shadows on what can be pressed. The owner chose it
+in #475. `window.html` and `surfaces.html` draw it and `window.css` holds its values.
+`docs/DESIGN.md` describes the app as it is built, every shape and state in it.
 
 The drawings settle how things look, not what the app does. Where one leaves out something the app
-has, the app keeps it; where one shows something the app has not got, no step adds it unless its
-issue says so.
+has, the app keeps it; where one shows something the app has not got, nothing adds it unless an
+issue asks for it.
 
 ## Themes
 
