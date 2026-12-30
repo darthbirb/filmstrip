@@ -8,6 +8,8 @@ import { type AskKey, tooltip } from "./tooltip";
 type Props = {
   /** The label, which never wraps: too little room ends it in an ellipsis instead. */
   children: ReactNode;
+  /** The label holds a name of the user's, so no panel is held open for it. DECISIONS.md "The frame". */
+  named?: boolean;
   glyph?: GlyphName;
   filled?: boolean;
   /** After the label, quieter than it: a count, or where the button leads. */
@@ -41,6 +43,7 @@ const SIZES = {
 /** A named move, in words. Every text button in the app is one of these. DESIGN.md "Shapes". */
 export function Button({
   children,
+  named = false,
   glyph,
   filled,
   detail,
@@ -66,7 +69,7 @@ export function Button({
       className={`${SHAPE} ${SIZES[small ? "chip" : "control"]} ${KINDS[kind]}`}
     >
       {glyph && <Glyph name={glyph} filled={filled} className="text-glyph" />}
-      <span data-label className="min-w-0 truncate">
+      <span data-label={!named || undefined} className="min-w-0 truncate">
         {children}
       </span>
       {detail && <span className="shrink-0 text-fg-dim tabular-nums">{detail}</span>}

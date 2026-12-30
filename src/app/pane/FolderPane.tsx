@@ -207,6 +207,7 @@ function FolderBar({ shown, place, title }: { shown: Ready; place: Place; title:
       <div className="min-w-0">
         <Button
           ref={into}
+          named
           glyph="goInto"
           title={`Open ${title}`}
           onClick={() => {

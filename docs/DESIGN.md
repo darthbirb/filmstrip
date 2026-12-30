@@ -240,7 +240,7 @@ spacing:
   cover-choice: 3.25rem
   stage: clamp(0.375rem, 3dvh, 0.875rem)
   strip-frame: clamp(1.25rem, 15.5dvh - 1rem, 3.625rem)
-  details-least: 5rem
+  details-least: 4rem
   strip-gap: 0.5625rem
   strip-step: 1.75rem
   pane-set-least: 2.25rem

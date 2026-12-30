@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { settled } from "../../dev/places";
 import { Facts } from "../../ui/Facts";
 import { StepButton } from "../../ui/StepButton";
 import { WrappedFigures } from "../../ui/Upright";
@@ -78,6 +79,6 @@ test("a step at the strip's end lies flat, and the pointer changes nothing on it
   };
   const rest = look();
   await userEvent.hover(step, { force: true });
-  await new Promise((done) => setTimeout(done, 250));
+  await settled();
   expect(look()).toBe(rest);
 });

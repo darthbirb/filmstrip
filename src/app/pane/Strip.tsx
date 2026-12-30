@@ -60,12 +60,17 @@ function Track({ items, current, from }: TrackProps) {
   const place = placeKey(from);
   const stood = useRef<{ current: number | null; place: string } | null>(null);
 
-  const show = (at: number, byKeyboard = false) => {
+  const show = (at: number, toFrame = false) => {
     const item = items[Math.min(Math.max(at, 0), items.length - 1)];
     if (!item) return;
-    refocus.current = byKeyboard;
     showInPane(item.id, from);
+    // A folder's strip, or a set's, is taken down with it, and the focus with that.
+    if (inPane.size === 1) refocus.current = toFrame;
+    else focusPicture(item.id);
   };
+
+  // A step at the end it reaches is off, and would drop the focus. DECISIONS.md "The pane".
+  const stepTo = (at: number) => show(at, at <= 0 || at >= items.length - 1);
 
   // The shown frame comes to the middle whenever it changes or the strip is resized: gliding there
   // after a click, and at once otherwise. DECISIONS.md "The pane".
@@ -93,7 +98,7 @@ function Track({ items, current, from }: TrackProps) {
     look();
   }, [current, place, index, step, view, look]);
 
-  // A keyboard step keeps focus on the frame shown, once it is drawn.
+  // The focus goes to the frame shown, once it is drawn.
   useEffect(() => {
     const frame = scroller.current?.querySelector<HTMLElement>('[aria-selected="true"]') ?? null;
     answerOnStrip(frame, index < 0 ? current : null);
@@ -200,7 +205,7 @@ function Track({ items, current, from }: TrackProps) {
         side="start"
         label="Previous"
         disabled={index <= 0}
-        onClick={() => show(index - 1)}
+        onClick={() => stepTo(index - 1)}
       />
       <div
         ref={scroller}
@@ -234,7 +239,7 @@ function Track({ items, current, from }: TrackProps) {
         side="end"
         label="Next"
         disabled={(current !== null && index < 0) || index >= items.length - 1}
-        onClick={() => show(index + 1)}
+        onClick={() => stepTo(index + 1)}
       />
     </div>
   );
@@ -291,6 +296,8 @@ function useTrackView(
   }, [scroller, step]);
   useLayoutEffect(() => {
     const element = scroller.current;
+    // Frames of another size put others in sight, and nothing need have scrolled.
+    look();
     element?.addEventListener("scroll", look, { passive: true });
     return () => element?.removeEventListener("scroll", look);
   }, [scroller, look]);

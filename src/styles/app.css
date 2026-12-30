@@ -319,7 +319,7 @@
   --spacing-stage: clamp(0.375rem, 3dvh, 0.875rem);
   --spacing-strip-frame: clamp(1.25rem, 15.5dvh - 1rem, 3.625rem);
   /* The least the pane's open details give way to, before the pane itself scrolls. */
-  --spacing-details-least: 5rem;
+  --spacing-details-least: 4rem;
   /* Between two frames, and how far either end of the strip fades over. */
   --spacing-strip-gap: 0.5625rem;
   --spacing-strip-step: 1.75rem;

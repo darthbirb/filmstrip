@@ -684,8 +684,9 @@ what is left, so the headers of the three columns always agree and their lines m
 
 **In the pane the picture's margin and the strip's frames give way the same way**, and after them the
 open details, which scroll in what they have left. The rows of controls keep their height. The picture
-always keeps room for a video's plate. In the smallest window at 200% with the details open that is
-still more than there is, and there alone the pane scrolls.
+always keeps room for a video's plate. In the smallest window all of it fits up to 150% with the details
+open, and at 200% with them shut. At 200% with them open it needs a window about 610px tall, and in a
+shorter one the pane scrolls.
 
 ## The frame
 
@@ -712,9 +713,10 @@ that. How much of a label is cut right now is how much narrower than its content
 been made, which is what the panel measures. A floor that fell again the moment it was met would
 fight the pointer, so within the same content the floor only ever rises, and it starts over when
 the content or the text size changes. Nothing else in a panel sets a floor: a row's name, a path
-and a count are all free to be cut, and say so by truncating. So is a tag, which can be a sentence long:
-a floor under it would push the pane past the grid's room, fold it, find nothing to hold it open and
-unfold it, over and over.
+and a count are all free to be cut, and say so by truncating. So is a tag, and so is a button's label
+that holds a name, as Open and a folder's name does (`named` on the button). A name can be a sentence
+long: a floor under it would push the pane past the grid's room, fold it, find nothing to hold it open
+and unfold it, over and over.
 
 **Clicking a picture opens the pane** when it is folded or hidden, since showing something in a
 pane nobody can see does nothing: it docks where it fits, and opens over the grid where it does
@@ -1089,7 +1091,9 @@ keyboard has the one tab stop, and a sheet hung from the header gives the focus 
   folder of ten does.
 - **Its steps stand beside its ends, not over them.** Over the frames they covered two pictures, and a
   press meant for one landed on the other. They cost 64px of the pane, which is 18px wider for it, and
-  the fade at either end still says the strip runs on.
+  the fade at either end still says the strip runs on. **A step that reaches the end hands the focus to
+  the frame shown**, as the step is then off and would drop it, and Left and Right with it. One taken from
+  a folder or from several files hands it to the picture, since that strip goes with what was shown.
 - **The strip glides after a click and jumps for a key.** A click moves the frame out from under the
   pointer, and the glide shows where it went. A key is pressed again and again, and a held one would
   outrun a glide, so the frame is there at once. So is one in another place, where the frames are other
