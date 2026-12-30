@@ -101,7 +101,7 @@ function Track({ items, current, from }: TrackProps) {
   // The focus goes to the frame shown, once it is drawn.
   useEffect(() => {
     const frame = scroller.current?.querySelector<HTMLElement>('[aria-selected="true"]') ?? null;
-    answerOnStrip(frame, index < 0 ? current : null);
+    answerOnStrip(frame, index < 0 ? current : null, current);
     if (!refocus.current || !frame) return;
     frame.focus({ preventScroll: true });
     refocus.current = false;
@@ -250,7 +250,8 @@ function Track({ items, current, from }: TrackProps) {
  * pane is full screen, and the key is free: no field, menu, question, dialog or modifier has it.
  */
 function stepsFrom(event: globalThis.KeyboardEvent, strip: HTMLElement | null) {
-  if (!strip || strip.closest("[inert]")) return false;
+  // In full screen the strip is out of sight with its bar, and steps all the same.
+  if (!strip || (strip.closest("[inert]") && !getFullScreen())) return false;
   if (!keyIsFree(event)) return false;
   const target = event.target instanceof Element ? event.target : null;
   return getFullScreen() || target?.closest('[aria-label="Pane"]') != null;

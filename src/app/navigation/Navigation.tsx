@@ -19,6 +19,7 @@ import { type Landing, type Resolver, setDropResolver, useDrag } from "../grid/d
 import type { CheckedFile } from "../grid/selection";
 import { libraryChanged } from "../library";
 import { type Against, fromFocus, type PlaceMenu, setPlaceMenu } from "../menus/ground";
+import { setFullScreen } from "../pane/full-screen";
 import { openMovePicker } from "../pane/move-picker";
 import { showFolderInPane } from "../pane/pane-store";
 import { counted, getClipboard } from "../paste/clipboard";
@@ -289,6 +290,7 @@ export function Navigation() {
     if (!place || !source || folder === undefined) return { groups: [] };
     // From the ground the row may be inside a folder that is shut, so its parents open first.
     const rename = () => {
+      setFullScreen(false);
       setTaken(null);
       setDraft(null);
       if (!drawn.current.some((row) => row.id === id))
@@ -302,6 +304,7 @@ export function Navigation() {
       glyph: "newFolder",
       kind: "add",
       onSelect: () => {
+        setFullScreen(false);
         setTaken(null);
         setDraft({ parent: folder, title: freshTitle(children.get(folder) ?? []) });
         setRenaming(DRAFT_ID);

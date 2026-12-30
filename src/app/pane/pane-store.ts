@@ -89,6 +89,10 @@ export function getPaneSet() {
   return shown?.set ?? NOTHING;
 }
 
+/** Whether the pane shows this file and no other. */
+export const paneShowsAlone = (itemId: number) =>
+  shown?.set.length === 1 && shown.itemId === itemId;
+
 /**
  * Whether these files going takes the pane on to the next file in its place: when they hold the
  * file it shows alone, or every file of its set. Otherwise those of a set leave it as they go.

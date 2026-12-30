@@ -1,10 +1,11 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
 import { EmptyState } from "../../ui/EmptyState";
 import { useContextMenu } from "../../ui/Menu";
 import { itemMenu } from "../menus/item-menu";
+import { useBars } from "./bars";
 import { useFullScreen } from "./full-screen";
 import { holdPicture, reachPicture } from "./picture-focus";
 import { Unshown, unshownMessage, useUnshown } from "./Unshown";
@@ -19,7 +20,18 @@ type Props = {
 };
 
 // The picture sizes itself and carries the corner and the outline. DECISIONS.md "The pane".
-const PICTURE = "pane-picture pane-arrive max-h-full max-w-full";
+const FITS = "pane-arrive max-h-full max-w-full";
+const PICTURE = `pane-picture ${FITS}`;
+
+/**
+ * The ring of what fills the window: inside its edge, in the ink for a picture. At rest there is
+ * only the picture, so it comes with the bars. DECISIONS.md "Full screen".
+ */
+const RING = {
+  docked: "focus-ring rounded-control",
+  in: "focus-ring-inset [--color-focus:var(--color-focus-on-veil)]",
+  out: "outline-none",
+};
 
 /** The item itself: a picture once its original is in, a video over its poster, or what stands in for either. */
 export function Media({ item, fill = false }: Props) {
@@ -46,10 +58,26 @@ export function Media({ item, fill = false }: Props) {
   }, [fill, item.id]);
 
   const full = useFullScreen();
+  const bars = useBars();
+  const picture = full && fill ? FITS : PICTURE;
+  // A file that cannot be shown has no picture to keep clear of it.
+  const ring = RING[fill ? (unshown && full ? "in" : bars) : "docked"];
   // biome-ignore lint/correctness/useExhaustiveDependencies: entering full screen is what brings a folded pane within reach.
   useEffect(() => {
     if (fill && area.current) reachPicture(item.id, area.current);
   }, [fill, item.id, full]);
+
+  // The picture is too large to hang a menu or a picker off, so both stand where it was asked: at
+  // the pointer, or in its middle for the keyboard.
+  const openMenu = (event: MouseEvent<HTMLElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const at =
+      event.button === -1
+        ? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+        : { x: event.clientX, y: event.clientY };
+    const groups = itemMenu(item, () => {}, { against: at });
+    context.open(event, item.diskName, { groups }, at);
+  };
 
   let body: ReactNode;
   if (unshown) {
@@ -62,7 +90,8 @@ export function Media({ item, fill = false }: Props) {
     body = (
       <Video
         key={attempt}
-        className={PICTURE}
+        className={picture}
+        ring={ring}
         style={{ aspectRatio: aspect(item) }}
         src={convertFileSrc(item.path)}
         poster={item.thumb ? convertFileSrc(item.thumb) : undefined}
@@ -76,7 +105,7 @@ export function Media({ item, fill = false }: Props) {
       // Nothing stands in while it loads, so it never flashes low. DECISIONS.md "The pane".
       <img
         key={attempt}
-        className={`${zoom.zoomed ? "pane-picture max-w-none" : PICTURE} ${shown ? "" : "opacity-0"}`}
+        className={`${zoom.zoomed ? `${full ? "" : "pane-picture"} max-w-none` : picture} ${shown ? "" : "opacity-0"}`}
         style={zoom.style}
         src={convertFileSrc(item.path)}
         alt={item.diskName}
@@ -100,7 +129,11 @@ export function Media({ item, fill = false }: Props) {
 
   return (
     <figure
-      className={`m-0 flex flex-col ${fill ? "min-h-0 min-w-0 flex-1 has-data-empty:min-h-fit" : "w-full"}`}
+      className={`m-0 flex flex-col ${fill ? "min-h-0 min-w-0 flex-1" : "w-full"} ${
+        full && fill
+          ? "has-data-empty:pt-header has-data-empty:pb-(--bars-foot,0px)"
+          : "has-data-empty:min-h-fit"
+      }`}
     >
       {/* A box that can be smaller than what it holds, so a tall picture shrinks to it rather than
           running past the actions below. DESIGN.md "Shapes". */}
@@ -109,10 +142,10 @@ export function Media({ item, fill = false }: Props) {
         ref={area}
         tabIndex={fill ? -1 : undefined}
         {...zoom.handlers}
-        onContextMenu={(event) =>
-          context.open(event, item.diskName, { groups: itemMenu(item, () => {}) })
-        }
-        className={`relative flex min-h-0 items-center justify-center ${fill ? "flex-1 has-data-empty:min-h-fit" : "max-h-(--pane-media-max) w-full"} ${own ? "focus-ring rounded-control" : ""} ${zoom.zoomed ? "overflow-hidden" : ""} ${zoom.cursor}`}
+        onContextMenu={(event) => openMenu(event)}
+        className={`relative flex min-h-0 items-center justify-center ${fill ? "flex-1" : "max-h-(--pane-media-max) w-full"} ${
+          full && fill ? "has-data-empty:overflow-auto" : "has-data-empty:min-h-fit"
+        } ${ring} ${zoom.zoomed ? "overflow-clip" : ""} ${zoom.cursor}`}
       >
         {body}
         {zoom.zoomed && <ZoomPlate percent={zoom.percent} onFit={zoom.fit} />}

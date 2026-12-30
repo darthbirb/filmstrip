@@ -1,13 +1,19 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 
 import { autoPopoverOpen } from "../../ui/Menu";
-import { escapeCloses } from "../escape";
+import type { Key } from "../../ui/tooltip";
+import { escapeCloses, escapeKey } from "../escape";
+import { keyIsFree } from "../key-free";
+import { fillWindow } from "./full-window";
 import { getPaneItem, getPaneSet } from "./pane-store";
-import { focusPicture, forgetPictureFocus } from "./picture-focus";
+import { focusPicture, focusStage, forgetPictureFocus } from "./picture-focus";
 
 // Full screen is a state of the pane, not a place you navigate to: leaving puts the pane back in
-// whatever state it was in, docked or folded. DECISIONS.md "The pane".
+// whatever state it was in, docked or folded. DECISIONS.md "Full screen".
 let full = false;
+/** What had the focus as full screen was entered, for a pane folded again on the way out. */
+let before: HTMLElement | null = null;
 const listeners = new Set<() => void>();
 
 export function getFullScreen() {
@@ -19,9 +25,19 @@ export function setFullScreen(next: boolean) {
   if (full === next) return;
   full = next;
   const shown = getPaneItem();
+  if (full) {
+    const at = document.activeElement;
+    before = at instanceof HTMLElement && at !== document.body ? at : null;
+  }
   if (!full) forgetPictureFocus();
   else if (shown !== null && getPaneSet().length === 1) focusPicture(shown);
+  fillWindow(next);
   for (const listener of listeners) listener();
+}
+
+/** Leaves at once, for what is about to take the focus somewhere full screen hides. */
+export function leaveFullScreen() {
+  if (full) flushSync(() => setFullScreen(false));
 }
 
 export function useFullScreen() {
@@ -29,8 +45,8 @@ export function useFullScreen() {
 }
 
 /**
- * Escape leaves, wherever the focus is, unless an open menu or list keeps the press. It claims the
- * press, so a later listener does not act on it too.
+ * Escape leaves, wherever the focus is, unless an open menu, list or dialog keeps the press. It
+ * claims the press, so a later listener does not act on it too.
  */
 export function useEscapeLeavesFullScreen() {
   const shown = useFullScreen();
@@ -38,12 +54,53 @@ export function useEscapeLeavesFullScreen() {
     if (!shown) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || autoPopoverOpen()) return;
-      if (escapeCloses() !== "fullScreen") return;
+      if (document.querySelector("dialog[open]") || escapeCloses() !== "fullScreen") return;
       event.preventDefault();
       setFullScreen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, [shown]);
+}
+
+/**
+ * F11 goes in while the pane has something to show, and always out. The press is claimed even when
+ * it does nothing, or a browser would fill the screen itself; held down, it acts once.
+ */
+export function useFullScreenKey(showing: boolean) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "F11") return;
+      const free = keyIsFree(event);
+      event.preventDefault();
+      if (!free || event.repeat || !(full || showing)) return;
+      setFullScreen(!full);
+    };
+    // On its way down, since a field keeps every press in it to itself.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [showing]);
+}
+
+/** The key the button in the pane's header ends in: Esc on the way out, while the next press would leave. */
+export function fullScreenKey(): Key {
+  return (full ? escapeKey("fullScreen") : null) ?? "F11";
+}
+
+/** What the pane shows has the focus in full screen, and leaving gives back one that would fall to the page. */
+export function useFullScreenFocus() {
+  const shown = useFullScreen();
+  useLayoutEffect(() => {
+    if (shown) {
+      if (getPaneSet().length !== 1) focusStage();
+      return;
+    }
+    const now = document.activeElement;
+    const back = before;
+    before = null;
+    if (back?.isConnected && (!now || now === document.body || now.closest("[inert]"))) {
+      back.focus({ preventScroll: true });
+    }
   }, [shown]);
 }
 

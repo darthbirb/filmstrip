@@ -3,6 +3,8 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { GlyphButton } from "../../ui/GlyphButton";
 import { RailButton } from "../../ui/RailButton";
 import { Splitter } from "../../ui/Splitter";
+import { useBars } from "../pane/bars";
+import { OVER, SLIDES } from "../pane/over";
 import type { FrameLayout, Side } from "./useFrameLayout";
 
 // One glyph for both panels, mirrored for the pane; whether it is pressed says which way it acts.
@@ -76,6 +78,7 @@ export function SidePanel({
   const folded = layout.folded[side];
   const open = layout.open === side;
   const showRail = folded && !open && !full;
+  const out = useBars() === "out" && full;
   useDismiss(open, regionRef, layout.close);
 
   // The box's width is the state: a rail folded, its own docked or laid over the grid, the frame whole.
@@ -90,7 +93,13 @@ export function SidePanel({
   const body = (
     <>
       <div
-        className={`flex h-header shrink-0 items-center justify-end gap-2.25 ${side === "nav" ? "px-3" : "px-3.5"} ${full ? "border-line border-b-(length:--outline)" : ""}`}
+        data-bars={full ? "top" : undefined}
+        inert={out}
+        className={`flex h-header shrink-0 items-center justify-end gap-2.25 ${side === "nav" ? "px-3" : "px-3.5"} ${
+          full
+            ? `top-0 border-line border-b-(length:--outline) ${OVER} ${SLIDES} ${out ? "-translate-y-full" : ""}`
+            : ""
+        }`}
       >
         {copy.caption && (
           <span className="min-w-0 flex-1 truncate text-fg text-heading">{copy.caption}</span>
@@ -107,9 +116,14 @@ export function SidePanel({
           />
         )}
       </div>
-      {/* The panel is the picture's surround until it has the window, when that is black. */}
+      {/* The panel is the picture's surround until it has the window, when that is black. Clipped
+          then, never hidden: a hidden box is scrolled by whatever takes the focus in a bar coming in. */}
       <div
-        className={`min-h-0 flex-1 ${side === "nav" ? "scroll-column overflow-y-auto overflow-x-hidden" : "overflow-auto"} ${full ? "bg-stage" : ""}`}
+        className={
+          full
+            ? "absolute inset-0 overflow-clip bg-stage"
+            : `min-h-0 flex-1 ${side === "nav" ? "scroll-column overflow-y-auto overflow-x-hidden" : "overflow-auto"}`
+        }
       >
         {children}
       </div>
@@ -187,7 +201,7 @@ export function SidePanel({
         data-over-grid={open || undefined}
         style={side === "nav" ? { width, left: 0 } : { width, right: 0 }}
         // The grid's tiles are positioned too, so without this they paint over a folding panel.
-        className={`absolute inset-y-0 z-(--z-overlay) overflow-hidden border-line bg-panel ${copy.edge} ${
+        className={`absolute inset-y-0 z-(--z-overlay) overflow-clip border-line bg-panel ${full ? "" : copy.edge} ${
           open ? "shadow-overlay" : ""
         } ${
           grows

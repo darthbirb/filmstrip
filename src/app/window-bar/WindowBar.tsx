@@ -10,10 +10,12 @@ type Props = {
   /** Opens Settings, from the gear beside the caption buttons. */
   onSettings?: () => void;
   settingsOpen?: boolean;
+  /** Full screen has no bar: the window has no edges to hold and nothing is beside the picture. */
+  hidden?: boolean;
 };
 
 /** The caption strip, with search centred on the window. DECISIONS.md "The window". */
-export function WindowBar({ search, onSettings, settingsOpen = false }: Props) {
+export function WindowBar({ search, onSettings, settingsOpen = false, hidden = false }: Props) {
   const { maximized, focused } = useWindowState();
   const win = getCurrentWindow();
   const dimmed = !focused;
@@ -21,6 +23,7 @@ export function WindowBar({ search, onSettings, settingsOpen = false }: Props) {
   return (
     <header
       data-tauri-drag-region
+      hidden={hidden}
       className="@container grid h-caption shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(auto,var(--spacing-bar-search))_minmax(max-content,1fr)] items-center border-line border-b-(length:--outline) bg-panel"
     >
       {/* Ignores the pointer, so the bar beneath it still drags. */}

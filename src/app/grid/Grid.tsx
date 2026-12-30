@@ -582,7 +582,7 @@ function Tile(props: TileProps) {
                 const focused = document.activeElement === event.currentTarget;
                 const renameKey = focused && renamed(event.currentTarget) ? "F2" : null;
                 context.open(event, item.diskName, {
-                  groups: itemMenu(item, () => showInPane(item.id, from), renameKey),
+                  groups: itemMenu(item, () => showInPane(item.id, from), { renameKey }),
                 });
                 return;
               }

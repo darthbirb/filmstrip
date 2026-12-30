@@ -6,6 +6,7 @@ import { libraryChanged } from "../library";
 import { updatePreferences } from "../preferences";
 import { refusedName } from "../undo/lines";
 import { afterAct } from "../undo/undo";
+import { bringBars } from "./bars";
 
 // The file whose Name row is a field for now. Rename, from the ⋯ or a file's menu, opens the
 // details and puts the cursor there, where the result will show. DECISIONS.md "The pane".
@@ -20,6 +21,8 @@ export function startRename(itemId: number) {
   giveBack = false;
   updatePreferences({ details: true });
   renaming = itemId;
+  // In the same render as the field, which takes the focus as it is drawn and cannot while inert.
+  bringBars();
   notify();
 }
 
@@ -43,6 +46,8 @@ export function answerRename(name: HTMLElement | null) {
   const now = document.activeElement;
   if (now === null || now === document.body) to.focus();
 }
+
+export const isRenaming = () => renaming !== null;
 
 export function useRenaming() {
   return useSyncExternalStore(subscribe, () => renaming);

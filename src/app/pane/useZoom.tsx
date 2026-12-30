@@ -11,6 +11,8 @@ import {
 
 import { Glyph } from "../../ui/Glyph";
 import { PlateButton } from "../../ui/Plate";
+import { useBars, useWithBars } from "./bars";
+import { FADES } from "./over";
 import {
   fitScale,
   NOTCH_IN,
@@ -140,20 +142,29 @@ export function useZoom(area: RefObject<HTMLElement | null>, image: Size | null,
 
 /**
  * The one piece of zoom furniture: absent at fit, and off fit the figure, which is also the way back.
+ * In full screen it comes with the bars, and for a moment as the scale changes.
  * Under the pointer the figure becomes the word; the keyboard's focus keeps the figure.
  */
 export function ZoomPlate({ percent, onFit }: { percent: number; onFit: () => void }) {
+  const full = useBars() !== "docked";
+  const seen = useWithBars(percent, "--linger");
   return (
-    <PlateButton
-      label={`Zoom to Fit · ${percent}% Now`}
-      onClick={onFit}
-      className="group/plate absolute bottom-tile-inset left-tile-inset"
+    <div
+      data-bars={full ? "zoom" : undefined}
+      inert={!seen}
+      className={`absolute left-tile-inset flex ${
+        full
+          ? `bottom-[calc(var(--bars-foot,0px)+var(--spacing-tile-inset))] ${FADES} ${seen ? "" : "opacity-0"}`
+          : "bottom-tile-inset"
+      }`}
     >
-      <span className="group-hover/plate:hidden">{percent}%</span>
-      <span className="hidden items-center gap-1 group-hover/plate:flex">
-        <Glyph name="fit" className="text-glyph" />
-        Fit
-      </span>
-    </PlateButton>
+      <PlateButton label={`Zoom to Fit · ${percent}% Now`} onClick={onFit} className="group/plate">
+        <span className="group-hover/plate:hidden">{percent}%</span>
+        <span className="hidden items-center gap-1 group-hover/plate:flex">
+          <Glyph name="fit" className="text-glyph" />
+          Fit
+        </span>
+      </PlateButton>
+    </div>
   );
 }

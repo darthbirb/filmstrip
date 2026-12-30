@@ -18,6 +18,7 @@ import {
 import { Question } from "../../ui/Question";
 import { sayFailed, unasked } from "../failure";
 import { libraryChanged } from "../library";
+import { setFullScreen } from "../pane/full-screen";
 import { dropPaneFolder, getPaneFolder, whenShownInPane } from "../pane/pane-store";
 import { getPreferences, updatePreferences } from "../preferences";
 import { SORTING_BOX, sortingDetail } from "../sorting-box";
@@ -52,6 +53,8 @@ let asking: {
 const listeners = new Set<() => void>();
 
 function ask(next: typeof asking) {
+  // As the other question over the grid does. DECISIONS.md "A drive with no Recycle Bin".
+  if (next) setFullScreen(false);
   asking = next;
   for (const listener of listeners) listener();
 }

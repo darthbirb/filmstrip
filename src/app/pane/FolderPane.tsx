@@ -16,7 +16,6 @@ import { EmptyState } from "../../ui/EmptyState";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Menu, type MenuGroups } from "../../ui/Menu";
 import { Plate } from "../../ui/Plate";
-import { PushDown } from "../../ui/PushDown";
 import { CoverPicker } from "../grid/CoverPicker";
 import { OfflinePlace } from "../grid/EmptyPlace";
 import { FolderFacts, folderPlace, folderTitle } from "../grid/FolderBand";
@@ -25,9 +24,9 @@ import { useIndex } from "../navigation/index-store";
 import { openFolders } from "../navigation/open-folders";
 import { useClipboard } from "../paste/clipboard";
 import { type Place, setPlace } from "../place";
-import { usePreferences } from "../preferences";
 import { BAR } from "./Actions";
-import { DETAILS, DETAILS_BOX, DETAILS_ID, DetailsToggle, STAGE } from "./DetailsToggle";
+import { DetailsToggle } from "./DetailsToggle";
+import { Gone, PaneDetails, PaneFoot, Stage } from "./PaneBars";
 import { StandIn } from "./PaneSet";
 import type { FolderShown } from "./pane-detail";
 import { FolderStrip } from "./Strip";
@@ -38,10 +37,9 @@ type Ready = Extract<FolderShown, { status: "ready" }>;
 
 /**
  * A folder's header row: the way into full screen, then its name and its count, opening onto its
- * band's rows. Gone, only the fold is left. Pane › folder.
+ * band's rows. Pane › folder.
  */
-export function FolderPaneHeader({ shown, into }: { shown: FolderShown; into: ReactNode }) {
-  if (shown.status !== "ready") return null;
+export function FolderPaneHeader({ shown, into }: { shown: Ready; into: ReactNode }) {
   const { detail, source } = shown;
   return (
     <DetailsToggle into={into}>
@@ -59,14 +57,15 @@ export function FolderPaneHeader({ shown, into }: { shown: FolderShown; into: Re
  * DECISIONS.md "A folder in the pane".
  */
 export function FolderPane({ shown }: { shown: FolderShown }) {
-  const open = usePreferences().details ?? false;
   if (shown.status === "gone") {
     return (
-      <EmptyState
-        glyph="folderDashed"
-        title="This Folder Has Gone"
-        path={shown.path ?? undefined}
-      />
+      <Gone>
+        <EmptyState
+          glyph="folderDashed"
+          title="This Folder Has Gone"
+          path={shown.path ?? undefined}
+        />
+      </Gone>
     );
   }
   if (shown.status !== "ready") return null;
@@ -89,14 +88,16 @@ export function FolderPane({ shown }: { shown: FolderShown }) {
   return (
     <div className="flex h-full flex-col">
       <h2 className="sr-only">{title}</h2>
-      <PushDown open={open} className={DETAILS_BOX}>
-        <section id={DETAILS_ID} aria-label="Details" className={DETAILS}>
-          <FolderFacts detail={detail} source={source} />
-        </section>
-      </PushDown>
-      <div className={`grid p-stage ${STAGE}`}>{picture}</div>
-      <FolderBar shown={shown} place={place} title={title} />
-      {source.reachable && <FolderStrip place={place} />}
+      <PaneDetails>
+        <FolderFacts detail={detail} source={source} />
+      </PaneDetails>
+      <Stage place="between" inset layout="grid">
+        {picture}
+      </Stage>
+      <PaneFoot>
+        <FolderBar shown={shown} place={place} title={title} />
+        {source.reachable && <FolderStrip place={place} />}
+      </PaneFoot>
     </div>
   );
 }

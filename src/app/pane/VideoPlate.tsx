@@ -20,6 +20,8 @@ import { type AskKey, type Key, tooltip } from "../../ui/tooltip";
 import { unasked } from "../failure";
 import { whileFree } from "../key-free";
 import { getPreferences, updatePreferences, usePreferences } from "../preferences";
+import { useBars, waitFor } from "./bars";
+import { FADES } from "./over";
 import { SPEEDS, type Speed, setSpeed, speedLabel, stepSpeed, useSpeed } from "./speed";
 import { holdVolume } from "./volume-column";
 
@@ -93,17 +95,32 @@ type VideoProps = {
   frameUs: number | null;
   className: string;
   style: CSSProperties;
+  /** How the keyboard's focus is drawn on it. */
+  ring?: string;
   onError: () => void;
 };
 
 /** A plate and what is left round it. A picture shorter than this has the plate over its middle. */
 const PLATE_ROOM = "(var(--spacing-plate) + 2 * var(--spacing-tile-gap))";
 
-/** A video in the pane, its plate over its own foot, as wide as the picture rather than the pane. */
-export function Video({ src, poster, durationMs, frameUs, className, style, onError }: VideoProps) {
+/**
+ * A video in the pane, its plate over its own foot, as wide as the picture rather than the pane. In
+ * full screen the plate is one of the bars, over the one at the foot.
+ */
+export function Video({
+  src,
+  poster,
+  durationMs,
+  frameUs,
+  className,
+  style,
+  ring = "focus-ring",
+  onError,
+}: VideoProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const box = useBox(video);
   const near = useNear();
+  const bars = useBars();
   const controlled = video && box;
 
   return (
@@ -111,7 +128,7 @@ export function Video({ src, poster, durationMs, frameUs, className, style, onEr
       {/* biome-ignore lint/a11y/useMediaCaption: the user's own recordings come with no captions to offer */}
       <video
         ref={setVideo}
-        className={`${className} focus-ring`}
+        className={`${className} ${ring}`}
         style={style}
         src={src}
         poster={poster}
@@ -122,12 +139,22 @@ export function Video({ src, poster, durationMs, frameUs, className, style, onEr
       {controlled && (
         // biome-ignore lint/a11y/noStaticElementInteractions: a press on the picture hands the focus to the video beneath, itself a tab stop
         <div
-          className="absolute flex flex-col items-center justify-end p-tile-gap"
-          style={{
-            ...box,
-            top: `min(${box.top}px, calc(${box.top + box.height / 2}px - ${PLATE_ROOM} / 2))`,
-            minHeight: `calc${PLATE_ROOM}`,
-          }}
+          data-bars={bars === "docked" ? undefined : "plate"}
+          inert={bars === "out"}
+          className={`absolute flex flex-col items-center justify-end ${
+            bars === "docked"
+              ? "p-tile-gap"
+              : `inset-x-3.5 bottom-[calc(var(--bars-foot,0px)+--spacing(4))] mx-auto max-w-plate-full ${FADES} ${bars === "out" ? "opacity-0" : ""}`
+          }`}
+          style={
+            bars === "docked"
+              ? {
+                  ...box,
+                  top: `min(${box.top}px, calc(${box.top + box.height / 2}px - ${PLATE_ROOM} / 2))`,
+                  minHeight: `calc${PLATE_ROOM}`,
+                }
+              : undefined
+          }
           onPointerEnter={near.enter}
           onPointerMove={near.enter}
           onPointerLeave={near.leave}
@@ -137,7 +164,12 @@ export function Video({ src, poster, durationMs, frameUs, className, style, onEr
             video.focus();
           }}
         >
-          <VideoPlate video={video} durationMs={durationMs} frameUs={frameUs} near={near.near} />
+          <VideoPlate
+            video={video}
+            durationMs={durationMs}
+            frameUs={frameUs}
+            near={bars !== "docked" || near.near}
+          />
         </div>
       )}
     </>
@@ -181,8 +213,7 @@ function useNear() {
     },
     leave: () => {
       clearTimeout(timer.current);
-      const linger = getComputedStyle(document.documentElement).getPropertyValue("--linger");
-      timer.current = setTimeout(() => setNear(false), Number.parseFloat(linger) || 0);
+      timer.current = setTimeout(() => setNear(false), waitFor("--linger"));
     },
   };
 }

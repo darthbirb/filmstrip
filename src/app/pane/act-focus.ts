@@ -1,3 +1,4 @@
+import { getFullScreen } from "./full-screen";
 import { focusPicture } from "./picture-focus";
 
 // Only a focus that fell to the page is taken back; any focus that moves on purpose drops the request.
@@ -55,6 +56,8 @@ export function answerOnBar(bar: HTMLElement, shown: number) {
   if (button) {
     drop();
     button.focus();
+    // On a bar out of sight in full screen it cannot take it.
+    if (getFullScreen() && lost()) focusPicture(shown);
     return;
   }
   wanted = { frame: null };
@@ -66,13 +69,21 @@ export function answerOnBar(bar: HTMLElement, shown: number) {
  * picture when the strip runs through a place the file has left, or goes. A frame that took it and
  * then left with the file hands it on the same way.
  */
-export function answerOnStrip(frame: HTMLElement | null, outside: number | null) {
+export function answerOnStrip(
+  frame: HTMLElement | null,
+  outside: number | null,
+  shown: number | null = outside,
+) {
   if (wanted === null || !("frame" in wanted)) return;
   if (wanted.frame?.isConnected) return;
   if (!lost()) return drop();
   if (frame) {
     wanted = { frame };
     frame.focus({ preventScroll: true });
+    if (getFullScreen() && lost() && shown !== null) {
+      drop();
+      focusPicture(shown);
+    }
   } else if (outside !== null) {
     drop();
     focusPicture(outside);

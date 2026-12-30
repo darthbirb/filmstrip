@@ -19,6 +19,7 @@ import { TermChip } from "../../ui/TermChip";
 import { TermLine } from "../../ui/TermLine";
 import { withKey } from "../../ui/tooltip";
 import { unasked } from "../failure";
+import { leaveFullScreen } from "../pane/full-screen";
 import { backFrom, getPlace, type Place, placeKey, usePlace } from "../place";
 import { faultSentence, marksCharacter } from "./fault";
 import { Suggestions } from "./Suggestions";
@@ -39,6 +40,7 @@ let focusField: ((byKey: boolean) => void) | null = null;
 
 /** Puts the caret in the search field, with the focus ring when it came from a key. */
 export function focusSearch(byKey = true) {
+  leaveFullScreen();
   focusField?.(byKey);
 }
 
@@ -49,6 +51,7 @@ let scopeField: ((term: string) => void) | null = null;
  * its other terms stay, and nothing runs. Components › Search in Folder.
  */
 export function searchIn(scope: string) {
+  leaveFullScreen();
   scopeField?.(scope);
 }
 

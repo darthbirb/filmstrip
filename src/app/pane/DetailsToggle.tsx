@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Glyph } from "../../ui/Glyph";
 import { KINDS } from "../../ui/kinds";
 import { updatePreferences, usePreferences } from "../preferences";
+import { useFullScreen } from "./full-screen";
 
 /** The details' section, whichever the pane shows; one at a time, so one id. */
 export const DETAILS_ID = "pane-details";
@@ -24,6 +25,7 @@ export const STAGE =
  */
 export function DetailsToggle({ into, children }: { into: ReactNode; children: ReactNode }) {
   const open = usePreferences().details ?? false;
+  const full = useFullScreen();
   return (
     <div className="flex min-w-0 items-center gap-2.25">
       {into}
@@ -32,7 +34,7 @@ export function DetailsToggle({ into, children }: { into: ReactNode; children: R
         aria-expanded={open}
         aria-controls={DETAILS_ID}
         onClick={() => updatePreferences({ details: !open })}
-        className={`focus-ring raise flex h-control w-full min-w-0 items-center gap-1.75 rounded-control px-2.75 text-left font-bold text-ui tabular-nums ${KINDS.plain}`}
+        className={`focus-ring raise flex h-control min-w-0 items-center gap-1.75 rounded-control px-2.75 text-left font-bold text-ui tabular-nums ${full ? "" : "w-full"} ${KINDS.plain}`}
       >
         <Glyph
           name="chevronDown"

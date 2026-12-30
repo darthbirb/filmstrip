@@ -16,7 +16,9 @@ import { DeleteQuestion } from "./navigation/delete-folder";
 import { Foot } from "./navigation/Foot";
 import { Navigation } from "./navigation/Navigation";
 import { Rail } from "./navigation/Rail";
+import { FullMessages } from "./pane/FullMessages";
 import { useEscapeLeavesFullScreen, useFullScreen } from "./pane/full-screen";
+import { useWindowLeaves } from "./pane/full-window";
 import { MovePickerHost } from "./pane/move-picker";
 import { NoBinQuestion } from "./pane/no-bin";
 import { Pane, PaneHeader } from "./pane/Pane";
@@ -40,6 +42,7 @@ export function App() {
   const settings = useSettingsRequest();
   const full = useFullScreen();
   useEscapeLeavesFullScreen();
+  useWindowLeaves();
   useUndoKey();
   useDestinationKeys();
   useFileKeys();
@@ -54,6 +57,7 @@ export function App() {
         search={<SearchField />}
         onSettings={() => openSettings()}
         settingsOpen={settings !== null}
+        hidden={full}
       />
       <PaneDetailProvider>
         <Frame
@@ -75,7 +79,7 @@ export function App() {
             <>
               <DeleteQuestion />
               <NoBinQuestion />
-              <ReportBanner />
+              {!full && <ReportBanner />}
               <Notices />
             </>
           }
@@ -83,7 +87,12 @@ export function App() {
           gridFoot={<SelectionBar />}
           pane={<Pane />}
           paneHeader={<PaneHeader />}
-          paneOverlay={<PaneDropRing />}
+          paneOverlay={
+            <>
+              <PaneDropRing />
+              <FullMessages />
+            </>
+          }
           revealPane={whenShownInPane}
           onPaneOpen={setPaneOpen}
           full={full}
@@ -101,7 +110,10 @@ export function App() {
         asking={settings?.asking}
       />
       {import.meta.env.DEV && (
-        <footer className="flex items-center gap-4 border-line border-t px-3 py-1 text-fg-dim text-small">
+        <footer
+          hidden={full}
+          className="flex items-center gap-4 border-line border-t px-3 py-1 text-fg-dim text-small"
+        >
           <DisplayReadout />
         </footer>
       )}

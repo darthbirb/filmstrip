@@ -9,7 +9,9 @@ import { useShed } from "../../ui/shed";
 import { failed, unasked } from "../failure";
 import { refreshIndex, useIndex } from "../navigation/index-store";
 import { openFailed } from "../undo/lines";
+import { useBars } from "./bars";
 import { leadHeader } from "./header-extension";
+import { SLIDES } from "./over";
 import { STAND_IN_SHAPE } from "./zoom";
 
 const OPEN = "Open with Default App";
@@ -97,6 +99,7 @@ export function Still({ item, alt = "" }: { item: ItemDetail; alt?: string }) {
  */
 export function Unshown({ item, area }: { item: ItemDetail; area: RefObject<HTMLElement | null> }) {
   const held = useRef<HTMLDivElement>(null);
+  const bars = useBars();
   const known = item.width && item.height ? { width: item.width, height: item.height } : null;
   const { width, height } = known ?? STAND_IN_SHAPE;
   const fits = [`100cqw`, `100cqh * ${width / height}`, ...(known ? [`${width}px`] : [])];
@@ -116,11 +119,18 @@ export function Unshown({ item, area }: { item: ItemDetail; area: RefObject<HTML
       style={{ containerType: "size" }}
     >
       <div
-        className="pane-picture pane-arrive relative"
+        className={`${bars === "docked" ? "pane-picture" : ""} pane-arrive relative`}
         style={{ width: `min(${fits.join(", ")})`, aspectRatio: width / height }}
       >
         <Still item={item} alt={item.diskName} />
-        <UnshownPlate item={item} />
+        <UnshownPlate
+          item={item}
+          lift={
+            bars === "in"
+              ? `max(0px, var(--bars-foot, 0px) - (100cqh - min(${fits.join(", ")}) * ${height / width}) / 2)`
+              : undefined
+          }
+        />
       </div>
     </div>
   );
@@ -129,9 +139,10 @@ export function Unshown({ item, area }: { item: ItemDetail; area: RefObject<HTML
 /**
  * The message, the extension, and the way to open the file elsewhere, which a file in the Trash has
  * none of. As it narrows the button's words go to its glyph, then the extension to the header; the
- * message never leaves, and runs past a picture narrower than itself.
+ * message never leaves, and runs past a picture narrower than itself. In full screen it rises by
+ * `lift`, clear of the bar that comes in over the still's foot, and never goes with the bars.
  */
-function UnshownPlate({ item }: { item: ItemDetail }) {
+function UnshownPlate({ item, lift }: { item: ItemDetail; lift?: string }) {
   const row = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLDivElement>(null);
   const acts = item.trashedAt === null;
@@ -163,7 +174,8 @@ function UnshownPlate({ item }: { item: ItemDetail }) {
   return (
     <div
       ref={row}
-      className="absolute inset-x-0 bottom-[min(0px,calc(50%-var(--spacing-plate)/2-var(--spacing-tile-gap)))] flex justify-center p-tile-gap"
+      style={{ translate: lift && `0 calc(-1 * ${lift})` }}
+      className={`absolute inset-x-0 bottom-[min(0px,calc(50%-var(--spacing-plate)/2-var(--spacing-tile-gap)))] flex justify-center p-tile-gap ${SLIDES}`}
     >
       {/* The whole line out of sight, with both faces of the button, so what leaves is measured. */}
       <div

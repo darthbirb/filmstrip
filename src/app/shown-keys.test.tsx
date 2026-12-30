@@ -26,6 +26,8 @@ const CAIRO: Place = {
     { id: 6, title: "Cairo" },
   ],
 };
+/** The way into full screen, for the one file the pane shows. */
+const ENTER = { "Full Screen": "F11" };
 const FILE_KEYS = { Copy: "Ctrl+C", "Copy as Path": "Ctrl+Shift+C", Delete: "Delete" };
 
 beforeEach(async () => {
@@ -78,16 +80,16 @@ async function tip(button: Locator) {
 
 test("the menu of the tile the pane shows ends its rows in their keys, each named by its label alone", async () => {
   await opened("sphinx.jpg");
-  expect(await keysOn(tile("sphinx.jpg"))).toEqual({ ...FILE_KEYS, Rename: "F2" });
+  expect(await keysOn(tile("sphinx.jpg"))).toEqual({ ...ENTER, ...FILE_KEYS, Rename: "F2" });
   const row = page.getByRole("menuitem", { name: "Copy as Path", exact: true });
   await expect.element(row).toHaveAttribute("aria-keyshortcuts", "Control+Shift+C");
 });
 
-test("a tile right-clicked while others are checked has only F2, since the keys act on those", async () => {
+test("a tile right-clicked while others are checked has no file keys, since those act on them", async () => {
   await opened("sphinx.jpg");
   await check("felucca.mp4");
   await check("pyramid.jpg");
-  expect(await keysOn(tile("sphinx.jpg"))).toEqual({ Rename: "F2" });
+  expect(await keysOn(tile("sphinx.jpg"))).toEqual({ ...ENTER, Rename: "F2" });
   await userEvent.keyboard("{Escape}");
 
   const itemIds = [await idOf("felucca.mp4"), await idOf("pyramid.jpg")];
@@ -128,17 +130,25 @@ test("the checked set's menu and bar have the keys that act on it", async () => 
 test("the picture's menu and a filmstrip frame's have no F2, which neither answers to", async () => {
   await opened("sphinx.jpg");
   const strip = page.getByRole("listbox", { name: "Filmstrip" });
-  expect(await keysOn(strip.getByRole("option", { name: "sphinx.jpg" }))).toEqual(FILE_KEYS);
+  expect(await keysOn(strip.getByRole("option", { name: "sphinx.jpg" }))).toEqual({
+    ...ENTER,
+    ...FILE_KEYS,
+  });
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
-  expect(await keysOn(pane().getByRole("img", { name: "sphinx.jpg" }))).toEqual(FILE_KEYS);
+  expect(await keysOn(pane().getByRole("img", { name: "sphinx.jpg" }))).toEqual({
+    ...ENTER,
+    ...FILE_KEYS,
+  });
 });
 
-test("in full screen the way out names Esc, in the picture's menu and on its button", async () => {
+test("the way into full screen names F11 and the way out Esc, in the picture's menu and on its button", async () => {
   await opened("sphinx.jpg");
   const full = pane().getByRole("button", { name: "Full Screen", exact: true });
-  expect(await tip(full)).toBe("Full Screen");
+  expect(await tip(full)).toBe("Full Screen · F11");
   await full.click();
+  // The way out is in a bar, which comes in as the pointer nears an edge.
+  await userEvent.hover(document.body, { position: { x: 850, y: 4 } });
   const leave = pane().getByRole("button", { name: "Exit Full Screen", exact: true });
   expect(await tip(leave)).toBe("Exit Full Screen · Esc");
   expect(await keysOn(pane().getByRole("img", { name: "sphinx.jpg" }))).toEqual({

@@ -19,6 +19,16 @@ export function focusPicture(id: number) {
   if (drawn?.id === id) answer(id, drawn.area);
 }
 
+/**
+ * What the pane shows takes the focus now: its picture, the file a set's one tab stop is on, or
+ * the place a folder's cover stands in.
+ */
+export function focusStage() {
+  const stage = document.querySelector<HTMLElement>("[data-stage]");
+  const to = drawn?.area ?? stage?.querySelector<HTMLElement>('[data-file][tabindex="0"]') ?? stage;
+  to?.focus({ preventScroll: true });
+}
+
 /** Whatever focus was asked of a picture is no longer wanted. */
 export function forgetPictureFocus() {
   stopWaiting();
@@ -30,7 +40,10 @@ export function holdPicture(id: number, area: HTMLElement) {
   const own = { id, area };
   drawn = own;
   const release = () => {
-    if (drawn === own) drawn = null;
+    if (drawn !== own) return;
+    drawn = null;
+    // The one waiting may hold this area, which has gone; what is drawn next answers the request.
+    stopWaiting();
   };
   // The picture before may be drawn once more on its way out, and is no answer.
   if (getPaneItem() !== id) return release;
