@@ -1416,8 +1416,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   pointer. A name that is taken turns the outline red and says where under the field, in
   `small` `danger-ink`.
 - **Picker.** A place to send something: the menu's surface and width, opened against what asked for it,
-  with a filter field on `ground` at its head, Recent under an `eyebrow` heading, then the sources.
-  **Each source is a heading that can be picked**: a `source`-tall bar of `ground` across the whole list
+  with a filter field on `ground` at its head, Recent under an `eyebrow` heading, then the sources as
+  navigation lists them and, after them, the Sorting Box, or a row for each sorting source. **Each source is a heading that can be picked**: a `source`-tall bar of `ground` across the whole list
   between two `line`s, its name in `source`. It stays at the top while its folders scroll under it,
   until the next one pushes it out, and two with nothing between them share a line, as the last shares
   the menu's outline. A folder is `control` tall in `row`; one straight in a source takes no indent, and

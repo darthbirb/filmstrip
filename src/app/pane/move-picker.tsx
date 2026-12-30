@@ -14,6 +14,7 @@ import {
 } from "../../ui/Picker";
 import { failed, sayFailed, unasked } from "../failure";
 import { refreshIndex, useIndex } from "../navigation/index-store";
+import { libraries } from "../navigation/shared";
 import { usePreferences } from "../preferences";
 import { saidPath, saidWhere, sortingDetail } from "../sorting-box";
 import {
@@ -131,7 +132,12 @@ function MovePicker({ request }: { request: MoveRequest }) {
   const away = new Map(
     every.filter((one) => !one.reachable).map((one) => [one.rootFolderId, one.title]),
   );
-  const listed = named.filter((folder) => reachable.has(folder.sourceId) || away.has(folder.id));
+  // Navigation's order, its Sorting Box after its sources, where the folders come by title.
+  const heads = [...libraries(every), ...every.filter(({ kind }) => kind === "sorting")];
+  const listed = [
+    ...heads.flatMap(({ rootFolderId }) => byId.get(rootFolderId) ?? []),
+    ...named.filter(({ parentId, sourceId }) => parentId !== null && reachable.has(sourceId)),
+  ];
   const own = "folder" in request ? branch(named, request.folder.id) : new Set<number>();
   const said = (folder: FolderEntry, depth: number, detail: string | undefined): PickerRow => {
     const { id } = folder;

@@ -3123,7 +3123,9 @@ least it is of use at, on both sides, it covers what it hangs from instead.
 **The picker's sources are headings, and have no counts.** Where a file goes is chosen by name, and two
 figures a row were the widest thing in a narrow list. The source stays in sight over its folders, so a
 long tree always says which drive it is on, and since a source is a place to send something it is still
-an option the arrows reach.
+an option the arrows reach. They come in navigation's order with the Sorting Box after them. By title the
+Sorting Box would stand where its folder's name puts it, a name shown nowhere, and could be the first row,
+which Enter alone picks.
 
 **Navigation's headings are the picker's, a line above and below in place of a wash.** They are opaque,
 since the rows pass under them, and each is held by its own source's rows and no more, so the next

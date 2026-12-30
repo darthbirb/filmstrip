@@ -61,8 +61,6 @@ afterEach(() => {
 const names = async (folderId: number) =>
   (await folderItems(folderId)).map((item) => item.diskName).sort();
 const inFolder = async (parent: number) => (await folderChildren(parent)).map((node) => node.title);
-/** From any row: the filter lights Pictures, Up is New Folder in it, and Enter starts the name. */
-const IN_PICTURES = "pic{ArrowUp}{Enter}";
 const cairo = async () => (await folderItems(6)).map((item) => item.id);
 /** The folder of this name, once it is made. */
 async function made(title: string) {
@@ -111,10 +109,10 @@ const shut = () => expect.poll(() => page.getByRole("dialog").query()).toBeNull(
 
 test("the row names the folder the keyboard is on, and Up from the first reaches it", async () => {
   await opened(await forCairo());
-  expect(lit(), "the first that can be picked, so Enter alone moves there").toBe("Sorting Box");
-  await expect.poll(offered).toBe("New Folder in Sorting Box…");
+  expect(lit(), "the first folder is lit, so Enter alone moves there").toBe("Pictures");
+  await expect.poll(offered).toBe("New Folder in Pictures…");
 
-  await userEvent.keyboard("{ArrowDown>3/}");
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
   await expect.poll(offered).toBe("New Folder in Trips…");
   await userEvent.keyboard("{ArrowDown}");
   expect(lit(), "a folder that cannot be picked can hold a new one").toBe("Cairocurrent");
@@ -125,15 +123,16 @@ test("the row names the folder the keyboard is on, and Up from the first reaches
 
   await filter().fill("peo");
   await expect.poll(offered).toBe("New Folder in People…");
+  await filter().fill("");
   await userEvent.keyboard("{ArrowUp}");
-  expect(lit()).toBe("New Folder in People…");
+  expect(lit()).toBe("New Folder in Pictures…");
   await userEvent.keyboard("{ArrowDown}");
-  expect(lit()).toBe("PeoplePictures");
+  expect(lit()).toBe("Pictures");
 });
 
 test("files go into a folder made for them, in one act with one line, one Undo and one Redo", async () => {
   const { screen, open } = await opened(await forCairo());
-  await userEvent.keyboard(IN_PICTURES);
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowUp>3/}{Enter}");
   await expect.element(field()).toHaveFocus();
   await expect.element(field()).toHaveValue("New folder");
   const typed = field().element() as HTMLInputElement;
@@ -192,7 +191,7 @@ test("the pointer has a button at the end of the row it is on, in place of the w
 test("what cannot be a name is said as it is typed, and Enter waits for one that can", async () => {
   await createFolder(1, "New folder");
   await opened(await forCairo());
-  await userEvent.keyboard(IN_PICTURES);
+  await userEvent.keyboard("{ArrowUp}{Enter}");
   await expect.element(field()).toHaveValue("New folder (2)");
   const makes = "Enter makes it and moves 3 files in.";
   await recording(async (calls) => {
@@ -226,7 +225,7 @@ test("what cannot be a name is said as it is typed, and Enter waits for one that
 
 test("a folder Windows refuses says so under its name, with the picker open and nothing moved", async () => {
   await opened(await forCairo());
-  await userEvent.keyboard("pic{ArrowUp}{Enter}Khan");
+  await userEvent.keyboard("{ArrowUp}{Enter}Khan");
   const refused = async (line: string) => {
     await userEvent.keyboard("{Enter}");
     await expect.poll(says).toBe(line);
@@ -255,7 +254,7 @@ test("a folder Windows refuses says so under its name, with the picker open and 
 
 test("words the filter finds nothing for become the name, in the folder lit before they were typed", async () => {
   await opened(await forCairo());
-  await userEvent.keyboard("{ArrowDown>3/}");
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
   await filter().fill("khan");
   await expect.element(page.getByText("Nothing Matches “khan”")).toBeVisible();
   expect(lit()).toBe("New Folder “khan” in Trips…");
@@ -277,20 +276,20 @@ test("a match the filter lit by itself is not where the folder goes once nothing
     await expect.poll(offered, { message: keys }).toBe(row);
   };
   await types("Kha", "New Folder in Khartoum…");
-  await types("n", "New Folder “Khan” in Sorting Box…");
+  await types("n", "New Folder “Khan” in Pictures…");
   await types("{Backspace}", "New Folder in Khartoum…");
   await types("{ArrowUp}", "New Folder in Khartoum…");
   expect(lit(), "Up reaches the row, and it keeps the folder it named").toBe(offered());
-  await types("n", "New Folder “Khan” in Sorting Box…");
+  await types("n", "New Folder “Khan” in Pictures…");
 
   await filter().fill("");
-  await types("i", "New Folder in Sorting Box…");
-  await types("{ArrowDown}", "New Folder in Pictures…");
-  await types("x", "New Folder “ix” in Pictures…");
-  await types("{Backspace}zz", "New Folder “izz” in Pictures…");
+  await types("i", "New Folder in Pictures…");
+  await types("{ArrowDown}{ArrowDown}", "New Folder in Sorting Box…");
+  await types("x", "New Folder “ix” in Sorting Box…");
+  await types("{Backspace}zz", "New Folder “izz” in Sorting Box…");
 
   await filter().fill("");
-  await types("{ArrowDown>3/}", "New Folder in People…");
+  await types("{ArrowDown}{ArrowDown}", "New Folder in People…");
   await types(" ", "New Folder in People…");
   await types("Khan", "New Folder “Khan” in People…");
   await userEvent.keyboard("{Enter}{Enter}");
@@ -299,7 +298,7 @@ test("a match the filter lit by itself is not where the folder goes once nothing
 
 test("a folder gone from the tree since is not where the new one goes, but the one it opens on", async () => {
   await opened(await forCairo());
-  await userEvent.keyboard("{ArrowDown>3/}");
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
   await filter().fill("khan");
   await expect.poll(offered).toBe("New Folder “khan” in Trips…");
   const pictures = SOURCES.find((one) => one.id === 1);
@@ -317,7 +316,7 @@ test("no folder is made in a source that is away, which the row says why", async
   await opened(await forCairo());
   const archive = option(/^Archive/);
   await expect.element(archive).toHaveAttribute("aria-disabled", "true");
-  await userEvent.keyboard("{ArrowUp}");
+  await userEvent.keyboard("{ArrowDown>9/}{ArrowUp}");
   expect(lit()).toBe("Archiveoffline");
   await expect.poll(offered).toBe("New Folder in Archive…");
   await expect.element(newFolder()).toHaveAttribute("aria-disabled", "true");
@@ -341,14 +340,14 @@ test("a folder goes into one made for it, but none is made in it or below it", a
   for (const name of ["Trips", "Cairo"]) {
     expect(page.getByTitle(`New Folder in ${name}`).elements(), name).toEqual([]);
   }
-  await userEvent.keyboard("{ArrowDown>3/}");
+  await userEvent.keyboard("{ArrowDown}");
   await expect.poll(offered).toBe("New Folder in Trips…");
   await expect.element(newFolder()).toHaveAttribute("title", "Trips cannot go inside itself");
   await userEvent.keyboard("{ArrowRight}{ArrowDown}");
   await expect.poll(offered).toBe("New Folder in Cairo…");
   await expect.element(newFolder()).toHaveAttribute("aria-disabled", "true");
 
-  await userEvent.keyboard(IN_PICTURES);
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{Enter}");
   expect(says()).toBe("Enter makes it and moves Trips in.");
   await userEvent.keyboard("Abroad{Enter}");
   await foot("Created Abroad in Pictures and moved Trips to it.");
@@ -362,7 +361,7 @@ test("Restore to… puts files in a folder made for them, and its Undo sends the
   const ids = (await cairo()).slice(0, 2);
   await trashItems(ids, 0);
   const { screen } = await opened({ restoring: ids, folderId: null });
-  await userEvent.keyboard(IN_PICTURES);
+  await userEvent.keyboard("{ArrowUp}{Enter}");
   expect(says()).toBe("Enter makes it and restores 2 files to it.");
   await userEvent.keyboard("Khan{Enter}");
   await foot("Created Khan in Pictures and restored 2 files to it.");
@@ -379,7 +378,8 @@ test("two files of one name restored to a folder made for them leave the second 
   await renameItem(hotel.id, "pyramid.jpg");
   await trashItems([hotel.id, pyramid.id], 0);
   const { screen } = await opened({ restoring: [hotel.id, pyramid.id], folderId: null });
-  await userEvent.keyboard("{ArrowDown}khan{Enter}{Enter}");
+  await filter().fill("khan");
+  await userEvent.keyboard("{Enter}{Enter}");
   await foot("Created khan in Pictures and restored 1 of 2 files to it. 1 stayed in the Trash.");
   await expect.element(screen.getByText(/Name taken in khan/)).toBeVisible();
   expect(await names(await made("khan"))).toEqual(["pyramid.jpg"]);
@@ -387,7 +387,7 @@ test("two files of one name restored to a folder made for them leave the second 
 
 test("a key given a folder made for it says only the folder, and waits out its Undo", async () => {
   const { screen } = await opened({ binding: "3", folderId: null });
-  await userEvent.keyboard(IN_PICTURES);
+  await userEvent.keyboard("{ArrowUp}{Enter}");
   expect(says()).toBe("Enter makes it and gives it key\u00a03.");
   await userEvent.keyboard("Khan{Enter}");
   await foot("Created Khan in Pictures.");
@@ -408,7 +408,7 @@ test("a key that could not be given says so after the folder that was made", asy
   await opened({ binding: "3", folderId: null });
   failCommand("set_destination_key", { kind: "busy" });
   try {
-    await userEvent.keyboard("pic{ArrowUp}{Enter}Khan{Enter}");
+    await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}");
     await foot(
       "Created Khan in Pictures. Could not give it key 3. The index is busy. Try again in a moment.",
     );
@@ -441,7 +441,7 @@ test("Escape drops the name and lights its folder again, and a second one closes
 test("the filter, its folder shut, or a click on another folder drops the name, and nothing is made", async () => {
   await opened(await forCairo());
   const start = async () => {
-    await userEvent.keyboard(IN_PICTURES);
+    await userEvent.keyboard("{ArrowUp>9/}{Enter}");
     await expect.element(field()).toHaveFocus();
   };
   await start();
@@ -469,7 +469,7 @@ test("the filter, its folder shut, or a click on another folder drops the name, 
 test("an Enter still held from starting the name does not make the folder", async () => {
   await opened(await forCairo());
   await recording(async (calls) => {
-    await userEvent.keyboard("pic{ArrowUp}{Enter>4/}");
+    await userEvent.keyboard("{ArrowUp}{Enter>4/}");
     await expect.element(field()).toHaveFocus();
     expect(calls.filter(([cmd]) => cmd === "fill_new_folder")).toEqual([]);
   });
@@ -478,7 +478,7 @@ test("an Enter still held from starting the name does not make the folder", asyn
 test("while the folder is being made its name waits, and nothing else can be picked", async () => {
   const { screen } = await opened(await forCairo());
   await holding("fill_new_folder", async (held) => {
-    await userEvent.keyboard("pic{ArrowUp}{Enter}Khan{Enter}{Enter}");
+    await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}{Enter}");
     await option(/^People/)
       .getByText("People")
       .click();
@@ -498,7 +498,7 @@ test("while the folder is being made its name waits, and nothing else can be pic
 test("files that cannot follow are listed, and the folder has the rest", async () => {
   holdBack(["felucca.mp4"]);
   const { screen } = await opened(await forCairo());
-  await userEvent.keyboard("pic{ArrowUp}{Enter}Khan{Enter}");
+  await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}");
   await foot("Created Khan in Pictures and moved 2 of 3 files to it. 1 stayed in Cairo.");
   await expect.element(screen.getByText("2 of 3 files moved to Khan")).toBeVisible();
   await expect.element(screen.getByText("Not Moved")).toBeVisible();
@@ -513,7 +513,7 @@ test("files that cannot follow are listed, and the folder has the rest", async (
 test("where nothing can follow the folder is taken away again, and Retry makes it once more", async () => {
   holdBack(NAMES);
   const { screen } = await opened(await forCairo());
-  await userEvent.keyboard("pic{ArrowUp}{Enter}Khan{Enter}");
+  await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}");
   await expect.element(screen.getByText("The 3 files could not go to Khan")).toBeVisible();
   expect(await inFolder(1)).toEqual(["People", "Trips"]);
   expect(getPreferences().recent, "nor is it remembered").toEqual([]);
@@ -547,7 +547,7 @@ test.each([
     if (!asked) await trashItems([pyramid], 0);
     holdBack(["Cairo", "pyramid.jpg"]);
     const { screen } = await opened(asked ?? { restoring: [pyramid], folderId: null });
-    await userEvent.keyboard("pic{ArrowUp}{Enter}Khan{Enter}");
+    await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}");
     await expect.element(screen.getByText(banner)).toBeVisible();
     expect(await inFolder(1)).toEqual(["People", "Trips"]);
     holdBack([]);
@@ -562,7 +562,7 @@ test("a move between drives into a new folder is a job, and one nothing followed
   holdBack(["pyramid.jpg"]);
   const pyramid = (await folderItems(6)).filter((item) => item.diskName === "pyramid.jpg");
   const { screen } = await opened({ itemIds: pyramid.map((item) => item.id), folderId: 6 });
-  await userEvent.keyboard("pic{ArrowUp}{Enter}Khan{Enter}");
+  await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}");
   await shut();
   expect(await inFolder(1), "there while the files are on their way").toContain("Khan");
   await expect
@@ -578,7 +578,7 @@ test("a move between drives into a new folder is a job, and one nothing followed
 
 test("an Undo leaves the folder with what else is in it, says so, and still has its Redo", async () => {
   const { screen } = await opened(await forCairo());
-  await userEvent.keyboard("pic{ArrowUp}{Enter}Khan{Enter}");
+  await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}");
   await foot("Created Khan in Pictures and moved 3 files to it.");
   const [cover] = await folderItems(1);
   const other = await moveItems([cover?.id ?? 0], await made("Khan"));
@@ -601,7 +601,7 @@ test("an Undo leaves the folder with what else is in it, says so, and still has 
 
 test("a Redo whose folder's name was taken says so and moves nothing", async () => {
   const { screen } = await opened(await forCairo());
-  await userEvent.keyboard("pic{ArrowUp}{Enter}Khan{Enter}");
+  await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}");
   await screen.getByRole("button", { name: "Undo" }).click();
   await foot("3 files are back in Cairo. Khan is gone from Pictures.");
   const unmake = makeOutside(1, "khan");
@@ -662,7 +662,7 @@ for (const [width, height, text] of LEAST)
     }
 
     // The deepest folder there is, whose name has the least room.
-    await userEvent.keyboard("{ArrowDown>12/}");
+    await userEvent.keyboard(`{ArrowDown>${10}/}`);
     await expect.poll(offered).toBe(`New Folder in 7 ${LONG}…`);
     const words = newFolder().getByText(/^New Folder in/);
     await words.hover();
@@ -703,10 +703,10 @@ test("the name is typed where the folder will be among its parent's, which all s
   // SQLite, which folds no accent, puts these two after Trips.
   for (const title of ["Århus", "📷 Cameras"]) await createFolder(1, title);
   await opened(await forCairo());
-  const before = ["Archiveoffline", "Sorting Box", "Pictures", "📷 Cameras", "Århus"];
+  const before = ["Pictures", "📷 Cameras", "Århus"];
   const after = ["People", "Trips"];
-  expect(drawn()).toEqual([...before, "Cairocurrent", ...after]);
-  await userEvent.keyboard("{ArrowDown}");
+  const others = ["Archiveoffline", "Sorting Box"];
+  expect(drawn()).toEqual([...before, "Cairocurrent", ...after, ...others]);
   for (const [typed, held] of [
     ["nubia", ["Cairocurrent", "[nubia]", ...after]],
     ["öland", ["Cairocurrent", "[öland]", ...after]],
@@ -716,9 +716,9 @@ test("the name is typed where the folder will be among its parent's, which all s
     await filter().fill(typed);
     await userEvent.keyboard("{Enter}");
     await expect.element(field()).toHaveValue(typed);
-    expect(drawn(), typed).toEqual([...before, ...held]);
+    expect(drawn(), typed).toEqual([...before, ...held, ...others]);
     await userEvent.keyboard("{Escape}");
     await expect.element(filter()).toHaveFocus();
-    expect(drawn(), `${typed} dropped`).toEqual([...before, "Cairocurrent", ...after]);
+    expect(drawn(), typed).toEqual([...before, "Cairocurrent", ...after, ...others]);
   }
 });

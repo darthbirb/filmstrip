@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import { recording } from "../../dev/recording";
 import { withoutGlyphs } from "../../dev/words";
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
+import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import {
   createFolder,
   folderItems,
@@ -68,12 +69,12 @@ test("Move to… opens the tree down to the file's folder, which cannot be picke
 
   await expect.element(picker.getByRole("option", { name: /^People/ })).toBeVisible();
   expect(rows(picker.element())).toEqual([
-    "Archive · offline",
-    "Sorting Box",
     "Pictures",
     "People",
     "Trips",
     "Cairo · current",
+    "Archive · offline",
+    "Sorting Box",
   ]);
   const cairo = picker.getByRole("option", { name: /^Cairo/ });
   await expect.element(cairo).toHaveAttribute("aria-disabled", "true");
@@ -93,7 +94,7 @@ test("with several sorting sources the Sorting Box's rows, and its folders' pare
       await screen.getByRole("button", { name: "Move to…" }).click();
       const picker = screen.getByRole("dialog", { name: "Move to" });
       await expect.element(picker.getByRole("option", { name: /^Sorting Box/ })).toBeVisible();
-      expect(rows(picker.element())[1]).toBe("Sorting Box · Incoming");
+      expect(rows(picker.element()).at(-1)).toBe("Sorting Box · Incoming");
 
       await picker.getByRole("combobox").fill("sort");
       expect(rows(picker.element())).toEqual(["Sorting Box · Incoming"]);
@@ -101,6 +102,55 @@ test("with several sorting sources the Sorting Box's rows, and its folders' pare
       expect(rows(picker.element())).toEqual(["Day 2 · Sorting Box · Incoming"]);
     },
     (cmd) => (cmd === "list_sources" ? [...every, cards] : undefined),
+  );
+});
+
+test("the sources come as navigation lists them, whatever their titles, the sorting ones last", async () => {
+  const [pictures, incoming] = await listSources();
+  if (!pictures || !incoming) throw new Error("the mock has neither source");
+  const more = (id: number, title: string, kind: SourceSummary["kind"]) => ({
+    ...pictures,
+    ...{ id, title, kind, root: `E:\\${title}`, rootFolderId: id, reachable: true },
+  });
+  const albums = more(98, "Albums", "library");
+  const cards = more(99, "Cards", "sorting");
+  // As the database lists them, by title: the Sorting Box goes by its own folder's.
+  const folders = [albums, cards, incoming, pictures].map((one) => ({
+    ...{ id: one.rootFolderId, parentId: null, sourceId: one.id, title: one.title },
+    ...{ itemCount: 0, allCount: 0 },
+  }));
+  await recording(
+    async () => {
+      resetIndex();
+      await loadIndex();
+      const screen = await render(<Harness item={await inCairo("pyramid.jpg")} />);
+      await screen.getByRole("button", { name: "Move to…" }).click();
+      const picker = screen.getByRole("dialog", { name: "Move to" });
+      await expect.element(picker.getByRole("option", { name: "Albums" })).toBeVisible();
+      expect(rows(picker.element())).toEqual([
+        "Pictures",
+        "Albums",
+        "Sorting Box · Incoming",
+        "Sorting Box · Cards",
+      ]);
+      const lit = picker.getByRole("option", { selected: true }).element().textContent;
+      expect(withoutGlyphs(lit), "for Enter alone").toBe("Pictures");
+
+      await picker.getByRole("combobox").fill("s");
+      expect(rows(picker.element()), "and what the filter finds is in that order").toEqual([
+        "Pictures",
+        "Albums",
+        "Sorting Box · Incoming",
+        "Sorting Box · Cards",
+      ]);
+      await userEvent.keyboard("{Escape}");
+    },
+    (cmd) =>
+      cmd === "list_sources"
+        ? [incoming, pictures, cards, albums]
+        : cmd === "list_folders"
+          ? folders
+          : undefined,
   );
 });
 
