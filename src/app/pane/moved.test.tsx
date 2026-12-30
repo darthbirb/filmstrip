@@ -99,7 +99,7 @@ test("a move that left files where they were lists them, and Retry moves them ag
   expect(getReport()?.sentence).toBe("1 of 2 files moved to People");
   expect(getNews()).toMatchObject({
     kind: "done",
-    line: "Moved 1 of 2 files to People. The other 1 is in the banner.",
+    line: "Moved 1 of 2 files to People. 1 stayed in Cairo.",
   });
 
   await recording(async (calls) => {

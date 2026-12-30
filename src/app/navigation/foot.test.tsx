@@ -204,17 +204,19 @@ test("a click opens the totals above the foot, by kind, then what waits and what
   await expect.element(foot).toHaveAttribute("aria-expanded", "false");
 });
 
+/** Archive, on a drive that is away. */
+const archive: SourceSummary = {
+  ...(SOURCES[0] as SourceSummary),
+  id: 3,
+  title: "Archive",
+  root: "E:\\Archive",
+  rootFolderId: 3,
+  reachable: false,
+  itemCount: 6_120,
+  indexedAt: new Date(2025, 9, 3, 12).getTime() / 1000,
+};
+
 test("a source that is away is counted from the index, and the totals say which and since when", async () => {
-  const archive: SourceSummary = {
-    ...(SOURCES[0] as SourceSummary),
-    id: 3,
-    title: "Archive",
-    root: "E:\\Archive",
-    rootFolderId: 3,
-    reachable: false,
-    itemCount: 6_120,
-    indexedAt: new Date(2025, 9, 3, 12).getTime() / 1000,
-  };
   await holding([...SOURCES, archive], TOTALS);
   const screen = await render(<Foot />);
   // The baseline is still the library's.
@@ -223,12 +225,31 @@ test("a source that is away is counted from the index, and the totals say which 
   expect(rowsOf(totals.element()).at(-1)).toEqual(["Sources", "3", "1 offline"]);
   await expect
     .element(
-      totals.getByText(
-        "Archive is offline. Its 6,120 files are counted from the last walk, 3 Oct 2025.",
-      ),
+      totals.getByText("Archive is offline. Its 6,120 files were last indexed on 3 Oct 2025."),
     )
     .toBeVisible();
 });
+
+const NOW = Date.now() / 1000;
+for (const [when, more, said] of [
+  ["today", { indexedAt: NOW }, "Its 6,120 files were last indexed today."],
+  [
+    "yesterday",
+    { indexedAt: new Date().setHours(-12) / 1000 },
+    "Its 6,120 files were last indexed yesterday.",
+  ],
+  ["with one file", { indexedAt: NOW, itemCount: 1 }, "Its 1 file was last indexed today."],
+  ["never to its end", { indexedAt: null }, "6,120 of its files are indexed."],
+  ["never past one file", { indexedAt: null, itemCount: 1 }, "1 of its files is indexed."],
+] as const) {
+  test(`a source that is away and was indexed ${when} says so in the totals`, async () => {
+    await holding([...SOURCES, { ...archive, ...more }], TOTALS);
+    const screen = await render(<Foot />);
+    await screen.getByRole("button", { name: LINE }).click();
+    const totals = screen.getByRole("dialog", { name: "Library" });
+    await expect.element(totals.getByText(`Archive is offline. ${said}`)).toBeVisible();
+  });
+}
 
 test("two sources away under one name each keep their own note", async () => {
   const drive = (id: number, root: string): SourceSummary => ({

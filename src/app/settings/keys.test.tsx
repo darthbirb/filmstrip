@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { failCommand } from "../../dev/mock";
 import { recording } from "../../dev/recording";
 import { withoutGlyphs } from "../../dev/words";
 import {
@@ -13,6 +14,7 @@ import {
   setDestinationKey,
   undoLast,
 } from "../../ipc/commands";
+import { getNews } from "../navigation/foot-slot";
 import { loadIndex, resetIndex } from "../navigation/index-store";
 import { Settings } from "./Settings";
 
@@ -122,6 +124,19 @@ test("a key on a sorting source's folder reads as Move to… does, naming the so
     },
     (cmd) => (cmd === "list_sources" ? [...every, cards] : undefined),
   );
+});
+
+test("a key that would not come off its folder is named as a removal", async () => {
+  failCommand("remove_destination_key", { kind: "busy" });
+  try {
+    await render(<Settings open onClose={() => undefined} section="keys" />);
+    await page.getByRole("button", { name: "Remove Key 1" }).click();
+    await expect.poll(getNews).toMatchObject({
+      line: "Could not remove key 1 from Cairo. The index is busy. Try again in a moment.",
+    });
+  } finally {
+    failCommand("remove_destination_key", null);
+  }
 });
 
 test("a key taken off its folder leaves the keyboard on its row", async () => {

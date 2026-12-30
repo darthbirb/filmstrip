@@ -4,11 +4,13 @@ import { render } from "vitest-browser-react";
 
 import { failCommand } from "../../dev/mock";
 import { settled } from "../../dev/places";
+import { past } from "../../dev/room";
 import { withoutGlyphs } from "../../dev/words";
 import {
   createFolder,
   folderCoverChoices,
   folderDetail,
+  listSources,
   moveFolder,
   removeFolderTag,
   setFolderCover,
@@ -21,7 +23,7 @@ import { getNews, setNews } from "../navigation/foot-slot";
 import { loadIndex, resetIndex } from "../navigation/index-store";
 import { getPlace, type Place, setPlace } from "../place";
 import { EmptyPlace } from "./EmptyPlace";
-import { FolderBand } from "./FolderBand";
+import { FolderBand, FolderFacts } from "./FolderBand";
 import { resetFolderDetail } from "./folder-detail";
 
 // Against the dev mock: Pictures holds cover.jpg, People (empty) and Trips, which holds two files,
@@ -104,7 +106,9 @@ test("the band reads in the pane's rhythm: status, labels, then tags, its own na
   await expect.poll(() => row(screen.container, "Note")?.textContent).toMatch(/^Four mornings/);
 
   await expect.element(screen.getByRole("radio", { name: "Working" })).toBeChecked();
-  expect(row(screen.container, "Status")?.textContent).toMatch(/set (today|yesterday)$/);
+  expect(withoutGlyphs(row(screen.container, "Status")?.textContent)).toMatch(
+    /Completeset (today|yesterday).?Favourite$/u,
+  );
   expect(chipTexts(row(screen.container, "Labels"))).toEqual(["locationcairo", "tripegypt 2024"]);
   expect(chipTexts(row(screen.container, "Tags"))).toEqual([
     "cairo",
@@ -172,6 +176,57 @@ test("a key a folder below holds is refused, naming it, and so is one from above
     await setFolderLabel(6, "location", "cairo");
   }
 });
+
+/** Once what follows a new width by measuring itself has been drawn, and has slid into place. */
+const measured = async () => {
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await settled();
+};
+
+for (const rem of [16, 32]) {
+  test(`the day a status was set never shares a line with Favourite alone at ${rem / 0.16}%`, async () => {
+    const root = document.documentElement;
+    root.style.fontSize = `${rem}px`;
+    try {
+      const detail = await folderDetail(6);
+      const source = (await listSources()).find((one) => one.id === 1);
+      if (!detail || !source) throw new Error("the mock has no Cairo");
+      const set = { ...detail, statusSetAt: Date.UTC(2019, 8, 24, 12) / 1000 };
+      const screen = await render(
+        <div className="@container">
+          <FolderFacts detail={set} source={source} />
+        </div>,
+      );
+      await Promise.all([...document.fonts].map((face) => face.load()));
+      const place = screen.container.firstElementChild as HTMLElement;
+      const status = screen.container.querySelector("fieldset") as Element;
+      const day = screen.getByText(/^set \d+ \w+ 2019$/).element();
+      const star = screen.getByRole("button", { name: "Favourite" }).element();
+      const box = (one: Element) => one.getBoundingClientRect();
+      const beside = (one: Element, other: Element) =>
+        box(one).top < box(other).bottom && box(other).top < box(one).bottom;
+      const widths = Array.from({ length: 46 }, (_, at) => 11 + at / 2);
+      const seen = new Set<string>();
+      // Narrowing and widening again: what it does at a width never depends on the width before.
+      for (const width of [...widths, ...widths.toReversed()]) {
+        place.style.width = `${width}rem`;
+        await measured();
+        if (beside(day, star)) expect(beside(day, status), `${width}rem`).toBe(true);
+        expect(past(day.closest("dd") as Element), `${width}rem`).toEqual([]);
+        seen.add(`${width}rem, ${box(status).height > 3 * rem ? "stacked" : "in a row"}`);
+      }
+      expect(seen.size).toBe(widths.length);
+      expect(beside(day, status)).toBe(false);
+      place.style.width = "40rem";
+      await measured();
+      expect([beside(day, status), beside(star, status)]).toEqual([true, true]);
+      expect(box(day).left).toBeGreaterThan(box(status).right);
+      expect(box(star).left).toBeGreaterThan(box(day).right);
+    } finally {
+      root.style.fontSize = "";
+    }
+  });
+}
 
 test("a step of the band's path goes there, and the status is set from its group", async () => {
   const screen = await renderHeader(CAIRO);
@@ -279,6 +334,29 @@ test("a note that could not be saved keeps what was written and says it is not s
     await expect.element(screen.getByRole("button", { name: "Add Note…" })).toBeVisible();
   } finally {
     failCommand("set_folder_note", null);
+  }
+});
+
+test("a label and a tag that would not come off are named as a removal at the foot", async () => {
+  await setFolderLabel(6, "camera", "x100");
+  const own = (await folderDetail(6))?.tags.find((tag) => tag.key === "camera");
+  failCommand("remove_folder_tag", { kind: "busy" });
+  try {
+    const screen = await renderHeader(CAIRO);
+    await details(screen).click();
+    for (const said of ["camera: x100", "egypt"]) {
+      setNews(null);
+      const cross = screen.getByRole("button", { name: `Remove ${said}`, includeHidden: true });
+      await userEvent.hover(cross.element().closest("[data-chip]") as Element);
+      await cross.click();
+      await expect.poll(getNews).toEqual({
+        kind: "failed",
+        line: `Could not remove ${said} from Cairo. The index is busy. Try again in a moment.`,
+      });
+    }
+  } finally {
+    failCommand("remove_folder_tag", null);
+    if (own) await removeFolderTag(6, own.tagId);
   }
 });
 

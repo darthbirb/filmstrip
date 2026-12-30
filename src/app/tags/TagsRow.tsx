@@ -110,7 +110,7 @@ export function TagsRow({ owner, tags, nameTitle, onAdd, onRemove }: TagsRowProp
           takeOff(
             () => onRemove(tag.tagId),
             () => stopsIn(row.current),
-            `Could not take ${tag.value} off ${owner}.`,
+            `Could not remove ${tag.value} from ${owner}.`,
           )
         }
       />

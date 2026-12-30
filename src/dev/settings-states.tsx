@@ -225,8 +225,8 @@ export const STATES: State[] = [
   {
     what: "Destination Keys with one that would not go",
     section: "keys",
-    shown: /^Could not take/,
-    open: () => setNews({ kind: "failed", line: `Could not take key 2 off ${LONG}.` }),
+    shown: /^Could not remove/,
+    open: () => setNews({ kind: "failed", line: `Could not remove key 2 from ${LONG}.` }),
   },
   { what: "Tags", section: "tags", shown: "dawn" },
   {
@@ -257,7 +257,7 @@ export const STATES: State[] = [
     what: "Tags with a name being changed",
     section: "tags",
     shown: "dawn",
-    open: () => more("location", "Rename Label Key…"),
+    open: () => more("location", "Rename Label Key"),
   },
   {
     what: "Tags asking to delete one",
@@ -278,7 +278,7 @@ export const STATES: State[] = [
     section: "tags",
     shown: "Merge Tags",
     open: async () => {
-      await more("dawn", "Rename…");
+      await more("dawn", "Rename Tag");
       await userEvent.keyboard("winter{Enter}");
     },
     asks: true,

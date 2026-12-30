@@ -869,23 +869,24 @@ message box, titled **Filmstrip Could Not Start**: what failed, then the reason'
 Apostrophes are typographic, "Filmstrip’s", and a row's line that reads as a sentence opens with a
 capital: "Backing up…".
 
-A line or a question says what happens to the files, never to a part of the app: "Moved 3 of 5
-files to Cairo. 2 stayed in Trips.", not that the other two are in the banner. Two facts are two
-sentences, never one with a line or a dot between them: "Lisbon could not be deleted. Its 214 files are in
-Inbox." A question that takes something away names all of it: Remove Source says "The folder and
-its files stay on disk. What you added to them in Filmstrip is lost: tags, labels, notes, statuses,
-favourites, covers and destination keys.", a folder on a drive with no bin says "USB Drive (E:) has
-no Recycle Bin. Its 214 files, 3.1 GB, will be deleted permanently. Undo cannot bring them back.",
-and a backup's question ends "…favourites and destination keys go back to then, and Undo forgets
-what came after." A question that has several answers asks: "Lisbon holds 214 files. Where should
-they go?", over **Move Without Asking Next Time**. With one answer it asks for that one: "Lisbon
-holds 214 files. Delete them too?" A tag comes off as it went on, "Removed felucca from 12 files.",
-and Undo says "felucca is back on 12 files." An offline source at the foot is "Archive is offline.
-Its 6,120 files were last indexed on 3 Oct.", with "last indexed today" on the day. An export names
-its files by **Keep Names** or **Folder and Date**, and a taken name is "Trips.zip is already in
-Exports. Choose another name." A rename in place has no ellipsis: Rename Tag, Rename Label Key,
-Rename Value. The band's pencil is **Choose Cover** while the first picture stands in and **Change
-Cover** once one is chosen, since each says what the click does.
+A line or a question says what happens to the files, never to a part of the app: "Moved 3 of 5 files
+to Cairo. 2 stayed in Trips.", not that the other two are in the banner. Two facts are two
+sentences, never one with a line or a dot between them: "Lisbon could not be deleted. Its 214 files
+are in Inbox." A question that takes something away names all of it: Remove Source says "The folder
+and its files stay on disk. What you added to them in Filmstrip is lost: tags, labels, notes,
+statuses, favourites, covers and destination keys.", a folder on a drive with no bin says "USB Drive
+(E:) has no Recycle Bin. Its 214 files, 3.1 GB, will be deleted permanently. Undo cannot bring them
+back.", and a backup's question ends "…favourites and destination keys go back to then, and Undo
+forgets what came after." A question that has several answers asks: "Lisbon holds 214 files. Where
+should they go?", over **Move Without Asking Next Time**. With one answer it asks for that one:
+"Lisbon holds 214 files. Delete them too?" A tag comes off as it went on, "Removed felucca from 12
+files." or "Could not remove felucca from 12 files.", and Undo says "felucca is back on 12 files."
+An offline source at the foot is "Archive is offline. Its 6,120 files were last indexed on 3 Oct.",
+with "last indexed today" on the day. An export names its files by **Keep Names** or
+**Folder and Date**, and a taken name is "Trips.zip is already in Exports. Choose another name." A
+rename in place has no ellipsis: Rename Tag, Rename Label Key, Rename Value. The band's pencil is
+**Choose Cover** while the first picture stands in and **Change Cover** once one is chosen, since
+each says what the click does.
 
 A label may be contracted, **Can’t Play Here**; a sentence is not: "A name cannot contain “:”."
 **Can’t Show Here** is a picture's. The message is never cut: the extension is beside it, then
@@ -1120,38 +1121,40 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   a size or how many are away; a `rule` between groups. What the figures cannot vouch for
   follows in `small` `fg-dim`, a line each, after the `unplugged` glyph in `fg-faint`.
 - **Notice.** A banner above the grid: flat, on `card` in an `--outline` of `line` at the `overlay`
-  corner, `grid-inset` in from the grid's edges and from the one over it. Its glyph is a `danger-ink`
-  `warning` at `glyph-rail`, the only colour in it; then the sentence in bold `ui`, its buttons, and ×
-  at the far end. The buttons go under the sentence where beside it they would leave it no room, and ×
-  keeps the first line. Its list opens in place under the line, `notice-list` tall at most: `eyebrow`
-  headings over rows at least `control` tall, an `--outline` of `rule` over each, each row the name in
-  `fg`, ending in an ellipsis and then whole in its tooltip, why in `fg-mid`, whole on as many lines
-  as it takes, and at its end a quiet way to go and look, `chosen` under the pointer since its row is
-  then on the `wash`. What the walk could not read is a row per file: its path from inside its source,
-  its Reason and its Attempts. What an act or an undo could not finish is grouped under a heading per
-  place it is still in, "Reason" said over the first; a file emptied from the Recycle Bin outside the
-  app is under Gone from the Recycle Bin, last, and one the index forgot under Gone from the folder or
-  source it was last in, neither with a way to look, and Retry stays only while a row of neither kind
-  could succeed. Its toggle is Show Files and Hide Files, a caret after it while open, or Show All and
-  Hide All once a folder is among the rows. However many there are they take half the grid's column at
-  most and scroll in it, less when a folder's details are open: the grid keeps `grid-least` and the
-  bar for ticked files its whole height, the messages are never under `messages-least`, and from there
-  they and the details grow by the same amount, each up to what it holds. One that arrives out of
-  sight is scrolled to, from its first line where it is taller than its room, and leaves the keyboard and a question being answered where they are.
-- **Question.** The notice's shape, asking: a `question` glyph in `fg-mid`, since nothing has failed,
-  the question and × to answer none on one line; under the question its answers as buttons, those that
-  move the files `move` with the folder glyph and, at the far end of the line, the one that destroys,
-  `danger` with the trash; under them, where an answer can be kept, a checkbox. The answers hold the
-  line or all fold into one button with a caret, whose menu names them, glyphs in `move-ink`, a
-  `tile-gap` under it; folded answers that still do not fit take a line each, left-aligned. Only the
-  answers ever change shape. An answer that needs telling from the next carries quiet words after its
-  label, on the line and in the fold alike. Why it is asked can stand under the question in `small`
-  `fg-dim`. A question about several files has Hide Files before × and their list under its answers,
-  as the notice's, each file's size where a reason would be. Where an answer cannot be undone the
-  keyboard starts on the way out, ×; over the grid, Delete's question about a drive with no Recycle
-  Bin puts Cancel after its answers in place of ×, with the focus, and Hide Files takes ×'s place.
-  Asked while the messages are scrolled, it is scrolled to, and where it does not all fit, to the
-  button that has the keyboard. The second click of a double click on an answer does nothing.
+  corner, `grid-inset` in from the grid's edges and from the one over it. Its glyph is a
+  `danger-ink` `warning` at `glyph-rail`, the only colour in it; then the sentence in bold `ui`, its
+  buttons, and × at the far end. The buttons go under the sentence where beside it they would leave
+  it no room, and × keeps the first line. Its list opens in place under the line, `notice-list` tall
+  at most: `eyebrow` headings over rows at least `control` tall, an `--outline` of `rule` over each,
+  each row the name in `fg`, ending in an ellipsis and then whole in its tooltip, why in `fg-mid`,
+  whole on as many lines as it takes, and at its end a quiet way to go and look, `chosen` under the
+  pointer since its row is then on the `wash`. What the walk could not read is a row per file: its
+  path from inside its source, its Reason and its Attempts. What an act or an undo could not finish
+  is grouped under a heading per place it is still in, "Reason" said over the first; a file emptied
+  from the Recycle Bin outside the app is under Gone from the Recycle Bin, last, and one the index
+  forgot under Gone from the folder or source it was last in, neither with a way to look, and Retry
+  stays only while a row of neither kind could succeed. Its toggle is Show Files and Hide Files, a
+  caret after it while open, or Show All and Hide All once a folder is among the rows. However many
+  there are they take half the grid's column at most and scroll in it, less when a folder's details
+  are open: the grid keeps `grid-least` and the bar for ticked files its whole height, the messages
+  are never under `messages-least`, and from there they and the details grow by the same amount,
+  each up to what it holds. One that arrives out of sight is scrolled to, from its first line where
+  it is taller than its room, and leaves the keyboard and a question being answered where they are.
+- **Question.** The notice's shape, asking: a `question` glyph in `fg-mid`, since nothing has
+  failed, the question and × to answer none on one line; under the question its answers as buttons,
+  those that move the files `move` with the folder glyph and, at the far end of the line, the one
+  that destroys, `danger` with the trash; under them, where an answer can be kept, a checkbox. The
+  answers hold the line or all fold into one button with a caret, whose menu names them, glyphs in
+  `move-ink`, a `tile-gap` under it; folded answers that still do not fit take a line each,
+  left-aligned, their words over two where one is too short. Only the answers ever change shape. An
+  answer that needs telling from the next carries quiet words after its label, on the line and in
+  the fold alike. Why it is asked can stand under the question in `small` `fg-dim`. A question about
+  several files has Hide Files before × and their list under its answers, as the notice's, each
+  file's size where a reason would be. Where an answer cannot be undone the keyboard starts on the
+  way out, ×; over the grid, Delete's question about a drive with no Recycle Bin puts Cancel after
+  its answers in place of ×, with the focus, and Hide Files takes ×'s place. Asked while the
+  messages are scrolled, it is scrolled to, and where it does not all fit, to the button that has
+  the keyboard. The second click of a double click on an answer does nothing.
 - **Selection bar.** The grid's own foot row while anything is ticked: `tick-bar` tall on `panel`
   under an `--outline` of `line`, growing up from the foot over `--motion-size`, the grid giving up its
   height; nothing in it fades or slides. From the left: "2 selected" in `heading` `fg`, **flat words
@@ -1263,16 +1266,18 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   The … step is a quiet `chip` square, on a `wash` under the pointer and while open, its tooltip
   "Folders Above". Its menu holds the folders that folded and no others, the source first, each with
   its filled glyph.
-- **Folder band.** Under a folder's header on its `panel`, pushed down: a `band-cover` picture at the
-  `control` corner in an `--outline` of `line`, beside the folder's Facts, Path, Status, Labels, Tags
-  and Note, or over them where the column is narrow. Path is in mono, the source's directory then each
-  folder down, each a way there, the folder itself in `fg`. Status is a Segmented that stacks, then
-  Favourite as a button, plain until it is on and then `favourite` with its star filled, then when the
-  status was set in `key` `fg-dim`. The cover is the chosen one, a *Cover* plate a `tile-inset` in
-  from its corner, or the first picture standing in; the same frame on the `wash` holds no-picture at
-  `glyph-none` in `fg-dim` for a folder with nothing at or below it, or the unplugged glyph while the
-  drive is away, when the path is text followed by when it was last indexed in `key`. With the header
-  it takes half the column at most, less under a message as Notice says, and scrolls past that.
+- **Folder band.** Under a folder's header on its `panel`, pushed down: a `band-cover` picture at
+  the `control` corner in an `--outline` of `line`, beside the folder's Facts, Path, Status, Labels,
+  Tags and Note, or over them where the column is narrow. Path is in mono, the source's directory
+  then each folder down, each a way there, the folder itself in `fg`. Status is a Segmented that
+  stacks, then when it was set in `key` `fg-dim`, then Favourite as a button, plain until it is on
+  and then `favourite` with its star filled. The date never shares a line with Favourite alone. The
+  cover is the chosen one, a *Cover* plate a `tile-inset` in from its corner, or the first picture
+  standing in; the same frame on the `wash` holds no-picture at `glyph-none` in `fg-dim` for a
+  folder with nothing at or below it, or the unplugged glyph while the drive is away, when the path
+  is text followed by when it was last indexed in `key`. With the header it takes half the column at
+  most, less under a message as Notice says, and scrolls past that, the scrollbar's room kept beside
+  it as in the pane's details.
 - **Dropdown.** One named choice: a plain button naming what it is on, a caret after it that turns
   over while it is open, opening the menu's surface beneath it with an option for every choice.
   The chosen one is on `chosen` at 800 and ends in the `done` glyph in `fg-dim`, which is `fg-mid`
@@ -1545,16 +1550,17 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   and the rest gather under From N Folders. While it is read, chip-shaped stand-ins on `ground` hold
   the places, under Their Own and under the source's own folder. It scrolls past half the grid's
   height, as tall as the grid is now.
-- **Export sheet.** After Windows' save dialog, in the menu's surface and width: against Export…
-  on the selection bar a `tile-gap` above it, or against More while Export… waits there, and off a
-  folder's row a `tile-gap` under it, flipping above when there is no room, left edges met either
-  way. Its head counts the files in `heading` ("Export 5 Files", or Trips | 1,240 Files
-  for a branch); then Keep Names | Folder and Date as a segmented pair across the sheet, the
-  first file as it will be in the zip under it, its folders in `small` `fg-dim` and its name in
-  `fg-mid`; a `rule`; the zip's row, the zip glyph, its name, and its folder in `small`
-  `fg-dim`, the whole path in the tooltip; for files on a drive that is away, the unplugged glyph
-  in `fg-faint` and the count skipped in `small` `fg-dim`; a rule; then Export, focused, and a
-  Cancel.
+- **Export sheet.** After Windows' save dialog, in the menu's surface, `menu-facts` wide so both
+  namings keep their padding: against Export… on the selection bar a `tile-gap` above it, or against
+  More while Export… waits there, and off a folder's row a `tile-gap` under it, flipping above when
+  there is no room, left edges met either way unless that would leave the window, which it never
+  does; one taller than the window scrolls. Its head counts the files in `heading` ("Export 5
+  Files", or Trips | 1,240 Files for a branch); then Keep Names | Folder and Date as a segmented
+  pair across the sheet, the first file as it will be in the zip under it, its folders in `small`
+  `fg-dim` and its name in `fg-mid`; a `rule`; the zip's row, the zip glyph, its name, and its
+  folder in `small` `fg-dim`, the whole path in the tooltip; for files on a drive that is away, the
+  unplugged glyph in `fg-faint` and the count skipped in `small` `fg-dim`; a rule; then Export,
+  focused, and a Cancel.
 - **Set chip.** A tag across a set of files: the chip's own shape with "3 of 5" after the name in
   `key` tabular figures, in the chip's own ink, when only some of the set carry it, and nothing when
   all do. It never searches, so it is flat. The set's own take the lighter ground and show a + before
@@ -1586,10 +1592,10 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   drive is away, has no pencil.
 - **Note field.** A note reads as prose in `fg-mid`; under the pointer or the keyboard the Name
   row's rename glyph comes after it, and a click anywhere in it opens it. Opened, it is a box on
-  `ground` at the `nested` corner, three lines tall to begin with and
-  growing as it fills, `fg` text with a sentence-case placeholder, and under it Ctrl+Enter
-  saves | Esc abandons in `key` `fg-dim` before Cancel and Save. A note that was not saved
-  comes back open holding what was written, its outline red, "Not saved." and why in `key`
+  `ground` at the `nested` corner, three lines tall to begin with and growing as it fills, `fg` text
+  with a sentence-case placeholder, and under it Ctrl+Enter saves | Esc abandons in `key` `fg-dim`
+  before Cancel and Save, which go under it where the row is too narrow for both. A note that was
+  not saved comes back open holding what was written, its outline red, "Not saved." and why in `key`
   `danger-ink` where the keys were.
 - **Settings.** The `overlay` surface over the `scrim`, in two parts with an `--outline` of `line`
   between them. On `panel`, the rail: Settings in `dialog`, a filter field, then the
@@ -1717,11 +1723,11 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   Bin. 4 were no longer in the library.", and a permanent one, "Permanently deleted 8 of 12 files.",
   the same way. So does the banner's sentence when files stayed, "8 of 12 files went to the Recycle
   Bin. 3 were no longer in the library.", and its Retry leaves out a file that changed or is on
-  another drive. A permanent delete that left files is the Band, and where another drive had been put
-  in at the letter it says so under its sentence, "Another drive is there now.", as the banner does
-  in its Reason column. A folder's counts the gone too, and in the banner's sentence when the folder
-  stays: "30 of Lisbon’s 40 files are in the Trash. 9 were no longer in the library. Lisbon
-  stayed." A banner of one fact has no full stop, as a heading has none.
+  another drive. A permanent delete that left files is the Band, and where another drive had been
+  put in at the letter it says so under its sentence, "Another drive is there now.", as the banner
+  does in its Reason column. A folder's counts the gone too, and in the banner's sentence when the
+  folder stays: "30 of Lisbon’s 40 files are in the Trash. 9 were no longer in the library. Lisbon
+  could not be deleted." A banner of one fact has no full stop, as a heading has none.
 - **Export line.** An export's line is the copy's: "Exporting Trips.zip…", its figure, Cancel
   Export on its dismiss, and the bar, its tooltip the whole path and what is left. Copies and
   exports stack together, the newest highest. It ends with the Line and Show in Explorer where

@@ -16,12 +16,12 @@ function Asked({ width, names, chosen }: { width: string; names: string[]; chose
   return (
     <div style={{ width }}>
       <Question
-        sentence="Lisbon holds 214 files"
+        sentence="Lisbon holds 214 files. Where should they go?"
         choices={answers(names, chosen)}
         choiceGlyph="sortingBox"
         fold="Move Files to…"
         last={{ label: "Delete Files Too", onChoose: () => chosen?.push("the Trash") }}
-        box={{ label: "Always Move to the One I Choose", checked: false, onChange: () => {} }}
+        box={{ label: "Move Without Asking Next Time", checked: false, onChange: () => {} }}
         onDismiss={() => undefined}
       />
     </div>
@@ -35,12 +35,14 @@ const shown = (screen: Awaited<ReturnType<typeof render>>) =>
     .filter((button) => !button.closest("[inert]"))
     .map(
       (button) =>
-        button.getAttribute("aria-label") ?? button.querySelector(".truncate")?.textContent,
+        button.getAttribute("aria-label") ?? button.querySelector("[data-label]")?.textContent,
     );
 
 test("while every answer fits beside the trash, each is its own button", async () => {
   const screen = await render(<Asked width="40rem" names={["Inbox", "Cards"]} />);
-  await expect.element(screen.getByText("Lisbon holds 214 files")).toBeVisible();
+  await expect
+    .element(screen.getByText("Lisbon holds 214 files. Where should they go?"))
+    .toBeVisible();
   expect(shown(screen)).toEqual([
     "Cancel",
     "Move Files to Inbox",

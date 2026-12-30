@@ -107,7 +107,8 @@ async function kept(kind: Kind) {
   const retry = screen.getByRole("button", { name: "Retry" });
   await expect.element(retry).toBeVisible();
   expect(await names()).toEqual(["pyramid.jpg"]);
-  const holds = (count: string) => screen.getByRole("region", { name: `Cairo holds ${count}` });
+  const holds = (count: string) =>
+    screen.getByRole("region", { name: `Cairo holds ${count}. Where should they go?` });
   const question = screen.getByRole("region", { name: /^Cairo holds/ });
   return { screen, retry, answer, holds, question, pyramid };
 }
@@ -117,10 +118,11 @@ for (const kind of ["trash", "permanently"] as const) {
     const { screen, retry, question } = await kept(kind);
 
     await retry.click();
-    const could = kind === "trash" ? "go to the Trash" : "be deleted";
-    await expect
-      .element(screen.getByText(`Cairo’s 1 file could not ${could}. Cairo stayed.`))
-      .toBeVisible();
+    const said =
+      kind === "trash"
+        ? "Cairo’s 1 file could not go to the Trash. Cairo could not be deleted."
+        : "Cairo and its 1 file could not be deleted";
+    await expect.element(screen.getByText(said)).toBeVisible();
     expect(question.query()).toBeNull();
 
     refuse(kind, []);
@@ -139,7 +141,7 @@ for (const kind of ["trash", "permanently"] as const) {
     await retry.click();
     await expect.element(holds("2 files")).toBeVisible();
     const warning = screen.getByText(
-      /^USB Drive \(E:\) has no Recycle Bin\. Deleting it permanently/,
+      /^USB Drive \(E:\) has no Recycle Bin\. Its 2 files, .+ will be deleted permanently\./,
     );
     const cancel = question.getByRole("button", { name: "Cancel" });
     if (kind === "permanently") {
@@ -190,16 +192,19 @@ for (const kind of ["trash", "permanently"] as const) {
     const { folderId: cairo } = await createFolder(4, "Cairo");
 
     await retry.click();
-    const could = kind === "trash" ? "go to the Trash" : "be deleted";
-    await expect
-      .element(screen.getByText(`Egypt 2019’s 1 file could not ${could}. Egypt 2019 stayed.`))
-      .toBeVisible();
+    const said =
+      kind === "trash"
+        ? "Egypt 2019’s 1 file could not go to the Trash. Egypt 2019 could not be deleted."
+        : "Egypt 2019 and its 1 file could not be deleted";
+    await expect.element(screen.getByText(said)).toBeVisible();
 
     await arrive(kind, "hotel.jpg");
     refuse(kind, []);
     await retry.click();
     await expect
-      .element(screen.getByRole("region", { name: "Egypt 2019 holds 2 files" }))
+      .element(
+        screen.getByRole("region", { name: "Egypt 2019 holds 2 files. Where should they go?" }),
+      )
       .toBeVisible();
     expect(question.query()).toBeNull();
 
@@ -367,7 +372,9 @@ test("a renamed folder's Retry that fails says its name now, and can be clicked 
       failing = null;
       await retry.click();
       await expect
-        .element(screen.getByRole("region", { name: "Egypt 2019 holds 2 files" }))
+        .element(
+          screen.getByRole("region", { name: "Egypt 2019 holds 2 files. Where should they go?" }),
+        )
         .toBeVisible();
     },
     (cmd) =>
@@ -416,7 +423,9 @@ test("Retry moving a folder's files to the Sorting Box asks about a new one", as
   const { screen, retry, move } = await keptFromSorting(false);
   await arrive("trash", "hotel.jpg");
   await retry.click();
-  await expect.element(screen.getByRole("region", { name: "Cairo holds 2 files" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("region", { name: "Cairo holds 2 files. Where should they go?" }))
+    .toBeVisible();
   expect(await names()).toEqual(["hotel.jpg", "pyramid.jpg"]);
 
   await move.click();
@@ -495,7 +504,9 @@ for (const kind of ["trash", "permanently"] as const) {
     await recording(
       async (calls) => {
         await retry.click();
-        await expect.element(question).toHaveAccessibleName("Cairo holds 13 files");
+        await expect
+          .element(question)
+          .toHaveAccessibleName("Cairo holds 13 files. Where should they go?");
         const retried = { folderId: 6, contents: { kind }, asked: LEFT };
         expect(calls).toContainEqual(["delete_folder", retried]);
         await userEvent.keyboard("{Escape}");

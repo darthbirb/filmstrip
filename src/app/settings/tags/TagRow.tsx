@@ -102,7 +102,7 @@ export function TagRow({ tag, tags }: { tag: Tag; tags: readonly Tag[] }) {
       folders={tag.folders}
       noun="Tag"
       nouns="Tags"
-      renameLabel="Rename…"
+      renameLabel="Rename Tag"
       moreLabel={`More for ${tag.value}`}
       fixed={nameOnly}
       unused={unused}

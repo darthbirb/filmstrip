@@ -250,11 +250,14 @@ function Totals({ totals, sources }: { totals: LibraryTotals; sources: readonly 
 function offlineNote(source: SourceSummary): TallyNote {
   const held = source.itemCount;
   if (held === 0) return { key: source.id, text: `${source.title} is offline.` };
-  const when = source.indexedAt === null ? "" : `, ${midSentence(formatDate(source.indexedAt))}`;
-  return {
-    key: source.id,
-    text: `${source.title} is offline. Its ${files(held)} ${held === 1 ? "is" : "are"} counted from the last walk${when}.`,
-  };
+  const one = held === 1;
+  let counted = `${formatCount(held)} of its files ${one ? "is" : "are"} indexed.`;
+  if (source.indexedAt !== null) {
+    const day = midSentence(formatDate(source.indexedAt));
+    const when = day === "today" || day === "yesterday" ? day : `on ${day}`;
+    counted = `Its ${files(held)} ${one ? "was" : "were"} last indexed ${when}.`;
+  }
+  return { key: source.id, text: `${source.title} is offline. ${counted}` };
 }
 
 const RAIL_SLOT = "grid place-items-center border-line border-t-(length:--outline) py-2";

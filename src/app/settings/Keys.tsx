@@ -47,7 +47,7 @@ function KeyRow({ digit, held, sources }: RowProps) {
       await refreshIndex();
       if (focusFell()) place.current?.focus();
     } catch (error) {
-      failed(`Could not take key ${digit} off ${name}.`)(error);
+      failed(`Could not remove key ${digit} from ${name}.`)(error);
     }
   };
   const said = held ? saidPath(held.path, held.sourceId, sources) : [];

@@ -104,6 +104,26 @@ function troubles(state: State, size: number) {
   return found.map(least);
 }
 
+for (const [width, height, size] of LEAST) {
+  test(`all that Remove Source loses is said beside a scrollbar in ${width} by ${height} at ${size / 0.16}%`, async () => {
+    await page.viewport(width, height);
+    root.style.fontSize = `${size}px`;
+    await standing(STATES.find((one) => one.asks) as State, async () => {
+      // This browser's scrollbars take no room, so theirs is taken for them.
+      const scroller = scrollers()[0] as HTMLElement;
+      scroller.style.paddingRight = `calc(${getComputedStyle(scroller).paddingRight} + 10px)`;
+      const said = page.getByText(/covers and destination keys\./).element();
+      expect([past(section()), slides(dialog()), cutWords(), broken(said)]).toEqual([
+        [],
+        [],
+        [],
+        [],
+      ]);
+      expect(said.scrollWidth).toBeLessThanOrEqual(said.clientWidth);
+    });
+  });
+}
+
 test("in the narrowest section a key's × stays at the end of its line", async () => {
   await page.viewport(624, 326);
   root.style.fontSize = "32px";

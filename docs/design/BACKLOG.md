@@ -15,45 +15,6 @@ incomplete drawing is built twice.
 A new drawing goes in `surfaces.js`, beside what it belongs with, and takes its values from
 `window.css`.
 
-## Plainer words · DRAWN
-
-#243. DESIGN.md "Words" has the names and the rules. These strings do not follow them yet. The Remove
-Source question goes first, since it understates what is lost.
-
-| Where | Says now | Is to say |
-| --- | --- | --- |
-| The Remove Source question | The folder stays on disk. Its tags and notes are lost. | The folder and its files stay on disk. What you added to them in Filmstrip is lost: tags, labels, notes, statuses, favourites, covers and destination keys. |
-| An offline source, in the totals at the foot | Archive is offline. Its 6,120 files are counted from the last walk, 3 Oct 2025. | Archive is offline. Its 6,120 files were last indexed on 3 Oct 2025. |
-| The same, indexed today | …the last walk, today. | …were last indexed today. |
-| The line after a tag comes off a set | Took felucca off 12 files. | Removed felucca from 12 files. |
-| The end of a line for an act finished in part | The other 2 are in the banner. | 2 stayed in Cairo. |
-| The same, from several places | The other 2 are in the banner. | 2 stayed where they were. |
-| The end of a copy's line, files brought in | The other 2 are in the banner. | 2 were not copied. |
-| The end of a delete's line, files left on a drive with no Recycle Bin | The other 2 are in the banner. | 2 were not moved. |
-| The end of an export's line | The other 2 are in the banner. | 2 were left out. |
-| The end of a folder's line, the folder kept by files that stayed | Lisbon is in the banner. | 3 stayed in Lisbon. |
-| The banner of a folder that stayed | Lisbon could not go. Its 214 files are in Inbox. | Lisbon could not be deleted. Its 214 files are in Inbox. |
-| The same, stopped partway | 211 of Lisbon’s 214 files are in Inbox. Lisbon stayed. | 211 of Lisbon’s 214 files are in Inbox. Lisbon could not be deleted. |
-| The question on a folder with files | Lisbon holds 214 files | Lisbon holds 214 files. Where should they go? |
-| The same, with no sorting source | Lisbon holds 214 files | Lisbon holds 214 files. Delete them too? |
-| Its box | Always Move to the One I Choose | Move Without Asking Next Time |
-| The same question, on a drive with no Recycle Bin | USB Drive (E:) has no Recycle Bin. Deleting it permanently deletes its files, 3.1 GB, and Undo cannot bring them back. | USB Drive (E:) has no Recycle Bin. Its 214 files, 3.1 GB, will be deleted permanently. Undo cannot bring them back. |
-| An export's name already taken | Filmstrip never replaces a file. Trips.zip is already in Exports. | Trips.zip is already in Exports. Choose another name. |
-| How an export names its files | From Folders | Folder and Date |
-| The question that restores a backup | …favourites, keys and the undo journal go back to then. | …favourites and destination keys go back to then, and Undo forgets what came after. |
-| A row's menu in Settings › Tags | Rename…, Rename Label Key…, Rename Value… | Rename Tag, Rename Label Key, Rename Value |
-
-What the Remove Source question adds after its warning stays as it is: "Its 2 files in the Recycle Bin
-stay there, out of the app." So does what a restore's adds.
-
-DESIGN.md "Components" has "Lisbon stayed." for the banner of a folder's delete that found files gone,
-and changes with it. Two reasons name an old string and change with the build too:
-DECISIONS.md "Right-click menus" has the box's, and DECISIONS.md "Exporting a zip" has From Folders.
-
-One is a change of layout and not of words: a folder's "set 14 Jun 2025" moves from after Favourite
-to after Status, in the band and in the pane, since it is the date the status was set and beside
-Favourite it reads as the favourite's.
-
 ## A new folder while moving · DRAWN
 
 #235. The picker makes a folder that is not there yet, and moves the files into it in one act. It

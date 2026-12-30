@@ -154,7 +154,7 @@ test("a chip on some of the set adds to the rest, and × takes it off every file
   });
   await expect.poll(own).toEqual([]);
   expect(headings()[0]).toBe("From Pictures");
-  await expect.poll(line).toBe("Took dawn off 3 files.");
+  await expect.poll(line).toBe("Removed dawn from 3 files.");
 
   await undo();
   await expect.poll(own).toEqual(["dawn"]);
@@ -181,7 +181,7 @@ test("an add or a take-off that fails says why at the foot, and the typed value 
     await userEvent.click(sheet(3).getByRole("button", { name: "Remove from 3 Files" }));
     await expect.poll(getNews).toEqual({
       kind: "failed",
-      line: "Could not take felucca off 3 files. The index is busy. Try again in a moment.",
+      line: "Could not remove felucca from 3 files. The index is busy. Try again in a moment.",
     });
     expect(own()).toEqual(["felucca"]);
   } finally {
@@ -209,7 +209,7 @@ test("from the keyboard Tab reaches the set's own, Delete takes one off, and Esc
   await expect.element(sheet(3).getByRole("button", { name: "dawn", exact: true })).toHaveFocus();
   await userEvent.keyboard("{Delete}");
   await expect.poll(own).toEqual([]);
-  await expect.poll(line).toBe("Took dawn off 3 files.");
+  await expect.poll(line).toBe("Removed dawn from 3 files.");
 
   await userEvent.keyboard("{Escape}");
   await expect.element(sheet(3)).not.toBeInTheDocument();

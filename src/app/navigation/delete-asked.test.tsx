@@ -104,7 +104,8 @@ async function asked(kind: Kind = "trash") {
     screen,
     row,
     question,
-    holds: (what: string) => screen.getByRole("region", { name: `Cairo holds ${what}` }),
+    holds: (what: string) =>
+      screen.getByRole("region", { name: `Cairo holds ${what}. Where should they go?` }),
     answer: screen.getByRole("button", { name: ANSWER[kind] }),
     move: screen.getByRole("button", { name: "Move Files to Sorting Box" }),
   };
@@ -246,7 +247,7 @@ test("a question that comes up late waits for another folder's to be put away", 
         : undefined,
   );
   await userEvent.keyboard("{Escape}");
-  await expect.element(question).toHaveAccessibleName("Cairo holds 5 files");
+  await expect.element(question).toHaveAccessibleName("Cairo holds 5 files. Where should they go?");
   await screen.getByRole("button", { name: "Cancel" }).click();
   await expect.poll(() => question.query()).toBeNull();
   expect(await names()).toHaveLength(5);
@@ -274,7 +275,9 @@ test("a folder renamed while its question is open goes by its name now", async (
   await renameFolder(6, "Egypt 2019");
   await arrive("hotel.jpg");
   await answer.click();
-  const again = screen.getByRole("region", { name: "Egypt 2019 holds 4 files" });
+  const again = screen.getByRole("region", {
+    name: "Egypt 2019 holds 4 files. Where should they go?",
+  });
   await expect.element(again).toBeVisible();
   await answer.click();
   await expect.poll(() => stands()).toBe(false);
@@ -305,7 +308,7 @@ test("moving the files to the Sorting Box asks again about a new one, unless alw
   expect(await names()).toHaveLength(4);
 
   await arrive("boarding-pass.png");
-  await screen.getByRole("checkbox", { name: "Always Move to the One I Choose" }).click();
+  await screen.getByRole("checkbox", { name: "Move Without Asking Next Time" }).click();
   await move.click();
   await expect.poll(() => stands()).toBe(false);
   expect(question.query()).toBeNull();
@@ -349,7 +352,7 @@ for (const always of [false, true]) {
         return arrive("hotel.jpg", "trash", 5).then(() => mock(cmd, args));
       },
     );
-    const holds = screen.getByRole("region", { name: "People holds 1 file" });
+    const holds = screen.getByRole("region", { name: "People holds 1 file. Where should it go?" });
     if (always) {
       expect(holds.query()).toBeNull();
       expect(await names(2)).toContain("hotel.jpg");
@@ -423,7 +426,9 @@ for (const [ends, count] of [
           void press();
           await expect.poll(() => waiting.length).toBeGreaterThan(0);
           waiting[0]?.();
-          await expect.element(question).toHaveAccessibleName(`Cairo holds ${count} files`);
+          await expect
+            .element(question)
+            .toHaveAccessibleName(`Cairo holds ${count} files. Where should they go?`);
           if (ends === "answered") {
             if (count > 10) queued = { kind: "started", jobId: 71 };
             await screen.getByRole("button", { name: ANSWER.trash }).click();
@@ -438,7 +443,9 @@ for (const [ends, count] of [
       (cmd, args) => (cmd === "delete_folder" ? (queued ?? mock(cmd, args)) : undefined),
     );
     if (ends === "still up as a file arrives") {
-      await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+      await expect
+        .element(question)
+        .toHaveAccessibleName("Cairo holds 3 files. Where should they go?");
       return;
     }
     expect(question.query()).toBeNull();
@@ -454,17 +461,23 @@ test("Delete on a folder whose question is up changes nothing in it", async () =
   await recording(async (calls) => {
     await press();
     expect(calls).toEqual([]);
-    await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+    await expect
+      .element(question)
+      .toHaveAccessibleName("Cairo holds 3 files. Where should they go?");
     await answer.click();
-    await expect.element(question).toHaveAccessibleName("Cairo holds 4 files");
+    await expect
+      .element(question)
+      .toHaveAccessibleName("Cairo holds 4 files. Where should they go?");
   });
   await press();
-  await expect.element(question).toHaveAccessibleName("Cairo holds 4 files");
+  await expect.element(question).toHaveAccessibleName("Cairo holds 4 files. Where should they go?");
 });
 
 test("Delete asks again after an error, a cancel and an answer that failed", async () => {
   const screen = await render(<Harness />);
-  const question = screen.getByRole("region", { name: "Cairo holds 3 files" });
+  const question = screen.getByRole("region", {
+    name: "Cairo holds 3 files. Where should they go?",
+  });
   const inUse = { kind: "refused", reason: { kind: "inUse" } };
   const failing = (what: string, work: () => Promise<void>) =>
     recording(work, (cmd) => (cmd === what ? Promise.reject(inUse) : undefined));
@@ -505,13 +518,15 @@ test("Delete on another folder while one is read, then on the first again, bring
     void press();
     await expect.poll(() => question.query()).toBeNull();
     for (const go of waiting) go();
-    await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+    await expect
+      .element(question)
+      .toHaveAccessibleName("Cairo holds 3 files. Where should they go?");
     expect(waiting).toHaveLength(2);
   });
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => question.query()).toBeNull();
   await press();
-  await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+  await expect.element(question).toHaveAccessibleName("Cairo holds 3 files. Where should they go?");
 });
 
 /** Has the Recycle Bin refuse Cairo's files, and its delete kept, with its banner's Retry up. */
@@ -538,7 +553,9 @@ test("Retry puts another folder's question away at once, and then asks its own",
     await expect.poll(() => waiting.length).toBe(1);
     expect(question.query()).toBeNull();
     waiting[0]?.();
-    await expect.element(question).toHaveAccessibleName("Cairo holds 4 files");
+    await expect
+      .element(question)
+      .toHaveAccessibleName("Cairo holds 4 files. Where should they go?");
   });
   expect(await names()).toHaveLength(4);
 });
@@ -577,7 +594,9 @@ test("Retry does nothing while its folder is read for Delete", async () => {
     await retry.click();
     expect(calls.map(([cmd]) => cmd)).toEqual(["folder_to_delete"]);
     waiting[0]?.();
-    await expect.element(question).toHaveAccessibleName("Cairo holds 3 files");
+    await expect
+      .element(question)
+      .toHaveAccessibleName("Cairo holds 3 files. Where should they go?");
   });
   expect(await names()).toEqual(OWN);
 });

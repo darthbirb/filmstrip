@@ -15,8 +15,11 @@ import { closeSheet, openSheet, type Sheet, skippedNote, startSheet, useSheet } 
 
 const NAMINGS = [
   { value: "keep", label: "Keep Names" },
-  { value: "folders", label: "From Folders" },
+  { value: "folders", label: "Folder and Date" },
 ] as const;
+
+// Where it goes instead when it would leave the window. Edge tries five at most.
+const IN_WINDOW = "flip-block, flip-inline, flip-block flip-inline, --slide, --corner";
 
 /** The export sheet, while one is open. */
 export function ExportSheetHost() {
@@ -85,10 +88,10 @@ export function ExportSheet({ sheet }: { sheet: Sheet }) {
           positionAnchor: name,
           left: "anchor(left)",
           ...(below ? { top: "anchor(bottom)" } : { bottom: "anchor(top)" }),
-          positionTryFallbacks: "flip-block",
+          positionTryFallbacks: IN_WINDOW,
         } as CSSProperties
       }
-      className={`w-menu ${(below ? UNDER : OVER).start} ${SURFACE}`}
+      className={`max-h-[calc(100dvh-2*var(--drop))] w-menu-facts ${(below ? UNDER : OVER).start} ${SURFACE}`}
     >
       <p className={HEADING}>
         <span className="truncate">

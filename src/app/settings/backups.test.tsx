@@ -204,7 +204,7 @@ test("a restore that forgets a source names it, and counts its files in the Recy
   await userEvent.click(restoreOn(2) as HTMLElement);
   await expect.element(page.getByRole("button", { name: "Restore Index" })).toBeVisible();
   expect(rowText(2)).toContain(
-    "go back to then. Archive was added since, so it is forgotten; its 3 files in the Recycle Bin stay there, out of the app. The index as it is now is kept as a backup first.",
+    "favourites and destination keys go back to then, and Undo forgets what came after. Archive was added since, so it is forgotten; its 3 files in the Recycle Bin stay there, out of the app. The index as it is now is kept as a backup first.",
   );
   await userEvent.keyboard("{Escape}");
 
@@ -223,7 +223,7 @@ test("a restore whose files to forget cannot be counted still says they stay in 
   await userEvent.click(restoreOn(2) as HTMLElement);
   await expect.element(page.getByRole("button", { name: "Restore Index" })).toBeVisible();
   expect(rowText(2)).toContain(
-    "go back to then. Any source added since is forgotten; its files in the Recycle Bin stay there. The index as it is now is kept as a backup first.",
+    "favourites and destination keys go back to then, and Undo forgets what came after. Any source added since is forgotten; its files in the Recycle Bin stay there. The index as it is now is kept as a backup first.",
   );
 });
 

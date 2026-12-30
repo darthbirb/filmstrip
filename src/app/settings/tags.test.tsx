@@ -85,10 +85,10 @@ test("the headings sort, and a second click reverses; the filter counts what it 
   await expect.element(page.getByText("Nothing Matches “zebra”", { exact: true })).toBeVisible();
 });
 
-test("Rename… renames a tag everywhere, its line has Undo, and Undo puts it back", async () => {
+test("Rename Tag renames a tag everywhere, its line has Undo, and Undo puts it back", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   const field = page.getByRole("textbox", { name: "Rename egypt" });
   await expect.element(field).toHaveFocus();
   await userEvent.keyboard("Nile  Valley{Enter}");
@@ -114,7 +114,7 @@ test("Rename… renames a tag everywhere, its line has Undo, and Undo puts it ba
 test("Enter on the line's Undo leaves the focus on its Redo", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   await userEvent.keyboard("nile{Enter}");
   await expect.poll(values).toContain("nile");
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -128,7 +128,7 @@ test("Enter on the line's Undo leaves the focus on its Redo", async () => {
 test("a failed Undo or Redo here says why in the section, with the button to try again", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   await userEvent.keyboard("nile{Enter}");
   await expect.poll(values).toContain("nile");
   const act = "Renamed the tag egypt to nile on 3 files and 1 folder";
@@ -164,7 +164,7 @@ test("a failed Undo or Redo here says why in the section, with the button to try
 test("Ctrl+Z in the section tries a failed undo again", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   await userEvent.keyboard("nile{Enter}");
   await expect.poll(values).toContain("nile");
   const act = "Renamed the tag egypt to nile on 3 files and 1 folder";
@@ -190,7 +190,7 @@ test("Ctrl+Z in the section tries a failed undo again", async () => {
 test("Ctrl+Y in the section tries a failed redo again", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   await userEvent.keyboard("nile{Enter}");
   await expect.poll(values).toContain("nile");
   const act = "Renamed the tag egypt to nile on 3 files and 1 folder";
@@ -216,7 +216,7 @@ test("Ctrl+Y in the section tries a failed redo again", async () => {
 test("a rename that worked keeps its line when the list cannot be read again after it", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   let renamed = false;
   await recording(
     async () => {
@@ -240,7 +240,7 @@ test("a rename that worked keeps its line when the list cannot be read again aft
 test("a rename that failed still says so when the list cannot be read again after it", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   const busy = { kind: "io", reason: { kind: "busy" } };
   const rereads: Promise<unknown>[] = [];
   await recording(
@@ -267,7 +267,7 @@ test("a rename that failed still says so when the list cannot be read again afte
 test("renaming onto a tag that exists asks to merge on the row, and Escape puts the row back", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   await userEvent.keyboard("{Control>}a{/Control}Travel{Enter}");
   const question = page.getByText(/travel is already a tag, on 5 files\. Merge egypt into it\?/);
   await expect.element(question).toBeVisible();
@@ -279,7 +279,7 @@ test("renaming onto a tag that exists asks to merge on the row, and Escape puts 
   expect(await values()).toContain("egypt");
 
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   await userEvent.keyboard("{Control>}a{/Control}travel{Enter}");
   await userEvent.click(page.getByRole("button", { name: "Merge Tags" }));
   await expect.poll(values).not.toContain("egypt");
@@ -329,7 +329,7 @@ test("from the keyboard F2 renames and Delete asks, and Ctrl+Z in the section ta
   await userEvent.keyboard("{Enter}");
   await expect.element(page.getByRole("menu")).toBeVisible();
   expect(rowKeys(page.getByRole("menu").element())).toEqual({
-    "Rename…": "F2",
+    "Rename Tag": "F2",
     "Delete Tag": "Delete",
   });
   await userEvent.keyboard("{Escape}");
@@ -357,6 +357,22 @@ test("from the keyboard F2 renames and Delete asks, and Ctrl+Z in the section ta
     .toBeVisible();
 });
 
+test("a rename is named for what its row holds, with no ellipsis, since it opens nothing", async () => {
+  await opened();
+  await userEvent.click(page.getByRole("button", { name: "Show the values of location" }));
+  for (const [row, choice, gone] of [
+    ["egypt", "Rename Tag", "Delete Tag"],
+    ["location", "Rename Label Key", "Delete Label Key"],
+    ["location: cairo", "Rename Value", "Delete Value"],
+  ] as const) {
+    await userEvent.click(page.getByRole("button", { name: `More for ${row}`, exact: true }));
+    await expect.element(menuRow("Merge Into…")).toBeVisible();
+    expect(rowKeys(page.getByRole("menu").element())).toEqual({ [choice]: "F2", [gone]: "Delete" });
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+  }
+});
+
 test("a click on a chip closes Settings and searches for it", async () => {
   openSettings({ section: "tags" });
   await opened();
@@ -369,7 +385,7 @@ test("a click on a chip closes Settings and searches for it", async () => {
 test("a key merged where a branch would hold it twice is refused in the band's words", async () => {
   await opened();
   await userEvent.click(more("trip"));
-  await userEvent.click(menuRow("Rename Label Key…"));
+  await userEvent.click(menuRow("Rename Label Key"));
   await userEvent.keyboard("{Control>}a{/Control}location");
   await expect
     .element(page.getByText("Trips has a trip, and Cairo, inside Trips, already has a location."))
@@ -619,7 +635,7 @@ test("a merge that takes the row away hands the focus to the next row", async ()
   await opened();
   await expect.element(more("egypt")).toBeVisible();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   await userEvent.keyboard("{Control>}a{/Control}travel{Enter}");
   await userEvent.click(page.getByRole("button", { name: "Merge Tags" }));
   await expect.poll(values).not.toContain("egypt");
@@ -837,7 +853,7 @@ test("Ctrl+Y carrying a delete out again hands the focus on, so Ctrl+Z still rea
 test("Ctrl+Y carrying a merge out again hands the focus on", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   await userEvent.keyboard("{Control>}a{/Control}travel{Enter}");
   await userEvent.click(page.getByRole("button", { name: "Merge Tags" }));
   await expect.element(more("travel")).toHaveFocus();
@@ -872,7 +888,7 @@ test("a row that stays, its uses taken again by Ctrl+Y, keeps the focus on its c
 });
 
 for (const [choice, name] of [
-  ["Rename…", "Rename egypt"],
+  ["Rename Tag", "Rename egypt"],
   ["Merge Into…", "Merge egypt into"],
 ] as const) {
   test(`a click on the filter with ${choice} open keeps what is typed next`, async () => {
@@ -892,7 +908,7 @@ for (const [choice, name] of [
 test("a rename closed by leaving the window hands the focus back to its row", async () => {
   await opened();
   await userEvent.click(more("egypt"));
-  await userEvent.click(menuRow("Rename…"));
+  await userEvent.click(menuRow("Rename Tag"));
   const field = page.getByRole("textbox", { name: "Rename egypt" });
   await expect.element(field).toHaveFocus();
   // The window's own blur: the field hears it and stays the document's focus.

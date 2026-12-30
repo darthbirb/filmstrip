@@ -59,8 +59,9 @@ export function FolderBand() {
   return (
     <PushDown open={open && detail !== null} className="min-h-0">
       {folder && detail && source && (
-        // Positioned, so the radios a segmented group hides are clipped with the rest of it.
-        <div className="relative flex h-full flex-wrap content-start items-start gap-x-4.5 gap-y-3 overflow-y-auto px-3.5 pt-0.5 pb-4 [--term:--spacing(15.5)]">
+        // Positioned, so the radios a segmented group hides are clipped with the rest of it. The
+        // scrollbar's room is kept: rows that turn shorter as they narrow flip without end beside it.
+        <div className="relative flex h-full flex-wrap content-start items-start gap-x-4.5 gap-y-3 overflow-y-auto pt-0.5 pr-1.5 pb-4 pl-3.5 [scrollbar-gutter:stable] [--term:--spacing(15.5)]">
           <Cover detail={detail} title={folderTitle(detail, source)} source={source} />
           <div className="@container min-w-0 flex-1 basis-60">
             <FolderFacts detail={detail} source={source} />
@@ -111,14 +112,22 @@ export function FolderFacts({ detail, source }: FactsProps) {
     ["Path", <BandPath key="path" place={place} source={source} />],
     [
       "Status",
-      <span key="status" className="flex flex-wrap items-center gap-2.25">
-        <Segmented
-          label="Status"
-          stacks
-          options={STATUSES}
-          value={detail.status ?? "none"}
-          onChange={status}
-        />
+      <span key="status" data-stack-room className="flex flex-wrap items-center gap-2.25">
+        {/* Together, so a line that is short of room never leaves the date to Favourite. */}
+        <span className="flex min-w-0 flex-wrap items-center gap-2.25">
+          <Segmented
+            label="Status"
+            stacks
+            options={STATUSES}
+            value={detail.status ?? "none"}
+            onChange={status}
+          />
+          {detail.status !== null && detail.statusSetAt !== null && (
+            <span className="text-fg-dim text-key tabular-nums">
+              set {midSentence(formatDate(detail.statusSetAt))}
+            </span>
+          )}
+        </span>
         <Button
           glyph="star"
           kind={favourite ? "favourite" : "plain"}
@@ -129,11 +138,6 @@ export function FolderFacts({ detail, source }: FactsProps) {
         >
           Favourite
         </Button>
-        {detail.status !== null && detail.statusSetAt !== null && (
-          <span className="text-fg-dim text-key tabular-nums">
-            set {midSentence(formatDate(detail.statusSetAt))}
-          </span>
-        )}
       </span>,
       "tall",
     ],
@@ -358,7 +362,7 @@ function LabelsRow({ folderId, title, labels, keysBelow }: LabelsRowProps) {
                     takeOff(
                       () => removeFolderTag(folderId, label.tagId).then(changed),
                       () => stopsIn(row.current),
-                      `Could not take ${key}: ${label.value} off ${title}.`,
+                      `Could not remove ${key}: ${label.value} from ${title}.`,
                     )
                 : undefined
             }

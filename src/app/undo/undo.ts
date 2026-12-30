@@ -39,7 +39,7 @@ import { showReport } from "./report-store";
 // What follows an act, and the way back from it. DECISIONS.md "Undo".
 
 /** After an act: its line at the foot with Undo, the newest news there. */
-export function afterAct(batch: Batch, stayed = 0, line = actLine(batch, stayed)) {
+export function afterAct(batch: Batch, line = actLine(batch)) {
   setNews({ kind: "done", line, batchId: batch.batchId });
 }
 
@@ -214,9 +214,9 @@ function answerRedo(
   const went = report.filesBack + report.foldersBack > 0;
   if (left.length + gone.length === 0) {
     if (ending === "cancelled") {
-      if (went) afterAct(report.batch, 0, redoCancelledLine(report));
+      if (went) afterAct(report.batch, redoCancelledLine(report));
     } else if (!report.stopped) afterAct(report.batch);
-    else if (went) afterAct(report.batch, 0, redoStoppedLine(report));
+    else if (went) afterAct(report.batch, redoStoppedLine(report));
     else if (ending === "ended") setNews({ kind: "said", line: redoStopped });
     else sayNothing(true);
     return;

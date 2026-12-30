@@ -187,7 +187,7 @@ test("a delete says how many files were no longer in the library as it reached t
   const report = { trashed: 40, refused: [changed, held] };
   await afterDeleted({ ...files, report, gone: 4, whole: 46 });
   expect(getNews()).toMatchObject({
-    line: "Moved 40 of 46 files to the Recycle Bin. 4 were no longer in the library. The other 2 are in the banner.",
+    line: "Moved 40 of 46 files to the Recycle Bin. 4 were no longer in the library. 2 stayed in Lisbon.",
   });
   expect(getReport()).toMatchObject({
     sentence: "40 of 46 files went to the Recycle Bin. 4 were no longer in the library.",
@@ -404,6 +404,41 @@ test("a folder's delete cancelled partway says what went and that the folder sta
   });
 });
 
+test("a kept folder's line counts the files in a subfolder that stayed, never one moved out", async () => {
+  const batch: Batch = {
+    batchId: "f3",
+    act: { kind: "delete", from: null, one: null },
+    files: 9,
+    folders: 0,
+  };
+  const row = (id: number, name: string, reason: Reason): Stayed => ({
+    kind: "folder",
+    id,
+    name,
+    at: { kind: "folder", folderId: 6, path: ["Pictures", "Trips", "Cairo"] },
+    reason,
+  });
+  const stayed = { uuid: "u", seen: { size: 1, mtime: 1, dir: null } };
+  const ended = (refused: Stayed, left: number) => ({
+    ...folder,
+    batch,
+    report: {
+      deleted: false,
+      refused: [refused],
+      outright: 0,
+      left: { ...NONE_LEFT, files: Array.from({ length: left }, () => stayed) },
+    },
+  });
+  await afterDeleted(ended(row(60, "Day 1", { kind: "inUse" }), 3));
+  expect(getNews()).toMatchObject({
+    line: "Moved 9 of Cairo’s 12 files to the Recycle Bin. 3 stayed in Cairo.",
+  });
+  await afterDeleted(ended(row(6, "Cairo", { kind: "holds", name: "new.jpg", more: 0 }), 0));
+  expect(getNews()).toMatchObject({
+    line: "Moved 9 of Cairo’s 12 files to the Recycle Bin. Cairo could not be deleted.",
+  });
+});
+
 test("a folder's delete that went on after a crash counts the files that were gone in each end", async () => {
   const permanently = { ...folder, contents: { kind: "permanently" }, batch: null } as const;
   const gone = 4;
@@ -490,7 +525,7 @@ test("a folder kept by a file that came while the app was closed says what went,
     });
     const went = binned > 0 ? "are in the Trash" : "are gone permanently";
     expect(getReport()?.sentence).toBe(
-      `8 of Cairo’s 12 files ${went}. 3 were no longer in the library. Cairo stayed.`,
+      `8 of Cairo’s 12 files ${went}. 3 were no longer in the library. Cairo could not be deleted.`,
     );
     expect(getReport()?.rows).toEqual([stayed]);
 
@@ -498,7 +533,7 @@ test("a folder kept by a file that came while the app was closed says what went,
     await recording(async (calls) => {
       getReport()?.retry?.();
       await expect
-        .element(screen.getByRole("region", { name: "Cairo holds 3 files" }))
+        .element(screen.getByRole("region", { name: "Cairo holds 3 files. Where should they go?" }))
         .toBeVisible();
       expect(calls).toContainEqual(["delete_folder", { folderId: 6, contents, asked: NONE_LEFT }]);
     });

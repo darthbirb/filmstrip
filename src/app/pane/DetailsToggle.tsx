@@ -8,9 +8,12 @@ import { useFullScreen } from "./full-screen";
 /** The details' section, whichever the pane shows; one at a time, so one id. */
 export const DETAILS_ID = "pane-details";
 
-/** What the details lie on, under the header and over the picture. */
+/**
+ * What the details lie on, under the header and over the picture. The scrollbar's room is kept: a
+ * folder's rows that turn shorter as they narrow flip without end beside it.
+ */
 export const DETAILS =
-  "relative h-full overflow-auto border-line border-b-(length:--outline) bg-panel px-4 pt-1 pb-4";
+  "relative h-full overflow-auto border-line border-b-(length:--outline) bg-panel pt-1 pr-1.5 pb-4 pl-4 [scrollbar-gutter:stable]";
 
 /** The box they open in: half the pane at most, and less where the rows under it need the room. */
 export const DETAILS_BOX = "max-h-1/2 shrink [--push-floor:var(--spacing-details-least)]";
