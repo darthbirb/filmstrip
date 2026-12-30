@@ -112,11 +112,13 @@ export function Question({
     return () => observer.disconnect();
   }, [labels]);
 
+  // Stacked, an answer has a line to itself, and where that is short its words take two.
+  const stacked = shape === "stacked";
   // Apart from the answers that keep the files, at the line's far end.
   const wayOut = (shown: boolean) => (
     <span className="ml-auto flex min-w-0 flex-wrap justify-end gap-2.25">
       {last && (
-        <Button kind="danger" glyph="trash" onClick={once(last.onChoose)}>
+        <Button wraps={shown && stacked} kind="danger" glyph="trash" onClick={once(last.onChoose)}>
           {last.label}
         </Button>
       )}
@@ -131,6 +133,7 @@ export function Question({
   const foldedButton = (shown: boolean) => (
     <Button
       ref={shown ? foldButton : undefined}
+      wraps={shown && stacked}
       kind="move"
       glyph="moveTo"
       opens="menu"
@@ -193,7 +196,7 @@ export function Question({
                   </>
                 )}
                 <div
-                  className={`flex gap-2.25 ${shape === "stacked" ? "flex-col items-start *:ml-0" : "items-start"}`}
+                  className={`flex gap-2.25 ${stacked ? "flex-col items-start *:ml-0" : "items-start"}`}
                 >
                   {shape === "named" ? everyChoice : foldedButton(true)}
                   {wayOut(true)}

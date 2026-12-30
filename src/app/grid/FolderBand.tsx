@@ -111,14 +111,22 @@ export function FolderFacts({ detail, source }: FactsProps) {
     ["Path", <BandPath key="path" place={place} source={source} />],
     [
       "Status",
-      <span key="status" className="flex flex-wrap items-center gap-2.25">
-        <Segmented
-          label="Status"
-          stacks
-          options={STATUSES}
-          value={detail.status ?? "none"}
-          onChange={status}
-        />
+      <span key="status" data-stack-room className="flex flex-wrap items-center gap-2.25">
+        {/* Together, so a line that is short of room never leaves the date to Favourite. */}
+        <span className="flex min-w-0 flex-wrap items-center gap-2.25">
+          <Segmented
+            label="Status"
+            stacks
+            options={STATUSES}
+            value={detail.status ?? "none"}
+            onChange={status}
+          />
+          {detail.status !== null && detail.statusSetAt !== null && (
+            <span className="text-fg-dim text-key tabular-nums">
+              set {midSentence(formatDate(detail.statusSetAt))}
+            </span>
+          )}
+        </span>
         <Button
           glyph="star"
           kind={favourite ? "favourite" : "plain"}
@@ -129,11 +137,6 @@ export function FolderFacts({ detail, source }: FactsProps) {
         >
           Favourite
         </Button>
-        {detail.status !== null && detail.statusSetAt !== null && (
-          <span className="text-fg-dim text-key tabular-nums">
-            set {midSentence(formatDate(detail.statusSetAt))}
-          </span>
-        )}
       </span>,
       "tall",
     ],

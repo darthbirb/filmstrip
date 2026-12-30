@@ -3,20 +3,22 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { LEAST } from "../dev/least";
+import { onDriveWithoutBin, resetBin } from "../dev/mock";
 import { settled } from "../dev/places";
 import { recording } from "../dev/recording";
-import { broken, overlapping, past, slides } from "../dev/room";
+import { broken, overlapping, past, shortened, slides } from "../dev/room";
 import type { EffectiveTag } from "../ipc/bindings/EffectiveTag";
 import type { FolderDetail } from "../ipc/bindings/FolderDetail";
 import type { Progress } from "../ipc/bindings/Progress";
+import type { SourceSummary } from "../ipc/bindings/SourceSummary";
 import type { Stayed } from "../ipc/bindings/Stayed";
-import { folderDetail, listSources } from "../ipc/commands";
+import { folderDetail, folderItems, listSources } from "../ipc/commands";
 import { App } from "./App";
 import { setBandOpen } from "./grid/folder-detail";
 import { checkAll, clearChecked } from "./grid/selection";
 import { deleteFolderAsking } from "./navigation/delete-folder";
 import { setNews } from "./navigation/foot-slot";
-import { loadIndex, resetIndex } from "./navigation/index-store";
+import { loadIndex, refreshIndex, resetIndex } from "./navigation/index-store";
 import { resetWork, watchWork } from "./navigation/work-store";
 import { askNoBin, type NoBinAsking, resetNoBinQuestion } from "./pane/no-bin";
 import { showFolderInPane, showInPane } from "./pane/pane-store";
@@ -62,6 +64,9 @@ const WORKING: Progress = {
 /** What the folder says of itself besides, for a test to change. */
 let folder: Partial<FolderDetail> = {};
 
+/** The library's sources, when a test has its own. */
+let sources: SourceSummary[] | undefined;
+
 /** What the queue answers with, for a test to move on. */
 let working = WORKING;
 
@@ -79,7 +84,9 @@ afterEach(() => {
   resetWork();
   working = WORKING;
   folder = {};
+  sources = undefined;
   resetNoBinQuestion();
+  resetBin();
   clearChecked();
   setBandOpen(false);
   showInPane(null);
@@ -109,6 +116,7 @@ async function inWindow(
     },
     (cmd) => {
       if (cmd === "folder_detail") return long;
+      if (cmd === "list_sources") return sources;
       if (!work) return undefined;
       if (cmd === "index_progress") return working;
       if (cmd !== "index_failures") return undefined;
@@ -166,8 +174,11 @@ function expectWhole(one: Element, within: Element, ring = 6) {
 const statusWords = (within: Element) =>
   [...within.querySelectorAll("fieldset [data-words]")].map(box);
 
+const LONG_AGO = Date.UTC(2019, 8, 24, 12) / 1000;
+
 for (const text of [16, 32] as const) {
   test(`in the narrowest pane at ${text / 0.16}% the words of a folder's status stand apart`, async () => {
+    folder = { statusSetAt: LONG_AGO };
     root.style.setProperty("--frame-pane", "16rem");
     await inWindow([1280, 800, text], { pane: true }, async () => {
       showFolderInPane(6, 1);
@@ -187,6 +198,11 @@ for (const text of [16, 32] as const) {
       }
       expect(past(details.element())).toEqual([]);
       expect(overlapping(details.element())).toEqual([]);
+      const set = details.getByText(/^set \d+ \w+ 2019$/).element();
+      const star = details.getByRole("button", { name: "Favourite" }).element();
+      const status = details.element().querySelector("fieldset") as Element;
+      expect(box(set).top).toBeGreaterThanOrEqual(box(status).bottom);
+      expect(box(star).top).toBeGreaterThanOrEqual(box(set).bottom);
     });
   });
 }
@@ -229,7 +245,7 @@ const HELD: [string, Partial<FolderDetail>][] = [
     { tags: [own(901, LONG, LONG), own(902, "place", "Oslo"), own(903, null, LONG)], note: LONG },
   ],
 ];
-for (const size of [...LEAST, [640, 480, 32], [752, 399, 32]] as const) {
+for (const size of [...LEAST, [640, 480, 32], [672, 480, 32], [752, 399, 32]] as const) {
   for (const [what, held] of HELD) {
     test(`a folder's details with ${what} end inside their box beside a scrollbar in ${called(size)}`, async () => {
       folder = held;
@@ -293,6 +309,74 @@ for (const size of SIZES) {
       await expect.element(question).not.toBeInTheDocument();
     });
   });
+}
+
+for (const size of LEAST) {
+  test(`the question on a folder with no Recycle Bin is whole beside a scrollbar in ${called(size)}`, async () => {
+    const files = await folderItems(6);
+    onDriveWithoutBin(
+      files.map((file) => file.id),
+      "USB Drive (E:)",
+    );
+    await inWindow(size, {}, async () => {
+      void deleteFolderAsking({ id: 6, name: "Lisbon" }, await listSources());
+      const question = page.getByRole("region", {
+        name: "Lisbon holds 3 files. Where should they go?",
+      });
+      await expect.element(question).toBeInTheDocument();
+      const messages = messagesIn();
+      // This browser's scrollbars take no room, so theirs is taken for them.
+      messages.style.width = `${box(messages).width - 10}px`;
+      await settled();
+      const asked = question.element();
+      expect(past(messages)).toEqual([]);
+      expect(overlapping(messages)).toEqual([]);
+      expect(slides(messages)).toEqual([]);
+      // Beside × at 200% a line of a message is shorter than its longest word.
+      if (size !== LEAST[1]) expect(broken(asked)).toEqual([]);
+      const cut = [...asked.querySelectorAll("[data-label], label")].filter((one) =>
+        shortened(one),
+      );
+      expect(cut.map((one) => one.textContent)).toEqual([]);
+      for (const said of [/Where should they go\?/, /will be deleted permanently\./]) {
+        const words = question.getByText(said).element();
+        expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
+      }
+      await expect
+        .element(question.getByRole("checkbox", { name: "Move Without Asking Next Time" }))
+        .toBeInTheDocument();
+      messages.scrollTop = messages.scrollHeight;
+      expect(box(asked).bottom).toBeLessThanOrEqual(box(messages).bottom + 0.5);
+      await userEvent.keyboard("{Escape}");
+      await expect.element(question).not.toBeInTheDocument();
+    });
+  });
+
+  for (const nav of [true, false])
+    test(`an offline source's line in the totals is whole with navigation ${nav ? "open" : "folded"} in ${called(size)}`, async () => {
+      const indexedAt = Date.UTC(2025, 8, 23, 12) / 1000;
+      sources = (await listSources()).map((one) =>
+        one.reachable ? one : { ...one, itemCount: 1_234_567, indexedAt },
+      );
+      await inWindow(size, { nav }, async () => {
+        await refreshIndex();
+        await page.getByRole("button", { name: /^\d+ files · / }).click();
+        const totals = page.getByRole("dialog", { name: "Library" });
+        const line = totals.getByText(/^Archive is offline\. Its .+ last indexed on /);
+        await expect.element(line).toBeInTheDocument();
+        await settled();
+        const surface = totals.element() as HTMLElement;
+        surface.style.paddingRight = `calc(${getComputedStyle(surface).paddingRight} + 10px)`;
+        expect(past(surface)).toEqual([]);
+        expect(slides(surface)).toEqual([]);
+        expect(broken(line.element())).toEqual([]);
+        expect(box(surface).right).toBeLessThanOrEqual(window.innerWidth);
+        line.element().scrollIntoView({ block: "end" });
+        expect(box(line.element()).bottom).toBeLessThanOrEqual(window.innerHeight);
+        expect(box(line.element()).top).toBeGreaterThanOrEqual(0);
+        await userEvent.keyboard("{Escape}");
+      });
+    });
 }
 
 const CROWDED = [

@@ -9,7 +9,10 @@ type Props<T extends string> = {
   onChange: (value: T) => void;
   /** Across the whole width, the answers sharing it, as in a sheet. */
   fill?: boolean;
-  /** One answer over another where its place is too narrow for the words side by side. */
+  /**
+   * One answer over another where its place is too narrow for the words side by side: what holds
+   * it, or the `data-stack-room` round it when that is only as wide as the answers.
+   */
   stacks?: boolean;
 };
 
@@ -75,7 +78,7 @@ function useStacked(trough: RefObject<HTMLElement | null>, stacks: boolean) {
   const [stacked, setStacked] = useState(false);
   useLayoutEffect(() => {
     const element = trough.current;
-    const place = element?.parentElement;
+    const place = element?.closest("[data-stack-room]") ?? element?.parentElement;
     if (!stacks || !element || !place) return;
     const px = (length: string) => Number.parseFloat(length) || 0;
     const measure = () => {
