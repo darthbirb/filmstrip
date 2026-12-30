@@ -7,7 +7,7 @@ import { escapeCloses, escapeKey } from "../escape";
 import { keyIsFree } from "../key-free";
 import { fillWindow } from "./full-window";
 import { getPaneItem, getPaneSet } from "./pane-store";
-import { focusPicture, focusStage, forgetPictureFocus } from "./picture-focus";
+import { focusPicture, focusStage, forgetPictureFocus, regainFocus } from "./picture-focus";
 
 // Full screen is a state of the pane, not a place you navigate to: leaving puts the pane back in
 // whatever state it was in, docked or folded. DECISIONS.md "Full screen".
@@ -102,6 +102,10 @@ export function useFullScreenFocus() {
       back.focus({ preventScroll: true });
     }
   }, [shown]);
+  // On every render, since what goes with the file before it may be what had the focus.
+  useEffect(() => {
+    if (shown) regainFocus();
+  });
 }
 
 function subscribe(listener: () => void) {

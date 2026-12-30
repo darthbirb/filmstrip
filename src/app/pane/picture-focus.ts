@@ -29,6 +29,12 @@ export function focusStage() {
   to?.focus({ preventScroll: true });
 }
 
+/** Full screen shows nothing else, so a focus that fell to the page is given to what it shows. */
+export function regainFocus() {
+  const now = document.activeElement;
+  if (!now || now === document.body) focusStage();
+}
+
 /** Whatever focus was asked of a picture is no longer wanted. */
 export function forgetPictureFocus() {
   stopWaiting();

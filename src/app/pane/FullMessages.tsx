@@ -7,7 +7,7 @@ import { ReportBanner } from "../undo/ReportBanner";
 import { useReport } from "../undo/report-store";
 import { useBars, useWithBars } from "./bars";
 import { FADES } from "./over";
-import { focusStage } from "./picture-focus";
+import { regainFocus } from "./picture-focus";
 
 /** News of an act that was done, or had nothing to do: the rest failed or was refused, and waits. */
 const PASSING: readonly FootNews["kind"][] = [
@@ -33,15 +33,17 @@ export function FullMessages() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: what goes may have held the focus.
   useLayoutEffect(() => {
-    const now = document.activeElement;
-    if (full && (!now || now === document.body)) focusStage();
+    if (full) regainFocus();
   }, [full, news, report]);
 
   if (!full || (!news && !report)) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 bottom-(--bars-foot,0px) z-2 flex flex-col items-end">
       {/* Clear of the bar and of the details open under it, while there is room for that. */}
-      <div aria-hidden className="h-(--bars-details,0px) min-h-0 shrink pt-header" />
+      <div
+        aria-hidden
+        className="h-[calc(var(--bars-details,0px)+var(--spacing-header))] min-h-header shrink"
+      />
       <div
         data-messages
         className="pointer-events-auto max-h-[max(100%-var(--spacing-header),50dvh)] w-full max-w-message-full shrink-0 overflow-y-auto overflow-x-hidden pb-1"
