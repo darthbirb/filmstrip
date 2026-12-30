@@ -6,7 +6,7 @@ import type { AppError } from "../../ipc/commands";
 import { updatePreferences } from "../preferences";
 import { ReportBanner } from "../undo/ReportBanner";
 import { showReport } from "../undo/report-store";
-import { moveFolderTo } from "./move-picker";
+import { moveFolderTo } from "./moves";
 
 const CAIRO = { id: 6, name: "Cairo" };
 const INBOX = { id: 9, parentId: 1, sourceId: 1, title: "Inbox", itemCount: 0, allCount: 0 };

@@ -771,6 +771,32 @@ export function refusedName(error: unknown): string | null {
   return `${reason.place} already has a ${reason.folder ? "folder" : "file"} named ${reason.name}.`;
 }
 
+/** Under a new folder's name before it is made: what Enter does with it. */
+export function makesLine(
+  sent: { moving: number } | { folder: string } | { restoring: number } | { key: string },
+): string {
+  if ("key" in sent) return `Enter makes it and gives it key ${sent.key}.`;
+  if ("restoring" in sent) return `Enter makes it and restores ${files(sent.restoring)} to it.`;
+  return `Enter makes it and moves ${"folder" in sent ? sent.folder : files(sent.moving)} in.`;
+}
+
+/**
+ * What a new folder's field says when it was not made: only what is wrong with the name when it is
+ * the name, else what could not be done and why.
+ */
+export function notMade(name: string, parent: string, error: unknown): string {
+  const { reason } = (error ?? {}) as Partial<AppError>;
+  switch (reason?.kind) {
+    case "nameTaken":
+    case "forbiddenCharacter":
+    case "reservedName":
+    case "nameTooLong":
+      return refusedName(error) ?? reasonSentence(reason);
+    default:
+      return `${createdFailed(name, parent)} ${whyFailed(error)}`;
+  }
+}
+
 /** Why one row stayed, in the banner's Reason column: never the words the error came with. */
 export function reasonText(reason: Reason): string {
   switch (reason.kind) {
@@ -853,6 +879,8 @@ export const pathsFailed = (what: string | number) =>
     ? `Could not copy the path of ${said(what)}.`
     : `Could not copy the paths of ${said(what)}.`;
 
+export const createdFailed = (name: string, parent: string) =>
+  `Could not create ${name} in ${parent}.`;
 export const movedFailed = (count: number, to: string) =>
   `Could not move ${files(count)} to ${to}.`;
 export const deletedFailed = (count: number) => `Could not delete ${files(count)}.`;

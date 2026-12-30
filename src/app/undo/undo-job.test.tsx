@@ -12,7 +12,7 @@ import { Foot } from "../navigation/Foot";
 import { getNews, setNews } from "../navigation/foot-slot";
 import { watchWork } from "../navigation/work-store";
 import { goingUntilEnd, once } from "../pane/going";
-import { moveFiles } from "../pane/move-picker";
+import { moveFiles } from "../pane/moves";
 import { getReport, showReport } from "./report-store";
 import { afterAct, afterUndid, watchUndos } from "./undo";
 

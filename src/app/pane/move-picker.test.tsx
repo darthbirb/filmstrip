@@ -40,9 +40,9 @@ async function inCairo(name: string) {
   return (await itemDetail(row.id)) as ItemDetail;
 }
 
-/** Each option as its name, and the words at its end after a dot. */
+/** Each place listed, as its name and the words at its end after a dot. */
 function rows(within: Element) {
-  return [...within.querySelectorAll('[role="option"]')].map((row) => {
+  return [...within.querySelectorAll('[data-rows] [role="option"]')].map((row) => {
     const name = row.querySelector(".truncate")?.textContent ?? "";
     const detail = row.querySelector(".whitespace-nowrap")?.textContent;
     return detail ? `${name} · ${detail}` : name;
@@ -66,15 +66,16 @@ test("Move to… opens the tree down to the file's folder, which cannot be picke
   const picker = screen.getByRole("dialog", { name: "Move to" });
   await expect.element(picker.getByRole("combobox")).toHaveFocus();
 
-  await expect.element(picker.getByRole("option", { name: /People/ })).toBeVisible();
+  await expect.element(picker.getByRole("option", { name: /^People/ })).toBeVisible();
   expect(rows(picker.element())).toEqual([
     "Pictures",
     "People",
     "Trips",
     "Cairo · current",
     "Sorting Box",
+    "Archive · offline",
   ]);
-  const cairo = picker.getByRole("option", { name: /Cairo/ });
+  const cairo = picker.getByRole("option", { name: /^Cairo/ });
   await expect.element(cairo).toHaveAttribute("aria-disabled", "true");
 });
 
@@ -91,8 +92,8 @@ test("with several sorting sources the Sorting Box's rows, and its folders' pare
       const screen = await render(<Harness item={await inCairo("pyramid.jpg")} />);
       await screen.getByRole("button", { name: "Move to…" }).click();
       const picker = screen.getByRole("dialog", { name: "Move to" });
-      await expect.element(picker.getByRole("option", { name: /Sorting Box/ })).toBeVisible();
-      expect(rows(picker.element()).at(-1)).toBe("Sorting Box · Incoming");
+      await expect.element(picker.getByRole("option", { name: /^Sorting Box/ })).toBeVisible();
+      expect(rows(picker.element()).at(-2)).toBe("Sorting Box · Incoming");
 
       await picker.getByRole("combobox").fill("sort");
       expect(rows(picker.element())).toEqual(["Sorting Box · Incoming"]);
@@ -152,21 +153,23 @@ test("each source heads the folders in it, which take no indent, and no row has 
   const screen = await render(<Harness item={await inCairo("pyramid.jpg")} />);
   await screen.getByRole("button", { name: "Move to…" }).click();
   const picker = screen.getByRole("dialog", { name: "Move to" });
-  await expect.element(picker.getByRole("option", { name: /People/ })).toBeVisible();
+  await expect.element(picker.getByRole("option", { name: /^People/ })).toBeVisible();
   const pictures = picker.getByRole("group", { name: "Pictures" });
   expect(rows(pictures.element())).toEqual(["Pictures", "People", "Trips", "Cairo · current"]);
   expect(rows(picker.getByRole("group", { name: "Sorting Box" }).element())).toEqual([
     "Sorting Box",
   ]);
   const inset = (name: RegExp) =>
-    Number.parseFloat(
-      getComputedStyle(pictures.getByRole("option", { name }).element()).paddingLeft,
-    );
+    pictures
+      .getByRole("option", { name })
+      .element()
+      .querySelector(".truncate")
+      ?.getBoundingClientRect().left ?? 0;
   expect(inset(/People/)).toBe(inset(/Trips/));
   expect(inset(/Cairo/)).toBeGreaterThan(inset(/Trips/));
   expect(withoutGlyphs(picker.element().textContent)).not.toMatch(/\d/);
 
-  await picker.getByRole("option", { name: /People/ }).click();
+  await picker.getByRole("option", { name: /^People/ }).click();
   await screen.getByRole("button", { name: "Move to…" }).click();
   const recent = screen.getByRole("group", { name: "Recent" }).getByRole("option").first();
   await expect.element(recent).toBeVisible();
@@ -191,7 +194,7 @@ test("picking a folder moves the file there and says so at the foot, and it join
   const item = await inCairo("pyramid.jpg");
   const screen = await render(<Harness item={item} />);
   await screen.getByRole("button", { name: "Move to…" }).click();
-  await screen.getByRole("option", { name: /People/ }).click();
+  await screen.getByRole("option", { name: /^People/ }).click();
 
   await expect.element(screen.getByText("Moved pyramid.jpg to People.")).toBeVisible();
   expect((await folderItems(5)).map((row) => row.diskName)).toEqual(["pyramid.jpg"]);

@@ -49,8 +49,7 @@ test("a long picker stops half a rem clear of the window's edges with its shadow
   await page.viewport(800, 480);
   const picker = await opened([{ rows: folders(0, 60) }]);
   expect(picker.element().getBoundingClientRect().height).toBeCloseTo(480 - 16 - 4, 0);
-  const list = page.getByRole("listbox", { name: "Move to…" }).element();
-  expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+  expect(list().scrollHeight).toBeGreaterThan(list().clientHeight);
 });
 
 const SOURCES: PickerSection[] = [
@@ -62,7 +61,17 @@ const SOURCES: PickerSection[] = [
 ];
 
 const option = (name: string) => page.getByRole("option", { name, exact: true }).element();
-const list = () => page.getByRole("listbox", { name: "Move to…" }).element();
+/** The rows that scroll, under the row for a new folder where there is one. */
+const list = () => {
+  const rows = page
+    .getByRole("listbox", { name: "Move to…" })
+    .element()
+    .querySelector("[data-rows]");
+  if (!rows) throw new Error("the picker lists nothing");
+  return rows;
+};
+const nothingMatches = (typed: string) =>
+  expect.element(page.getByText(`Nothing Matches “${typed}”`)).toBeVisible();
 
 test("a source heads its folders across the whole list, and stays while they scroll under it", async () => {
   await page.viewport(800, 480);
@@ -237,7 +246,7 @@ test.each([
       await expect.poll(() => list().scrollHeight).toBeLessThan(30 * 2 * rem());
       stands("filtered");
       await userEvent.keyboard("zzz");
-      await expect.poll(() => box().height).toBeLessThan(small);
+      await nothingMatches("Folder 12zzz");
       stands("with nothing in it");
     } finally {
       document.documentElement.style.fontSize = "";
@@ -293,7 +302,7 @@ test.each([
       expect(within(option("Folder 108"), list())).toBe(true);
 
       await userEvent.keyboard("zzz");
-      await expect.poll(() => list().childElementCount).toBeLessThan(2);
+      await nothingMatches("zzz");
       inside("with nothing in it");
       await userEvent.keyboard("{Backspace}{Backspace}{Backspace}");
       await expect.poll(() => list().scrollHeight).toBeGreaterThan(height);

@@ -4,7 +4,7 @@ import { type PointerEvent as ReactPointerEvent, useSyncExternalStore } from "re
 import { files, formatCount } from "../../lib/format";
 import { DragGhost } from "../../ui/DragGhost";
 import { setNews } from "../navigation/foot-slot";
-import { moveFiles } from "../pane/move-picker";
+import { moveFiles } from "../pane/moves";
 import { addToPane, paneDrop, paneSetLimit } from "../pane/pane-store";
 import { getPlace } from "../place";
 import type { CheckedFile } from "./selection";

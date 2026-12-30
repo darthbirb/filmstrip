@@ -1,41 +1,31 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { FolderEntry } from "../../ipc/bindings/FolderEntry";
-import type { Moved } from "../../ipc/bindings/Moved";
-import {
-  type AppError,
-  folderDetail,
-  listFolders,
-  moveFolder,
-  moveItems,
-  setDestinationKey,
-} from "../../ipc/commands";
+import { listFolders, setDestinationKey } from "../../ipc/commands";
+import { freshTitle, holdsTitle, refusedTitle, tidied } from "../../lib/folder-name";
 import type { MenuAnchor } from "../../ui/Menu";
-import { Picker, type PickerRow, type PickerSection } from "../../ui/Picker";
+import {
+  type OpenPicker,
+  Picker,
+  type PickerName,
+  type PickerRow,
+  type PickerSection,
+} from "../../ui/Picker";
 import { failed, sayFailed, unasked } from "../failure";
-import { libraryChanged } from "../library";
-import { setNews } from "../navigation/foot-slot";
-import { getIndex, refreshIndex, useIndex } from "../navigation/index-store";
-import type { Place } from "../place";
-import { getPreferences, RECENT, updatePreferences, usePreferences } from "../preferences";
+import { refreshIndex, useIndex } from "../navigation/index-store";
+import { usePreferences } from "../preferences";
 import { saidPath, saidWhere, sortingDetail } from "../sorting-box";
 import {
-  actLine,
-  movedBannerLine,
-  movedFailed,
-  moveStoppedLine,
+  createdFailed,
+  makesLine,
+  notMade,
   reasonSentence,
+  reasonText,
+  refusedName,
 } from "../undo/lines";
-import { showReport } from "../undo/report-store";
-import { afterAct } from "../undo/undo";
 import { keepFocusThrough } from "./act-focus";
-import { goingUntilEnd, jobEnded, once } from "./going";
-import { type MoveOn, moveOn, moveOnFrom, moveOnLanded, stillListed } from "./move-on";
+import { type MovingFolder, moveFiles, moveFolderTo, type Sent, sendToNew } from "./moves";
 import { restoreFiles } from "./restore";
-
-/** A folder to move, with everything in it. */
-export type MovingFolder = { id: number; name: string };
 
 /**
  * Files or a folder to move, or files to take out of the Trash; the folder they are in now, or
@@ -86,14 +76,23 @@ export function MovePickerHost({ inDialog = false }: { inDialog?: boolean }) {
   ) : null;
 }
 
+/** A folder's name being typed: where it goes, and what the disk said of the name last sent. */
+type Naming = Pick<PickerName, "inside" | "name" | "waiting"> & {
+  /** The name it started with, whose place among its folder's the row keeps. */
+  started: string;
+  refused: string | null;
+};
+
 /**
- * Move to…: Recent, then the whole tree, filtered as you type. A folder cannot go inside itself,
- * so its own branch cannot be picked. DECISIONS.md "Right-click menus".
+ * Move to…: Recent, then the whole tree, filtered as you type, and a folder made on the way. A
+ * folder cannot go inside itself, so its own branch cannot be picked, and a source that is away is
+ * only named. DECISIONS.md "Right-click menus", DECISIONS.md "A new folder while moving".
  */
 function MovePicker({ request }: { request: MoveRequest }) {
   const [folders, setFolders] = useState<FolderEntry[] | null>(null);
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  const [naming, setNaming] = useState<Naming | null>(null);
   const { sources } = useIndex();
   const recent = usePreferences().recent ?? [];
 
@@ -128,30 +127,68 @@ function MovePicker({ request }: { request: MoveRequest }) {
   });
   const byId = new Map(named.map((folder) => [folder.id, folder]));
   const reachable = new Set(every.filter((one) => one.reachable).map((one) => one.id));
-  const usable = named.filter((folder) => reachable.has(folder.sourceId));
-  const barred = new Set(
-    "folder" in request
-      ? [request.folderId, ...branch(named, request.folder.id)]
-      : request.folderId === null
-        ? []
-        : [request.folderId],
+  const away = new Map(
+    every.filter((one) => !one.reachable).map((one) => [one.rootFolderId, one.title]),
   );
-  const namesSource = (id: number | null) => id !== null && sorting.get(id) !== undefined;
-  const flat = (folder: FolderEntry): PickerRow => ({
-    ...row(folder, 0, barred, sorting),
-    detail:
-      folder.id === request.folderId
-        ? "current"
-        : saidWhere(pathOf(byId, folder.id), folder.sourceId, every),
-    yields:
-      folder.id !== request.folderId && (namesSource(folder.id) || namesSource(folder.parentId)),
-  });
+  const listed = named.filter((folder) => reachable.has(folder.sourceId) || away.has(folder.id));
+  const own = "folder" in request ? branch(named, request.folder.id) : new Set<number>();
+  const said = (folder: FolderEntry, depth: number, detail: string | undefined): PickerRow => {
+    const { id } = folder;
+    const source = away.get(id);
+    const offline = source !== undefined;
+    const current = id === request.folderId;
+    const words = current ? "current" : [detail, offline && "offline"].filter(Boolean).join(" · ");
+    return {
+      id,
+      label: folder.title,
+      glyph: sorting.has(id) ? "sortingBox" : folder.parentId === null ? "source" : "folder",
+      depth,
+      detail: words || undefined,
+      yields:
+        !current &&
+        detail !== undefined &&
+        [id, folder.parentId].some((one) => one !== null && sorting.get(one)),
+      disabled: current || offline || own.has(id),
+      closed: offline
+        ? reasonText({ kind: "offline", source })
+        : own.has(id) && "folder" in request
+          ? `${request.folder.name} cannot go inside itself`
+          : undefined,
+    };
+  };
+  const flat = (folder: FolderEntry) =>
+    said(folder, 0, saidWhere(pathOf(byId, folder.id), folder.sourceId, every));
+
+  const siblings = named.filter((folder) => folder.parentId === naming?.inside);
+  const refused = naming && (naming.refused ?? unusable(naming.name, naming.inside));
+  const typing: PickerName | null = naming && {
+    ...naming,
+    depth: ancestors(named, naming.inside).length,
+    says: refused || (tidied(naming.name) ? makesLine(whatGoes(request)) : null),
+    refused: Boolean(refused),
+    onType: (name) => setNaming({ ...naming, name, refused: null }),
+    onMake: (picker) => void make(naming, picker),
+    onDrop: () => setNaming(null),
+  };
+
+  /** Why a name cannot be used, as far as can be told before it is sent. */
+  function unusable(typed: string, inside: number) {
+    const wrong = refusedTitle(typed);
+    if (wrong) return reasonSentence(wrong);
+    const name = tidied(typed);
+    if (!holdsTitle(siblings, name)) return null;
+    const place = byId.get(inside)?.title ?? "";
+    return refusedName({
+      kind: "refused",
+      reason: { kind: "nameTaken", place, name, folder: true },
+    });
+  }
 
   const sections: PickerSection[] = [];
   const typed = filter.trim().toLowerCase();
   if (typed) {
     sections.push({
-      rows: usable.filter((folder) => folder.title.toLowerCase().includes(typed)).map(flat),
+      rows: listed.filter((folder) => folder.title.toLowerCase().includes(typed)).map(flat),
     });
   } else {
     const known = recent.flatMap((id) => {
@@ -159,8 +196,40 @@ function MovePicker({ request }: { request: MoveRequest }) {
       return folder && reachable.has(folder.sourceId) ? [flat(folder)] : [];
     });
     if (known.length > 0) sections.push({ heading: "Recent", rows: known });
-    sections.push(...tree(usable, open, request.folderId, barred, sorting));
+    sections.push(
+      ...tree(listed, open, typing, naming?.started, (folder, depth) =>
+        said(folder, depth, sorting.get(folder.id)),
+      ),
+    );
   }
+
+  const start = (inside: number, name: string | null) => {
+    const held = named.filter((folder) => folder.parentId === inside);
+    const started = name ?? freshTitle(held);
+    setOpen(new Set([...open, ...ancestors(named, inside), inside]));
+    setFilter("");
+    setNaming({ inside, name: started, started, refused: null, waiting: false });
+  };
+
+  const make = async ({ inside, ...typed }: Naming, picker: OpenPicker) => {
+    const parent = byId.get(inside);
+    const name = tidied(typed.name);
+    if (!parent || !name || refused || typed.waiting) return;
+    setNaming({ inside, ...typed, waiting: true });
+    let made = false;
+    const act = sendToNew(whatIsSent(request), { parent, name }, () => {
+      made = true;
+      picker.close();
+      if (request.keepFocus) keepFocusThrough(request.keepFocus, act);
+    });
+    await act.catch((error: unknown) => {
+      // Past that, whatever failed is not the folder.
+      if (made) return unasked();
+      if (!picker.isOpen()) return sayFailed(createdFailed(name, parent.title), error);
+      const line = notMade(name, parent.title, error);
+      setNaming((was) => was && { ...was, waiting: false, refused: line });
+    });
+  };
 
   return (
     <Picker
@@ -181,7 +250,11 @@ function MovePicker({ request }: { request: MoveRequest }) {
         if (next.has(id)) next.delete(id);
         else next.add(id);
         setOpen(next);
+        // Shut away with the folder it is typed in, or one of those that is in.
+        const shown = naming && [naming.inside, ...ancestors(named, naming.inside)];
+        if (!shown?.every((one) => next.has(one))) setNaming(null);
       }}
+      onNew={start}
       onPick={(id) => {
         const to = byId.get(id);
         if (!to) return;
@@ -203,22 +276,20 @@ function MovePicker({ request }: { request: MoveRequest }) {
   );
 }
 
-/** Each sorting source's own folder, with the quiet words that tell it from the others. */
-type SortingRoots = ReadonlyMap<number, string | undefined>;
+/** What a request sends into a folder made for it. */
+function whatIsSent(request: MoveRequest): Sent {
+  if ("folder" in request) return { folder: request.folder };
+  if ("restoring" in request) return { restoring: request.restoring };
+  if ("binding" in request) return { binding: request.binding };
+  return { itemIds: request.itemIds };
+}
 
-function row(
-  folder: FolderEntry,
-  depth: number,
-  barred: ReadonlySet<number>,
-  sorting: SortingRoots,
-): PickerRow {
-  return {
-    id: folder.id,
-    label: folder.title,
-    glyph: sorting.has(folder.id) ? "sortingBox" : folder.parentId === null ? "source" : "folder",
-    depth,
-    disabled: barred.has(folder.id),
-  };
+/** The same, as the line under its name says it. */
+function whatGoes(request: MoveRequest): Parameters<typeof makesLine>[0] {
+  if ("folder" in request) return { folder: request.folder.name };
+  if ("restoring" in request) return { restoring: request.restoring.length };
+  if ("binding" in request) return { key: request.binding };
+  return { moving: request.itemIds.length };
 }
 
 /** A folder and every folder under it. */
@@ -246,31 +317,41 @@ function pathOf(byId: ReadonlyMap<number, FolderEntry>, id: number) {
   return path;
 }
 
-/** The tree, a source's own folder heading what is in it, down through whichever folders are open. */
+/**
+ * The tree, a source's own folder heading what is in it, down through whichever folders are open,
+ * and the name being typed where the name it `started` with puts it.
+ */
 function tree(
   folders: FolderEntry[],
   open: ReadonlySet<number>,
-  current: number | null,
-  barred: ReadonlySet<number>,
-  sorting: SortingRoots,
+  typing: PickerName | null,
+  started: string | undefined,
+  said: (folder: FolderEntry, depth: number) => PickerRow,
 ): PickerSection[] {
   const children = new Map<number | null, FolderEntry[]>();
   for (const folder of folders) {
     children.set(folder.parentId, [...(children.get(folder.parentId) ?? []), folder]);
   }
   const inside = (id: number | null) => children.get(id) ?? [];
-  const said = (folder: FolderEntry, depth: number): PickerRow => ({
-    ...row(folder, depth, barred, sorting),
-    ...(folder.id === current
-      ? { detail: "current" }
-      : { detail: sorting.get(folder.id), yields: sorting.get(folder.id) !== undefined }),
-    expanded: inside(folder.id).length > 0 ? open.has(folder.id) : undefined,
+  const opens = (folder: FolderEntry, depth: number): PickerRow => ({
+    ...said(folder, depth),
+    expanded:
+      inside(folder.id).length > 0 || typing?.inside === folder.id
+        ? open.has(folder.id)
+        : undefined,
   });
-  const under = (id: number, depth: number): PickerRow[] =>
-    open.has(id)
-      ? inside(id).flatMap((folder) => [said(folder, depth), ...under(folder.id, depth + 1)])
-      : [];
-  return inside(null).map((folder) => ({ source: said(folder, 0), rows: under(folder.id, 0) }));
+  const under = (id: number, depth: number): (PickerRow | PickerName)[] => {
+    if (!open.has(id)) return [];
+    const held = inside(id);
+    const rows = (some: FolderEntry[]) =>
+      some.flatMap((folder) => [opens(folder, depth), ...under(folder.id, depth + 1)]);
+    if (typing?.inside !== id || started === undefined) return rows(held);
+    const before = held.filter(
+      ({ title }) => title.localeCompare(started, undefined, { sensitivity: "base" }) < 0,
+    );
+    return [...rows(before), typing, ...rows(held.slice(before.length))];
+  };
+  return inside(null).map((folder) => ({ source: opens(folder, 0), rows: under(folder.id, 0) }));
 }
 
 function ancestors(folders: FolderEntry[], id: number) {
@@ -280,159 +361,4 @@ function ancestors(folders: FolderEntry[], id: number) {
     up.push(at);
   }
   return up;
-}
-
-/** Where a move goes: a folder, named as navigation names it. */
-type Into = Pick<FolderEntry, "id" | "title">;
-
-/**
- * Moves the files and says what happened: the line at the foot for what went, the banner over
- * the grid for what did not; and hands back the report. When the pane's file leaves its place
- * the pane moves on, as after a delete. A move between drives is a job, which says so when it
- * ends, and hands back only that it started. Nothing goes while a delete or a move is still
- * sending one of them. DECISIONS.md "Undo".
- */
-export async function moveFiles(itemIds: number[], to: Into) {
-  return once(itemIds, () => moveNow(itemIds, to));
-}
-
-async function moveNow(itemIds: number[], to: Into) {
-  const pane = await moveOnFrom(itemIds);
-  const moved = await moveItems(itemIds, to.id).catch((error: unknown) => {
-    sayFailed(movedFailed(itemIds.length, to.title), error);
-    return null;
-  });
-  if (!moved) return null;
-  remember(to);
-  if (moved.kind === "started") {
-    const stays = pane.next === pane.shown;
-    const lands = !stays && pane.origin?.kind === "search";
-    void goingUntilEnd(moved.jobId, itemIds, lands ? () => void moveOnLanded(pane) : undefined);
-    if (!stays && !lands && (await leavesAhead(pane.origin, to))) moveOn(pane, []);
-    return "started" as const;
-  }
-  const { batch, report } = moved;
-  if (batch) afterAct(batch, actLine(batch, report.refused));
-  const whole = report.moved + report.refused.length;
-  const [first] = report.refused;
-  showReport(
-    first
-      ? {
-          sentence: movedBannerLine(
-            report.moved,
-            whole,
-            to.title,
-            whole === 1 ? first.name : undefined,
-          ),
-          rows: report.refused,
-          heading: "Not Moved",
-          retry: () =>
-            void moveFiles(
-              report.refused.map((one) => one.id),
-              to,
-            ),
-        }
-      : null,
-  );
-  await moveOnOut(pane);
-  await libraryChanged();
-  return report;
-}
-
-/**
- * The pane moves on once its file has left the place it was shown in: one the place still lists
- * keeps it, as a search still finding it, the Sorting Box holding it or a file already where it
- * was sent does. DECISIONS.md "The pane".
- */
-async function moveOnOut(pane: MoveOn) {
-  if (pane.next !== pane.shown && !(await stillListed(pane))) moveOn(pane, []);
-}
-
-/**
- * Whether a move between drives takes the file out of its place, judged as it starts: out of a
- * folder always, out of the Sorting Box unless into a sorting source.
- */
-async function leavesAhead(origin: Place | null, to: Into) {
-  if (origin?.kind !== "sorting") return true;
-  const into = await folderDetail(to.id).catch(unasked);
-  return getIndex().sources?.find((one) => one.id === into?.sourceId)?.kind !== "sorting";
-}
-
-/**
- * Moves a folder with everything in it. One that cannot go is the move's banner, with the folder
- * as its one row; one that went takes you with it if you were in it. DECISIONS.md "Undo".
- */
-export async function moveFolderTo(
-  folder: MovingFolder,
-  to: FolderEntry,
-  from: { folderId: number; path: string[] },
-) {
-  try {
-    const batch = await moveFolder(folder.id, to.id);
-    remember(to);
-    if (batch) afterAct(batch);
-    showReport(null);
-  } catch (error) {
-    const { kind, reason } = (error ?? {}) as Partial<AppError>;
-    if (kind !== "refused" || !reason) {
-      sayFailed(`Could not move ${folder.name} to ${to.title}.`, error);
-      return;
-    }
-    const at = { kind: "folder" as const, ...from };
-    showReport({
-      sentence: movedBannerLine(0, 1, to.title, folder.name),
-      rows: [{ kind: "folder", id: folder.id, name: folder.name, at, reason }],
-      heading: "Not Moved",
-      retry: () => void moveFolderTo(folder, to, from),
-    });
-  }
-  await libraryChanged();
-}
-
-/**
- * How a move of files between drives ended: the Line with Undo for what went, and the banner for
- * what stayed, with Retry. One that stopped on its own says why at the foot. DECISIONS.md "Undo".
- */
-export async function afterMoved(moved: Moved) {
-  jobEnded(moved.jobId);
-  await libraryChanged();
-  const { batch, refused, whole, to, stopped } = moved;
-  const into = { id: moved.folderId, title: to };
-  const [only] = refused;
-  if (only) {
-    const went = batch?.files ?? 0;
-    const one = went === 0 && refused.length === 1;
-    showReport({
-      sentence: movedBannerLine(went, whole, to, one ? only.name : undefined),
-      rows: refused,
-      heading: "Not Moved",
-      retry: () =>
-        void moveFiles(
-          refused.map((row) => row.id),
-          into,
-        ),
-    });
-  }
-  if (stopped) {
-    const why = reasonSentence(stopped);
-    if (batch) afterAct(batch, `${moveStoppedLine(batch, whole, to)} ${why}`);
-    else if (only) setNews({ kind: "keyRefused", line: why });
-    else setNews({ kind: "keyRefused", line: `${movedBannerLine(0, whole, to)}.`, detail: why });
-    return;
-  }
-  // With nothing moved, the banner turns the line round and the foot says nothing.
-  if (!batch) return;
-  if (moved.cancelled) afterAct(batch, moveStoppedLine(batch, whole, to));
-  else afterAct(batch, actLine(batch, refused));
-}
-
-/** Hears how each move between drives ended. */
-export async function watchMoves() {
-  await listen<Moved>("move-done", ({ payload }) => void afterMoved(payload)).catch(unasked);
-}
-
-/** The picker's Recent: the newest place first, files and folders alike. */
-function remember(to: Pick<FolderEntry, "id">) {
-  const recent = getPreferences().recent ?? [];
-  updatePreferences({ recent: [to.id, ...recent.filter((id) => id !== to.id)].slice(0, RECENT) });
 }

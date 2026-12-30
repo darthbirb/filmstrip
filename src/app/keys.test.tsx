@@ -20,7 +20,7 @@ import { useDestinationKeys } from "./keys";
 import { Foot } from "./navigation/Foot";
 import { getNews, setNews } from "./navigation/foot-slot";
 import { loadIndex, refreshIndex, resetIndex } from "./navigation/index-store";
-import { watchMoves } from "./pane/move-picker";
+import { watchMoves } from "./pane/moves";
 import { addToPane, getPaneItem, getPaneSet, showInPane } from "./pane/pane-store";
 import { type Place, setPlace } from "./place";
 import { getReport, showReport } from "./undo/report-store";

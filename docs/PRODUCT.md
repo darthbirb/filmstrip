@@ -160,6 +160,19 @@ keeps both while the user looks somewhere else.
 Not a screen. Select in any grid — a folder, the Sorting Box, the trash — and move the
 selection somewhere. Destination hotkeys exist for the folders used most.
 
+Where the folder is not there yet, the picker makes it on the way: Move to… for files or for a folder,
+Restore to… and a destination key's folder each offer New Folder in whichever folder is lit or under
+the pointer. The name is typed where the folder will be, and Enter makes it, moves the files in and
+closes the picker, as one act: "Created Khan in Trips and moved 3 files to it.", with one Undo and one
+Redo. A name that is taken, or that Windows would not take, says so as it is typed, and nothing is made
+or moved until it can be. Files that cannot follow are listed as any move's are, and a folder nothing
+could follow is taken away again. Undo sends back what the act moved and takes away the folder, only
+while it is empty: with something else in it since, it stays and the line says so.
+
+A destination key given a new folder says only "Created Khan in Trips.", since giving a key is a
+setting: Undo takes back the folder, and the key keeps its place, gone until a Redo, as the key of any
+deleted folder does.
+
 ## Keys
 
 An organiser on Windows takes Explorer's keys. None of them reaches past a text field, which

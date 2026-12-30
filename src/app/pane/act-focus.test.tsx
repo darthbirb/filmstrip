@@ -146,7 +146,7 @@ async function restoreTo(screen: Awaited<ReturnType<typeof besideGrid>>["screen"
     .click();
   await screen
     .getByRole("dialog", { name: "Restore to" })
-    .getByRole("option", { name: /People/ })
+    .getByRole("option", { name: /^People/ })
     .click();
 }
 

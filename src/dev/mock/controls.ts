@@ -93,6 +93,11 @@ export const movesAcross = () => toggled("across");
 // leaves them: with some of what goes named it is done in part, with all of it nothing follows.
 state.staysPut = new Set(new URLSearchParams(location.search).get("stays")?.split(",") ?? []);
 
+/** Has the files and folders of these names, and no others, open in another app when they are moved. */
+export function holdBack(names: readonly string[]) {
+  state.staysPut = new Set(names);
+}
+
 // `?picks=D:\Filmstrip,D:\Pictures` has the folder picker answer with each of these in turn, as
 // long as `PICKING_MS` after it opens, then with nothing, as one cancelled. The first of them is
 // the app's own folder, which is refused. `?no-sources` alone picks D:\Pictures.

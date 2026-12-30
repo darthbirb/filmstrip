@@ -29,12 +29,14 @@ import {
   holdsLine,
   keptItsFolder,
   letGo,
+  makesLine,
   movedBannerLine,
   movedFailed,
   moveStoppedLine,
   nameOrCount,
   noBinDetail,
   noBinHead,
+  notMade,
   notRemade,
   pathsFailed,
   reasonSentence,
@@ -206,6 +208,37 @@ test("a redo that cannot make the folder says it is not back, and one done in pa
   );
   expect(redoStoppedLine(undone(act, 3, 2))).toBe(
     "Created Khan in Trips and moved 2 of 3 files to it. A newer act stopped the redo.",
+  );
+});
+
+test("the line under a new folder's name says what Enter does with it", () => {
+  expect(makesLine({ moving: 3 })).toBe("Enter makes it and moves 3 files in.");
+  expect(makesLine({ moving: 1 })).toBe("Enter makes it and moves 1 file in.");
+  expect(makesLine({ folder: "Lisbon" })).toBe("Enter makes it and moves Lisbon in.");
+  expect(makesLine({ restoring: 3 })).toBe("Enter makes it and restores 3 files to it.");
+  expect(makesLine({ key: "3" })).toBe("Enter makes it and gives it key 3.");
+});
+
+test("a folder that was not made says what is wrong with its name, or why it could not be", () => {
+  const refused = (reason: Reason) => notMade("Khan", "Trips", { kind: "refused", reason });
+  expect(refused({ kind: "nameTaken", place: "Trips", name: "khan", folder: true })).toBe(
+    "Trips already has a folder named khan.",
+  );
+  expect(refused({ kind: "forbiddenCharacter", character: ":" })).toBe(
+    "A name cannot contain “:”.",
+  );
+  expect(refused({ kind: "reservedName", name: "NUL.txt" })).toBe(
+    "Windows keeps the name NUL.txt for itself.",
+  );
+  expect(refused({ kind: "nameTooLong" })).toBe("That name is too long.");
+  expect(refused({ kind: "offline", source: "Archive" })).toBe(
+    "Could not create Khan in Trips. Archive is offline.",
+  );
+  expect(notMade("Khan", "Trips", { kind: "io", reason: { kind: "permissionDenied" } })).toBe(
+    "Could not create Khan in Trips. Windows refused access.",
+  );
+  expect(notMade("Khan", "Trips", new Error("?"))).toBe(
+    "Could not create Khan in Trips. Something went wrong.",
   );
 });
 
