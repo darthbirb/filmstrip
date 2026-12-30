@@ -26,6 +26,7 @@ import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { Line } from "../../ui/Line";
 import { keepEscape } from "../../ui/Menu";
+import { keyboardIntoSight } from "../../ui/Notice";
 import { PushDown } from "../../ui/PushDown";
 import { OVER, SURFACE } from "../../ui/surface";
 import { Tallies, type TallyNote, type TallyRow } from "../../ui/Tallies";
@@ -74,7 +75,22 @@ export function Foot({ rail = false }: { rail?: boolean }) {
     const was = told.current;
     told.current = news;
     const same = news?.kind === "said" && was && "line" in was && was.line === news.line;
-    if (shown && !same && scroller.current) scroller.current.scrollTop = 0;
+    const box = scroller.current;
+    const opening = box?.firstElementChild;
+    if (!shown || same || !box || !opening) return;
+    const place = () => {
+      box.scrollTop = 0;
+      keyboardIntoSight(box);
+    };
+    place();
+    // Easing open, it pushes the lines under it down after they were placed.
+    const growing = new ResizeObserver(place);
+    growing.observe(opening);
+    const eased = opening.getAnimations().map((animation) => animation.finished);
+    void Promise.allSettled(eased).then(() => {
+      growing.disconnect();
+      place();
+    });
   }, [news, shown]);
 
   return (
@@ -83,7 +99,10 @@ export function Foot({ rail = false }: { rail?: boolean }) {
       className="flex max-h-2/3 w-full shrink-0 flex-col"
       style={{ anchorName: anchor } as CSSProperties}
     >
-      <div ref={scroller} className="min-h-0 overflow-y-auto overflow-x-hidden">
+      <div
+        ref={scroller}
+        className="min-h-0 overflow-y-auto overflow-x-hidden [&_button]:scroll-my-2"
+      >
         <PushDown open={shown}>{shown && <News news={news} rail={rail} />}</PushDown>
         {jobs.map((job) => (
           <JobLine key={job.jobId} job={job} rail={rail} />

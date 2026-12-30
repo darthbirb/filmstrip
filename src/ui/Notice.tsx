@@ -29,7 +29,12 @@ export function comeIntoSight(message: Element) {
     nearest(one);
     nearest(one.querySelector("[data-said]"));
   }
-  if (keyboard !== asked && messages.contains(keyboard)) nearest(keyboard);
+  if (keyboard !== asked) keyboardIntoSight(messages);
+}
+
+/** Scrolls to the control that has the keyboard, if `within` holds it. */
+export function keyboardIntoSight(within: Element) {
+  if (within.contains(document.activeElement)) nearest(document.activeElement);
 }
 
 type HeadProps = {

@@ -470,6 +470,38 @@ test("news that arrives while the foot is scrolled comes into sight, and nothing
   });
 });
 
+test("news arriving in the foot leaves the button that has the keyboard in sight", async () => {
+  working = { ...WORKING, deletes: [] };
+  await inWindow([1280, 800, 32], { nav: true, work: true }, async () => {
+    const nav = page.getByRole("navigation").first();
+    const copy = nav.getByRole("button", { name: "Cancel Copy" });
+    await expect.element(copy).toBeInTheDocument();
+    const foot = copy.element().closest(".overflow-y-auto") as HTMLElement;
+    const cancels = [...foot.querySelectorAll<HTMLElement>("button")];
+    expect(cancels.length).toBe(3);
+
+    for (const [at, cancel] of cancels.entries()) {
+      // One that eases open, pushing the button down, then one that takes its place at once.
+      for (const line of [`${LONG} ${at} stayed.`, `${at} stayed.`]) {
+        cancel.focus();
+        setNews({ kind: "keyRefused", line });
+        const said = nav.getByText(line).first();
+        await expect.element(said).toBeInTheDocument();
+        await settled();
+        expect(document.activeElement).toBe(cancel);
+        expectWhole(cancel, foot);
+        // No further than the button takes, so as much of the news shows as can.
+        const under = box(foot).bottom - box(cancel).bottom;
+        if (foot.scrollTop > 0) expect(under).toBeLessThan(18);
+        else expectWhole(said.element(), foot, 0);
+      }
+      setNews(null);
+      await expect.element(nav.getByText(`${at} stayed.`)).not.toBeInTheDocument();
+      await settled();
+    }
+  });
+});
+
 for (const [name, news] of [
   ["a line", { kind: "done", line: `Moved 12 files to ${LONG}.`, batchId: "a" }],
   ["a refusal", { kind: "keyRefused", line: `${LONG} stayed.`, detail: LONG, path: LONG }],
