@@ -166,9 +166,9 @@ fn what_kept_a_folder_and_has_gone_since_is_never_named_as_nothing() {
         Reason::of(&holding(&conn, made, &dir, err).unwrap())
     };
     assert_eq!(refused(), Reason::PermissionDenied);
-    std::fs::write(dir.join("theirs.txt"), "theirs").unwrap();
+    std::fs::create_dir(dir.join("Night")).unwrap();
     let holds = Reason::Holds {
-        name: "theirs.txt".into(),
+        name: "Night".into(),
         more: 0,
     };
     assert_eq!(refused(), holds);

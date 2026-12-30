@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use super::*;
 use crate::db::sources::{self, SourceKind};
@@ -7,7 +7,7 @@ use crate::fs::acts::Act;
 use crate::fs::noclobber::just_before_the_next;
 use crate::fs::recycle::tests::{Fake, Stand, stand_in_as};
 use crate::fs::stayed::Whereabouts;
-use crate::fs::{redo, undo, walk};
+use crate::fs::{redo, settles_to, undo, walk};
 
 const NAMES: [&str; 3] = ["nile.jpg", "pyramid.jpg", "sphinx.jpg"];
 
@@ -161,15 +161,6 @@ fn moved_to_khan() -> Act {
     }
 }
 
-fn names_in(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-    names
-}
-
 #[test]
 fn a_folder_and_the_files_moved_to_it_are_one_act_with_one_undo_and_one_redo() {
     let lib = library("files");
@@ -181,14 +172,14 @@ fn a_folder_and_the_files_moved_to_it_are_one_act_with_one_undo_and_one_redo() {
         (batch.act.clone(), batch.files, batch.folders),
         (from_cairo(), 3, 1)
     );
-    assert_eq!(names_in(&lib.at("Khan")), NAMES);
+    settles_to(&lib.at("Khan"), &NAMES);
     assert_eq!(lib.in_folder(made), 3);
 
     let back = lib.undo();
     assert_eq!(back.batch, batch, "the undo names the whole act");
     assert_eq!((back.files_back, back.folders_back), (3, 1));
     assert!(back.stayed.is_empty(), "{:?}", back.stayed);
-    assert_eq!(names_in(&lib.at("Cairo")), NAMES);
+    settles_to(&lib.at("Cairo"), &NAMES);
     assert!(!lib.at("Khan").exists());
     assert!(!rows::is_live(&lib.conn, made).unwrap());
     assert_eq!(undo::undo_last(&lib.conn).unwrap(), None, "one undo");
@@ -198,7 +189,7 @@ fn a_folder_and_the_files_moved_to_it_are_one_act_with_one_undo_and_one_redo() {
     let again = lib.redo();
     assert_eq!((again.files_back, again.folders_back), (3, 1));
     assert!(again.stayed.is_empty(), "{:?}", again.stayed);
-    assert_eq!(names_in(&lib.at("Khan")), NAMES);
+    settles_to(&lib.at("Khan"), &NAMES);
     assert_eq!(lib.in_folder(made), 3, "the same folder, made again");
     assert_eq!(redo::redo_last(&lib.conn).unwrap(), None, "one redo");
 
@@ -245,17 +236,17 @@ fn files_restored_to_a_new_folder_go_back_to_the_trash_on_undo() {
         "{:?}",
         batch.act
     );
-    assert_eq!(names_in(&lib.at("Khan")), NAMES);
+    settles_to(&lib.at("Khan"), &NAMES);
 
     let back = lib.undo();
     assert_eq!((back.files_back, back.stayed.len()), (3, 0));
     let trashed = |id: &i64| files::is_trashed(&lib.conn, *id).unwrap();
     assert!(lib.ids.iter().all(trashed));
     assert!(!lib.at("Khan").exists());
-    assert_eq!(names_in(&lib.at("Cairo")), [""; 0], "not where they were");
+    settles_to(&lib.at("Cairo"), &[]);
 
     assert_eq!(lib.redo().files_back, 3);
-    assert_eq!(names_in(&lib.at("Khan")), NAMES);
+    settles_to(&lib.at("Khan"), &NAMES);
 }
 
 #[test]
@@ -271,15 +262,15 @@ fn a_file_already_put_back_in_explorer_goes_on_into_the_folder_it_was_restored_t
         let batch = went.batch.unwrap();
         assert_eq!((batch.files, batch.folders), (count as u32, 1));
         assert!(went.refused.is_empty(), "{:?}", went.refused);
-        assert_eq!(names_in(&lib.at("Khan")), NAMES[..count]);
-        assert_eq!(names_in(&lib.at("Cairo")), NAMES[count..]);
+        settles_to(&lib.at("Khan"), &NAMES[..count]);
+        settles_to(&lib.at("Cairo"), &NAMES[count..]);
         assert_eq!(lib.in_folder(went.folder_id.unwrap()), count);
 
         assert_eq!(lib.undo().files_back, count as u32);
         assert!(!lib.at("Khan").exists());
-        assert_eq!(names_in(&lib.at("Cairo")), NAMES[count..]);
+        settles_to(&lib.at("Cairo"), &NAMES[count..]);
         assert_eq!(lib.redo().files_back, count as u32);
-        assert_eq!(names_in(&lib.at("Khan")), NAMES[..count]);
+        settles_to(&lib.at("Khan"), &NAMES[..count]);
     }
 }
 
@@ -300,7 +291,7 @@ fn what_can_follow_goes_and_what_cannot_stays_with_why() {
             }
         )
     );
-    assert_eq!(names_in(&lib.at("Khan")), NAMES[1..]);
+    settles_to(&lib.at("Khan"), &NAMES[1..]);
 
     assert_eq!(lib.undo().files_back, 2);
     assert!(!lib.at("Khan").exists());
@@ -362,7 +353,7 @@ fn a_folder_that_appears_as_the_act_runs_is_neither_taken_over_nor_replaced() {
         folder: true,
     };
     assert_eq!(lib.refusal(lib.trips, "Khan"), taken);
-    assert_eq!(names_in(&lib.at("Khan")), ["theirs.jpg"]);
+    settles_to(&lib.at("Khan"), &["theirs.jpg"]);
     assert_eq!(rows::child_id(&lib.conn, lib.trips, "Khan").unwrap(), None);
     assert_eq!(lib.refusal(lib.trips, "KHAN"), {
         let mut again = taken;
@@ -400,7 +391,7 @@ fn a_name_windows_would_not_take_is_refused_and_nothing_is_made() {
     assert_eq!(lib.refusal(lib.trips, "Khan: 2019"), colon);
     let long = "k".repeat(256);
     assert_eq!(lib.refusal(lib.trips, &long), Reason::NameTooLong);
-    assert_eq!(names_in(&lib.at("")), ["Cairo", "Lisbon"]);
+    settles_to(&lib.at(""), &["Cairo", "Lisbon"]);
 }
 
 #[test]
@@ -410,7 +401,7 @@ fn a_full_stop_or_a_space_at_the_end_of_a_name_is_dropped() {
         .try_fill(lib.trips, " Khan. . ", &lib.cairo_files())
         .unwrap();
     assert_eq!(went.batch.unwrap().act, from_cairo());
-    assert_eq!(names_in(&lib.at("Khan")), NAMES);
+    settles_to(&lib.at("Khan"), &NAMES);
 }
 
 #[test]
@@ -425,10 +416,10 @@ fn a_folder_whose_path_is_past_the_old_limit_is_made_filled_and_taken_back() {
     }
     let went = lib.try_fill(parent, "Khan", &lib.cairo_files()).unwrap();
     assert!(went.refused.is_empty(), "{:?}", went.refused);
-    assert_eq!(names_in(&at.join("Khan")), NAMES);
+    settles_to(&at.join("Khan"), &NAMES);
     let back = lib.undo();
     assert!(back.stayed.is_empty(), "{:?}", back.stayed);
-    assert_eq!(names_in(&at), [""; 0]);
+    settles_to(&at, &[]);
 }
 
 #[test]
@@ -443,7 +434,7 @@ fn a_folder_is_never_moved_into_a_new_one_inside_itself() {
     let top = rows::source_root_folder(&lib.conn, 1).unwrap();
     let source = Filling::Folder { folder_id: top };
     assert!(lib.try_fill(lib.trips, "Khan", &source).is_err());
-    assert_eq!(names_in(&lib.at("")), ["Cairo", "Lisbon"], "none was made");
+    settles_to(&lib.at(""), &["Cairo", "Lisbon"]);
     assert_eq!(journal::latest_batch(&lib.conn).unwrap(), None);
 }
 
@@ -471,7 +462,7 @@ fn undo_leaves_a_folder_something_else_was_put_in_and_says_what() {
 
     let back = lib.undo();
     assert_eq!((back.files_back, back.folders_back), (3, 0));
-    assert_eq!(names_in(&lib.at("Cairo")), NAMES);
+    settles_to(&lib.at("Cairo"), &NAMES);
     assert_eq!(back.stayed.len(), 1);
     assert_eq!(
         (back.stayed[0].id, &back.stayed[0].reason),
@@ -483,14 +474,15 @@ fn undo_leaves_a_folder_something_else_was_put_in_and_says_what() {
             }
         )
     );
-    assert_eq!(names_in(&lib.at("Khan")), ["theirs.jpg"], "never deleted");
+    settles_to(&lib.at("Khan"), &["theirs.jpg"]);
 
     walk::reconcile(&lib.conn).unwrap();
     assert_eq!(lib.undo().stayed.len(), 1, "nor once the index has it");
     let again = lib.redo();
     assert_eq!((again.files_back, again.stayed.len()), (3, 0));
     assert_eq!(again.batch.act, moved_to_khan(), "it is not made again");
-    assert_eq!(names_in(&lib.at("Khan")).len(), 4, "beside what was put in");
+    let beside_theirs = [NAMES[0], NAMES[1], NAMES[2], "theirs.jpg"];
+    settles_to(&lib.at("Khan"), &beside_theirs);
 }
 
 #[test]
@@ -502,12 +494,12 @@ fn undo_leaves_the_folder_with_a_file_that_cannot_go_back_and_a_retry_takes_both
     let back = lib.undo();
     assert_eq!((back.files_back, back.folders_back), (2, 0));
     assert_eq!(back.stayed.len(), 2, "{:?}", back.stayed);
-    assert_eq!(names_in(&lib.at("Khan")), ["nile.jpg"]);
+    settles_to(&lib.at("Khan"), &["nile.jpg"]);
 
     crate::fs::remove_once_let_go(&lib.at("Cairo/nile.jpg"));
     let again = lib.undo();
     assert_eq!((again.files_back, again.folders_back), (1, 1));
-    assert_eq!(names_in(&lib.at("Cairo")), NAMES);
+    settles_to(&lib.at("Cairo"), &NAMES);
     assert!(!lib.at("Khan").exists());
 }
 
@@ -527,13 +519,13 @@ fn a_redo_whose_name_is_taken_says_so_and_moves_nothing() {
         folder: true,
     };
     assert_eq!(refused.stayed[0].reason, taken);
-    assert_eq!(names_in(&lib.at("Cairo")), NAMES);
-    assert_eq!(names_in(&lib.at("Khan")), [""; 0]);
+    settles_to(&lib.at("Cairo"), &NAMES);
+    settles_to(&lib.at("Khan"), &[]);
 
     std::fs::remove_dir(lib.at("Khan")).unwrap();
     assert!(redo::can_redo(&lib.conn, &batch.batch_id).unwrap());
     assert_eq!(lib.redo().files_back, 3);
-    assert_eq!(names_in(&lib.at("Khan")), NAMES);
+    settles_to(&lib.at("Khan"), &NAMES);
 }
 
 #[test]
@@ -554,7 +546,7 @@ fn a_redo_nothing_can_follow_takes_the_folder_away_again_and_can_be_tried_again(
     std::fs::rename(lib.at("Elsewhere"), lib.at("Cairo")).unwrap();
     let again = lib.redo();
     assert_eq!((again.files_back, again.folders_back), (3, 1));
-    assert_eq!(names_in(&lib.at("Khan")), NAMES);
+    settles_to(&lib.at("Khan"), &NAMES);
 }
 
 #[test]
@@ -568,7 +560,7 @@ fn a_redo_done_in_part_is_finished_by_a_retry_and_undone_as_one_act() {
     std::fs::rename(lib.dir.join("nile.jpg"), lib.at("Cairo/nile.jpg")).unwrap();
     let rest = lib.redo();
     assert_eq!((rest.files_back, rest.folders_back), (1, 0));
-    assert_eq!(names_in(&lib.at("Khan")), NAMES);
+    settles_to(&lib.at("Khan"), &NAMES);
 
     let back = lib.undo();
     assert_eq!((back.batch.act, back.files_back), (from_cairo(), 3));
@@ -601,8 +593,8 @@ fn killed_filling(mut lib: Lib, filling: &Filling, nth: usize) -> Lib {
 #[test]
 fn a_crash_after_the_folder_is_made_leaves_it_empty_with_an_undo_of_its_own() {
     let lib = killed_at("killed-before", 2);
-    assert_eq!(names_in(&lib.at("Khan")), [""; 0]);
-    assert_eq!(names_in(&lib.at("Cairo")), NAMES);
+    settles_to(&lib.at("Khan"), &[]);
+    settles_to(&lib.at("Cairo"), &NAMES);
     assert_eq!(lib.in_folder(lib.cairo), 3);
     let back = lib.undo();
     let alone = Act::CreateFolder {
@@ -616,12 +608,12 @@ fn a_crash_after_the_folder_is_made_leaves_it_empty_with_an_undo_of_its_own() {
 #[test]
 fn a_crash_partway_through_the_files_leaves_an_undo_of_what_went() {
     let lib = killed_at("killed-partway", 3);
-    assert_eq!(names_in(&lib.at("Khan")), NAMES[..1]);
-    assert_eq!(names_in(&lib.at("Cairo")), NAMES[1..]);
+    settles_to(&lib.at("Khan"), &NAMES[..1]);
+    settles_to(&lib.at("Cairo"), &NAMES[1..]);
     let back = lib.undo();
     assert!(matches!(back.batch.act, Act::FillFolder { .. }));
     assert_eq!((back.files_back, back.folders_back), (1, 1));
-    assert_eq!(names_in(&lib.at("Cairo")), NAMES);
+    settles_to(&lib.at("Cairo"), &NAMES);
     assert!(!lib.at("Khan").exists());
 }
 
@@ -637,7 +629,7 @@ fn an_undo_clears_what_a_crash_left_of_a_copy_from_another_drive_and_takes_the_f
     std::fs::write(part.join("tram.jpg"), "tr").unwrap();
     assert_eq!(lib.undo().folders_back, 1);
     assert!(!lib.at("Khan").exists());
-    assert_eq!(names_in(&lib.at("Lisbon")), ["tram.jpg"]);
+    settles_to(&lib.at("Lisbon"), &["tram.jpg"]);
 
     let lib = library("killed-restore-copy");
     trash::trash_items(&lib.conn, &lib.ids, &journal::new_batch()).unwrap();
@@ -660,21 +652,23 @@ fn an_undo_leaves_a_part_that_is_not_its_own_and_says_so() {
         folder_id: lib.lisbon,
     };
     let lib = killed_filling(lib, &filling, 2);
-    std::fs::write(lib.at("Khan/.cover.jpg.filmstrip-part"), "theirs").unwrap();
+    let theirs = lib.at("Khan/.Cairo.filmstrip-part");
+    std::fs::create_dir(&theirs).unwrap();
+    std::fs::write(theirs.join("nile.jpg"), "theirs").unwrap();
     let back = lib.undo();
     assert_eq!(back.folders_back, 0);
     let holds = Reason::Holds {
-        name: ".cover.jpg.filmstrip-part".into(),
+        name: ".Cairo.filmstrip-part".into(),
         more: 0,
     };
     assert_eq!(back.stayed[0].reason, holds);
-    assert!(lib.at("Khan/.cover.jpg.filmstrip-part").is_file());
+    assert!(theirs.join("nile.jpg").is_file());
 }
 
 #[test]
 fn a_crash_before_the_folder_is_made_leaves_everything_as_it_was() {
     let lib = killed_at("killed-first", 1);
-    assert_eq!(names_in(&lib.at("")), ["Cairo", "Lisbon"]);
+    settles_to(&lib.at(""), &["Cairo", "Lisbon"]);
     assert_eq!(undo::undo_last(&lib.conn).unwrap(), None);
 }
 
@@ -721,7 +715,7 @@ fn files_whose_source_goes_away_partway_stay_and_what_went_is_one_undo() {
 
     std::fs::rename(lib.dir.join("unplugged"), lib.dir.join("phone")).unwrap();
     assert_eq!(lib.undo().files_back, 1);
-    assert_eq!(names_in(&lib.dir.join("phone")), NAMES);
+    settles_to(&lib.dir.join("phone"), &NAMES);
     assert!(!lib.at("Khan").exists());
 }
 
@@ -743,7 +737,7 @@ fn restored_files_a_drive_with_no_bin_keeps_keep_the_folder_and_say_why() {
     };
     assert_eq!(back.stayed.len(), 4);
     assert!(back.stayed.iter().all(|one| one.reason == no_bin));
-    assert_eq!(names_in(&lib.at("Khan")), NAMES);
+    settles_to(&lib.at("Khan"), &NAMES);
 }
 
 #[test]
