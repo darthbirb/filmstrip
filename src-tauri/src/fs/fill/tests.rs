@@ -277,7 +277,7 @@ fn a_file_already_put_back_in_explorer_goes_on_into_the_folder_it_was_restored_t
 #[test]
 fn what_can_follow_goes_and_what_cannot_stays_with_why() {
     let lib = library("in-part");
-    std::fs::remove_file(lib.at("Cairo/nile.jpg")).unwrap();
+    crate::fs::remove_once_let_go(&lib.at("Cairo/nile.jpg"));
     let went = lib.fill(&lib.cairo_files());
     let batch = went.batch.unwrap();
     assert_eq!((batch.files, batch.folders), (2, 1));
@@ -302,7 +302,7 @@ fn a_folder_nothing_can_follow_is_taken_away_and_leaves_the_redo_as_it_was() {
     let lib = library("none");
     let tagged = lib.something_to_redo();
     for name in NAMES {
-        std::fs::remove_file(lib.at("Cairo").join(name)).unwrap();
+        crate::fs::remove_once_let_go(&lib.at("Cairo").join(name));
     }
     let went = lib.fill(&lib.cairo_files());
     assert_eq!((went.folder_id, went.batch), (None, None));
@@ -322,7 +322,7 @@ fn a_folder_nothing_followed_stays_once_something_else_is_in_it() {
     let lib = library("none-but-theirs");
     let tagged = lib.something_to_redo();
     for name in NAMES {
-        std::fs::remove_file(lib.at("Cairo").join(name)).unwrap();
+        crate::fs::remove_once_let_go(&lib.at("Cairo").join(name));
     }
     crate::fs::just_before_taking_away(|dir| {
         std::fs::write(dir.join("theirs.txt"), "theirs").unwrap();
@@ -522,7 +522,7 @@ fn a_redo_whose_name_is_taken_says_so_and_moves_nothing() {
     settles_to(&lib.at("Cairo"), &NAMES);
     settles_to(&lib.at("Khan"), &[]);
 
-    std::fs::remove_dir(lib.at("Khan")).unwrap();
+    crate::fs::take_away(&lib.at("Khan")).unwrap();
     assert!(redo::can_redo(&lib.conn, &batch.batch_id).unwrap());
     assert_eq!(lib.redo().files_back, 3);
     settles_to(&lib.at("Khan"), &NAMES);
@@ -615,6 +615,23 @@ fn a_crash_partway_through_the_files_leaves_an_undo_of_what_went() {
     assert_eq!((back.files_back, back.folders_back), (1, 1));
     settles_to(&lib.at("Cairo"), &NAMES);
     assert!(!lib.at("Khan").exists());
+}
+
+#[test]
+fn a_crash_between_a_files_move_and_its_row_leaves_it_in_the_folder_which_an_undo_keeps() {
+    let lib = killed_at("killed-unrecorded", 3);
+    std::fs::rename(lib.at("Cairo/pyramid.jpg"), lib.at("Khan/pyramid.jpg")).unwrap();
+    walk::reconcile(&lib.conn).unwrap();
+
+    let back = lib.undo();
+    assert_eq!((back.files_back, back.folders_back), (1, 0));
+    let holds = Reason::Holds {
+        name: "pyramid.jpg".into(),
+        more: 0,
+    };
+    assert_eq!(back.stayed[0].reason, holds);
+    settles_to(&lib.at("Khan"), &["pyramid.jpg"]);
+    settles_to(&lib.at("Cairo"), &["nile.jpg", "sphinx.jpg"]);
 }
 
 #[test]

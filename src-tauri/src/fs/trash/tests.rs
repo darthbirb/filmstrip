@@ -270,7 +270,7 @@ fn a_file_put_back_from_explorer_and_restored_to_another_folder_goes_on_into_it(
     ));
     assert!(in_cairo.is_file(), "it stays where Explorer put it");
     assert!(items::is_live(&conn, newcomer).unwrap());
-    std::fs::remove_file(root.join("People/pyramid.jpg")).unwrap();
+    crate::fs::remove_once_let_go(&root.join("People/pyramid.jpg"));
 
     let report = restore_items(&conn, &[pyramid], Some(people), &batch).unwrap();
     assert_eq!((report.restored, report.refused.len()), (1, 0));
