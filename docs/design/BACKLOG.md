@@ -28,6 +28,7 @@ Source question goes first, since it understates what is lost.
 | The band's pencil, while the first picture stands in | Choose Cover · First Picture Now | Choose Cover |
 | The line after a tag comes off a set | Took felucca off 12 files. | Removed felucca from 12 files. |
 | The end of a line for an act finished in part | The other 2 are in the banner. | 2 stayed in Cairo. |
+| The same, from several places | The other 2 are in the banner. | 2 stayed where they were. |
 | The end of an export's line | The other 2 are in the banner. | 2 were left out. |
 | The end of a folder's line, the folder kept by files that stayed | Lisbon is in the banner. | 3 stayed in Lisbon. |
 | The banner of a folder that stayed | Lisbon could not go. Its 214 files are in Inbox. | Lisbon could not be deleted. Its 214 files are in Inbox. |

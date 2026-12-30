@@ -22,7 +22,7 @@ const TRIPS: Place = { kind: "folder", sourceId: 1, path: [{ id: 4, title: "Trip
 
 beforeEach(() => showInPane(null));
 
-test("the limit is the token sheet's pane-set", () => {
+test("the limit is the --pane-set token", () => {
   const root = getComputedStyle(document.documentElement);
   expect(paneSetLimit()).toBe(Number.parseInt(root.getPropertyValue("--pane-set"), 10));
   expect(paneSetLimit()).toBeGreaterThan(1);
