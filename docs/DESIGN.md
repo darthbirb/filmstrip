@@ -1416,8 +1416,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `tile-inset` from the window's edge. Where neither side has room for its field, a source and two
   folders, as beside a tile or a picture that fills the window, it goes over what asked for it, from the
   window's top and as tall as the window lets it be.
-- **Full screen.** The picture alone on `stage`, as large as the screen lets it be, with no corner, outline
-  or margin, and no title bar. Two bars come in over it, on `panel`, edged in `line`: the header at the
+- **Full screen.** The picture alone on `stage`, as large as the screen lets it be but never past its own
+  pixels, with no corner, outline or margin, and no title bar. Two bars come in over it, on `panel`, edged in `line`: the header at the
   top, with the open details under it in half the window at most, and the action bar with the filmstrip at
   the foot. They slide in from their edges over `--motion-size` with the pointer near either edge or the
   keyboard in one, and go `--linger` after nothing holds them. The header's control is a glyph button at

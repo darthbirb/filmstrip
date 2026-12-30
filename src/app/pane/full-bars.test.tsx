@@ -236,6 +236,15 @@ test("a bar that goes hands the focus a click left in it to the picture, never t
   pause();
   await expect.poll(reachable).toBe(false);
   await expect.element(area()).toHaveFocus();
+
+  // A press on a bar's own ground takes the focus to the page.
+  await moveTo(900, 20);
+  await userEvent.click(document.body, { position: { x: 900, y: 20 } });
+  expect(document.activeElement).toBe(document.body);
+  await middle();
+  pause();
+  await expect.poll(reachable).toBe(false);
+  await expect.element(area()).toHaveFocus();
 });
 
 test("the bars stay while a menu or the picker opened from them is up", async () => {

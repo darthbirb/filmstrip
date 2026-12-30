@@ -5,7 +5,7 @@ import { autoPopoverOpen } from "../../ui/Menu";
 import { dragging } from "../grid/drag";
 import { getFullScreen, useFullScreen } from "./full-screen";
 import { pressedByPointer } from "./last-press";
-import { focusStage } from "./picture-focus";
+import { focusStage, regainFocus } from "./picture-focus";
 import { isRenaming } from "./rename";
 import { volumeOpen } from "./volume-column";
 
@@ -75,6 +75,7 @@ function wait() {
     if (asks() || keeps()) return wait();
     // Out of sight they are inert, and a focus in them would fall to the page.
     if (document.activeElement?.closest(BARS)) focusStage();
+    else regainFocus();
     show(false);
   }, waitFor("--linger"));
 }
