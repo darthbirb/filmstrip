@@ -14,7 +14,7 @@ test("a folder deleted into the sorting source goes with its files, and Ctrl+Z b
   await tree.getByRole("treeitem", { name: "Trips" }).click({ button: "right" });
   await page.getByRole("menu", { name: "Trips" }).getByRole("menuitem", { name: "Delete" }).click();
 
-  const question = page.getByRole("region", { name: "Trips holds 5 files" });
+  const question = page.getByRole("region", { name: "Trips holds 5 files. Where should they go?" });
   await expect(question).toBeFocused();
   await question.getByRole("button", { name: "Move Files to Sorting Box" }).click();
 

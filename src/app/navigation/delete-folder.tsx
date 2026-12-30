@@ -251,12 +251,12 @@ function settled(
       outright > 0 || gone > 0
         ? folderDeletedLine(folder.name, binned, outright, held, gone)
         : undefined;
-    if (batch) afterAct(batch, 0, line);
+    if (batch) afterAct(batch, line);
     else if (line) setNews({ kind: "said", line });
     putAwayBanner(folder);
   } else if (forGood) {
-    const line = folderKeptLine(folder.name, binned, outright, held, gone);
-    if (line && batch) afterAct(batch, 0, line);
+    const line = folderKeptLine(folder.name, binned, outright, held, gone, report.refused);
+    if (line && batch) afterAct(batch, line);
     else if (line) setNews({ kind: "said", line });
     showReport({
       sentence: folderKeptBanner(folder.name, binned, outright, held, gone),
@@ -266,7 +266,8 @@ function settled(
     });
   } else {
     const carried = batch?.files ?? 0;
-    if (batch) afterAct(batch, 0, folderStayedLine(folder.name, carried, held, into, gone));
+    if (batch)
+      afterAct(batch, folderStayedLine(folder.name, carried, held, into, gone, report.refused));
     showReport({
       sentence: folderStayedBanner(folder.name, carried, held, into, gone),
       rows: report.refused,
@@ -294,7 +295,7 @@ function cutShort(
   const stays = stopped?.kind !== "notIndexed";
   const line = folderCancelledLine(name, batch?.files ?? 0, outright, held, gone, stays, into);
   const why = stopped ? reasonSentence(stopped) : null;
-  if (batch) afterAct(batch, 0, [line, why].filter((part) => part !== null).join(" "));
+  if (batch) afterAct(batch, [line, why].filter((part) => part !== null).join(" "));
   else if (why)
     setNews({ kind: "keyRefused", line: line ?? `Could not delete ${name}.`, detail: why });
   else if (line) setNews({ kind: "said", line });
@@ -372,7 +373,7 @@ function Asked({ folder, asked, back, binless }: NonNullable<typeof asking>) {
 
   return (
     <Question
-      sentence={holdsLine(folder.name, held)}
+      sentence={holdsLine(folder.name, held, sorting.length > 0)}
       detail={
         forGood
           ? folderNoBinDetail(
@@ -402,7 +403,7 @@ function Asked({ folder, asked, back, binless }: NonNullable<typeof asking>) {
       }
       box={
         sorting.length > 0
-          ? { label: "Always Move to the One I Choose", checked: always, onChange: setAlways }
+          ? { label: "Move Without Asking Next Time", checked: always, onChange: setAlways }
           : undefined
       }
       guarded={forGood}

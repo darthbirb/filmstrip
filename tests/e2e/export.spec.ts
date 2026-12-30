@@ -27,7 +27,7 @@ for (const width of [1440, 900]) {
     const sheet = page.getByRole("dialog", { name: "Trips · 5 Files" });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByText("Trips.zip")).toBeVisible();
-    await sheet.getByText("From Folders").click();
+    await sheet.getByText("Folder and Date").click();
     await expect(sheet.getByText(/^Trips - \d{4}(-\d\d){5}\.png$/)).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(sheet).toHaveCount(0);
@@ -41,8 +41,8 @@ for (const width of [1440, 900]) {
       .getByRole("menu", { name: "Trips" })
       .getByRole("menuitem", { name: "Export…" })
       .click();
-    await expect(said(page, "Filmstrip never replaces a file.")).toBeVisible();
     await expect(said(page, "Trips.zip is already in Exports.")).toBeVisible();
+    await expect(said(page, "Choose another name.")).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Trips · 5 Files" })).toHaveCount(0);
     expect(errors).toEqual([]);
   });

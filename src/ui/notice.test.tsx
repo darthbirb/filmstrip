@@ -47,13 +47,13 @@ const All = () => (
       </div>
     </Banner>
     <Question
-      sentence="Trips holds 5 files"
+      sentence="Trips holds 5 files. Where should they go?"
       detail="Undo cannot bring them back."
       choices={[{ id: "a", label: "Move Files to Inbox", short: "Inbox", onChoose: none }]}
       choiceGlyph="moveTo"
       fold="Move Files to…"
       last={{ label: "Delete Files Too", onChoose: none }}
-      box={{ label: "Always Move", checked: false, onChange: none }}
+      box={{ label: "Move Without Asking Next Time", checked: false, onChange: none }}
       onDismiss={none}
     />
     <Line
@@ -91,7 +91,9 @@ test("in a message, a question and a line at the foot, nothing but a button cast
 
 test("a message is outlined as every surface is, and the lines between its rows are the quiet ones", async () => {
   const screen = await render(<All />);
-  const message = screen.getByRole("region", { name: "Trips holds 5 files" }).element();
+  const message = screen
+    .getByRole("region", { name: "Trips holds 5 files. Where should they go?" })
+    .element();
   const banner = screen.getByText("3 files stayed").element().closest(".rounded-overlay");
   const row = screen.getByTestId("row").element();
   const last = screen.getByText("Copying to Lisbon…").element().closest(".border-line");
@@ -124,7 +126,7 @@ test("red marks what stayed, green what is done, and a question and nothing to u
       ["3 files stayed", "danger-ink"],
       ["hotel.jpg stayed.", "danger-ink"],
       ["Moved 3 files to Lisbon.", "add-ink"],
-      ["Trips holds 5 files", "fg-mid"],
+      ["Trips holds 5 files. Where should they go?", "fg-mid"],
       ["Nothing to undo.", "fg-mid"],
     ] as const) {
       const glyph = mark(words);

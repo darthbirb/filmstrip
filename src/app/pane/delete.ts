@@ -8,6 +8,7 @@ import { sayFailed } from "../failure";
 import { libraryChanged } from "../library";
 import { setNews } from "../navigation/foot-slot";
 import {
+  actLine,
   binRefusedDetail,
   binRefusedLine,
   deletedBannerLine,
@@ -90,13 +91,13 @@ function settleTrashed(batch: Batch | null, report: TrashReport, asked: number, 
   const binOnly = refused.length > 0 && refused.every((one) => one.reason.kind === "binRefused");
   if (binOnly) {
     const line = binRefusedLine(refused, trashed, asked, gone);
-    if (batch) afterAct(batch, 0, line);
+    if (batch) afterAct(batch, line);
     else setNews({ kind: "binRefused", line, detail: binRefusedDetail(refused.length) });
   } else if (gone > 0) {
-    const line = deletePartLine(trashed, trashed + gone + left, gone, left);
-    if (batch) afterAct(batch, 0, line);
+    const line = deletePartLine(trashed, trashed + gone + left, gone, refused, left);
+    if (batch) afterAct(batch, line);
     else if (refused.length === 0) setNews({ kind: "said", line });
-  } else if (batch) afterAct(batch, left);
+  } else if (batch) afterAct(batch, actLine(batch, refused, left));
   showReport(binOnly ? null : stayedReport(report, trashed + gone + refused.length, gone));
 }
 
@@ -134,7 +135,7 @@ export async function afterTrashed(deleted: Extract<Deleted, { kind: "files" }>)
   if (stayed) showReport(stayed);
   const line = deletePartLine(report.trashed, whole, gone);
   const why = stopped && reasonSentence(stopped);
-  if (batch) afterAct(batch, 0, why ? `${line} ${why}` : line);
+  if (batch) afterAct(batch, why ? `${line} ${why}` : line);
   else if (why)
     setNews({ kind: "keyRefused", line: gone > 0 ? line : deletedFailed(whole), detail: why });
   else if (gone > 0) setNews({ kind: "said", line });

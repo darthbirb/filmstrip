@@ -177,7 +177,7 @@ export function Backups() {
           }
         >
           Restore the index from <Term>{said}</Term>? Tags, labels, notes, statuses, covers,
-          favourites, keys and the undo journal go back to then.
+          favourites and destination keys go back to then, and Undo forgets what came after.
           <Forgotten forgets={forgets} /> The index as it is now is kept as a backup first.
           {stopping(
             progress?.copies.length ?? 0,

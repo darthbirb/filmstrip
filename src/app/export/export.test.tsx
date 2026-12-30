@@ -125,7 +125,7 @@ test("Export… on the bar asks where, then how the files are named, and Export 
     await expect.element(shown.getByText("Exports")).toBeVisible();
     await expect.element(shown.getByRole("button", { name: "Export" })).toHaveFocus();
 
-    await userEvent.click(shown.getByText("From Folders"));
+    await userEvent.click(shown.getByText("Folder and Date"));
     await expect.element(shown.getByText(/^Cairo - \d{4}(-\d\d){5}\.jpg$/)).toBeVisible();
     await userEvent.click(shown.getByRole("button", { name: "Export" }));
     await expect.element(shown).not.toBeInTheDocument();
@@ -151,8 +151,12 @@ test("Export… on the bar asks where, then how the files are named, and Export 
   clearChecked();
   await userEvent.click(box("pyramid.jpg"));
   await userEvent.click(bar().getByRole("button", { name: "Export…" }).last());
-  await expect.element(page.getByText("Filmstrip never replaces a file.")).toBeVisible();
   await expect.element(page.getByText("Cairo.zip is already in Exports.")).toBeVisible();
+  await expect.element(page.getByText("Choose another name.")).toBeVisible();
+  expect(getNews()).toMatchObject({
+    line: "Cairo.zip is already in Exports.",
+    detail: "Choose another name.",
+  });
   await expect.element(sheet("Export 1 File")).not.toBeInTheDocument();
 });
 
@@ -297,9 +301,22 @@ test("files skipped as away are said before, then listed in the banner with no R
     .element(page.getByRole("button", { name: "Show page 001.tif in Explorer" }))
     .not.toBeInTheDocument();
   await expect
-    .element(
-      page.getByText("Exported 4 of 6 files to Search Results.zip. The other 2 are in the banner."),
-    )
+    .element(page.getByText("Exported 4 of 6 files to Search Results.zip. 2 were left out."))
+    .toBeVisible();
+
+  afterExported({
+    jobId: 2,
+    path: "D:\\Exports\\Search Results.zip",
+    zip: "Search Results.zip",
+    place: "Exports",
+    dir: "D:\\Exports",
+    whole: 5,
+    written: 4,
+    skipped: ARCHIVE.slice(0, 1),
+    end: { kind: "written" },
+  });
+  await expect
+    .element(page.getByText("Exported 4 of 5 files to Search Results.zip. 1 was left out."))
     .toBeVisible();
 });
 

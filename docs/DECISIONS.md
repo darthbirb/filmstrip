@@ -1785,7 +1785,7 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   button would say the set is smaller than it is, so every sorting source is named, or none is and
   Move Files to… names them in its menu; a fold that still does not fit stacks. The test is the
   band's own line, never the window's width, so interface size and grid width fold it alike.
-- **A box keeps the answer as the default**, "Always Move to the One I Choose", written into
+- **A box keeps the answer as the default**, "Move Without Asking Next Time", written into
   Settings › Sources, where it is changed or given up; with a default, the question is not asked.
   It is the only setting written by answering a question elsewhere, which is why the box says so.
 - **A folder that stayed is the move's banner.** What went before the refusal stays gone and is
@@ -2308,9 +2308,9 @@ makes a move wait for it.
   names is only worth making once there is somewhere to write. The dialog opens in the last
   export's folder, or Documents, named after what is exported: the folder, or for a set the place
   it was checked in (Search Results for a search).
-- **Keep Names or From Folders, and the tree either way.** A selection is never flattened: a
+- **Keep Names or Folder and Date, and the tree either way.** A selection is never flattened: a
   branch is under its folder and a set under each file's path from its source, so two files of
-  one name never meet. From Folders gives `Cairo - 2024-06-12-10-25-21` with the file's own
+  one name never meet. Folder and Date gives `Cairo - 2024-06-12-10-25-21` with the file's own
   extension: when it was taken, as the pane shows it (a camera's clock as written, a container's
   time in the local zone, DECISIONS.md "Capture dates"), or when it was modified with no date
   taken. A file at a source's top level is named for the source, and one at a sorting source's

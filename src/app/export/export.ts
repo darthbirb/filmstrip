@@ -20,8 +20,6 @@ import { showReport } from "../undo/report-store";
 // A branch or a set out of the library as one zip: Windows' save dialog, then the sheet, then a
 // job with its line. DECISIONS.md "Exporting a zip".
 
-const are = (n: number) => (n === 1 ? "is" : "are");
-
 /** "Archive", "Archive and Scans", "Archive, Scans and Card". */
 function named(names: readonly string[]) {
   if (names.length < 2) return names[0] ?? "";
@@ -69,12 +67,12 @@ export function skippedNote({ away, whole, offline }: Ready) {
   return `${of} on ${named(offline)}, ${which} offline. ${away === 1 ? "It is" : "They are"} skipped.`;
 }
 
-/** A name taken where the zip would go: the app never replaces a file. */
+/** A name taken where the zip would go. */
 export function takenNews({ zip, place }: { zip: string; place: string }): FootNews {
   return {
     kind: "keyRefused",
-    line: "Filmstrip never replaces a file.",
-    detail: `${zip} is already in ${place}.`,
+    line: `${zip} is already in ${place}.`,
+    detail: "Choose another name.",
   };
 }
 
@@ -198,7 +196,7 @@ export function afterExported(done: Exported) {
       }
       const line =
         left > 0
-          ? `Exported ${formatCount(written)} of ${files(whole)} to ${zip}. The other ${formatCount(left)} ${are(left)} in the banner.`
+          ? `Exported ${formatCount(written)} of ${files(whole)} to ${zip}. ${formatCount(left)} ${left === 1 ? "was" : "were"} left out.`
           : `Exported ${files(written)} to ${zip}.`;
       setNews({ kind: "exported", line, path: done.path });
       return;

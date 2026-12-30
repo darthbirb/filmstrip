@@ -172,7 +172,7 @@ fn row_of(conn: &Connection, item_id: i64) -> Result<Option<Row>> {
 struct Place {
     ids: Vec<i64>,
     titles: Vec<String>,
-    /// What From Folders names its files for.
+    /// What Folder and Date names its files for.
     named: String,
 }
 

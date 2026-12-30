@@ -120,15 +120,15 @@ export async function afterCopied(copied: Copied) {
   }
   if (stopped) {
     const why = reasonSentence(stopped);
-    if (batch) afterAct(batch, 0, `${copyCancelledLine(batch, whole)} ${why}`);
+    if (batch) afterAct(batch, `${copyCancelledLine(batch, whole)} ${why}`);
     else if (refused.length > 0) setNews({ kind: "keyRefused", line: why });
     else setNews({ kind: "keyRefused", line: `${copiedBannerLine(0, whole, to)}.`, detail: why });
     return;
   }
   // With nothing come in, the banner turns the line round and the foot says nothing.
   if (!batch) return;
-  if (copied.cancelled) afterAct(batch, 0, copyCancelledLine(batch, whole));
-  else afterAct(batch, whole - came, actLine(batch, whole - came));
+  if (copied.cancelled) afterAct(batch, copyCancelledLine(batch, whole));
+  else afterAct(batch, actLine(batch, [], whole - came));
 }
 
 let recount: ReturnType<typeof setTimeout> | undefined;

@@ -308,11 +308,7 @@ test("a delete on the queue that ends before its start is answered still counts 
     async () => {
       await deleteFiles([...sent, ...asked]);
       await expect
-        .element(
-          screen.getByText(
-            "Moved 12 of 14 files to the Recycle Bin. The other 2 are in the banner.",
-          ),
-        )
+        .element(screen.getByText("Moved 12 of 14 files to the Recycle Bin. 2 were not moved."))
         .toBeVisible();
     },
     (cmd, args) =>
@@ -389,9 +385,7 @@ test("in a mixed set the rest go to the Recycle Bin with Undo, and only the othe
     )
     .toBeVisible();
   await expect
-    .element(
-      screen.getByText("Moved 1 of 3 files to the Recycle Bin. The other 2 are in the banner."),
-    )
+    .element(screen.getByText("Moved 1 of 3 files to the Recycle Bin. 2 were not moved."))
     .toBeVisible();
   await expect.element(screen.getByText("On USB Drive (E:)")).toBeVisible();
   await expect.element(screen.getByText("pyramid.jpg", { exact: true })).toBeVisible();
@@ -474,11 +468,13 @@ test("a folder on such a drive says it once: its files go permanently, and × ha
   const screen = await render(<Harness />);
   await deleteFolderAsking({ id: 6, name: "Cairo" }, getIndex().sources ?? []);
 
-  await expect.element(screen.getByText("Cairo holds 3 files")).toBeVisible();
+  await expect
+    .element(screen.getByText("Cairo holds 3 files. Where should they go?"))
+    .toBeVisible();
   await expect
     .element(
       screen.getByText(
-        /^USB Drive \(E:\) has no Recycle Bin\. Deleting it permanently deletes its files, .+, and Undo cannot bring them back\.$/,
+        /^USB Drive \(E:\) has no Recycle Bin\. Its 3 files, .+, will be deleted permanently\. Undo cannot bring them back\.$/,
       ),
     )
     .toBeVisible();
@@ -523,9 +519,7 @@ test("a folder none of whose files would go keeps them, and the foot keeps the a
   await deleteFolderAsking({ id: 6, name: "Cairo" }, getIndex().sources ?? []);
   await screen.getByRole("button", { name: "Delete Files Permanently" }).click();
 
-  await expect
-    .poll(() => getReport()?.sentence)
-    .toBe("Cairo’s 2 files could not be deleted. Cairo stayed.");
+  await expect.poll(() => getReport()?.sentence).toBe("Cairo and its 2 files could not be deleted");
   expect(getNews()).toEqual(before);
   await expect.element(screen.getByText("Moved felucca.mp4 to the Recycle Bin.")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Undo" })).toBeVisible();
@@ -538,7 +532,9 @@ test("a folder emptied before Delete Files Permanently is answered goes with Und
   onDriveWithoutBin(cairo, "USB Drive (E:)");
   const screen = await render(<Harness />);
   await deleteFolderAsking({ id: 6, name: "Cairo" }, getIndex().sources ?? []);
-  await expect.element(screen.getByText("Cairo holds 3 files")).toBeVisible();
+  await expect
+    .element(screen.getByText("Cairo holds 3 files. Where should they go?"))
+    .toBeVisible();
   await moveItems(cairo, 4);
   await screen.getByRole("button", { name: "Delete Files Permanently" }).click();
 

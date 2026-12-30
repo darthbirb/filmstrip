@@ -12,21 +12,36 @@ const are = (n: number) => (n === 1 ? "is" : "are");
 /** Lisbon’s, and Trips’: a name that ends in s takes the apostrophe alone. */
 const whose = (name: string) => (name.endsWith("s") ? `${name}’` : `${name}’s`);
 
-const inBanner = (stayed: number) =>
-  `The other ${formatCount(stayed)} ${are(stayed)} in the banner.`;
+/**
+ * The end of a line for an act that left files: where its `rows` say they stayed, or only that they
+ * were not `done` when a row is missing, still waits on a question or is of a file no longer there.
+ */
+function leftLine(left: number, rows: readonly Stayed[], done: "moved" | "restored" | "copied") {
+  const count = formatCount(left);
+  if (rows.length < left || rows.some((row) => letGo(row) || goneFrom(row)))
+    return `${count} ${were(left)} not ${done}.`;
+  const places = new Set(
+    rows.map((one) => (one.at.kind === "trash" ? "the Trash" : folderOf(one))),
+  );
+  const [place] = places;
+  if (places.size === 1 && place) return `${count} stayed in ${place}.`;
+  return `${count} stayed ${left === 1 ? "where it was" : "where they were"}.`;
+}
 
-/** The line at the foot after an act. `stayed` counts what the act could not carry. */
-export function actLine(batch: Batch, stayed = 0): string {
+/**
+ * The line at the foot after an act. `left` counts what the act could not carry, `rows` those of
+ * them that are known.
+ */
+export function actLine(batch: Batch, rows: readonly Stayed[] = [], left = rows.length): string {
   const { act, files: carried } = batch;
-  const whole = carried + stayed;
-  const rest = inBanner(stayed);
+  const whole = carried + left;
   switch (act.kind) {
     case "move":
-      if (stayed > 0)
-        return `Moved ${formatCount(carried)} of ${files(whole)} to ${act.to}. ${rest}`;
+      if (left > 0)
+        return `Moved ${formatCount(carried)} of ${files(whole)} to ${act.to}. ${leftLine(left, rows, "moved")}`;
       return `Moved ${act.one ?? files(carried)} to ${act.to}.`;
     case "delete":
-      if (stayed > 0) return deletePartLine(carried, whole, 0, stayed);
+      if (left > 0) return deletePartLine(carried, whole, 0, rows, left);
       return `Moved ${act.one ?? files(carried)} to the Recycle Bin.`;
     case "renameFile":
     case "renameFolder":
@@ -37,7 +52,8 @@ export function actLine(batch: Batch, stayed = 0): string {
       return `Moved ${act.name} to ${act.to}.`;
     case "restore": {
       const where = act.to ? ` to ${act.to}` : "";
-      if (stayed > 0) return `Restored ${formatCount(carried)} of ${files(whole)}${where}. ${rest}`;
+      if (left > 0)
+        return `Restored ${formatCount(carried)} of ${files(whole)}${where}. ${leftLine(left, rows, "restored")}`;
       return `Restored ${act.one ?? files(carried)}${where}.`;
     }
     case "deleteFolder":
@@ -48,12 +64,12 @@ export function actLine(batch: Batch, stayed = 0): string {
     case "addTag":
       return `Added ${act.tag} to ${files(carried)}.`;
     case "removeTag":
-      return `Took ${act.tag} off ${files(carried)}.`;
+      return `Removed ${act.tag} from ${files(carried)}.`;
     case "retag":
       return retagLine(act.change, carried, batch.folders);
     case "copy":
-      if (stayed > 0)
-        return `Copied ${formatCount(carried)} of ${files(whole)} to ${act.to}. ${rest}`;
+      if (left > 0)
+        return `Copied ${formatCount(carried)} of ${files(whole)} to ${act.to}. ${leftLine(left, rows, "copied")}`;
       return `Copied ${copiedWhat(act, carried)} to ${act.to}.`;
   }
 }
@@ -319,11 +335,17 @@ export function movedBannerLine(moved: number, whole: number, to: string, one?: 
 
 /**
  * The line at the foot after a delete that did not send every file to the Recycle Bin: what went
- * against what was asked, those no longer in the library, then how many `stayed` in the banner.
+ * against what was asked, those no longer in the library, then the `left` that did not go.
  */
-export function deletePartLine(trashed: number, whole: number, gone = 0, stayed = 0) {
+export function deletePartLine(
+  trashed: number,
+  whole: number,
+  gone = 0,
+  rows: readonly Stayed[] = [],
+  left = rows.length,
+) {
   const lead = `Moved ${formatCount(trashed)} of ${files(whole)} to the Recycle Bin.${alsoGone(gone)}`;
-  return stayed === 0 ? lead : `${lead} ${inBanner(stayed)}`;
+  return left === 0 ? lead : `${lead} ${leftLine(left, rows, "moved")}`;
 }
 
 /**
@@ -356,8 +378,14 @@ export function restoredBannerLine(
   return `${what} could not go ${back ? "back " : ""}to ${to}`;
 }
 
-/** The question a folder with files in it asks before it is deleted. */
-export const holdsLine = (name: string, held: number) => `${name} holds ${files(held)}`;
+/** The question a folder with files in it asks before it is deleted; `movable` with somewhere to move them. */
+export function holdsLine(name: string, held: number, movable: boolean) {
+  const one = held === 1;
+  const ask = movable
+    ? `Where should ${one ? "it" : "they"} go?`
+    : `Delete ${one ? "it" : "them"} too?`;
+  return `${name} holds ${files(held)}. ${ask}`;
+}
 
 /** Some or all of a folder's files, counted: "Lisbon's 40 files", "9 of Lisbon's 40 files". */
 const someOf = (name: string, count: number, whole: number) =>
@@ -365,10 +393,17 @@ const someOf = (name: string, count: number, whole: number) =>
     ? `${whose(name)} ${files(whole)}`
     : `${formatCount(count)} of ${whose(name)} ${files(whole)}`;
 
+/** The end of a kept folder's line: how many files stayed in it, or that it stayed when none did. */
+function keptLine(name: string, left: number, rows: readonly Stayed[]) {
+  return left > 0 && !rows.some(goneFrom)
+    ? `${formatCount(left)} stayed in ${name}.`
+    : `${name} could not be deleted.`;
+}
+
 /**
  * The line at the foot after a folder's delete that kept the folder: what went is the act, and
  * it is undone as any move or delete of files is. `into` is the sorting source, or the Recycle Bin;
- * `gone` counts files no longer in the library when their turn came.
+ * `gone` counts files no longer in the library when their turn came, and `rows` are what stayed.
  */
 export function folderStayedLine(
   name: string,
@@ -376,9 +411,10 @@ export function folderStayedLine(
   whole: number,
   into: string | null,
   gone = 0,
+  rows: readonly Stayed[] = [],
 ) {
   const act = `Moved ${someOf(name, carried, whole)} to ${into ?? "the Recycle Bin"}.`;
-  return `${act}${alsoGone(gone)} ${name} is in the banner.`;
+  return `${act}${alsoGone(gone)} ${keptLine(name, whole - carried - gone, rows)}`;
 }
 
 /** The banner's sentence for a folder that stayed: where its files went, counted, or why not. */
@@ -390,13 +426,13 @@ export function folderStayedBanner(
   gone = 0,
 ) {
   const place = into ?? "the Trash";
-  if (whole === 0) return `${name} could not go`;
+  if (whole === 0) return `${name} could not be deleted`;
   if (carried === 0 && gone > 0) return onlyGoneBanner(name, gone, whole);
   if (carried === whole)
-    return `${name} could not go. Its ${files(whole)} ${are(whole)} in ${place}.`;
+    return `${name} could not be deleted. Its ${files(whole)} ${are(whole)} in ${place}.`;
   if (carried === 0)
-    return `${whose(name)} ${files(whole)} could not go to ${place}. ${name} stayed.`;
-  return `${someOf(name, carried, whole)} ${are(carried)} in ${place}.${alsoGone(gone)} ${name} stayed.`;
+    return `${whose(name)} ${files(whole)} could not go to ${place}. ${name} could not be deleted.`;
+  return `${someOf(name, carried, whole)} ${are(carried)} in ${place}.${alsoGone(gone)} ${name} could not be deleted.`;
 }
 
 /** Where a file that stayed is, by its folder's name, when it is in one. */
@@ -467,11 +503,12 @@ export function folderNoBinDetail(
   held: number,
   bytes: number,
 ) {
-  const size = formatBytes(bytes);
-  const its =
-    asked < held ? `${formatCount(asked)} of its files` : held === 1 ? "its file" : "its files";
+  // One drive is the subject "its" reads back to; several are not.
+  const [Its, its] = drives.length === 1 ? ["Its", "its"] : ["The", "the"];
+  const all = held === 1 ? `${Its} file` : `${Its} ${files(held)}`;
+  const what = asked < held ? `${formatCount(asked)} of ${its} ${files(held)}` : all;
   const it = asked === 1 ? "it" : "them";
-  return `${noBinDrives(drives)}. Deleting it permanently deletes ${its}, ${size}, and Undo cannot bring ${it} back.`;
+  return `${noBinDrives(drives)}. ${what}, ${formatBytes(bytes)}, will be deleted permanently. Undo cannot bring ${it} back.`;
 }
 
 /** The line at the foot after files went permanently, with nothing to undo. */
@@ -494,7 +531,7 @@ const withGone = (fact: string, gone: number) => (gone === 0 ? fact : `${fact}.$
 
 /** The banner's sentence for a folder that stayed when all its delete found was files gone before. */
 const onlyGoneBanner = (name: string, gone: number, whole: number) =>
-  `${someOf(name, gone, whole)} ${were(gone)} no longer in the library. ${name} stayed.`;
+  `${someOf(name, gone, whole)} ${were(gone)} no longer in the library. ${name} could not be deleted.`;
 
 /**
  * The line at the foot after a permanent delete on the queue that did not delete every file it was
@@ -564,12 +601,13 @@ export function folderKeptLine(
   outright: number,
   whole: number,
   gone = 0,
+  rows: readonly Stayed[] = [],
 ) {
   const went = binned + outright;
   if (went === 0) return null;
-  if (outright === 0) return folderStayedLine(name, binned, whole, null, gone);
+  if (outright === 0) return folderStayedLine(name, binned, whole, null, gone, rows);
   const act = `Deleted ${someOf(name, went, whole)}${ofThem(binned, outright)}.`;
-  return `${act}${alsoGone(gone)} ${name} is in the banner.`;
+  return `${act}${alsoGone(gone)} ${keptLine(name, whole - went - gone, rows)}`;
 }
 
 /**
@@ -610,11 +648,11 @@ export function folderKeptBanner(
   const went = binned + outright;
   if (whole === 0) return folderStayedBanner(name, 0, 0, null);
   if (went === 0 && gone > 0) return onlyGoneBanner(name, gone, whole);
-  if (went === 0) return `${whose(name)} ${files(whole)} could not be deleted. ${name} stayed.`;
+  if (went === 0) return `${name} and its ${files(whole)} could not be deleted`;
   if (outright === 0) return folderStayedBanner(name, binned, whole, null, gone);
   if (went === whole)
-    return `${name} could not go. Its ${files(whole)} ${are(whole)} gone${ofThem(binned, outright)}.`;
-  return `${someOf(name, went, whole)} ${are(went)} gone${ofThem(binned, outright)}.${alsoGone(gone)} ${name} stayed.`;
+    return `${name} could not be deleted. Its ${files(whole)} ${are(whole)} gone${ofThem(binned, outright)}.`;
+  return `${someOf(name, went, whole)} ${are(went)} gone${ofThem(binned, outright)}.${alsoGone(gone)} ${name} could not be deleted.`;
 }
 
 /** Why it may have refused, said once, since the app cannot tell which it was. */

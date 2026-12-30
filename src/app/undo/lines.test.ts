@@ -68,6 +68,20 @@ const MOVED_FOLDER: Act = { kind: "moveFolder", name: "Lisbon", from: "Trips", t
 const INTO_INBOX: Act = { kind: "deleteFolder", name: "Lisbon", parent: "Trips", into: "Inbox" };
 const TO_TRASH: Act = { kind: "deleteFolder", name: "Lisbon", parent: "Trips", into: null };
 const EMPTY: Act = { kind: "deleteFolder", name: "Egypt", parent: "Trips", into: null };
+/** A file that stayed in `place`, for `reason`. */
+const inFolder = (place: string, reason: Reason = { kind: "inUse" }): Stayed => ({
+  kind: "file",
+  id: 1,
+  name: "a.jpg",
+  at: { kind: "folder", folderId: place.length, path: ["Pictures", place] },
+  reason,
+});
+const inTrash: Stayed = { ...inFolder("Trips"), at: { kind: "trash" } };
+const emptied: Stayed = {
+  ...inTrash,
+  at: { kind: "recycleBin" },
+  reason: { kind: "goneFromBin", name: "a.jpg", place: "Trips" },
+};
 const ADD_TAG: Act = { kind: "addTag", tag: "upper east side" };
 const REMOVE_TAG: Act = { kind: "removeTag", tag: "felucca" };
 
@@ -92,7 +106,7 @@ test("each act has its line, and another after undoing it", () => {
     ],
     [EMPTY, 0, "Deleted Egypt.", "Egypt is back in Trips."],
     [ADD_TAG, 5, "Added upper east side to 5 files.", "Removed upper east side from 5 files."],
-    [REMOVE_TAG, 3120, "Took felucca off 3,120 files.", "felucca is back on 3,120 files."],
+    [REMOVE_TAG, 3120, "Removed felucca from 3,120 files.", "felucca is back on 3,120 files."],
   ];
   for (const [act, files, after, back] of rows) {
     expect(actLine(batch(act, files))).toBe(after);
@@ -120,17 +134,50 @@ test("a cancelled redo on the queue counts what went again against what the redo
 });
 
 test("an act that finished in part says so, and one file is named rather than counted", () => {
-  expect(actLine(batch(MOVE, 3), 2)).toBe(
-    "Moved 3 of 5 files to Cairo. The other 2 are in the banner.",
+  const trips = inFolder("Trips");
+  expect(actLine(batch(MOVE, 3), [trips, trips])).toBe(
+    "Moved 3 of 5 files to Cairo. 2 stayed in Trips.",
   );
-  expect(actLine(batch(DELETE, 3), 2)).toBe(
-    "Moved 3 of 5 files to the Recycle Bin. The other 2 are in the banner.",
+  expect(actLine(batch(MOVE, 3), [trips])).toBe("Moved 3 of 4 files to Cairo. 1 stayed in Trips.");
+  expect(actLine(batch(DELETE, 3), [trips, trips])).toBe(
+    "Moved 3 of 5 files to the Recycle Bin. 2 stayed in Trips.",
   );
   const one: Act = { kind: "move", from: "Trips", to: "Cairo", one: "pyramid.jpg" };
   expect(actLine(batch(one, 1))).toBe("Moved pyramid.jpg to Cairo.");
   expect(undoneLine(undone(one, 1))).toBe("pyramid.jpg is back in Trips.");
   const scattered: Act = { kind: "move", from: null, to: "Cairo", one: null };
   expect(undoneLine(undone(scattered, 4))).toBe("4 files are back where they were.");
+});
+
+test("files left in several places stayed where they were, and one at a source's top is in the source", () => {
+  const [trips, lisbon] = [inFolder("Trips"), inFolder("Lisbon")];
+  expect(actLine(batch(MOVE, 1204), [trips, lisbon])).toBe(
+    "Moved 1,204 of 1,206 files to Cairo. 2 stayed where they were.",
+  );
+  const nowhere: Stayed = { ...trips, at: { kind: "folder", folderId: 9, path: [] } };
+  expect(actLine(batch(MOVE, 3), [nowhere])).toBe(
+    "Moved 3 of 4 files to Cairo. 1 stayed where it was.",
+  );
+  const top: Stayed = { ...trips, at: { kind: "folder", folderId: 1, path: ["Pictures"] } };
+  expect(actLine(batch(MOVE, 3), [top])).toBe("Moved 3 of 4 files to Cairo. 1 stayed in Pictures.");
+});
+
+test("a file waiting on the question, on a drive with no bin or no longer there is only not moved", () => {
+  const trips = inFolder("Trips");
+  expect(actLine(batch(DELETE, 12), [], 2)).toBe(
+    "Moved 12 of 14 files to the Recycle Bin. 2 were not moved.",
+  );
+  expect(actLine(batch(DELETE, 1), [trips], 2)).toBe(
+    "Moved 1 of 3 files to the Recycle Bin. 2 were not moved.",
+  );
+  const noBin = inFolder("Trips", { kind: "noBin", drive: "USB Drive (E:)" });
+  expect(actLine(batch(DELETE, 1), [noBin])).toBe(
+    "Moved 1 of 2 files to the Recycle Bin. 1 was not moved.",
+  );
+  const missing = inFolder("Trips", { kind: "notOnDisk", name: "a.jpg" });
+  expect(actLine(batch(MOVE, 1), [trips, missing])).toBe(
+    "Moved 1 of 3 files to Cairo. 2 were not moved.",
+  );
 });
 
 test("an undo that came back in part is counted, and one where none did is turned round", () => {
@@ -159,13 +206,16 @@ test("a verb's own banner counts what went, or says none did", () => {
   );
 });
 
-test("a delete that did not send every file counts what went, was gone and is in the banner", () => {
+test("a delete that did not send every file counts what went, was gone and stayed", () => {
   expect(deletePartLine(40, 120)).toBe("Moved 40 of 120 files to the Recycle Bin.");
   expect(deletePartLine(40, 120, 1)).toBe(
     "Moved 40 of 120 files to the Recycle Bin. 1 was no longer in the library.",
   );
-  expect(deletePartLine(8, 12, 3, 1)).toBe(
-    "Moved 8 of 12 files to the Recycle Bin. 3 were no longer in the library. The other 1 is in the banner.",
+  expect(deletePartLine(8, 12, 3, [inFolder("Trips")])).toBe(
+    "Moved 8 of 12 files to the Recycle Bin. 3 were no longer in the library. 1 stayed in Trips.",
+  );
+  expect(deletePartLine(8, 12, 3, [], 1)).toBe(
+    "Moved 8 of 12 files to the Recycle Bin. 3 were no longer in the library. 1 was not moved.",
   );
 });
 
@@ -434,23 +484,30 @@ test("an act that failed names what it could not do, the file by name or the fil
 });
 
 test("a folder's delete asks, and says what went when the folder stayed, as the table words it", () => {
-  expect(holdsLine("Lisbon", 214)).toBe("Lisbon holds 214 files");
+  expect(holdsLine("Lisbon", 214, true)).toBe("Lisbon holds 214 files. Where should they go?");
+  expect(holdsLine("Lisbon", 1, true)).toBe("Lisbon holds 1 file. Where should it go?");
+  expect(holdsLine("Lisbon", 214, false)).toBe("Lisbon holds 214 files. Delete them too?");
+  expect(holdsLine("Lisbon", 1, false)).toBe("Lisbon holds 1 file. Delete it too?");
   expect(folderStayedLine("Lisbon", 211, 214, "Inbox")).toBe(
-    "Moved 211 of Lisbon’s 214 files to Inbox. Lisbon is in the banner.",
+    "Moved 211 of Lisbon’s 214 files to Inbox. 3 stayed in Lisbon.",
+  );
+  const missing = inFolder("Lisbon", { kind: "notOnDisk", name: "a.jpg" });
+  expect(folderStayedLine("Lisbon", 213, 214, "Inbox", 0, [missing])).toBe(
+    "Moved 213 of Lisbon’s 214 files to Inbox. Lisbon could not be deleted.",
   );
   expect(folderStayedLine("Trips", 5, 5, null)).toBe(
-    "Moved Trips’ 5 files to the Recycle Bin. Trips is in the banner.",
+    "Moved Trips’ 5 files to the Recycle Bin. Trips could not be deleted.",
   );
   expect(folderStayedBanner("Lisbon", 214, 214, "Inbox")).toBe(
-    "Lisbon could not go. Its 214 files are in Inbox.",
+    "Lisbon could not be deleted. Its 214 files are in Inbox.",
   );
   expect(folderStayedBanner("Lisbon", 211, 214, "Inbox")).toBe(
-    "211 of Lisbon’s 214 files are in Inbox. Lisbon stayed.",
+    "211 of Lisbon’s 214 files are in Inbox. Lisbon could not be deleted.",
   );
   expect(folderStayedBanner("Lisbon", 211, 214, null)).toBe(
-    "211 of Lisbon’s 214 files are in the Trash. Lisbon stayed.",
+    "211 of Lisbon’s 214 files are in the Trash. Lisbon could not be deleted.",
   );
-  expect(folderStayedBanner("Egypt", 0, 0, null)).toBe("Egypt could not go");
+  expect(folderStayedBanner("Egypt", 0, 0, null)).toBe("Egypt could not be deleted");
 });
 
 test("Restore says what came back, whole or in part, and its undo what went", () => {
@@ -458,8 +515,14 @@ test("Restore says what came back, whole or in part, and its undo what went", ()
   expect(actLine(batch(one, 1))).toBe("Restored IMG_0031.jpg to Cairo.");
   expect(undoneLine(undone(one, 1))).toBe("IMG_0031.jpg is back in the Trash.");
   const scattered: Act = { kind: "restore", to: null, one: null };
-  expect(actLine(batch(scattered, 2), 2)).toBe(
-    "Restored 2 of 4 files. The other 2 are in the banner.",
+  expect(actLine(batch(scattered, 2), [inTrash, inTrash])).toBe(
+    "Restored 2 of 4 files. 2 stayed in the Trash.",
+  );
+  expect(actLine(batch(scattered, 2), [inTrash, emptied])).toBe(
+    "Restored 2 of 4 files. 2 were not restored.",
+  );
+  expect(actLine(batch(one, 2), [emptied])).toBe(
+    "Restored 2 of 3 files to Cairo. 1 was not restored.",
   );
   expect(restoredBannerLine(0, 1, "Egypt", true, "IMG_0052.jpg")).toBe(
     "IMG_0052.jpg could not go back to Egypt",
@@ -554,8 +617,11 @@ test("a copy says what came in, whole, stopped or in part, and its undo what lef
   expect(actLine(batch(lone, 1))).toBe("Copied IMG_5001.jpg to Lisbon.");
   expect(actLine(batch(tree, 214, 3))).toBe("Copied Alexandria and its 214 files to Lisbon.");
   expect(actLine(batch(mix, 219, 4))).toBe("Copied 219 files and 2 folders to Lisbon.");
-  expect(actLine(batch(files, 117), 3)).toBe(
-    "Copied 117 of 120 files to Lisbon. The other 3 are in the banner.",
+  expect(actLine(batch(files, 117), [], 3)).toBe(
+    "Copied 117 of 120 files to Lisbon. 3 were not copied.",
+  );
+  expect(actLine(batch(files, 119), [], 1)).toBe(
+    "Copied 119 of 120 files to Lisbon. 1 was not copied.",
   );
   expect(copyCancelledLine(batch(files, 412), 1200)).toBe("Copied 412 of 1,200 files to Lisbon.");
   expect(copiedBannerLine(117, 120, "Lisbon")).toBe("117 of 120 files came into Lisbon");
@@ -618,13 +684,22 @@ test("the question says what goes permanently, its size, and what went to the Re
     "Permanently delete them, 4 MB? Undo cannot bring them back. 10 of the other 12 went to the Recycle Bin.",
   );
   expect(folderNoBinDetail(["USB Drive (E:)"], 214, 214, 3 * mb)).toBe(
-    "USB Drive (E:) has no Recycle Bin. Deleting it permanently deletes its files, 3 MB, and Undo cannot bring them back.",
+    "USB Drive (E:) has no Recycle Bin. Its 214 files, 3 MB, will be deleted permanently. Undo cannot bring them back.",
   );
   expect(folderNoBinDetail(["USB Drive (E:)"], 2, 5, mb)).toBe(
-    "USB Drive (E:) has no Recycle Bin. Deleting it permanently deletes 2 of its files, 1 MB, and Undo cannot bring them back.",
+    "USB Drive (E:) has no Recycle Bin. 2 of its 5 files, 1 MB, will be deleted permanently. Undo cannot bring them back.",
   );
   expect(folderNoBinDetail(["USB Drive (E:)"], 1, 5, mb)).toBe(
-    "USB Drive (E:) has no Recycle Bin. Deleting it permanently deletes 1 of its files, 1 MB, and Undo cannot bring it back.",
+    "USB Drive (E:) has no Recycle Bin. 1 of its 5 files, 1 MB, will be deleted permanently. Undo cannot bring it back.",
+  );
+  expect(folderNoBinDetail(["USB Drive (E:)"], 1, 1, mb)).toBe(
+    "USB Drive (E:) has no Recycle Bin. Its file, 1 MB, will be deleted permanently. Undo cannot bring it back.",
+  );
+  expect(folderNoBinDetail(["E", "F"], 5, 5, mb)).toBe(
+    "E and F have no Recycle Bin. The 5 files, 1 MB, will be deleted permanently. Undo cannot bring them back.",
+  );
+  expect(folderNoBinDetail(["E", "F"], 2, 5, mb)).toBe(
+    "E and F have no Recycle Bin. 2 of the 5 files, 1 MB, will be deleted permanently. Undo cannot bring them back.",
   );
 });
 
@@ -674,28 +749,31 @@ test("what went permanently is said with no Undo, and what would not go is named
   );
   expect(folderDeletedLine("Trips", 3, 0)).toBe("Deleted Trips and its 3 files.");
   expect(folderKeptLine("Lisbon", 0, 213, 214)).toBe(
-    "Deleted 213 of Lisbon’s 214 files permanently. Lisbon is in the banner.",
+    "Deleted 213 of Lisbon’s 214 files permanently. 1 stayed in Lisbon.",
   );
   expect(folderKeptLine("Trips", 1, 2, 4)).toBe(
-    "Deleted 3 of Trips’ 4 files, 2 of them permanently. Trips is in the banner.",
+    "Deleted 3 of Trips’ 4 files, 2 of them permanently. 1 stayed in Trips.",
   );
   expect(folderKeptLine("Trips", 1, 0, 4)).toBe(
-    "Moved 1 of Trips’ 4 files to the Recycle Bin. Trips is in the banner.",
+    "Moved 1 of Trips’ 4 files to the Recycle Bin. 3 stayed in Trips.",
+  );
+  expect(folderKeptLine("Lisbon", 0, 214, 214)).toBe(
+    "Deleted Lisbon’s 214 files permanently. Lisbon could not be deleted.",
   );
   expect(folderKeptLine("Lisbon", 0, 0, 1)).toBeNull();
   expect(folderKeptBanner("Lisbon", 0, 213, 214)).toBe(
-    "213 of Lisbon’s 214 files are gone permanently. Lisbon stayed.",
+    "213 of Lisbon’s 214 files are gone permanently. Lisbon could not be deleted.",
   );
   expect(folderKeptBanner("Trips", 1, 2, 3)).toBe(
-    "Trips could not go. Its 3 files are gone, 2 of them permanently.",
+    "Trips could not be deleted. Its 3 files are gone, 2 of them permanently.",
   );
   expect(folderKeptBanner("Lisbon", 0, 0, 214)).toBe(
-    "Lisbon’s 214 files could not be deleted. Lisbon stayed.",
+    "Lisbon and its 214 files could not be deleted",
   );
   expect(folderKeptBanner("Lisbon", 0, 214, 214)).toBe(
-    "Lisbon could not go. Its 214 files are gone permanently.",
+    "Lisbon could not be deleted. Its 214 files are gone permanently.",
   );
-  expect(folderKeptBanner("Lisbon", 0, 0, 0)).toBe("Lisbon could not go");
+  expect(folderKeptBanner("Lisbon", 0, 0, 0)).toBe("Lisbon could not be deleted");
 });
 
 test("a folder's delete counts the files no longer in the library beside those it deleted", () => {
@@ -709,23 +787,25 @@ test("a folder's delete counts the files no longer in the library beside those i
     "Deleted Lisbon. Its 40 files were no longer in the library.",
   );
   expect(folderKeptLine("Lisbon", 0, 30, 40, 9)).toBe(
-    "Deleted 30 of Lisbon’s 40 files permanently. 9 were no longer in the library. Lisbon is in the banner.",
+    "Deleted 30 of Lisbon’s 40 files permanently. 9 were no longer in the library. 1 stayed in Lisbon.",
   );
   expect(folderKeptLine("Lisbon", 30, 0, 40, 9)).toBe(
-    "Moved 30 of Lisbon’s 40 files to the Recycle Bin. 9 were no longer in the library. Lisbon is in the banner.",
+    "Moved 30 of Lisbon’s 40 files to the Recycle Bin. 9 were no longer in the library. 1 stayed in Lisbon.",
   );
   expect(folderKeptLine("Lisbon", 0, 0, 40, 9)).toBeNull();
   expect(folderKeptBanner("Lisbon", 0, 30, 40, 9)).toBe(
-    "30 of Lisbon’s 40 files are gone permanently. 9 were no longer in the library. Lisbon stayed.",
+    "30 of Lisbon’s 40 files are gone permanently. 9 were no longer in the library. Lisbon could not be deleted.",
   );
   expect(folderKeptBanner("Lisbon", 30, 0, 40, 9)).toBe(
-    "30 of Lisbon’s 40 files are in the Trash. 9 were no longer in the library. Lisbon stayed.",
+    "30 of Lisbon’s 40 files are in the Trash. 9 were no longer in the library. Lisbon could not be deleted.",
   );
   for (const banner of [
     folderKeptBanner("Lisbon", 0, 0, 40, 9),
     folderStayedBanner("Lisbon", 0, 40, null, 9),
   ])
-    expect(banner).toBe("9 of Lisbon’s 40 files were no longer in the library. Lisbon stayed.");
+    expect(banner).toBe(
+      "9 of Lisbon’s 40 files were no longer in the library. Lisbon could not be deleted.",
+    );
   expect(folderCancelledLine("Lisbon", 0, 3, 40, 4)).toBe(
     "Deleted 3 of Lisbon’s 40 files permanently. 4 were no longer in the library. Lisbon stays.",
   );
@@ -773,7 +853,7 @@ test("a redo that went in part is counted as its act's banner counts it, or turn
     reason: { kind: "holds", name: "tram.jpg", more: 0 },
   };
   expect(redoBannerLine(undone(TO_TRASH, 3, 2, [folder]))).toBe(
-    "2 of Lisbon’s 3 files are in the Trash. Lisbon stayed.",
+    "2 of Lisbon’s 3 files are in the Trash. Lisbon could not be deleted.",
   );
 });
 

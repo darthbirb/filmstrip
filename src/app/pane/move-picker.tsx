@@ -20,7 +20,13 @@ import { getIndex, refreshIndex, useIndex } from "../navigation/index-store";
 import type { Place } from "../place";
 import { getPreferences, RECENT, updatePreferences, usePreferences } from "../preferences";
 import { saidPath, saidWhere, sortingDetail } from "../sorting-box";
-import { movedBannerLine, movedFailed, moveStoppedLine, reasonSentence } from "../undo/lines";
+import {
+  actLine,
+  movedBannerLine,
+  movedFailed,
+  moveStoppedLine,
+  reasonSentence,
+} from "../undo/lines";
 import { showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
 import { keepFocusThrough } from "./act-focus";
@@ -306,7 +312,7 @@ async function moveNow(itemIds: number[], to: Into) {
     return "started" as const;
   }
   const { batch, report } = moved;
-  if (batch) afterAct(batch, report.refused.length);
+  if (batch) afterAct(batch, actLine(batch, report.refused));
   const whole = report.moved + report.refused.length;
   const [first] = report.refused;
   showReport(
@@ -409,15 +415,15 @@ export async function afterMoved(moved: Moved) {
   }
   if (stopped) {
     const why = reasonSentence(stopped);
-    if (batch) afterAct(batch, 0, `${moveStoppedLine(batch, whole, to)} ${why}`);
+    if (batch) afterAct(batch, `${moveStoppedLine(batch, whole, to)} ${why}`);
     else if (only) setNews({ kind: "keyRefused", line: why });
     else setNews({ kind: "keyRefused", line: `${movedBannerLine(0, whole, to)}.`, detail: why });
     return;
   }
   // With nothing moved, the banner turns the line round and the foot says nothing.
   if (!batch) return;
-  if (moved.cancelled) afterAct(batch, 0, moveStoppedLine(batch, whole, to));
-  else afterAct(batch, refused.length);
+  if (moved.cancelled) afterAct(batch, moveStoppedLine(batch, whole, to));
+  else afterAct(batch, actLine(batch, refused));
 }
 
 /** Hears how each move between drives ended. */

@@ -78,9 +78,7 @@ test("the question counts the source's files in the Recycle Bin, which stay ther
   const question = await asking("Pictures");
   await expect
     .poll(() => question.element().textContent)
-    .toContain(
-      `${LOST} Its 2 files in the Recycle Bin stay there, out of the app.`,
-    );
+    .toContain(`${LOST} Its 2 files in the Recycle Bin stay there, out of the app.`);
   await expect.element(question.getByText("2 files in the Recycle Bin")).toHaveClass(/text-fg/);
 });
 

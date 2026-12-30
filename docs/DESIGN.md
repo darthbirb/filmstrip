@@ -1143,7 +1143,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   move the files `move` with the folder glyph and, at the far end of the line, the one that destroys,
   `danger` with the trash; under them, where an answer can be kept, a checkbox. The answers hold the
   line or all fold into one button with a caret, whose menu names them, glyphs in `move-ink`, a
-  `tile-gap` under it; folded answers that still do not fit take a line each, left-aligned. Only the
+  `tile-gap` under it; folded answers that still do not fit take a line each, left-aligned, their words over two where one
+  is too short. Only the
   answers ever change shape. An answer that needs telling from the next carries quiet words after its
   label, on the line and in the fold alike. Why it is asked can stand under the question in `small`
   `fg-dim`. A question about several files has Hide Files before × and their list under its answers,
@@ -1267,8 +1268,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `control` corner in an `--outline` of `line`, beside the folder's Facts, Path, Status, Labels, Tags
   and Note, or over them where the column is narrow. Path is in mono, the source's directory then each
   folder down, each a way there, the folder itself in `fg`. Status is a Segmented that stacks, then
-  Favourite as a button, plain until it is on and then `favourite` with its star filled, then when the
-  status was set in `key` `fg-dim`. The cover is the chosen one, a *Cover* plate a `tile-inset` in
+  when it was set in `key` `fg-dim`, then Favourite as a button, plain until it is on and then
+  `favourite` with its star filled. The date never shares a line with Favourite alone. The cover is the chosen one, a *Cover* plate a `tile-inset` in
   from its corner, or the first picture standing in; the same frame on the `wash` holds no-picture at
   `glyph-none` in `fg-dim` for a folder with nothing at or below it, or the unplugged glyph while the
   drive is away, when the path is text followed by when it was last indexed in `key`. With the header
@@ -1588,8 +1589,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   row's rename glyph comes after it, and a click anywhere in it opens it. Opened, it is a box on
   `ground` at the `nested` corner, three lines tall to begin with and
   growing as it fills, `fg` text with a sentence-case placeholder, and under it Ctrl+Enter
-  saves | Esc abandons in `key` `fg-dim` before Cancel and Save. A note that was not saved
-  comes back open holding what was written, its outline red, "Not saved." and why in `key`
+  saves | Esc abandons in `key` `fg-dim` before Cancel and Save, which go under it where the row is
+  too narrow for both. A note that was not saved comes back open holding what was written, its outline red, "Not saved." and why in `key`
   `danger-ink` where the keys were.
 - **Settings.** The `overlay` surface over the `scrim`, in two parts with an `--outline` of `line`
   between them. On `panel`, the rail: Settings in `dialog`, a filter field, then the
@@ -1721,7 +1722,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   in at the letter it says so under its sentence, "Another drive is there now.", as the banner does
   in its Reason column. A folder's counts the gone too, and in the banner's sentence when the folder
   stays: "30 of Lisbon’s 40 files are in the Trash. 9 were no longer in the library. Lisbon
-  stayed." A banner of one fact has no full stop, as a heading has none.
+  could not be deleted." A banner of one fact has no full stop, as a heading has none.
 - **Export line.** An export's line is the copy's: "Exporting Trips.zip…", its figure, Cancel
   Export on its dismiss, and the bar, its tooltip the whole path and what is left. Copies and
   exports stack together, the newest highest. It ends with the Line and Show in Explorer where

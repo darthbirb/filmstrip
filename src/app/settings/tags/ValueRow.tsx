@@ -79,7 +79,7 @@ export function ValueRow({ keyRow: key, value }: { keyRow: KeyRow; value: Value 
       folders={value.folders}
       noun="Value"
       nouns="Values"
-      renameLabel="Rename Value…"
+      renameLabel="Rename Value"
       moreLabel={`More for ${label}`}
       unused={value.folders === 0}
       merge={

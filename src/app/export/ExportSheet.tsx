@@ -15,7 +15,7 @@ import { closeSheet, openSheet, type Sheet, skippedNote, startSheet, useSheet } 
 
 const NAMINGS = [
   { value: "keep", label: "Keep Names" },
-  { value: "folders", label: "From Folders" },
+  { value: "folders", label: "Folder and Date" },
 ] as const;
 
 /** The export sheet, while one is open. */

@@ -4,7 +4,7 @@ import type { Stayed } from "../../ipc/bindings/Stayed";
 import { restoreItems } from "../../ipc/commands";
 import { sayFailed } from "../failure";
 import { libraryChanged } from "../library";
-import { restoredBannerLine, restoredFailed } from "../undo/lines";
+import { actLine, restoredBannerLine, restoredFailed } from "../undo/lines";
 import { showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
 import { moveOn, moveOnFrom } from "./move-on";
@@ -26,7 +26,7 @@ export async function restoreFiles(
   });
   if (!done) return;
   const { batch, report } = done;
-  if (batch) afterAct(batch, report.refused.length);
+  if (batch) afterAct(batch, actLine(batch, report.refused));
   const left = report.refused.filter((row) => row.at.kind !== "recycleBin");
   const gone = [...earlier, ...report.refused.filter((row) => row.at.kind === "recycleBin")];
   const rows = [...left, ...gone];

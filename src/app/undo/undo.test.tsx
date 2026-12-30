@@ -273,7 +273,7 @@ test("a file whose way back a removed source took is still where it is, to be sh
 test("a folder a file kept is shown open in Explorer, with that file selected", async () => {
   const screen = await render(<Harness />);
   showReport({
-    sentence: "Lisbon could not go",
+    sentence: "Lisbon could not be deleted",
     rows: [
       {
         kind: "folder",

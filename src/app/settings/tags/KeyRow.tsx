@@ -157,7 +157,7 @@ export function KeyRow({
         folders={key.folders}
         noun="Label Key"
         nouns="Keys"
-        renameLabel="Rename Label Key…"
+        renameLabel="Rename Label Key"
         moreLabel={`More for ${key.key}`}
         unused={key.folders === 0}
         onRename={() => {
