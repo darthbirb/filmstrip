@@ -1899,10 +1899,10 @@ and a redo makes the folder first.
   command, with no job to clear the hidden part a crash leaves, which would keep the folder from ever
   going: the folder's row names what it was made to take, so its undo clears that part first.
 - **A folder nothing followed is taken away again**, and its row in the journal with it, so the act did
-  nothing and drops no redo. It is only ever removed while it is empty, by the call that refuses any
-  other: something put in it meanwhile keeps it, as an act of its own. So a move or a redo that is
-  cancelled, as it waits or as it runs, clears the part a crash left before it takes the folder. With
-  the folder taken away, Retry in the banner makes it again.
+  nothing and drops no redo. Retry in the banner makes it again. It is only ever removed while it is
+  empty, by the call that refuses any other: something put in it meanwhile keeps it, as an act of its
+  own. So a move or a redo that is cancelled, as it waits or as it runs, clears the part a crash left
+  before it takes the folder.
 - **An undo keeps a folder something else is in**, and says so on the line rather than in a banner, since
   everything the act moved is back and there is nothing to try again. A redo then puts the files in the
   same folder. A redo that finds the name taken moves nothing, and says only that.
@@ -1916,7 +1916,9 @@ and a redo makes the folder first.
 pointer has a button on the row. The keyboard has the row over the list, for whichever folder is lit, and
 so the arrows stop on rows that cannot be picked, the folder the files are in among them: it is the
 likeliest one to want a new folder inside. A source that is away is listed for the same reason, named and
-quiet, where the picker once left it out.
+quiet, where the picker once left it out. A filter that finds nothing lights none, so the parent is the
+folder lit before the typing, or one the arrows chose since. A match lit on the way was the filter's
+choice: a name that starts as another folder's does would be made inside that one.
 
 **Nothing is made until Enter.** Leaving navigation's new folder makes it, since a row there is only a
 folder; here it would move files, so a click on the filter drops the name, and one on another folder
