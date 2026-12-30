@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("in full screen the wheel zooms, the figure sits in the area's corner, and a drag pans", async ({
+test("in full screen the wheel zooms, the figure sits over the bar, and a drag pans", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 860 });
@@ -28,7 +28,9 @@ test("in full screen the wheel zooms, the figure sits in the area's corner, and 
     );
     return Math.round(fit * 1.12 ** 6 * 100);
   });
-  // The figure is a tile-inset inside the media area's bottom-left, never the picture's own corner.
+  // The figure stays while the bars are in: at the window's left, a tile-inset over the one at its foot.
+  const nearFoot = () => page.mouse.move(box.x + box.width / 2, box.y + box.height - 4);
+  await nearFoot();
   const plate = pane.getByRole("button", { name: `Zoom to Fit · ${six}% Now`, exact: true });
   await expect(plate).toBeVisible();
   const at = await plate.boundingBox();
@@ -36,7 +38,9 @@ test("in full screen the wheel zooms, the figure sits in the area's corner, and 
     () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.5,
   );
   expect(at?.x).toBeCloseTo(box.x + inset, 0);
-  expect((at?.y ?? 0) + (at?.height ?? 0)).toBeCloseTo(box.y + box.height - inset, 0);
+  const foot = (await page.locator('[data-bars="foot"]').boundingBox())?.height ?? 0;
+  expect(foot).toBeGreaterThan(0);
+  expect((at?.y ?? 0) + (at?.height ?? 0)).toBeCloseTo(box.y + box.height - foot - inset, 0);
 
   const picture = pane.getByRole("img", { name: "cover.jpg" });
   const before = await picture.boundingBox();
@@ -49,6 +53,7 @@ test("in full screen the wheel zooms, the figure sits in the area's corner, and 
   expect((after?.x ?? 0) - (before?.x ?? 0)).toBeCloseTo(80, 0);
   expect((after?.y ?? 0) - (before?.y ?? 0)).toBeCloseTo(30, 0);
 
+  await nearFoot();
   await plate.click();
   await expect(plate).toHaveCount(0);
 });
