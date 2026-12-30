@@ -964,8 +964,9 @@ there and a screen reader hears that file's name and nothing of the pane.
   timer, which would either delay a single press or fire on a slow machine in the middle of a hold.
   The strip's own keys go file by file, as its one ring is the pane's and could not run ahead of it.
 - **Any other key settles a held one first**, so Delete, a digit or Ctrl+C acts on the file the ring
-  is on. So does the window losing the focus, as the release is then never heard. A click elsewhere
-  or another place lets the held key go: the pane keeps what it was given, and nothing comes late.
+  is on. So does the window losing the focus, as the release is then never heard. A press of the
+  pointer anywhere, or another place, lets the held key go: the pane goes only where that press takes
+  it, so a right-click leaves it as it was, and nothing comes late.
 - **Several files, or a folder, stay in the pane while the ring moves.** They were put there on
   purpose and a set is work to rebuild, so the grid's arrows leave them, as Left and Right in the pane
   do; Enter or a click shows one file in their place.
@@ -1141,7 +1142,7 @@ once, so the ⋯ holds only what has left the bar. Delete asks nothing, because 
 a delete. **When the pane was showing the file, it moves on** to the file that takes its tile's
 place, or the one before when it was the last, and to its empty state when none is left; "This File
 Has Gone" is for a file that went outside the app, never for the person's own act. A pane already
-taken to another file while the delete was being sent stays on that one.
+taken to another file while the delete was being sent stays on that one, unless it went too.
 
 **Rename is the Name row, where the name already is.** From the ⋯ or a file's menu it opens the
 details if they are shut and turns that row into a field, the stem selected and the extension in

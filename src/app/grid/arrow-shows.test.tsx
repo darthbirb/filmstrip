@@ -433,6 +433,33 @@ test("a frame of the strip clicked while a key is held is the one shown", async 
   expect(read()).toEqual([2, 3]);
 });
 
+test("a tile right-clicked while a key is held opens its menu, and the pane stays when the key is let go", async () => {
+  await renderAt(1);
+  await userEvent.keyboard("{ArrowRight>6}");
+  await expect.poll(heading).toBe(nameOf(2));
+  const tile = page.getByRole("button", { name: nameOf(9), exact: true }).first();
+  await tile.click({ button: "right" });
+  await expect.element(page.getByRole("menu", { name: nameOf(9) })).toBeVisible();
+  await userEvent.keyboard("{/ArrowRight}");
+  expect(getPaneItem()).toBe(2);
+  expect(read()).toEqual([2]);
+});
+
+test("a click on the grid's ground while a key is held leaves the pane where it was", async () => {
+  rows = rows.slice(0, 12);
+  await renderAt(1);
+  await userEvent.keyboard("{ArrowRight>6}");
+  await expect.poll(heading).toBe(nameOf(2));
+  const ground = document.querySelector("[data-drop=grid]") as HTMLElement;
+  const at = { x: ground.clientWidth / 2, y: ground.clientHeight - 20 };
+  const box = ground.getBoundingClientRect();
+  expect(document.elementFromPoint(box.left + at.x, box.top + at.y)?.closest("figure")).toBeNull();
+  await userEvent.click(ground, { position: at });
+  await userEvent.keyboard("{/ArrowRight}");
+  expect(getPaneItem()).toBe(2);
+  expect(read()).toEqual([2]);
+});
+
 test("a clip arrived at rests, and none is made for those passed over", async () => {
   await renderAt(3);
   const clips: HTMLVideoElement[] = [];
@@ -496,4 +523,15 @@ test("a delete that lands after the arrows went on leaves the pane where they to
   showInPane(1, HERE);
   moveOn(pane, []);
   expect(getPaneItem()).toBe(2);
+});
+
+test("a delete that could not take the file the pane went to leaves the pane on it", async () => {
+  const pane = { shown: 1, origin: HERE, next: 4, going: [1, 2, 3], order: [1, 2, 3, 4] };
+  showInPane(2, HERE);
+  moveOn(pane, [{ id: 2 }]);
+  expect(getPaneItem()).toBe(2);
+
+  // The file it was on stayed, but the one it went to is gone.
+  moveOn(pane, [{ id: 1 }]);
+  expect(getPaneItem()).toBe(4);
 });
