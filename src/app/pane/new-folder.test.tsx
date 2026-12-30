@@ -20,6 +20,7 @@ import {
   moveItems,
   redoBatch,
   removeDestinationKey,
+  renameItem,
   trashItems,
   trashListing,
   undoLast,
@@ -368,6 +369,20 @@ test("Restore to… puts files in a folder made for them, and its Undo sends the
   await screen.getByRole("button", { name: "Undo" }).click();
   await foot("2 files are back in the Trash. Khan is gone from Pictures.");
   expect((await trashListing()).length).toBe(2);
+});
+
+test("two files of one name restored to a folder made for them leave the second in the Trash, and say so", async () => {
+  const [hotel] = (await folderItems(4)).filter((item) => item.diskName === "hotel.jpg");
+  const [pyramid] = (await folderItems(6)).filter((item) => item.diskName === "pyramid.jpg");
+  if (!hotel || !pyramid) throw new Error("the mock has neither file");
+  await renameItem(hotel.id, "pyramid.jpg");
+  await trashItems([hotel.id, pyramid.id], 0);
+  const { screen } = await opened({ restoring: [hotel.id, pyramid.id], folderId: null });
+  await filter().fill("khan");
+  await userEvent.keyboard("{Enter}{Enter}");
+  await foot("Created khan in Pictures and restored 1 of 2 files to it. 1 stayed in the Trash.");
+  await expect.element(screen.getByText(/Name taken in khan/)).toBeVisible();
+  expect(await names(await made("khan"))).toEqual(["pyramid.jpg"]);
 });
 
 test("a key given a folder made for it says only the folder, and waits out its Undo", async () => {

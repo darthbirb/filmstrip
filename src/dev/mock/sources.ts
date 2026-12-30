@@ -300,6 +300,7 @@ export const commands: Handlers = {
     const found = live(folderId as number);
     if (!found) return invalid();
     const { node, parent } = found;
+    if (title === node.title) return null;
     const name = tidied(title as string);
     const reason = refusedTitle(name);
     if (reason) return refuse(reason);
