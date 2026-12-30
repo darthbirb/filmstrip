@@ -161,6 +161,7 @@ test("a tag the file already carries is refused where it is typed, saying whose 
 test.each([
   [820, 640],
   [640, 480],
+  [480, 326],
 ])(
   "at %i × %i, a refusal at the foot of the details is brought into view",
   async (width, height) => {

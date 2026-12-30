@@ -512,7 +512,7 @@ async function checkShape(what: string, shape: { width: number; height: number }
       }));
       const { screen, column } = await renderMarked(items, "justified", 600, where);
       expect(document.querySelectorAll("figcaption").length > 0).toBe(where !== "folder");
-      // 236 is the grid's least at 640 by 480 and 200%, both panels folded to their rails.
+      // At its least the window leaves the grid 364 at 100% and 392 at 200%; 236 is less than either.
       for (const width of [330, 524, 236, 1000]) {
         await resized(column, width);
         const at = `${what}, ${length}, ${width}px at ${size}px`;

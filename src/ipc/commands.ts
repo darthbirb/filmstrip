@@ -336,6 +336,8 @@ export const setUiPreferences = (preferences: unknown) =>
 
 export const dressWindow = (theme: Theme) => invoke<void>("dress_window", { theme });
 
+export const setInterfaceSize = (size: number) => invoke<void>("set_interface_size", { size });
+
 export const listBackups = () => invoke<Shelved>("list_backups");
 
 export const backUpNow = () => invoke<Backup | null>("back_up_now");

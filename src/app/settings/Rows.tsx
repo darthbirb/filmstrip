@@ -9,7 +9,11 @@ export const ROOM =
 
 /** What is said at a panel's foot, which never takes the room of what it is about. */
 export function Said({ children }: { children: ReactNode }) {
-  return <div className="max-h-2/5 shrink-0 overflow-y-auto">{children}</div>;
+  return (
+    <div className="max-h-[max(100%/3,var(--spacing-said-least))] shrink-0 overflow-y-auto">
+      {children}
+    </div>
+  );
 }
 
 export type Row = { label: string; control: ReactNode };

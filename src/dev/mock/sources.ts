@@ -203,6 +203,7 @@ export const commands: Handlers = {
     return null;
   },
   dress_window: () => null,
+  set_interface_size: () => null,
   list_sources: () => SOURCES.map(withTrashCount),
   add_source: ({ root, kind }) => addSource(root as string, kind as SourceKind),
   // The picker is the system's, so outside Tauri nothing opens; what it chose is in the address.

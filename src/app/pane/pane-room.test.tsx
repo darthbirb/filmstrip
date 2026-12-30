@@ -2,9 +2,11 @@ import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { LEAST } from "../../dev/least";
 import { clip, serveFiles } from "../../dev/media";
 import { settled } from "../../dev/places";
 import { recording } from "../../dev/recording";
+import { overlapping } from "../../dev/room";
 import type { EffectiveTag } from "../../ipc/bindings/EffectiveTag";
 import type { FolderDetail } from "../../ipc/bindings/FolderDetail";
 import type { FolderNode } from "../../ipc/bindings/FolderNode";
@@ -148,6 +150,25 @@ for (const [size, details] of [
       if (!details) expect(cut()).toEqual([]);
     });
   });
+}
+
+for (const [width, height, size] of LEAST) {
+  for (const details of [false, true]) {
+    test(`in ${width} by ${height} at ${size / 0.16}%, details ${details ? "open" : "shut"}, all the pane holds can be reached`, async () => {
+      const item = { width: 1080, height: 1920, durationMs: 45_296_000, sizeBytes: 999_900_000 };
+      await inWindow([width, height], { size, details, item }, async () => {
+        if (size === 16) expect(scrolls()).toBe(0);
+        expect(overlapping(pane())).toEqual([]);
+        for (const one of pane().querySelectorAll("button, [role=slider]")) {
+          if (one.closest("[inert], [popover], [role=listbox]") || !box(one).width) continue;
+          one.scrollIntoView({ block: "nearest" });
+          const { top, bottom } = box(one);
+          expect(top, one.outerHTML).toBeGreaterThanOrEqual(box(pane()).top - 0.5);
+          expect(bottom, one.outerHTML).toBeLessThanOrEqual(box(pane()).bottom + 0.5);
+        }
+      });
+    });
+  }
 }
 
 test("open details give way before the rows under them do", async () => {

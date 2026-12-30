@@ -265,7 +265,7 @@ test("the filter narrows Settings to the rows that match, and says when none do"
 });
 
 test("Settings fits the smallest window at the largest interface size", async () => {
-  await page.viewport(640, 480);
+  await page.viewport(624, 326);
   updatePreferences({ scale: 2 });
   const screen = await render(<Harness />);
   const dialog = screen.getByRole("dialog", { name: "Settings" });
@@ -273,8 +273,8 @@ test("Settings fits the smallest window at the largest interface size", async ()
   const box = dialog.element().getBoundingClientRect();
   expect(box.left).toBeGreaterThanOrEqual(0);
   expect(box.top).toBeGreaterThanOrEqual(0);
-  expect(box.right).toBeLessThanOrEqual(640);
-  expect(box.bottom).toBeLessThanOrEqual(480);
+  expect(box.right).toBeLessThanOrEqual(624);
+  expect(box.bottom).toBeLessThanOrEqual(326);
   const name = screen.getByRole("heading", { name: "Settings" }).element();
   expect(name.clientHeight).toBeGreaterThanOrEqual(name.scrollHeight);
 });

@@ -80,8 +80,8 @@ line goes round the commands: events come up, and the window loads pictures and 
 | `media/` | Decoding, probing, thumbnails and scrub frames. |
 | `query/` | Search text to a tree and back. It knows nothing of the database. |
 
-Four small modules sit beside them: `launch` readies the index before the window shows,
-`config` reads the settings file, `theme` dresses the window in the theme chosen, and `error` turns
+Five small modules sit beside them: `launch` readies the index before the window shows,
+`config` reads the settings file, `theme` dresses the window in the theme chosen, `window` holds it to its least, and `error` turns
 failures into reasons the window can word.
 `lib.rs` starts the app and registers every command.
 

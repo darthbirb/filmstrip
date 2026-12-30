@@ -3,17 +3,20 @@ import { beforeEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { getPreferences, loadPreferences, useScaleHotkeys } from "./preferences";
+import { getPreferences, loadPreferences, updatePreferences, useScaleHotkeys } from "./preferences";
 
 let saved: unknown[] = [];
+let sized: number[] = [];
 let stored: unknown = null;
 
 beforeEach(async () => {
   saved = [];
+  sized = [];
   stored = null;
   mockIPC((cmd, payload) => {
     if (cmd === "ui_preferences") return stored;
     if (cmd === "set_ui_preferences") saved.push((payload as { preferences: unknown }).preferences);
+    if (cmd === "set_interface_size") sized.push((payload as { size: number }).size);
     return null;
   });
   await loadPreferences();
@@ -36,6 +39,16 @@ test("Ctrl+= and Ctrl+- step the interface size, Ctrl+0 resets it, and the choic
 
   await userEvent.keyboard("{Control>}0{/Control}");
   expect(document.documentElement.style.fontSize).toBe("");
+});
+
+test("the window hears of a new interface size at once, and of nothing else that is kept", async () => {
+  updatePreferences({ scale: 1.5 });
+  expect(sized).toEqual([1.5]);
+  updatePreferences({ tile: 12 });
+  updatePreferences({ scale: 1.5 });
+  expect(sized).toEqual([1.5]);
+  updatePreferences({ scale: 1 });
+  expect(sized).toEqual([1.5, 1]);
 });
 
 test("the size stops at its smallest and largest steps", async () => {

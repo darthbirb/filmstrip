@@ -2,9 +2,10 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { LEAST } from "../dev/least";
 import { settled } from "../dev/places";
 import { recording } from "../dev/recording";
-import { overlapping, past, slides } from "../dev/room";
+import { broken, overlapping, past, slides } from "../dev/room";
 import type { FolderDetail } from "../ipc/bindings/FolderDetail";
 import type { Progress } from "../ipc/bindings/Progress";
 import type { Stayed } from "../ipc/bindings/Stayed";
@@ -120,12 +121,7 @@ async function inWindow(
 }
 
 const box = (element: Element) => element.getBoundingClientRect();
-const SIZES = [
-  [1280, 800, 16],
-  [640, 480, 16],
-  [1280, 800, 32],
-  [640, 480, 32],
-] as const;
+const SIZES = [[1280, 800, 16], [640, 480, 16], [1280, 800, 32], [640, 480, 32], ...LEAST] as const;
 const called = ([width, height, size]: readonly [number, number, number]) =>
   `${width} by ${height} at ${size / 0.16}%`;
 
@@ -254,6 +250,7 @@ const CROWDED = [
   [1280, 800, 16],
   [960, 600, 32],
   [640, 480, 32],
+  ...LEAST,
   [1280, 800, 32],
 ] as const;
 for (const size of CROWDED) {
@@ -271,13 +268,17 @@ for (const size of CROWDED) {
       await settled();
       const main = page.getByRole("main").element();
       const grid = messagesIn().nextElementSibling as Element;
+      expectWhole(cancel.element(), main);
+      // At 200% in the window at its least the rows are taller than the column, which scrolls.
+      if (size === LEAST[1]) main.scrollTop = main.scrollHeight;
+      else expect(main.scrollHeight).toBe(main.clientHeight);
       expect(box(bar.element()).bottom).toBeLessThanOrEqual(box(main).bottom + 0.5);
       expect(box(bar.element()).top).toBeGreaterThanOrEqual(box(grid).bottom - 0.5);
       expect(box(grid).height).toBeGreaterThanOrEqual(56);
       expect(box(messagesIn()).bottom).toBeLessThanOrEqual(box(grid).top + 0.5);
       expectWhole(cancel.element(), messagesIn());
       const band = page.getByText("Path", { exact: true }).element().closest(".push-down");
-      expect(box(band as Element).height).toBeGreaterThan(0);
+      expect(box(band as Element).height).toBeGreaterThan(size === LEAST[1] ? 64 : 0);
       expect(box(band as Element).bottom).toBeLessThanOrEqual(box(messagesIn()).top + 0.5);
     });
   });
@@ -305,33 +306,36 @@ for (const size of SIZES) {
   });
 }
 
-test("a banner that arrives while the messages are scrolled comes into sight, and leaves the focus", async () => {
-  await inWindow([640, 480, 32], { work: true }, async () => {
-    showReport({ sentence: "3 of 43 files moved to Lisbon", retry: () => {}, rows: ROWS });
-    await expect.element(page.getByText("3 of 43 files moved to Lisbon")).toBeInTheDocument();
-    const failed = page.getByText("2 files could not be indexed");
-    await expect.element(failed).toBeInTheDocument();
-    const messages = messagesIn();
-    const tile = page.getByRole("grid").getByRole("button").first().element() as HTMLElement;
-    tile.focus();
-    messages.scrollTop = messages.scrollHeight;
-    const low = messages.scrollTop;
-    expect(low).toBeGreaterThan(0);
+for (const size of [[640, 480, 32], LEAST[1]] as const)
+  test(`a banner that arrives while the messages are scrolled comes into sight, and leaves the focus in ${called(size)}`, async () => {
+    await inWindow(size, { work: true }, async () => {
+      showReport({ sentence: "3 of 43 files moved to Lisbon", retry: () => {}, rows: ROWS });
+      await expect.element(page.getByText("3 of 43 files moved to Lisbon")).toBeInTheDocument();
+      const failed = page.getByText("2 files could not be indexed");
+      await expect.element(failed).toBeInTheDocument();
+      const messages = messagesIn();
+      const tile = page.getByRole("grid").getByRole("button").first().element() as HTMLElement;
+      tile.focus();
+      messages.scrollTop = messages.scrollHeight;
+      const low = messages.scrollTop;
+      expect(low).toBeGreaterThan(0);
 
-    // More of the same work is no news, so whoever scrolled is left where they are.
-    working = { ...WORKING, completed: WORKING.completed + 500 };
-    await watchWork();
-    await settled();
-    expect(messages.scrollTop).toBe(low);
+      // More of the same work is no news, so whoever scrolled is left where they are.
+      working = { ...WORKING, completed: WORKING.completed + 500 };
+      await watchWork();
+      await settled();
+      expect(messages.scrollTop).toBe(low);
 
-    showReport({ sentence: "7 of 9 files moved to Oslo", retry: () => {}, rows: ROWS });
-    const said = page.getByText("7 of 9 files moved to Oslo");
-    await expect.element(said).toBeInTheDocument();
-    await settled();
-    expectWhole(said.element(), messages, 0);
-    expect(document.activeElement).toBe(tile);
+      showReport({ sentence: "7 of 9 files moved to Oslo", retry: () => {}, rows: ROWS });
+      const said = page.getByText("7 of 9 files moved to Oslo");
+      await expect.element(said).toBeInTheDocument();
+      await settled();
+      // Taller than the room there is, it is read from its first line.
+      if (size[1] === 480) expectWhole(said.element(), messages, 0);
+      else expect(Math.abs(box(said.element()).top - box(messages).top)).toBeLessThan(1);
+      expect(document.activeElement).toBe(tile);
+    });
   });
-});
 
 test("a banner that arrives below what is seen comes up to it, but never takes a question's answer away", async () => {
   await inWindow([640, 480, 16], {}, async () => {
@@ -453,7 +457,7 @@ for (const [name, news] of [
 ] as const) {
   for (const text of [16, 32] as const) {
     test(`${name} over all the work there can be leaves the narrowest navigation whole at ${text / 0.16}%`, async () => {
-      root.style.setProperty("--frame-nav", "10rem");
+      root.style.setProperty("--frame-nav", "12rem");
       await inWindow([1280, 800, text], { nav: true, work: true }, async () => {
         setNews(news);
         const nav = page.getByRole("navigation").first();
@@ -465,6 +469,8 @@ for (const [name, news] of [
           .closest(".push-down")?.parentElement;
         expect(past(foot as Element)).toEqual([]);
         expect(overlapping(foot as Element)).toEqual([]);
+        const cut = broken(foot as Element).filter((word) => !LONG.includes(word));
+        expect(cut).toEqual([]);
         const region = box(nav.element());
         const count = nav.getByRole("button", { name: /files · / });
         expect(box(count.element()).bottom).toBeLessThanOrEqual(region.bottom + 0.5);
@@ -475,7 +481,7 @@ for (const [name, news] of [
 }
 
 test("folded, a refusal is a × in the rail with its words beside it, and a click under them lands", async () => {
-  await inWindow([640, 480, 32], {}, async () => {
+  await inWindow(LEAST[1], {}, async () => {
     setNews({
       kind: "keyRefused",
       line: "hotel.jpg stayed.",

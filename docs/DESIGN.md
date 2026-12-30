@@ -186,7 +186,7 @@ spacing:
   caption: clamp(2.25rem, 10dvh, 3rem)
   header: clamp(2.75rem, 12.5dvh, 3.625rem)
   tick-bar: clamp(2.75rem, 13dvh, 3.875rem)
-  caption-button: 2.875rem
+  caption-button: min(2.875rem, 14dvw)
   mark: 1.5rem
   rail: 3.625rem
   rail-button: 2.375rem
@@ -248,6 +248,7 @@ spacing:
   band-cover-height: min(8.25rem, 28.5dvh)
   grid-least: max(2rem, 40dvh - 4rem)
   messages-least: 3rem
+  band-least: clamp(0rem, 15rem - 100dvh, 3rem)
   notice-list: min(11.25rem, 37.5dvh)
   cover-choice: 3.25rem
   stage: clamp(0.375rem, 3dvh, 0.875rem)
@@ -263,6 +264,8 @@ spacing:
   source: 2.5rem
   dialog: 47.5rem
   dialog-height: 28.75rem
+  dialog-clear: clamp(0rem, 20dvh - 3rem, 2.375rem)
+  said-least: 3.5rem
   dialog-rail: 13rem
   note: 34ch
   first-ways: 38.75rem
@@ -1134,7 +1137,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   most and scroll in it, less when a folder's details are open: the grid keeps `grid-least` and the
   bar for ticked files its whole height, the messages are never under `messages-least`, and from there
   they and the details grow by the same amount, each up to what it holds. One that arrives out of
-  sight is scrolled to, and leaves the keyboard and a question being answered where they are.
+  sight is scrolled to, from its first line where it is taller than its room, and leaves the keyboard and a question being answered where they are.
 - **Question.** The notice's shape, asking: a `question` glyph in `fg-mid`, since nothing has failed,
   the question and × to answer none on one line; under the question its answers as buttons, those that
   move the files `move` with the folder glyph and, at the far end of the line, the one that destroys,
@@ -1224,7 +1227,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   picture, or the first carried one's that has one, `ghost-thumb` by `ghost-thumb-height` in an outline
   of its own, the rest stacked `--ghost-stack` behind it in `line-strong`, then its words in bold `ui`
   `fg`: the count, the act, or after a `danger-ink` prohibit the reason. A long name wraps, `ghost` wide
-  at most. A tree row that will take the drop, a
+  at most, and is cut to two lines where the window is too low for all of it clear of the pointer. A tree row that will take the drop, a
   source's heading included, is on `drop` inside a 2px `move-ink` ring, all its ink `fg` and a folder's
   glyph open; on one that refuses, what the row holds fades to `--refused` and the pointer lights
   nothing. Files from Explorer wear the same ghost under Explorer's own picture, the hatch where a
@@ -1453,13 +1456,14 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   buttons: a folder's folders, and Add Sorting Source… under Nothing to Sort; most
   places have none. One taller than its place scrolls from its glyph down:
   in the grid with the grid, in the pane with the pane, and under a filter field or a section's name, as
-  in Settings, in the room left to it, `EmptyRoom`. In a room under 8rem tall it leaves out its glyph.
+  in Settings, in the room left to it, `EmptyRoom`, or with the section where that is too low to. In a room under 8rem tall it leaves out its glyph.
 - **First launch.** The empty state of the grid with no sources, and the one that says what to do:
   its line in `welcome`, its lead in `ui` at 600 in `fg-mid`, then the ways in, `first-ways` across
   between them, each an `add` button with its `plus` over the line saying what it is for, left-aligned.
   They stand side by side, or one over the other where one would be under `first-way`. Where the whole
   is taller than the grid the glyph goes; where that is not enough its line is in `empty`, the lead
-  keeps its second half, and each way's line becomes its button's tooltip. While the picker is open
+  keeps its second half, and each way's line becomes its button's tooltip; and in the lowest grid the
+  two buttons stand alone. While the picker is open
   every way waits, disabled. The header above it is a bare strip, and the pane beside it is empty.
 - **Stand-in.** A tile still being read: `panel` at the `control` corner, in rows of photograph
   shapes at the tile size, filling the view until the place's tiles arrive. Never a spinner.
@@ -1592,7 +1596,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   glyph in `fg-dim` before each, the `wash` under the pointer and the one shown on `chosen` at 800,
   its glyph in `fg`. Beside it the section under its own name in `dialog`, the close button in the
   corner across from it. What the section holds scrolls under its name, with the scrollbar's room
-  kept, and what failed or was done is said at its foot, in two fifths of its height at most.
+  kept, and what failed or was done is said at its foot, in a third of its height at most, or `said-least` where that is less.
   - **A setting** is a row on the dialog's own ground: its label in bold `row`, its control at the
     far end, an `--outline` of `rule` between two rows. Where the two do not fit on one line the
     control goes under its label, and a segmented one stacks.

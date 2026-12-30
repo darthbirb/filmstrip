@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { LEAST } from "../../dev/least";
 import { settled } from "../../dev/places";
 import { recording } from "../../dev/recording";
 import {
@@ -149,7 +150,7 @@ for (const [width, height, size] of [
   [960, 600, 16],
   [960, 600, 32],
   [640, 480, 16],
-  [640, 480, 32],
+  ...LEAST,
 ] as const) {
   test(`at ${width} by ${height} and ${size / 0.16}% a source that asks keeps every part of its row in place`, async () => {
     await page.viewport(width, height);
@@ -273,11 +274,7 @@ test("a section opens at its top, wherever the last one was scrolled to", async 
 });
 
 test("every box and field in a section begins and ends on the same lines", async () => {
-  for (const [width, height, size] of [
-    [1280, 800, 16],
-    [960, 600, 32],
-    [640, 480, 32],
-  ] as const) {
+  for (const [width, height, size] of [[1280, 800, 16], [960, 600, 32], ...LEAST] as const) {
     for (const what of ["Tags", "Backups", "Sources", "Destination Keys"]) {
       calm();
       await page.viewport(width, height);

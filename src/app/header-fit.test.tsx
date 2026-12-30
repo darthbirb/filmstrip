@@ -31,11 +31,19 @@ const WINDOWS: [number, number, number][] = [
   [800, 600, 100],
   [640, 480, 100],
   [640, 480, 200],
+  [480, 326, 100],
+  [624, 326, 200],
 ];
 
 beforeEach(async () => {
   document.documentElement.style.fontSize = "";
-  updatePreferences({ widths: undefined, hidden: undefined, sort: undefined, tile: undefined });
+  updatePreferences({
+    scale: 1,
+    widths: undefined,
+    hidden: undefined,
+    sort: undefined,
+    tile: undefined,
+  });
   resetIndex();
   await loadIndex();
 });
@@ -59,29 +67,36 @@ const inWindow = (element: Element) => {
   return left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight;
 };
 
-test("at the least window's 200% the sort's menu and a deep path's are whole or scroll inside it", async () => {
-  await page.viewport(640, 480);
-  document.documentElement.style.fontSize = "32px";
-  const above = Array.from({ length: 12 }, (_, n) => ({ id: 100 + n, title: `Level ${n + 1}` }));
-  setPlace({ ...CAIRO, path: [...above, { id: 6, title: "Cairo" }] });
-  const screen = await render(<App />);
-  const main = screen.getByRole("main");
-  await main.getByRole("button", { name: /^Sort: / }).click();
-  const reverse = main.getByRole("button", { name: "Reverse Oldest First" });
-  await expect.poll(() => inWindow(reverse.element())).toBe(true);
-  await reverse.click();
-  expect(getPreferences().sort?.folder?.dir).toBe("asc");
+for (const [width, height] of [
+  [640, 480],
+  [624, 326],
+] as const)
+  test(`in ${width} × ${height} at 200% the sort's menu and a deep path's are whole or scroll inside it`, async () => {
+    await page.viewport(width, height);
+    updatePreferences({ scale: 2 });
+    const above = Array.from({ length: 12 }, (_, n) => ({ id: 100 + n, title: `Level ${n + 1}` }));
+    setPlace({ ...CAIRO, path: [...above, { id: 6, title: "Cairo" }] });
+    const screen = await render(<App />);
+    const main = screen.getByRole("main");
+    await main.getByRole("button", { name: /^Sort: / }).click();
+    const reverse = main.getByRole("button", { name: "Reverse Oldest First" });
+    await expect.element(reverse).toBeVisible();
+    if (height < 480) reverse.element().scrollIntoView({ block: "nearest" });
+    await expect.poll(() => inWindow(reverse.element())).toBe(true);
+    await reverse.click();
+    expect(getPreferences().sort?.folder?.dir).toBe("asc");
+    await userEvent.keyboard("{Escape}");
 
-  await main.getByRole("button", { name: "Folders Above" }).click();
-  await userEvent.keyboard("{End}");
-  const last = main.getByRole("menuitem", { name: "Level 12" });
-  await expect.element(last).toHaveFocus();
-  await expect.poll(() => inWindow(last.element())).toBe(true);
-  await userEvent.keyboard("{Home}");
-  await expect
-    .poll(() => inWindow(main.getByRole("menuitem", { name: "Level 1", exact: true }).element()))
-    .toBe(true);
-});
+    await main.getByRole("button", { name: "Folders Above" }).click();
+    await userEvent.keyboard("{End}");
+    const last = main.getByRole("menuitem", { name: "Level 12" });
+    await expect.element(last).toHaveFocus();
+    await expect.poll(() => inWindow(last.element())).toBe(true);
+    await userEvent.keyboard("{Home}");
+    await expect
+      .poll(() => inWindow(main.getByRole("menuitem", { name: "Level 1", exact: true }).element()))
+      .toBe(true);
+  });
 
 for (const [width, height, size] of WINDOWS) {
   test(`the header fits a ${width} × ${height} window at ${size}%, in every place`, async () => {

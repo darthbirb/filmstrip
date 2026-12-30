@@ -488,7 +488,7 @@ test("a key clash reads in the band's words, whichever way it runs", () => {
   );
 });
 
-test("at the window's least the counts keep their columns and a long name ends in an ellipsis", async () => {
+test("in a small window the counts keep their columns and a long name ends in an ellipsis", async () => {
   const long = "the long weekend at grandmother's house in alexandria";
   await addItemTag(1, long);
   try {

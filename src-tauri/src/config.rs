@@ -101,6 +101,15 @@ impl Config {
             .unwrap_or_default()
     }
 
+    /// The interface size, 1 being 100%, held to what Settings offers.
+    pub fn interface_size(&self) -> f64 {
+        self.ui
+            .as_ref()
+            .and_then(|ui| ui.get("scale"))
+            .and_then(serde_json::Value::as_f64)
+            .map_or(1.0, |scale| scale.clamp(0.8, 2.0))
+    }
+
     /// The number of backups kept: one of the four Settings offers, seven until another is chosen.
     pub fn backups_kept(&self) -> u32 {
         self.backups_kept
@@ -154,6 +163,23 @@ mod tests {
             7,
             "not an answer offered"
         );
+    }
+
+    #[test]
+    fn the_interface_size_is_whole_until_chosen_and_never_past_what_is_offered() {
+        let path = scratch("config", "interface-size").join("filmstrip.config.json");
+        assert_eq!(Config::load_from(&path).interface_size(), 1.0);
+        for (saved, size) in [
+            (r#"{ "theme": "dark" }"#, 1.0),
+            (r#"{ "scale": 1.5 }"#, 1.5),
+            (r#"{ "scale": 2 }"#, 2.0),
+            (r#"{ "scale": 40 }"#, 2.0),
+            (r#"{ "scale": 0 }"#, 0.8),
+            (r#"{ "scale": "large" }"#, 1.0),
+        ] {
+            std::fs::write(&path, format!(r#"{{ "ui": {saved} }}"#)).unwrap();
+            assert_eq!(Config::load_from(&path).interface_size(), size);
+        }
     }
 
     #[test]

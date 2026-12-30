@@ -127,12 +127,12 @@ test("every caption glyph is one size, on a line that ends the bar", async () =>
 
 test("nothing is cut off in the narrowest window", async () => {
   recordIPC();
-  await page.viewport(640, 480);
+  await page.viewport(480, 326);
   const screen = await render(<WindowBar onSettings={() => undefined} />);
   const bar = screen.getByRole("banner").element();
   expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth);
   for (const button of screen.getByRole("button").elements()) {
-    expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(640);
+    expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(480);
   }
 });
 
@@ -153,10 +153,12 @@ test("the name beside the mark is whole or gone, never under the field, which na
     [800, 16],
     [640, 16],
     [640, 20],
+    [480, 16],
     [640, 24],
     [640, 26],
     [640, 26.4],
     [640, 32],
+    [624, 32],
   ] as const) {
     await page.viewport(width, 480);
     document.documentElement.style.fontSize = `${size}px`;
