@@ -5,7 +5,6 @@ import { Files, formatBytes, formatDimensions, formatDuration } from "../../lib/
 import { EmptyState } from "../../ui/EmptyState";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { PushDown } from "../../ui/PushDown";
-import { Figures } from "../../ui/Upright";
 import { escapeKey } from "../escape";
 import { whileFree } from "../key-free";
 import { useIndex } from "../navigation/index-store";
@@ -13,9 +12,10 @@ import { usePreferences } from "../preferences";
 import { Actions } from "./Actions";
 import { answerOnEmpty } from "./act-focus";
 import { Details } from "./Details";
-import { DETAILS_ID, DetailsToggle } from "./DetailsToggle";
+import { DETAILS, DETAILS_BOX, DETAILS_ID, DetailsToggle, STAGE } from "./DetailsToggle";
 import { FolderPane, FolderPaneHeader } from "./FolderPane";
 import { setFullScreen, useFullScreen } from "./full-screen";
+import { HeaderFigures } from "./HeaderFigures";
 import { useHeaderExtension } from "./header-extension";
 import { Media } from "./Media";
 import { PaneSet } from "./PaneSet";
@@ -49,12 +49,10 @@ export function PaneHeader() {
   // Details are about one file, so a set's header counts them and is not a disclosure.
   if (set.length > 1) {
     return (
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 items-center gap-2.25">
         {into}
-        <span className="flex h-control min-w-0 flex-1 items-center px-2 text-fg-mid text-ui tabular-nums">
-          <span className="min-w-0 truncate">
-            <Figures parts={setSummary(set.length, several)} />
-          </span>
+        <span className="flex h-control min-w-0 flex-1 items-center font-semibold text-fg-mid text-ui tabular-nums">
+          <HeaderFigures parts={setSummary(set.length, several)} />
         </span>
       </div>
     );
@@ -62,9 +60,11 @@ export function PaneHeader() {
   if (shown.status !== "ready") return null;
   return (
     <DetailsToggle into={into}>
-      <span className="min-w-0 flex-1 truncate">
-        {open ? "Details" : <Figures parts={summary(shown.item, led === shown.item.id)} />}
-      </span>
+      {open ? (
+        <span className="min-w-0 flex-1 truncate">Details</span>
+      ) : (
+        <HeaderFigures parts={summary(shown.item, led === shown.item.id)} />
+      )}
     </DetailsToggle>
   );
 }
@@ -82,7 +82,7 @@ export function Pane() {
     return (
       <div className="flex h-full flex-col">
         <h2 className="sr-only">{Files(set.length)}</h2>
-        <div className="flex min-h-0 flex-1 p-2">{several && <PaneSet items={several} />}</div>
+        <div className={`flex ${STAGE}`}>{several && <PaneSet items={several} />}</div>
         <Strip />
       </div>
     );
@@ -93,17 +93,13 @@ export function Pane() {
   return (
     <div className="flex h-full flex-col">
       <h2 className="sr-only">{item.diskName}</h2>
-      <PushDown open={open} className="max-h-1/2 shrink-0">
-        <section
-          id={DETAILS_ID}
-          aria-label="Details"
-          className="h-full overflow-auto border-line border-b bg-panel px-3 pt-1.5 pb-3"
-        >
+      <PushDown open={open} className={DETAILS_BOX}>
+        <section id={DETAILS_ID} aria-label="Details" className={DETAILS}>
           <Details item={item} tags={tags} />
         </section>
       </PushDown>
       {/* The gap around the picture is the pane itself, so it is the pane's own inset. */}
-      <div className="flex min-h-0 flex-1 p-2">
+      <div className={`flex p-stage ${STAGE}`}>
         <Media key={item.id} item={item} fill />
       </div>
       <Actions key={item.id} item={item} />
@@ -140,5 +136,5 @@ function summary(item: ItemDetail, led: boolean) {
     item.width !== null && item.height !== null ? formatDimensions(item.width, item.height) : null,
     item.durationMs !== null ? formatDuration(item.durationMs) : null,
     formatBytes(item.sizeBytes),
-  ];
+  ].filter((part) => part !== null);
 }

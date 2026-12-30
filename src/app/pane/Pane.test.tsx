@@ -214,7 +214,10 @@ test("a picture stands on the panel, with no bars left around it", async () => {
   const element = picture.element() as HTMLImageElement;
   const stage = element.parentElement as HTMLElement;
   expect(getComputedStyle(stage).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-  expect(getComputedStyle(element).borderRadius).toBe("9px");
+  // Its outline stands outside it, so nothing of the picture is covered.
+  const drawn = getComputedStyle(element);
+  expect([drawn.borderRadius, drawn.borderWidth]).toEqual(["7px", "0px"]);
+  expect(drawn.boxShadow).toBe("rgb(0, 0, 0) 0px 0px 0px 2px");
   // A 4:3 picture in a taller pane fills the width exactly, and nothing is drawn above or below it.
   const area = () => stage.getBoundingClientRect();
   await expect.poll(() => area().width - element.getBoundingClientRect().width).toBeLessThan(1);
@@ -371,38 +374,6 @@ test("a long place draws only the frames near the one shown, with that one centr
       ),
     )
     .toBeLessThan(1);
-});
-
-test("the strip's steps float over its ends, and the first frame sits clear of them", async () => {
-  const rows: ItemRow[] = Array.from({ length: 20 }, (_, at) => ({
-    ...sample,
-    id: at + 1,
-    diskName: `frame-${at + 1}.jpg`,
-  }));
-  mockIPC(
-    (cmd, payload) => {
-      if (cmd === "folder_items") return rows;
-      if (cmd === "item_detail") {
-        const id = (payload as { itemId: number }).itemId;
-        return { ...sampleDetail, id, diskName: `frame-${id}.jpg` };
-      }
-      return cmd === "item_tags" ? [] : undefined;
-    },
-    { shouldMockEvents: true },
-  );
-  showInPane(1, CAIRO);
-  const screen = await render(<Harness grid={false} />);
-  const strip = screen.getByRole("listbox", { name: "Filmstrip" });
-  const first = strip.getByRole("option", { name: "frame-1.jpg" });
-  await expect.element(first).toBeVisible();
-
-  const box = (element: Element) => element.getBoundingClientRect();
-  const track = box(strip.element());
-  const previous = box(screen.getByRole("button", { name: "Previous" }).element());
-  const next = box(screen.getByRole("button", { name: "Next" }).element());
-  expect(previous.left).toBeGreaterThan(track.left);
-  expect(next.right).toBeLessThan(track.right);
-  expect(box(first.element()).left).toBeGreaterThanOrEqual(previous.right);
 });
 
 test("an item gone from disk names the path it was at", async () => {

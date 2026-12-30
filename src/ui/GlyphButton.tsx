@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { type MouseEvent, useState } from "react";
 
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
@@ -25,6 +25,8 @@ type Props = {
   /** The filled family, for a glyph naming a state the button is in rather than an action. */
   filled?: boolean;
   disabled?: boolean;
+  /** The glyph swells and settles as the button is turned on, never where it was on already. */
+  swells?: boolean;
   /** Mirrors the glyph, for the panel on the other side. */
   flip?: boolean;
 };
@@ -43,8 +45,11 @@ export function GlyphButton({
   focusBack,
   filled,
   disabled = false,
+  swells = false,
   flip,
 }: Props) {
+  const [was, setWas] = useState({ pressed, turned: false });
+  if (was.pressed !== pressed) setWas({ pressed, turned: true });
   return (
     <button
       type="button"
@@ -58,7 +63,12 @@ export function GlyphButton({
       onClick={onClick}
       className={`focus-ring raise grid shrink-0 place-items-center ${small ? "size-chip rounded-nested text-glyph-small" : "size-control rounded-control text-icon"} ${KINDS[kind]}`}
     >
-      <Glyph name={glyph} filled={filled} flip={flip} />
+      <Glyph
+        name={glyph}
+        filled={filled}
+        flip={flip}
+        className={swells && pressed && was.turned ? "star-swell" : ""}
+      />
     </button>
   );
 }

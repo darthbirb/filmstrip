@@ -33,7 +33,9 @@ export function EmptyState({ glyph, title, note, path, children }: Props) {
           {path}
         </p>
       )}
-      {children && <div className="flex flex-wrap justify-center gap-1.5 pt-1.5">{children}</div>}
+      {children && (
+        <div className="flex max-w-full flex-wrap justify-center gap-1.5 pt-1.5">{children}</div>
+      )}
     </div>
   );
 }

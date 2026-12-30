@@ -177,6 +177,7 @@ rounded:
   box: 7px
   nested: 8px
   control: 9px
+  plate: 10px
   overlay: 12px
 spacing:
   caption: clamp(2.25rem, 10dvh, 3rem)
@@ -205,6 +206,7 @@ spacing:
   chevron: 1.25rem
   control: 2rem
   volume: 9.1875rem
+  plate: 2.5rem
   chip: 1.625rem
   chip-remove: 1.125rem
   badge: 1.25rem
@@ -236,11 +238,11 @@ spacing:
   band-cover: 9rem
   band-cover-height: 6.75rem
   cover-choice: 3.25rem
-  strip: 6rem
-  strip-inset: 0.375rem
-  strip-step: 1.5rem
-  strip-step-height: 3.25rem
-  strip-fade: 3rem
+  stage: clamp(0.375rem, 3dvh, 0.875rem)
+  strip-frame: clamp(1.25rem, 15.5dvh - 1rem, 3.625rem)
+  details-least: 4rem
+  strip-gap: 0.5625rem
+  strip-step: 1.75rem
   pane-set-least: 2.25rem
   pane-set-least-long: 4rem
   menu: 14rem
@@ -499,25 +501,25 @@ components:
     textColor: "{colors.fg}"
     typography: "{typography.heading}"
   pane-picture:
+    borderColor: "{colors.line}"
     rounded: "{rounded.control}"
   video-plate:
     backgroundColor: "{colors.veil}"
     textColor: "{colors.on-veil}"
-    typography: "{typography.small}"
-    rounded: "{rounded.control}"
-    height: "{spacing.control}"
+    typography: "{typography.ui}"
+    rounded: "{rounded.plate}"
+    height: "{spacing.plate}"
   video-plate-glyph:
-    textColor: "{colors.on-veil-mid}"
-    typography: "{typography.glyph}"
+    textColor: "{colors.on-veil}"
+    typography: "{typography.glyph-bar}"
   video-plate-track:
     backgroundColor: "{colors.track}"
-    height: "{spacing.progress}"
   video-plate-thumb:
     backgroundColor: "{colors.played}"
     rounded: "{rounded.thumb}"
   video-plate-speed:
-    textColor: "{colors.on-veil-mid}"
-    typography: "{typography.small}"
+    textColor: "{colors.on-veil}"
+    typography: "{typography.ui}"
   video-plate-volume:
     backgroundColor: "{colors.veil}"
     rounded: "{rounded.control}"
@@ -535,7 +537,8 @@ components:
     backgroundColor: "{colors.raised-hi}"
   action-bar:
     backgroundColor: "{colors.panel}"
-    height: "{spacing.toolbar}"
+    borderColor: "{colors.line}"
+    height: "{spacing.header}"
   menu:
     backgroundColor: "{colors.card}"
     borderColor: "{colors.line}"
@@ -604,26 +607,18 @@ components:
     rounded: "{rounded.control}"
   filmstrip:
     backgroundColor: "{colors.panel}"
-    height: "{spacing.strip}"
-    padding: "{spacing.strip-inset}"
+    padding: "{spacing.strip-gap}"
   filmstrip-frame:
-    rounded: "{rounded.control}"
-  filmstrip-fade:
-    backgroundColor: "{colors.panel}"
-    width: "{spacing.strip-fade}"
+    borderColor: "{colors.line}"
+    rounded: "{rounded.box}"
+    height: "{spacing.strip-frame}"
   filmstrip-step:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.fg}"
-    typography: "{typography.glyph}"
-    rounded: "{rounded.nested}"
+    typography: "{typography.glyph-bar}"
+    rounded: "{rounded.control}"
     width: "{spacing.strip-step}"
-    height: "{spacing.strip-step-height}"
-  stat-chip:
-    backgroundColor: "{colors.raised}"
-    textColor: "{colors.fg}"
-    typography: "{typography.small}"
-    rounded: "{rounded.nested}"
-    height: "{spacing.chip}"
+    height: "{spacing.strip-frame}"
   facts-term:
     textColor: "{colors.fg-dim}"
     typography: "{typography.eyebrow}"
@@ -695,9 +690,9 @@ for hours, in a quiet, photo-first language.
 
 **The reference is [docs/design/LOOK.md](design/LOOK.md)** and the drawings beside it, built a step
 at a time. The colours, the type, the icons, the buttons, the tags, the fields, the scrollbars, what
-opens over the window, navigation, the window bar and the grid with everything round it are the new
-look's; the pane and the sections inside Settings are still laid out as the older sheets in
-`docs/design/` draw them. Where the build departs from the
+opens over the window, navigation, the window bar, the grid with everything round it and the pane
+with its filmstrip are the new look's; full screen, a folder's details, the messages, the Trash and
+the sections inside Settings are still laid out as the older sheets in `docs/design/` draw them. Where the build departs from the
 drawings, DECISIONS.md "The look" says so.
 
 The chrome is neutral grey with black lines, and the type is heavy. The pictures are most of the
@@ -795,9 +790,9 @@ bold family on a control, where it names an action. All ship inside the app and 
 | `key` | 12 on 12, 600 | A destination key's digit; the key at the end of a menu's row; a video's length on its tile, at 700. |
 | `micro` | 11 on 11, 700 | A count that rides a glyph. |
 | `wordmark` | 16 on 20, 800, tight | The name beside the mark in the bar. |
-| `glyph-play`, `glyph-path`, `glyph-check` | 10, 11 and 13 | The play before a video's length. The chevrons of the breadcrumb. The check in a tile's box. |
-| `glyph-small`, `glyph`, `icon` | 12, 15 and 18 | A dropdown's caret. Chevrons, a strip step, a menu option, a tile's star, every glyph on the video plate. A control's or a row's glyph. |
-| `glyph-bar` | 16 | Every glyph in the window bar, and a tile's eye. |
+| `glyph-play`, `glyph-path`, `glyph-check` | 10, 11 and 13 | The play before a video's length. The chevrons of the breadcrumb and of a path in the details. The check in a tile's box. |
+| `glyph-small`, `glyph`, `icon` | 12, 15 and 18 | A dropdown's caret, and the pane's details'. Chevrons, a menu option, a tile's star. A control's or a row's glyph. |
+| `glyph-bar` | 16 | Every glyph in the window bar and on the video plate, a strip step, and a tile's eye. |
 | `glyph-rail` | 20 | A place's glyph in a folded panel's rail. |
 | `glyph-none` | 22 | The glyph on a tile with No Preview. |
 | `glyph-large` | 32 | The glyph that stands in an empty pane or an empty place. |
@@ -925,9 +920,11 @@ measured, never a breakpoint. DECISIONS.md "The interface size" has the reasonin
 - **Tiles** are `grid-gap` apart and `grid-inset` in from the grid's edges, its scrollbar 4px clear of
   the edge; what sits on a tile sits `tile-inset` from its corner.
 - **The pane** stacks its details when opened, at most half its height; the picture, taking the
-  rest and standing on the panel; and a `strip`-tall filmstrip, its frames `strip-inset` from its top and bottom and
-  `tile-gap` apart, each the `--aspect-strip` shape whatever the picture's own. Its ends are
-  padded clear of the steps that float over them.
+  rest and standing on the panel `stage` in from it; the action bar; and the filmstrip, its frames
+  `strip-frame` tall and `strip-gap` apart, each the `--aspect-strip` shape whatever the picture's
+  own. A step stands beside either end of the strip, clear of it. In a short window `stage` and
+  `strip-frame` get smaller; then open details give way, down to `details-least`; and past the room
+  a video's plate needs the pane scrolls. Over the grid the pane is never wider than the window.
 - **The pane shows `--pane-set` files at most**, twelve, a count rather than a length, set from
   the frame rate measured with that many originals on screen. It plays every clip among them that
   the machine keeps time with; the ones added last pause while it falls behind, holding the frame
@@ -961,7 +958,7 @@ fading with it. On its way out it keeps what it held and takes no click. A list 
 suggestions or a tag field's offers, goes at once: it comes and goes between two letters.
 
 **A soft shadow is left where the new look has not reached**: `shadow-overlay`, under a folded panel
-opened over the grid at `--z-overlay`, a video's volume column, the drag ghost, the search field's
+opened over the grid at `--z-overlay`, the drag ghost, the search field's
 refusal and the lines that come out beside the folded rail.
 
 **The small one says a thing can be pressed.** `raise` draws both parts of it: an `--outline` (2px) in
@@ -982,9 +979,10 @@ A parent that clips leaves a raised control the shadow's and the focus ring's ro
 
 ## Shapes
 
-Five radii: `overlay` for what lies over the window; `control` for a control, a row and a tile; `nested`
+Six radii: `overlay` for what lies over the window; `plate` for a video's controls; `control` for a
+control, a row, a tile and the picture in the pane; `nested`
 for anything inside one, such as an option, a label chip or a small button; `box` for a tile's
-selection box; `badge` for a small plate over a picture, a checkbox, a key and a step of the
+selection box and a frame of the strip; `badge` for a small plate over a picture, a checkbox, a key and a step of the
 breadcrumb. A tag is a pill, so the two chip families differ by shape,
 never by height.
 
@@ -1262,11 +1260,12 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Run heading.** Over a run of tiles, a day in the Trash, a search's folders or its files: `run` in
   `fg`, a count after it in `fg-dim` at 600, in the `heading` room, 8px over what it heads, and never
   less than `--heading-least`, which keeps the focus ring under it off its words.
-- **The pane's picture.** Sized by its own shape and centred in what the pane has left, at the
-  `control` corner, with nothing drawn behind it: the space around it is the pane.
+- **The pane's picture.** `pane-picture`: sized by its own shape and centred in what the pane has
+  left, in an `--outline` of `line` outside it, so none of it is covered, at the `control` corner. It
+  has no shadow and never moves. Nothing is drawn behind it: the space around it is the pane.
 - **The pane's set.** Several files at one scale, each its original at its own shape and the
-  `control` corner, in rows centred in the media area, `tile-gap` apart, each file on its row's
-  middle line. A file the area holds below the floor stands centred in a band the floor's size
+  `control` corner, outlined as the pane's picture is, in rows centred in the media area, their
+  outlines `grid-gap` apart, each file on its row's middle line. A file the area holds below the floor stands centred in a band the floor's size
   across its row. The header counts them and their size in tabular `ui` `fg-mid` and is no
   disclosure; the action bar goes. Under the pointer or the keyboard's focus a file shows a badge
   button with × a `tile-inset` in from its band's top-right; a video loops muted with its mute
@@ -1277,8 +1276,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   accepting row's 2px `move-ink` ring inside its edge at the `control` corner, and no wash.
 - **A folder in the pane.** The pane's four parts, filled by a folder. The header's disclosure
   holds its name in `fg`, ending in an ellipsis, then its files, all of them, which never leave, or
-  `offline` in `small` `fg-dim`. The cover stands in the picture's place at its own shape and
-  the `control` corner, with the band's pencil and *Cover* plate, or the extension on the hatch
+  `offline`, in `small` `fg-dim`. The cover stands in the picture's place at its own shape,
+  outlined as the picture is, with the band's pencil and *Cover* plate, or the extension on the hatch
   when it has nothing to draw, at its own shape or 4:3; an empty folder has the empty
   state there instead, and an offline one the grid's offline state. The bar holds Open, a
   worded button with the `goInto` arrow that gives way in an ellipsis, then Show in Explorer and
@@ -1287,14 +1286,17 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Badge button.** A glyph that acts on a picture: a `badge` square at the `badge` corner on
   `veil`, its glyph `glyph-small` in `on-veil`, `hover-wash` under the pointer and the focus ring
   for the keyboard; the cover's pencil is one too.
-- **Pane disclosure.** The pane's header row, a plain button the row's width: a chevron and the item's
-  shape, length and size in tabular `ui` figures. Opened, it keeps `raised-hi`, the
-  chevron turns down, and the figures give way to Details, since the File row says them.
-- **Action bar.** A `toolbar`-tall row between the picture and the filmstrip, holding what the app
-  can do to the file. Favourite sits at the left and never leaves; the rest fill from the right, and
+- **Pane disclosure.** The pane's header row, a plain button the row's width: a `glyph-small` caret
+  in `fg-dim` and the item's shape, length and size in bold tabular `ui` figures, uprights between
+  them. With no room for all three the last goes first, and is still read aloud. Opened, it keeps
+  `raised-hi`, the caret turns over, and the figures give way to Details, since the File row says
+  them. No line parts the header from what is under it, but in full screen.
+- **Action bar.** A row as tall as the header, between the picture and the filmstrip, under an
+  `--outline` of `line`, holding what the app can do to the file, 8px apart. Favourite sits at the left and never leaves; the rest fill from the right, and
   each one that does not fit moves into a menu under a `more` glyph. What fits is measured against
   the real width, never a width written down. Each is of its kind, but Favourite, which is plain until
   it is on: then it is `favourite` and its star is filled, so it reads by its shape as well as its colour.
+  As it is turned on the star swells to `--star-swell` and back, once.
   A file in the Trash has two worded buttons from the left, Restore and Restore to…, and no ⋯.
 - **Menu.** A `menu`-wide list of actions on the `overlay` surface, its options a `tile-gap` inside the
   outline. Each is `control` tall in `fg` at 600, and on `chosen` under the pointer or with the keyboard
@@ -1352,10 +1354,14 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   wears the pressed state and the fold button is gone. It goes with the item, so a pane showing
   nothing has none. The header row keeps its height, its disclosure and its figures either way.
   Around the picture the ground goes from `panel` to `stage`.
-- **Filmstrip.** A frame for each item in the place, the one shown centred and carrying the
-  `in-pane` ring, the rest sitting back at `--strip-rest` until the pointer is on one. The panel
-  fades in over both ends, and a plain button at the `nested` corner, `strip-step` by
-  `strip-step-height`, stands over each; at the first or last frame its step is disabled.
+- **Filmstrip.** A frame for each item in the place, `strip-frame`: outlined in `line` at the `box`
+  corner, the one shown centred and carrying the `in-pane` ring, `--strip-ring` (3px) wide outside the
+  outline, the rest sitting back at `--strip-rest` until the pointer is on one. A frame never moves
+  or gains a shadow. Under the frames is the slim scrollbar every list has, the wheel runs the strip
+  sideways, and `strip-ends` fades its last `strip-gap` at either end. A step stands on either side of
+  it, a plain raised button `strip-step` wide and as tall as a frame, disabled at the first or last.
+  The `in-pane` ring grows in over `--motion-size`, and over `--motion-key` (60ms) for the keyboard,
+  whose own ring lies inside a frame's outline, since the strip would cut one outside it.
 - **Empty state.** A `glyph-large` glyph in `fg-faint` over a Title Case line in `empty`,
   but for a state word, which keeps its own case: Archive is offline.
   One shape for every empty place, with its own glyph and its own words: a cleared Sorting Box, an
@@ -1380,31 +1386,30 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   picture, *Cover* or *First*, is the same plate in `eyebrow`.
   One that acts takes `hover-wash` under the pointer and the focus ring, never a new ground.
 - **Video plate.** A video's controls, over the picture's foot a `tile-gap` in from its edges and as
-  wide as the picture rather than the pane: `control`-tall at the `control` corner on `veil`,
-  holding play, the frame back and forward, the track, the time, the mute and the speed, `tile-gap`
-  apart. Every glyph on it is `glyph`, play included; play is the one filled and in `on-veil`, and
-  the steps and the mute are `on-veil-mid`, `on-veil` under the pointer and while muted. A step at
-  the clip's first or last frame falls to `on-veil-faint`; a clip with no frame rate has none. The
-  speed is its figure in `small` tabular figures, `on-veil-mid` at 1× and `on-veil` off it; pressed,
-  a dropdown's list of the four opens upward, its right edge on the plate's. Under the pointer or
-  the focus the mute raises the volume over itself: a `control`-wide, `volume`-tall column on `veil`
-  at the `control` corner, with a `line` ring and `shadow-overlay`, holding the track stood up and
-  thickened, filling with `on-veil` from its foot. The track is a `progress`-tall pill of `track`
-  filling with `played`, at least `1.5rem` wide; under the pointer or the keyboard's focus it
-  thickens and a `thumb`-cornered thumb stands at the position, taller and ringed in `track-ring`
-  while held. Its target is the plate's whole height across the track. The time is `small` tabular
-  figures in `on-veil`, the elapsed then a slash and the total. **As the plate narrows the speed
-  leaves first, then both steps together, then the total, its slash with it, then the mute**; play,
-  the track and the elapsed never leave. Each goes when what is left would squeeze the track below
-  its least, measured, never at a width written down. Paused, the plate is always up; playing, it is
+  wide as the picture rather than the pane: `plate`-tall at the `plate` corner on `veil`, holding
+  play, the frame back and forward, the time gone, the track, the length, the mute and the speed,
+  12px apart. All of it is in `on-veil`, the glyphs `glyph-bar`, play the one filled, and the figures
+  bold tabular `ui`. A control takes `hover-wash` under the pointer, reaching 6px past its glyph into
+  the gaps. A step at the clip's first or last frame falls to `on-veil-faint` and takes none; a clip
+  with no frame rate has no steps. The speed is its figure; pressed, a dropdown's list of the four
+  opens upward, its right edge on the plate's. Under the pointer or the focus the mute raises the
+  volume over itself: a `control`-wide, `volume`-tall column on `veil` at the `control` corner in an
+  `--outline` of `line`, in the top layer so a short picture never cuts it, holding the track stood
+  up and filling with `on-veil` from its foot. The track is a 6px pill of `track` filling with
+  `played`, at least `1.5rem` wide; under the pointer or the keyboard's focus a `thumb`-cornered thumb
+  stands at the position, taller and ringed in `track-ring` while held. Its target is the plate's whole height. **As the plate narrows the
+  speed leaves first, then both steps together, then the length, then the mute**; play, the time gone
+  and the track never leave, and the plate runs past a clip narrower than they are. Each goes when
+  what is left would squeeze the track below its least, measured, never at a width written down.
+  Over a picture shorter than itself the plate stands across the middle. Paused, the plate is always up; playing, it is
   up while the pointer is on the picture, for `--linger` after it leaves, and while the keyboard's
   focus is in it.
 - **Unshown plate.** A file the window cannot show stands as its thumbnail, at the size the file
   would fit at, or as the hatch in its shape, 4:3 where that is not known. Across its foot, where a
   video's controls would be, is the video plate's glass: **Can’t Play Here**, or **Can’t Show Here**
-  for a picture, in `small` `on-veil`, the extension in `key` `on-veil-mid`, and at the end **Open
-  with Default App**, a `chip`-tall button at the `badge` corner in `on-veil-mid`, `on-veil` under
-  the pointer, its focus ring inside. **As the plate narrows the button's words go first**, to the
+  for a picture, in bold `ui` `on-veil`, the extension in `on-veil-mid`, and at the end **Open
+  with Default App**, a button at the `badge` corner that takes `hover-wash` under the pointer, its
+  focus ring inside. **As the plate narrows the button's words go first**, to the
   `openExternal` glyph with the words as its tooltip, **then the extension**, which begins the
   header's figures instead; the message and the glyph never leave, and over a picture narrower than
   they are the plate runs past its edges. Measured, never at a width written down. It never fades,
@@ -1416,14 +1421,15 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   bottom-left states the scale, and is the way back: under the pointer the figure becomes the `fit`
   glyph and **Fit**. The media area clips the picture at its `control` corner at every scale. The
   pointer is the grab hand only while there is somewhere to drag to.
-- **Stat chip.** A measured value, a shape, a length or a size, on `raised` at `nested` corners.
-  The kind of file after them is the same chip in `fg-mid`. All are flat.
-- **Facts.** Terms in `eyebrow`, in a column as wide as the longest of them, values in
-  `fg-mid`, each row the height of a chip.
+- **Facts.** Terms in `ui` at 600 in `fg-dim`, in a column 52px wide or as wide as the longest of them,
+  values in `ui` at 600 in `fg`, each row at least the height of a chip. **What a file measures is
+  plain figures**, its shape, length and size in `fg`, then its kind and codec in `fg-dim`, an upright
+  between each two and none where a line starts. A folder of a path is words that take `hover-wash`
+  under the pointer, a chevron after each.
 - **Chip.** A tag is a pill in bold `small`, `on-tag-ground` on `tag-ground`; one that comes from a
   folder is quieter, `fg-mid` on `panel`. A label is `split`: its key sunk on `ground` in `fg-mid` and
   its value on `raised`, the outline running round the two and between them, and it is never shown
-  without the key. A folder's name among its tags
+  without the key. What is too long for its row ends in an ellipsis, the key as much as the value. A folder's name among its tags
   leads with the folder glyph in `glyph-small`. In the pane's details and a folder's band each is
   a control that searches for itself: outlined in `line` with no shadow at rest, under the pointer it
   takes a lighter ground and the shadow, and its tooltip says what a click writes; an inherited one's
@@ -1644,17 +1650,21 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 that changes size: a panel folding, a push-down, the pane growing to full screen, Settings and its
 `scrim` coming and going, and a tile's ring and marks growing in. `--motion-swap`
 (220ms) is content cross-fading *under* a size change — the longer of the two, so the box settles
-before the fade finishes rather than under it. The one fade with no size change is a theme giving
-way to another, the whole window at once. `--motion-quick` (120ms) is a colour, a chevron
+before the fade finishes rather than under it. Two fades have no size change: a theme giving way to
+another, the whole window at once, and a picture arriving in the pane, the one before it gone at once. `--motion-quick` (120ms) is a colour, a chevron
 turning, a frame's opacity, and anything else that opens over the window coming and going.
 All three take `--ease-out`, but for a tile's star, eye and check, which grow on `--ease-pop`, a little
 past their size and back; and all three go to zero under reduced motion.
+
+**The strip glides to the picture after a click**, on a frame or on a step, at the browser's own pace
+and never from further than its own width away. For the keyboard, in another place and under reduced
+motion it is there at once. DECISIONS.md "The pane".
+
 `--hold` (600ms) is a wait, not a motion: how long a dragged ghost rests on a closed row before the
 row opens, kept to drop targets that open to take a drop, and left as it is under reduced motion.
 `--linger` (1500ms) is the other wait: how long a playing video's plate stays up once the pointer
-has left the picture, also left as it is under reduced motion. Nothing else moves: the pane's
-contents are replaced without a transition, the grid never animates its layout, the strip never
-scrolls smoothly, the splitter follows the pointer exactly, and nothing animates on first paint.
+has left the picture, also left as it is under reduced motion. Nothing else moves: the grid never
+animates its layout, the splitter follows the pointer exactly, and nothing animates on first paint.
 
 ## Do's and Don'ts
 

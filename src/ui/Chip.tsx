@@ -1,18 +1,7 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent } from "react";
 
 import { Glyph } from "./Glyph";
 import { takeKeys } from "./taken-keys";
-
-/** A measured value as a chip: a shape, a length, a size. Quiet for what only names a kind. */
-export function Stat({ children, quiet = false }: { children: ReactNode; quiet?: boolean }) {
-  return (
-    <span
-      className={`inline-flex h-chip items-center rounded-nested bg-raised px-2 text-small tabular-nums ${quiet ? "text-fg-mid" : "text-fg"}`}
-    >
-      {children}
-    </span>
-  );
-}
 
 type Props = {
   value: string;
@@ -40,7 +29,7 @@ const LIFTS = "cursor-default raise raise-chip";
 const ECHOED = "[--edge:var(--color-danger-ink)]";
 
 const HALF = "flex items-center px-1.5";
-const KEY = `${HALF} rounded-l-badge bg-ground text-fg-mid`;
+const KEY = `${HALF} min-w-0 rounded-l-badge bg-ground text-fg-mid`;
 const VALUE = `${HALF} min-w-0 rounded-r-badge`;
 
 /** A tag from above that cannot be pressed: with no outline, the wash is what shows it. */
@@ -97,7 +86,7 @@ export function Chip({
           {...removeKeys}
           className={`raise-part cursor-default outline-none hover:text-fg ${KEY}`}
         >
-          {tagKey}
+          <span className="truncate">{tagKey}</span>
         </button>
         <span
           className={`gap-0.5 bg-raised text-fg group-hover:bg-raised-hi group-hover:pr-0.5 group-has-focus-visible:pr-0.5 ${VALUE}`}
@@ -127,7 +116,9 @@ export function Chip({
         aria-description={description}
         className={`group h-chip max-w-full font-bold text-small ${onSearch ? `split focus-ring ${LIFTS} ${echoed ? ECHOED : ""}` : "inline-flex overflow-hidden rounded-nested"}`}
       >
-        <span className={KEY}>{tagKey}</span>
+        <span className={KEY}>
+          <span className="truncate">{tagKey}</span>
+        </span>
         <span
           className={`${VALUE} ${inherited ? `text-fg-mid ${onSearch ? "bg-panel group-hover:bg-wash group-hover:text-fg" : "bg-wash"}` : `bg-raised text-fg ${onSearch ? "group-hover:bg-raised-hi" : ""}`}`}
         >

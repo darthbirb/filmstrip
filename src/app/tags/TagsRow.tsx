@@ -101,7 +101,7 @@ export function TagsRow({ owner, tags, nameTitle, onAdd, onRemove }: TagsRowProp
   };
 
   return (
-    <span ref={row} className="flex flex-wrap items-center gap-1.5 py-px">
+    <span ref={row} className="flex flex-wrap items-center gap-1.75">
       <Chips
         tags={tags}
         nameTitle={nameTitle}

@@ -24,6 +24,7 @@ import { type Fact, Facts } from "../../ui/Facts";
 import { Glyph } from "../../ui/Glyph";
 import { LabelField, LabelValueField } from "../../ui/LabelField";
 import { NoteField } from "../../ui/NoteField";
+import { PathStep } from "../../ui/PathStep";
 import { Plate } from "../../ui/Plate";
 import { PushDown } from "../../ui/PushDown";
 import { Segmented } from "../../ui/Segmented";
@@ -110,7 +111,7 @@ export function FolderFacts({ detail, source }: FactsProps) {
     ["Path", <BandPath key="path" place={place} source={source} />],
     [
       "Status",
-      <span key="status" className="flex flex-wrap items-center gap-2 py-px">
+      <span key="status" className="flex flex-wrap items-center gap-1.75">
         <Segmented
           label="Status"
           size="chip"
@@ -259,26 +260,22 @@ function BandPath({ place, source }: { place: Place & { kind: "folder" }; source
       </span>
     );
   }
-  if (below.length === 0) return <span className="text-fg">{root}</span>;
+  if (below.length === 0) return <span>{root}</span>;
   // The source's own folder goes by its directory here, as a path is written.
   const steps = place.path
     .slice(0, -1)
     .map((crumb, index) => ({ id: crumb.id, title: index === 0 ? root : crumb.title }));
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
+    <span className="flex flex-wrap items-center gap-x-1.5">
       {steps.map((step, index) => (
-        <span key={step.id} className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setPlace({ ...place, path: place.path.slice(0, index + 1) })}
-            className="focus-ring-inset -mx-1 rounded-badge px-1 transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none"
-          >
-            {step.title}
-          </button>
-          <Glyph name="chevronRight" className="text-fg-faint text-glyph-small" />
-        </span>
+        <PathStep
+          key={step.id}
+          onClick={() => setPlace({ ...place, path: place.path.slice(0, index + 1) })}
+        >
+          {step.title}
+        </PathStep>
       ))}
-      <span className="text-fg">{below.at(-1)?.title}</span>
+      <PathStep last>{below.at(-1)?.title}</PathStep>
     </span>
   );
 }
@@ -322,7 +319,7 @@ function LabelsRow({ folderId, title, labels, keysBelow }: LabelsRowProps) {
   };
 
   return (
-    <span ref={row} className="flex flex-wrap items-center gap-1.5 py-px">
+    <span ref={row} className="flex flex-wrap items-center gap-1.75">
       {labels.map((label) => {
         const own = label.from === null;
         const key = label.key ?? "";

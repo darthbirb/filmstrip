@@ -28,6 +28,10 @@ type Action = {
   run: () => void;
 };
 
+/** The pane's bar under what it shows. Its groups keep the bar's own gap, which it measures by. */
+export const BAR =
+  "flex h-header shrink-0 items-center gap-2 border-line border-t-(length:--outline) bg-panel px-3.5";
+
 /** What the app can do to the file the pane is showing. DECISIONS.md "The pane". */
 export function Actions({ item }: { item: ItemDetail }) {
   return item.trashedAt === null ? <InLibrary item={item} /> : <InTrash item={item} />;
@@ -42,12 +46,7 @@ function InTrash({ item }: { item: ItemDetail }) {
   const restoreTo = useRef<HTMLButtonElement>(null);
   useAnswer(bar, item.id);
   return (
-    <div
-      ref={bar}
-      role="toolbar"
-      aria-label="Actions"
-      className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t bg-panel px-1.5"
-    >
+    <div ref={bar} role="toolbar" aria-label="Actions" className={BAR}>
       <Button
         glyph="putBack"
         kind="move"
@@ -121,17 +120,13 @@ function InLibrary({ item }: { item: ItemDetail }) {
   const folded = actions.filter((action) => action.menuOnly || !shown.includes(action));
 
   return (
-    <div
-      ref={bar}
-      role="toolbar"
-      aria-label="Actions"
-      className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t bg-panel px-1.5"
-    >
+    <div ref={bar} role="toolbar" aria-label="Actions" className={BAR}>
       {/* Favourite and Move to… never leave the bar: they are the two that change the library. */}
-      <div ref={kept} className="flex shrink-0 items-center gap-1.5">
+      <div ref={kept} className="flex shrink-0 items-center gap-2">
         <GlyphButton
           glyph="star"
           filled={favorite}
+          swells
           pressed={favorite}
           kind={favorite ? "favourite" : "plain"}
           label={favorite ? "Remove Favourite" : "Favourite"}
@@ -156,7 +151,7 @@ function InLibrary({ item }: { item: ItemDetail }) {
           Move to…
         </Button>
       </div>
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center gap-2">
         {shown.map((action) => (
           <GlyphButton
             key={action.id}

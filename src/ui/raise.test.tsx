@@ -5,9 +5,10 @@ import { render } from "vitest-browser-react";
 import { contrast, type Rgb } from "../lib/contrast";
 import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
-import { Chip, KeyOnlyChip, Stat } from "./Chip";
+import { Chip, KeyOnlyChip } from "./Chip";
 import { AddPill, ChipButton } from "./ChipButton";
 import { Dropdown } from "./Dropdown";
+import { Facts } from "./Facts";
 import { FolderCard } from "./FolderCard";
 import { GlyphButton } from "./GlyphButton";
 import { KeyChip } from "./KeyChip";
@@ -18,6 +19,7 @@ import { Segmented } from "./Segmented";
 import { SetChip } from "./SetChip";
 import { StepButton } from "./StepButton";
 import { TermChip } from "./TermChip";
+import { WrappedFigures } from "./Upright";
 
 // What can be pressed is raised, and nothing else is. DESIGN.md "Elevation & Depth".
 
@@ -303,7 +305,7 @@ test("what cannot be pressed now lies flat, with no fill and a faint outline", a
 test("a fact and a tag that cannot be pressed are flat", async () => {
   const screen = await render(
     <>
-      <Stat>1920 × 1080</Stat>
+      <Facts facts={[["File", <WrappedFigures key="file" parts={["1920 × 1080", "2.3 MB"]} />]]} />
       <Chip value="trips" />
       <Chip value="dahab" inherited />
       <Chip value="cairo" tagKey="location" />

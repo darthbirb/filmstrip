@@ -1,3 +1,5 @@
+import { getPaneItem } from "./pane-store";
+
 // The pane's one picture, once drawn, and a focus asked of a picture not drawn yet. Only the next
 // picture drawn may answer a request, so one that never arrives is not answered by a later one.
 let drawn: { id: number; area: HTMLElement } | null = null;
@@ -27,15 +29,18 @@ export function forgetPictureFocus() {
 export function holdPicture(id: number, area: HTMLElement) {
   const own = { id, area };
   drawn = own;
+  const release = () => {
+    if (drawn === own) drawn = null;
+  };
+  // The picture before may be drawn once more on its way out, and is no answer.
+  if (getPaneItem() !== id) return release;
   if (wanted === "next" || wanted === id) {
     answer(id, area);
   } else {
     stopWaiting();
     wanted = null;
   }
-  return () => {
-    if (drawn === own) drawn = null;
-  };
+  return release;
 }
 
 /** The pane's picture may have come within reach, as entering full screen unfolds a folded pane. */

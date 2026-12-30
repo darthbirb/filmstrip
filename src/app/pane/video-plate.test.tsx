@@ -47,7 +47,7 @@ async function renderPlate(width: number, frameUs: number | null = null) {
   const plate = screen.getByRole("toolbar", { name: "Playback" });
   await expect.element(plate).toBeVisible();
   // Every width below is the faces' own, not a fallback's.
-  await document.fonts.load("700 12px Archivo", "0:00 / 1:12 1.5×");
+  await document.fonts.load("700 12px Archivo", "0:00 1:12 1.5×");
   await document.fonts.ready;
   return { screen, plate: plate.element() as HTMLElement };
 }
@@ -72,7 +72,7 @@ const box = (element: Element | null) => element?.getBoundingClientRect().width 
 test("every glyph on the plate is drawn at the scale's one glyph size", async () => {
   const { plate } = await renderPlate(480, FRAME);
   const root = getComputedStyle(document.documentElement);
-  const glyph = Number.parseFloat(root.getPropertyValue("--text-glyph")) * 16;
+  const glyph = Number.parseFloat(root.getPropertyValue("--text-glyph-bar")) * 16;
 
   const glyphs = [...plate.querySelectorAll("button:not([popover] *) .glyph")];
   expect(glyphs).toHaveLength(4);
@@ -85,16 +85,49 @@ test("every glyph on the plate is drawn at the scale's one glyph size", async ()
     HTMLElement,
     HTMLElement,
   ];
-  // Play is told apart by being the one filled and in white, not by a size of its own.
+  // Play is told apart by being the one filled, not by a size or a white of its own.
   expect(play.classList.contains("glyph-fill")).toBe(true);
   expect(getComputedStyle(play).color).toBe("rgb(255, 255, 255)");
   expect(back.dataset.icon).toBe("caret-line-left");
   expect(forward.dataset.icon).toBe("caret-line-right");
   // At the first frame there is nowhere back to go, so that step is faint.
   expect(getComputedStyle(back).color).toBe("rgb(134, 134, 134)");
-  expect(getComputedStyle(forward).color).toBe("rgb(206, 206, 206)");
+  expect(getComputedStyle(forward).color).toBe("rgb(255, 255, 255)");
   expect(mute.classList.contains("glyph-fill")).toBe(false);
-  expect(getComputedStyle(mute).color).toBe("rgb(206, 206, 206)");
+  expect(getComputedStyle(mute).color).toBe("rgb(255, 255, 255)");
+});
+
+test("the time gone stands before the track and the length after it, with no slash", async () => {
+  const { plate } = await renderPlate(480, FRAME);
+  const at = (selector: string) =>
+    (plate.querySelector(selector) as Element).getBoundingClientRect();
+  const track = at("[aria-label='Seek']");
+  expect(at("[data-time='elapsed']").right).toBeLessThan(track.left);
+  expect(at("[data-time='total']").left).toBeGreaterThan(track.right);
+  expect(plate.textContent).not.toContain("/");
+});
+
+test("the track can be pressed over the plate's whole height", async () => {
+  const { plate } = await renderPlate(480, FRAME);
+  const track = plate.querySelector("[aria-label='Seek']") as HTMLElement;
+  const { left, width } = track.getBoundingClientRect();
+  const { top, bottom } = plate.getBoundingClientRect();
+  for (const y of [top + 1, (top + bottom) / 2, bottom - 1]) {
+    expect(track.contains(document.elementFromPoint(left + width / 2, y))).toBe(true);
+  }
+});
+
+test("under the pointer a control on the plate takes a wash, and a step with nowhere to go takes none", async () => {
+  const { screen } = await renderPlate(480, FRAME);
+  const wash = (name: string | RegExp) =>
+    getComputedStyle(screen.getByRole("button", { name }).element()).boxShadow;
+  for (const name of ["Play", "Next Frame", "Mute", /^Speed/]) {
+    expect(wash(name)).toBe("none");
+    await userEvent.hover(screen.getByRole("button", { name }));
+    expect(wash(name), String(name)).toContain("rgba(255, 255, 255, 0.09)");
+  }
+  await userEvent.hover(screen.getByRole("button", { name: "Previous Frame" }));
+  expect(wash("Previous Frame")).toBe("none");
 });
 
 test("as the plate narrows the speed leaves first, then both steps, the total and the mute, and play, the track and the elapsed never do", async () => {
@@ -109,7 +142,6 @@ test("as the plate narrows the speed leaves first, then both steps, the total an
     mute: true,
     speed: true,
   });
-  expect(plate.textContent).toContain("0:00 / 1:12");
 
   // What each piece takes, read from the plate while everything is on it.
   const style = getComputedStyle(plate);
@@ -118,17 +150,19 @@ test("as the plate narrows the speed leaves first, then both steps, the total an
   const slider = plate.querySelector("[aria-label='Seek']") as HTMLElement;
   const track = Number.parseFloat(getComputedStyle(slider).minWidth);
   expect(track).toBe(24);
-  const play = box(plate.querySelector("button[aria-label='Play']"));
-  const back = box(plate.querySelector("button[aria-label='Previous Frame']"));
-  const forward = box(plate.querySelector("button[aria-label='Next Frame']"));
+  // A button's ground reaches past its glyph into the gaps, and takes no room of its own there.
+  const glyph = (name: string) => box(plate.querySelector(`button[aria-label='${name}'] .glyph`));
+  const play = glyph("Play");
+  const back = glyph("Previous Frame");
+  const forward = glyph("Next Frame");
   const elapsed = box(plate.querySelector("[data-time='elapsed']"));
   const total = box(plate.querySelector("[data-time='total']"));
-  const mute = box(plate.querySelector("button[aria-label='Mute']"));
+  const mute = glyph("Mute");
   // The figure's room is its widest speed's, so choosing one never shuffles the plate.
   const speed = box(plate.querySelector("[data-piece='speed']"));
   const bare = padding + play + gap + track + gap + elapsed;
   const withMute = bare + gap + mute;
-  const withTotal = withMute + total;
+  const withTotal = withMute + gap + total;
   const withSteps = withTotal + back + gap + forward + gap;
   const everything = withSteps + gap + speed;
 
@@ -211,7 +245,7 @@ test("the speed opens the four upward over the figure, and the choice holds from
   const video = document.querySelector("video") as HTMLVideoElement;
   const figure = screen.getByRole("button", { name: "Speed: 1×" });
   await expect.element(figure).toHaveAttribute("title", "Speed");
-  expect(getComputedStyle(figure.element()).color).toBe("rgb(206, 206, 206)");
+  expect(getComputedStyle(figure.element()).color).toBe("rgb(255, 255, 255)");
 
   await figure.click();
   const list = screen.getByRole("listbox", { name: "Speed" });
@@ -234,7 +268,6 @@ test("the speed opens the four upward over the figure, and the choice holds from
   await expect.element(chosen).toHaveFocus();
   expect(video.playbackRate).toBe(1.5);
   expect(video.defaultPlaybackRate).toBe(1.5);
-  await expect.poll(() => getComputedStyle(chosen.element()).color).toBe("rgb(255, 255, 255)");
   await screen.unmount();
 
   const next = await renderPlate(560, FRAME);
@@ -283,7 +316,7 @@ test("the track seeks: a press goes where it lands, and the keys step and go to 
   await expect.element(screen.getByText("0:00")).toBeVisible();
 });
 
-test("the mute silences the clip and comes to full ink while it does", async () => {
+test("the mute silences the clip and changes its glyph while it does", async () => {
   const { screen } = await renderPlate(400);
   const video = document.querySelector("video") as HTMLVideoElement;
   await screen.getByRole("button", { name: "Mute" }).click();
@@ -294,7 +327,6 @@ test("the mute silences the clip and comes to full ink while it does", async () 
   await expect.element(unmute).toHaveAttribute("aria-pressed", "true");
   const glyph = unmute.element().querySelector(".glyph") as HTMLElement;
   expect(glyph.dataset.icon).toBe("speaker-slash");
-  await expect.poll(() => getComputedStyle(glyph).color).toBe("rgb(255, 255, 255)");
 
   await userEvent.keyboard("m");
   await expect.element(screen.getByRole("button", { name: "Mute" })).toBeVisible();

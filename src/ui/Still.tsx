@@ -17,7 +17,7 @@ export function Still({ anchor, tall = false, children }: Props) {
     <div
       data-still
       style={{ anchorName: anchor } as CSSProperties}
-      className={`flex shrink-0 ${tall ? "h-full" : ""}`}
+      className={`flex shrink-0 items-center ${tall ? "h-full" : ""}`}
     >
       {children}
     </div>

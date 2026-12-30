@@ -26,7 +26,8 @@ import { openFolders } from "../navigation/open-folders";
 import { useClipboard } from "../paste/clipboard";
 import { type Place, setPlace } from "../place";
 import { usePreferences } from "../preferences";
-import { DETAILS_ID, DetailsToggle } from "./DetailsToggle";
+import { BAR } from "./Actions";
+import { DETAILS, DETAILS_BOX, DETAILS_ID, DetailsToggle, STAGE } from "./DetailsToggle";
 import { StandIn } from "./PaneSet";
 import type { FolderShown } from "./pane-detail";
 import { FolderStrip } from "./Strip";
@@ -44,14 +45,10 @@ export function FolderPaneHeader({ shown, into }: { shown: FolderShown; into: Re
   const { detail, source } = shown;
   return (
     <DetailsToggle into={into}>
-      <span className="min-w-0 truncate text-fg">{folderTitle(detail, source)}</span>
-      {source.reachable ? (
-        <span className="shrink-0 text-fg-dim text-small tabular-nums">
-          {files(detail.allCount)}
-        </span>
-      ) : (
-        <span className="shrink-0 text-fg-dim text-small">offline</span>
-      )}
+      <span className="min-w-0 truncate">{folderTitle(detail, source)}</span>
+      <span className="shrink-0 text-fg-dim text-small">
+        {source.reachable ? files(detail.allCount) : "offline"}
+      </span>
     </DetailsToggle>
   );
 }
@@ -92,16 +89,12 @@ export function FolderPane({ shown }: { shown: FolderShown }) {
   return (
     <div className="flex h-full flex-col">
       <h2 className="sr-only">{title}</h2>
-      <PushDown open={open} className="max-h-1/2 shrink-0">
-        <section
-          id={DETAILS_ID}
-          aria-label="Details"
-          className="relative h-full overflow-auto border-line border-b bg-panel px-3 pt-1.5 pb-3"
-        >
+      <PushDown open={open} className={DETAILS_BOX}>
+        <section id={DETAILS_ID} aria-label="Details" className={DETAILS}>
           <FolderFacts detail={detail} source={source} />
         </section>
       </PushDown>
-      <div className="grid min-h-0 flex-1 p-2">{picture}</div>
+      <div className={`grid p-stage ${STAGE}`}>{picture}</div>
       <FolderBar shown={shown} place={place} title={title} />
       {source.reachable && <FolderStrip place={place} />}
     </div>
@@ -135,7 +128,7 @@ function FolderCover({ detail, title }: { detail: FolderDetail; title: string })
       {cover.status !== "loading" && (
         <span
           style={style as CSSProperties}
-          className="relative overflow-hidden rounded-control bg-ground"
+          className="pane-picture relative overflow-hidden bg-ground"
         >
           {src ? (
             <img
@@ -149,7 +142,7 @@ function FolderCover({ detail, title }: { detail: FolderDetail; title: string })
                 setDrawn(true);
               }}
               onError={() => setFailed((count) => count + 1)}
-              className={`size-full object-cover ${drawn ? "" : "opacity-0"}`}
+              className={`pane-arrive size-full object-cover ${drawn ? "" : "opacity-0"}`}
             />
           ) : (
             <StandIn ext={item?.ext ?? ""} />
@@ -210,15 +203,11 @@ function FolderBar({ shown, place, title }: { shown: Ready; place: Place; title:
   const path = shown.detail.path;
 
   return (
-    <div
-      ref={bar}
-      role="toolbar"
-      aria-label="Actions"
-      className="flex h-toolbar shrink-0 items-center gap-1.5 border-line border-t bg-panel px-1.5"
-    >
+    <div ref={bar} role="toolbar" aria-label="Actions" className={BAR}>
       <div className="min-w-0">
         <Button
           ref={into}
+          named
           glyph="goInto"
           title={`Open ${title}`}
           onClick={() => {
@@ -229,7 +218,7 @@ function FolderBar({ shown, place, title }: { shown: Ready; place: Place; title:
           Open {title}
         </Button>
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         {reveal && roomy && (
           <GlyphButton glyph="folderOpen" label={reveal.label} onClick={reveal.onSelect} />
         )}

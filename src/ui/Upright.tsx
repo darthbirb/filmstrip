@@ -13,14 +13,37 @@ export function Upright() {
   );
 }
 
+const present = (parts: readonly ReactNode[]) =>
+  parts.filter((part) => part !== false && part != null && part !== "");
+
 /** Figures side by side, an upright line between each two; what is empty leaves no line. */
 export function Figures({ parts }: { parts: readonly ReactNode[] }) {
-  const shown = parts.filter((part) => part !== false && part != null && part !== "");
-  return shown.map((part, at) => (
+  return present(parts).map((part, at) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: the parts have no other name, and never reorder.
     <Fragment key={at}>
       {at > 0 && <Upright />}
       {part}
     </Fragment>
   ));
+}
+
+/**
+ * The same over as many lines as they need. Each figure brings the upright before it, and one that
+ * starts a line has its upright cut off with the edge, so none hangs at either end.
+ */
+export function WrappedFigures({ parts }: { parts: readonly ReactNode[] }) {
+  return (
+    <span className="block overflow-hidden">
+      <span className="-ml-[calc(--spacing(4)+var(--outline))] flex flex-wrap">
+        {present(parts).map((part, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the parts have no other name, and never reorder.
+          <span key={at} className="whitespace-nowrap">
+            {at > 0 && <span className="sr-only">, </span>}
+            <span aria-hidden="true" className="upright" />
+            <span>{part}</span>
+          </span>
+        ))}
+      </span>
+    </span>
+  );
 }

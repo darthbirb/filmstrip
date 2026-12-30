@@ -18,8 +18,8 @@ type Props = {
   fill?: boolean;
 };
 
-// The picture sizes itself and carries the corner, so nothing is drawn around it. DECISIONS.md "The pane".
-const PICTURE = "max-h-full max-w-full rounded-control";
+// The picture sizes itself and carries the corner and the outline. DECISIONS.md "The pane".
+const PICTURE = "pane-picture pane-arrive max-h-full max-w-full";
 
 /** The item itself: a picture once its original is in, a video over its poster, or what stands in for either. */
 export function Media({ item, fill = false }: Props) {
@@ -76,7 +76,7 @@ export function Media({ item, fill = false }: Props) {
       // Nothing stands in while it loads, so it never flashes low. DECISIONS.md "The pane".
       <img
         key={attempt}
-        className={`${zoom.zoomed ? "max-w-none rounded-control" : PICTURE} ${shown ? "" : "opacity-0"}`}
+        className={`${zoom.zoomed ? "pane-picture max-w-none" : PICTURE} ${shown ? "" : "opacity-0"}`}
         style={zoom.style}
         src={convertFileSrc(item.path)}
         alt={item.diskName}

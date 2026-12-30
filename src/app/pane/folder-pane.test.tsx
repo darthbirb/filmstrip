@@ -304,7 +304,7 @@ test("a cover whose original cannot be drawn gives way to its thumbnail", async 
   const cover = pane(screen).getByRole("img", { name: "Cover of Trips" });
   await expect.poll(() => cover.query()?.getAttribute("src")).toBe(small);
   await expect.poll(() => (cover.element() as HTMLImageElement).naturalWidth).toBe(320);
-  expect(getComputedStyle(cover.element()).opacity).toBe("1");
+  await expect.poll(() => getComputedStyle(cover.element()).opacity).toBe("1");
   await expect.element(pane(screen).getByRole("button", { name: /^Choose Cover/ })).toBeVisible();
 });
 

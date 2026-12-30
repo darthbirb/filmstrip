@@ -51,8 +51,12 @@ export function tileFit(tile: Tile, sizes: MarkSizes) {
   const hasEye = tile.current && second;
   const afterEye = hasEye ? eye + gap : 0;
   const besideBox = inset + box + gap;
+  // The eye outranks the star: a tile in the pane with no room for its eye wears neither.
   const hasStar =
-    tile.starred && width >= besideBox + (low ? afterEye : 0) + star + inset && height >= box;
+    tile.starred &&
+    (hasEye || !tile.current) &&
+    width >= besideBox + (low ? afterEye : 0) + star + inset &&
+    height >= box;
 
   const left = low ? besideBox + afterEye : inset + afterEye;
   const right = low && hasStar ? inset + star + gap : inset;

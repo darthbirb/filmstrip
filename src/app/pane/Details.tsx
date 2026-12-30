@@ -1,14 +1,14 @@
-import { Fragment, type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import type { EffectiveTag } from "../../ipc/bindings/EffectiveTag";
 import type { ItemDetail } from "../../ipc/bindings/ItemDetail";
 import { addItemTag, removeItemTag } from "../../ipc/commands";
 import { formatBytes, formatDimensions, formatDuration, formatWhen } from "../../lib/format";
-import { Stat } from "../../ui/Chip";
 import { type Fact, Facts } from "../../ui/Facts";
 import { Glyph } from "../../ui/Glyph";
 import { NameField } from "../../ui/NameField";
-import { Figures } from "../../ui/Upright";
+import { PathStep } from "../../ui/PathStep";
+import { WrappedFigures } from "../../ui/Upright";
 import { libraryChanged } from "../library";
 import { setPlace } from "../place";
 import { Chips, TagsRow } from "../tags/TagsRow";
@@ -43,7 +43,7 @@ export function Details({ item, tags }: { item: ItemDetail; tags: EffectiveTag[]
   if (labels.length > 0) {
     facts.push([
       "Labels",
-      <span key="labels" className="flex flex-wrap gap-1.5 py-px">
+      <span key="labels" className="flex flex-wrap gap-1.75">
         <Chips tags={labels} />
       </span>,
     ]);
@@ -103,28 +103,28 @@ function Where({ item }: { item: ItemDetail }) {
   const sorting = item.sourceKind === "sorting";
   return (
     <span className="flex flex-wrap items-center gap-x-1.5">
-      {sorting && <Step onClick={() => setPlace({ kind: "sorting" })}>Sorting Box</Step>}
+      {sorting && (
+        <PathStep last={item.folders.length === 0} onClick={() => setPlace({ kind: "sorting" })}>
+          Sorting Box
+        </PathStep>
+      )}
       {item.folders.map((folder, index) => (
-        <Fragment key={folder.id}>
-          {(sorting || index > 0) && (
-            <Glyph name="chevronRight" className="text-fg-faint text-glyph-small" />
-          )}
-          {sorting ? (
-            <span>{folder.title}</span>
-          ) : (
-            <Step
-              onClick={() =>
-                setPlace({
-                  kind: "folder",
-                  sourceId: item.sourceId,
-                  path: item.folders.slice(0, index + 1),
-                })
-              }
-            >
-              {folder.title}
-            </Step>
-          )}
-        </Fragment>
+        <PathStep
+          key={folder.id}
+          last={index === item.folders.length - 1}
+          onClick={
+            sorting
+              ? undefined
+              : () =>
+                  setPlace({
+                    kind: "folder",
+                    sourceId: item.sourceId,
+                    path: item.folders.slice(0, index + 1),
+                  })
+          }
+        >
+          {folder.title}
+        </PathStep>
       ))}
     </span>
   );
@@ -133,45 +133,30 @@ function Where({ item }: { item: ItemDetail }) {
 /** The folder a trashed file left, named down from its source; it may have gone, so it goes nowhere. */
 function From({ item }: { item: ItemDetail }) {
   return (
-    <span className="flex flex-wrap items-center gap-x-1.5 text-fg-mid">
+    <span className="flex flex-wrap items-center gap-x-1.5">
       {item.folders.map((folder, index) => (
-        <Fragment key={folder.id}>
-          {index > 0 && <Glyph name="chevronRight" className="text-fg-faint text-glyph-small" />}
-          <span>{folder.title}</span>
-        </Fragment>
+        <PathStep key={folder.id} last={index === item.folders.length - 1}>
+          {folder.title}
+        </PathStep>
       ))}
     </span>
   );
 }
 
-function Step({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="focus-ring rounded-badge text-left text-fg-mid transition-colors duration-(--motion-quick) hover:text-fg motion-reduce:transition-none"
-    >
-      {children}
-    </button>
-  );
-}
-
-/** The measured facts as chips, and the kind of file after them, quieter. */
+/** The measured facts, and the kind of file after them, quieter. */
 function File({ item }: { item: ItemDetail }) {
-  const kind = [item.ext.toUpperCase(), item.codec?.toUpperCase()].filter(Boolean);
+  const quiet = (kind: string | null | undefined) =>
+    kind && <span className="text-fg-dim">{kind.toUpperCase()}</span>;
   return (
-    <span className="flex flex-wrap gap-1.5 py-px">
-      {item.width !== null && item.height !== null && (
-        <Stat>{formatDimensions(item.width, item.height)}</Stat>
-      )}
-      {item.durationMs !== null && <Stat>{formatDuration(item.durationMs)}</Stat>}
-      <Stat>{formatBytes(item.sizeBytes)}</Stat>
-      {kind.length > 0 && (
-        <Stat quiet>
-          <Figures parts={kind} />
-        </Stat>
-      )}
-    </span>
+    <WrappedFigures
+      parts={[
+        item.width !== null && item.height !== null && formatDimensions(item.width, item.height),
+        item.durationMs !== null && formatDuration(item.durationMs),
+        formatBytes(item.sizeBytes),
+        quiet(item.ext),
+        quiet(item.codec),
+      ]}
+    />
   );
 }
 

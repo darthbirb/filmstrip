@@ -152,12 +152,12 @@ test("a clip that cannot play says so across its still's foot, with its extensio
     const picture = box(still);
     const drawn = box(plate());
     // The clip's own shape, across the pane, and the plate a tile gap in from its edges.
-    expect(picture.width).toBeCloseTo(384, 0);
+    expect(picture.width).toBeCloseTo(372, 0);
     expect(picture.width / picture.height).toBeCloseTo(3, 1);
     expect(drawn.left - picture.left).toBeCloseTo(6, 0);
     expect(picture.right - drawn.right).toBeCloseTo(6, 0);
     expect(picture.bottom - drawn.bottom).toBeCloseTo(6, 0);
-    expect(drawn.height).toBeCloseTo(32, 0);
+    expect(drawn.height).toBeCloseTo(40, 0);
     expect(summary()).toMatch(/^6000 × 2000/);
   }));
 
@@ -168,12 +168,12 @@ test("a picture that cannot be drawn says it cannot be shown, over its thumbnail
     const still = document.querySelector("aside figure img") as HTMLImageElement;
     expect(still.src).toMatch(/^data:image\/svg/);
     // Its thumbnail is 320 wide, and stands at the size the picture would have had.
-    expect(box(still).width).toBeCloseTo(384, 0);
+    expect(box(still).width).toBeCloseTo(372, 0);
     expect(document.querySelector("[aria-label='Zoom']")).toBeNull();
 
     // The longest message and a long extension are whole, with the words, at the pane's own width.
-    (document.querySelector("aside") as HTMLElement).style.width = "320px";
-    await expect.poll(() => box(still).width).toBeCloseTo(304, 0);
+    (document.querySelector("aside") as HTMLElement).style.width = "336px";
+    await expect.poll(() => box(still).width).toBeCloseTo(308, 0);
     expect(words()).toBe("Can’t Show Here .tiff Open with Default App");
     expect(plate()?.scrollWidth).toBe(plate()?.clientWidth);
   });
@@ -199,7 +199,7 @@ test("with no thumbnail the hatch stands in, in the file's shape or 4:3", async 
     await showing("felucca.mp4", 400, over, async () => {
       const hatch = document.querySelector("aside figure .hatch");
       expect(document.querySelector("aside figure img")).toBeNull();
-      expect(box(hatch).width).toBeCloseTo(384, 0);
+      expect(box(hatch).width).toBeCloseTo(372, 0);
       expect(box(hatch).width / box(hatch).height).toBeCloseTo(shape, 1);
       expect(words()).toContain("Can’t Play Here");
     });
@@ -209,7 +209,7 @@ test("with no thumbnail the hatch stands in, in the file's shape or 4:3", async 
 
 test("as it narrows the words go to the glyph, then the extension to the header, never the message", async () => {
   const seen: string[] = [];
-  for (const width of [400, 224, 150]) {
+  for (const width of [400, 260, 150]) {
     await showing("felucca.mp4", width, {}, async () => {
       const button = opener() as HTMLElement;
       const glyph = button.querySelector("[data-icon='arrow-square-out']") !== null;

@@ -117,7 +117,7 @@ test("a tag of several words is kept lowercase with one space between them, and 
 });
 
 test("the offers for a file's first tag stay inside the window when the pane is at its right edge", async () => {
-  const screen = await renderPane({ position: "fixed", top: 0, right: 0, width: 320 });
+  const screen = await renderPane({ position: "fixed", top: 0, right: 0, width: 240 });
   expect(removable()).toEqual([]);
   await screen.getByRole("button", { name: "Add Tag…" }).click();
   await userEvent.keyboard("p");
