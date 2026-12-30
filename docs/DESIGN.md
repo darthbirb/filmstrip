@@ -236,7 +236,7 @@ spacing:
   card-cover-height: 3.75rem
   band-cover: min(11rem, 38dvh)
   band-cover-height: min(8.25rem, 28.5dvh)
-    grid-least: max(2rem, 40dvh - 4rem)
+  grid-least: max(2rem, 40dvh - 4rem)
   messages-least: 3rem
   notice-list: min(11.25rem, 37.5dvh)
   cover-choice: 3.25rem
@@ -1089,7 +1089,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `tile-gap` above the foot and whatever line stands on it and a `tile-gap` in from its left edge,
   which is the window's, flipping below only without room; folded, a `tile-gap` beside the rail and up
   from the window's foot. All of it takes two thirds of the panel at most, what stands over the
-  baseline scrolling past that, back to the top for news.
+  baseline scrolling past that, back to the top for news, or as near it as keeps the button with the
+  keyboard in sight.
 - **Work line.** Work under way, above the baseline: what is being done in `ui` at 600 in `fg`, on two
   lines at most, its percentage at the end, and a × where it can be stopped; under them a bar the
   panel's width, `progress` tall on `ground` in an `--outline` of `line`, filling with `fg-mid`. Its
@@ -1116,9 +1117,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   could succeed. Its toggle is Show Files and Hide Files, a caret after it while open, or Show All and
   Hide All once a folder is among the rows. However many there are they take half the grid's column at
   most and scroll in it, less when a folder's details are open: the grid keeps `grid-least` and the
-  bar for ticked files its whole height, the two share the rest evenly, and the messages are never
-  under `messages-least`. One that arrives out of sight is scrolled to, and leaves the keyboard and a
-  question being answered where they are.
+  bar for ticked files its whole height, the messages are never under `messages-least`, and from there
+  they and the details grow by the same amount, each up to what it holds. One that arrives out of
+  sight is scrolled to, and leaves the keyboard and a question being answered where they are.
 - **Question.** The notice's shape, asking: a `question` glyph in `fg-mid`, since nothing has failed,
   the question and × to answer none on one line; under the question its answers as buttons, those that
   move the files `move` with the folder glyph and, at the far end of the line, the one that destroys,
