@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { shortened } from "../dev/room";
 import type { Shape } from "../ipc/bindings/Shape";
 import { TermChip } from "./TermChip";
-import { TermLine } from "./TermLine";
+import { TermLine, TermWords } from "./TermLine";
 
 // Terms in a line of any width: whole ones, and a … for the rest. DESIGN.md "Components".
 
@@ -131,4 +132,56 @@ test("a term alone is cut while enough of it is left to read, and stays however 
   expect(await at(120, false)).toEqual([false, 1]);
   expect(await at(60, false)).toEqual([true, 0]);
   expect(await at(60, true)).toEqual([false, 1]);
+});
+
+/** What the results' header has for words that were typed, beside terms that are chips. */
+const Words = ({ words, chips = [], width }: { words: string; chips?: Term[]; width: number }) => (
+  <div data-room style={{ display: "flex", width }}>
+    <TermLine keep="first" tall whole="the whole query">
+      <TermWords>{words}</TermWords>
+      {chips.map((shape) => (
+        <TermChip key={shape.kind} shape={shape} text={shape.kind} tall />
+      ))}
+    </TermLine>
+  </div>
+);
+
+for (const [what, chips] of [
+  ["alone", []],
+  ["before other terms", TERMS],
+] as const) {
+  test(`a plain word ${what} ends in an ellipsis where a chip gives way, one way for each width`, async () => {
+    const words = "sphinx-at-first-light";
+    const widths = Array.from({ length: 24 }, (_, step) => 48 + step * 4);
+    const look = (container: Element) => {
+      const word = container.querySelector("[data-terms] > .truncate") as HTMLElement;
+      return { ...drawn(container), cut: shortened(word) };
+    };
+    const truth = new Map<number, ReturnType<typeof look>>();
+    for (const width of widths) {
+      const fresh = await render(<Words words={words} chips={[...chips]} width={width} />);
+      const now = look(fresh.container);
+      expect(now, `${width}px`).toMatchObject({
+        seen: [words],
+        cut: true,
+        dots: chips.length > 0,
+      });
+      truth.set(width, now);
+      await fresh.unmount();
+    }
+    const screen = await render(<Words words={words} chips={[...chips]} width={20} />);
+    for (const width of [...widths, ...[...widths].reverse()]) {
+      room(screen.container).style.width = `${width}px`;
+      await expect
+        .poll(() => look(screen.container), { message: `${width}px` })
+        .toEqual(truth.get(width));
+    }
+  });
+}
+
+test("a plain word cut short has the whole of it as its tooltip", async () => {
+  const screen = await render(<Words words="sphinx-at-first-light" width={60} />);
+  const word = screen.getByText("sphinx-at-first-light");
+  await userEvent.hover(word);
+  await expect.element(word).toHaveAttribute("title", "sphinx-at-first-light");
 });

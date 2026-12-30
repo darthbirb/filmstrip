@@ -1200,8 +1200,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Line of terms.** What has no room is cut between two terms and never through one, and a … in
   `fg-mid` stands where it was, its tooltip the whole query. The field keeps the last terms, where the
   next is added, and the results' header the first. The only term there is
-  room for ends in an ellipsis, down to `header-name-min`; under that a letter of it would say less, and
-  the … stands for them all, though a term Backspace has lit stays. A term out of sight is still read aloud.
+  room for ends in an ellipsis: words at any width, a chip down to `header-name-min`. Under that a
+  letter of it would say less, and the … stands for them all, though a term Backspace has lit stays.
+  A term out of sight is still read aloud.
 - **Results header.** The grid's header for a search: the back glyph button, then the query's
   terms read-only and in its order, words in `title` `fg` and every other term its chip, the count after them in
   `small` `fg-dim`, and Search Everywhere as a button while the query holds a scope.

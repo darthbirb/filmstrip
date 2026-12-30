@@ -1,6 +1,7 @@
 import { type ReactNode, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import { inPixels } from "./token";
+import { wholeWhenCut } from "./tooltip";
 
 type Props = {
   /** Which end stays in sight: the first term where they are read, the last where one is added. */
@@ -51,8 +52,9 @@ export function TermLine({ keep, tall = false, piece, held = false, whole, child
     let seen = shown();
     const small = () => {
       const [only] = seen;
-      const least = inPixels("--spacing-header-name-min");
-      return !held && seen.length === 1 && only && only.clientWidth < least && cut(only);
+      if (held || !only || seen.length > 1) return false;
+      const least = only.matches(".truncate") ? "--text-title" : "--spacing-header-name-min";
+      return only.clientWidth < inPixels(least) && cut(only);
     };
     all.current.removeAttribute("data-alone");
     if (seen.length === terms.length && !small()) return;
@@ -100,6 +102,18 @@ export function TermLine({ keep, tall = false, piece, held = false, whole, child
       >
         {children}
       </span>
+    </span>
+  );
+}
+
+/** Words of the query as they were typed, among terms that are chips. */
+export function TermWords({ children }: { children: string }) {
+  return (
+    <span
+      className="max-w-full shrink-0 truncate text-fg text-title leading-(--spacing-chip)"
+      {...wholeWhenCut(children)}
+    >
+      {children}
     </span>
   );
 }

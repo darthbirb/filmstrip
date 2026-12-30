@@ -3,7 +3,7 @@ import { files as filesOf, formatCounted } from "../../lib/format";
 import { Button } from "../../ui/Button";
 import { GlyphButton } from "../../ui/GlyphButton";
 import { TermChip } from "../../ui/TermChip";
-import { TermLine } from "../../ui/TermLine";
+import { TermLine, TermWords } from "../../ui/TermLine";
 import { Figures } from "../../ui/Upright";
 import { escapeKey } from "../escape";
 import type { HeaderFit } from "../grid/header-fit";
@@ -44,7 +44,7 @@ export function SearchHeader({
         className="m-0 flex min-w-0 flex-1 items-center font-medium"
       >
         <TermLine keep="first" tall piece="name" whole={place.query}>
-          {found ? <Terms terms={found.terms} /> : <span className={WORDS}>{place.query}</span>}
+          {found ? <Terms terms={found.terms} /> : <TermWords>{place.query}</TermWords>}
         </TermLine>
         {count && fit.count && (
           <span
@@ -68,15 +68,11 @@ export function SearchHeader({
   );
 }
 
-const WORDS = "max-w-full shrink-0 truncate text-fg text-title leading-(--spacing-chip)";
-
 /** Words as the words typed, every other term as its chip. */
 export function Terms({ terms }: { terms: readonly QueryTerm[] }) {
   return terms.map(({ text, shape, start }) =>
     shape.kind === "text" ? (
-      <span key={start} className={WORDS}>
-        {text}
-      </span>
+      <TermWords key={start}>{text}</TermWords>
     ) : (
       <TermChip key={start} shape={shape} text={text} tall />
     ),
