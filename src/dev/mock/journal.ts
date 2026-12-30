@@ -27,6 +27,7 @@ import {
   putWords,
   recount,
   relocate,
+  retitle,
   stayedFolder,
   stayedIn,
   toTrash,
@@ -230,10 +231,8 @@ function takeBack(at: number): UndoReport {
         break;
       }
       case "renameFolder":
-        step.node.title = step.from;
-        came(step, () => {
-          step.node.title = step.to;
-        });
+        retitle(step.node, step.from);
+        came(step, () => retitle(step.node, step.to));
         break;
       case "moveFolder":
         detach(step.node);

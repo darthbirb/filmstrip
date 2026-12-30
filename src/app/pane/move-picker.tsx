@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { FolderEntry } from "../../ipc/bindings/FolderEntry";
 import { listFolders, setDestinationKey } from "../../ipc/commands";
-import { freshTitle, holdsTitle, refusedTitle, tidied } from "../../lib/folder-name";
+import { byTitle, freshTitle, holdsTitle, refusedTitle, tidied } from "../../lib/folder-name";
 import type { MenuAnchor } from "../../ui/Menu";
 import {
   type OpenPicker,
@@ -191,7 +191,7 @@ function MovePicker({ request }: { request: MoveRequest }) {
   });
   const whole: PickerSection[] = [
     ...(known.length > 0 ? [{ heading: "Recent", rows: known }] : []),
-    ...tree(listed, open, typing, naming?.started, (folder, depth) =>
+    ...tree(listed, open, typing, naming?.started ?? "", (folder, depth) =>
       said(folder, depth, sorting.get(folder.id)),
     ),
   ];
@@ -325,7 +325,7 @@ function tree(
   folders: FolderEntry[],
   open: ReadonlySet<number>,
   typing: PickerName | null,
-  started: string | undefined,
+  started: string,
   said: (folder: FolderEntry, depth: number) => PickerRow,
 ): PickerSection[] {
   const children = new Map<number | null, FolderEntry[]>();
@@ -342,14 +342,12 @@ function tree(
   });
   const under = (id: number, depth: number): (PickerRow | PickerName)[] => {
     if (!open.has(id)) return [];
-    const held = inside(id);
-    const rows = (some: FolderEntry[]) =>
-      some.flatMap((folder) => [opens(folder, depth), ...under(folder.id, depth + 1)]);
-    if (typing?.inside !== id || started === undefined) return rows(held);
-    const before = held.filter(
-      ({ title }) => title.localeCompare(started, undefined, { sensitivity: "base" }) < 0,
-    );
-    return [...rows(before), typing, ...rows(held.slice(before.length))];
+    const rows = inside(id).map((folder) => ({
+      title: folder.title,
+      drawn: () => [opens(folder, depth), ...under(folder.id, depth + 1)],
+    }));
+    const name = typing?.inside === id ? [{ title: started, drawn: () => [typing] }] : [];
+    return [...rows, ...name].sort(byTitle).flatMap(({ drawn }) => drawn());
   };
   return inside(null).map((folder) => ({ source: opens(folder, 0), rows: under(folder.id, 0) }));
 }

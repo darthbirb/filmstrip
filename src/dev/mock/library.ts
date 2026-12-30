@@ -350,11 +350,15 @@ export function goneFromBin(item: ItemRow, to = item.folderId): Stayed | null {
   return { kind: "file", id: item.id, name: item.diskName, at: { kind: "recycleBin" }, reason };
 }
 
-/** Puts a folder, with everything under it, inside another, in name order. */
+/** Names as SQLite's `NOCASE` orders them: A to Z as a to z, and every other letter after those. */
+export function byNoCase(a: string, b: string) {
+  const [one, two] = [a, b].map((name) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase()));
+  return one === two ? 0 : (one ?? "") < (two ?? "") ? -1 : 1;
+}
+
+/** Puts a folder, with everything under it, inside another, in the order the Rust side lists them. */
 export function attach(node: FolderNode, parent: number) {
-  FOLDERS[parent] = [...(FOLDERS[parent] ?? []), node].sort((a, b) =>
-    a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
-  );
+  FOLDERS[parent] = [...(FOLDERS[parent] ?? []), node].sort((a, b) => byNoCase(a.title, b.title));
   recount();
 }
 
@@ -363,6 +367,15 @@ export function detach(node: FolderNode) {
     FOLDERS[Number(parent)] = children.filter((child) => child !== node);
   }
   recount();
+}
+
+/** Renames a folder, which takes its new name's place among its siblings. */
+export function retitle(node: FolderNode, title: string) {
+  const parent = live(node.id)?.parent;
+  node.title = title;
+  if (parent === undefined) return;
+  detach(node);
+  attach(node, parent);
 }
 
 export function taken(folderId: number, name: string, item: ItemRow) {

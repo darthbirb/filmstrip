@@ -165,7 +165,7 @@ test("a folder that already has a name Windows keeps for itself keeps it, and an
       reason: { kind: "reservedName", name: "aux.2019" },
     });
     await undoLast();
-    expect(await titles(4)).toContain("aux.2019");
+    expect(await titles(4)).toEqual(["aux.2019", "Cairo"]);
   } finally {
     takeAway();
   }

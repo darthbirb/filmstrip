@@ -68,12 +68,12 @@ test("Move to… opens the tree down to the file's folder, which cannot be picke
 
   await expect.element(picker.getByRole("option", { name: /^People/ })).toBeVisible();
   expect(rows(picker.element())).toEqual([
+    "Archive · offline",
+    "Sorting Box",
     "Pictures",
     "People",
     "Trips",
     "Cairo · current",
-    "Sorting Box",
-    "Archive · offline",
   ]);
   const cairo = picker.getByRole("option", { name: /^Cairo/ });
   await expect.element(cairo).toHaveAttribute("aria-disabled", "true");
@@ -93,7 +93,7 @@ test("with several sorting sources the Sorting Box's rows, and its folders' pare
       await screen.getByRole("button", { name: "Move to…" }).click();
       const picker = screen.getByRole("dialog", { name: "Move to" });
       await expect.element(picker.getByRole("option", { name: /^Sorting Box/ })).toBeVisible();
-      expect(rows(picker.element()).at(-2)).toBe("Sorting Box · Incoming");
+      expect(rows(picker.element())[1]).toBe("Sorting Box · Incoming");
 
       await picker.getByRole("combobox").fill("sort");
       expect(rows(picker.element())).toEqual(["Sorting Box · Incoming"]);

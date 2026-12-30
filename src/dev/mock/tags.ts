@@ -15,6 +15,7 @@ import type { Vocabulary } from "../../ipc/bindings/Vocabulary";
 import { fold } from "../../lib/queryTerm";
 import { record } from "./journal";
 import {
+  byNoCase,
   crumbs,
   everyFolder,
   everyItem,
@@ -46,7 +47,7 @@ function coverChoices(folderId: number) {
   const depth = (item: ItemRow) => crumbs(item.folderId).folders.length;
   return under(folderId)
     .filter((item) => item.kind !== "other")
-    .sort((a, b) => depth(a) - depth(b) || a.diskName.localeCompare(b.diskName));
+    .sort((a, b) => depth(a) - depth(b) || byNoCase(a.diskName, b.diskName));
 }
 
 /** A label's keys or one key's values that begin with what was typed, by how many folders use them. */
@@ -98,7 +99,7 @@ function keysBelow(folderId: number): KeyBelow[] {
   const found: KeyBelow[] = [];
   let level = FOLDERS[folderId] ?? [];
   while (level.length > 0) {
-    const sorted = [...level].sort((a, b) => a.title.localeCompare(b.title) || a.id - b.id);
+    const sorted = [...level].sort((a, b) => byNoCase(a.title, b.title) || a.id - b.id);
     for (const child of sorted) {
       for (const tag of ownOf(child.id).tags) {
         if (tag.key !== null && !found.some((one) => one.key === tag.key)) {

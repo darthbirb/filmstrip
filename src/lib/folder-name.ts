@@ -21,6 +21,11 @@ export function refusedTitle(typed: string): Reason | null {
 
 type Titled = { title: string };
 
+const inOrder = new Intl.Collator(undefined, { sensitivity: "base" });
+
+/** Folders as every tree lists them: an accent beside its letter, where SQLite puts it after z. */
+export const byTitle = (a: Titled, b: Titled) => inOrder.compare(a.title, b.title);
+
 /** Whether a folder of that name is among these, as Windows tells names apart. */
 export const holdsTitle = (siblings: readonly Titled[], name: string) =>
   siblings.some((one) => one.title.toLowerCase() === name.toLowerCase());
