@@ -1069,7 +1069,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `fg-mid` with `panel` ink, as any selected text is; the row keeps everything else. A folder's name
   that is taken turns the outline red, and where it is taken comes down under the row as a
   push-down, in `small` `fg-dim`, lined up with the name; where its longest word has no room there, it
-  gives up the indent and the glyph's room and runs across the row. New Subfolder's row is the same field,
+  gives up the indent and the glyph's room and runs across the row. The list scrolls as it opens until
+  the field and the whole of it are in sight, or the field alone where both do not fit. New Subfolder's row is the same field,
   arriving in its place among the folders it joins. With no sources the app's own two are quiet:
   `fg-dim` names, `fg-faint` glyphs, no wash, no menu and no tab stop. While no library source is
   there, one `small` `fg-dim` line stands under a `rule` where they will be.
@@ -1658,7 +1659,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Band.** What could not be done, at the foot of the panel it was asked from: flat, under an
   `--outline` of `line` with no ground of its own, a `danger-ink` `warning` at `icon`, the sentence in
   `ui` at 600, why in `small` `fg-dim` or the folder's path in mono under it, and a dismiss, as when
-  the Recycle Bin would not take a file Delete sent it. A way to go and look stands under why as a
+  the Recycle Bin would not take a file Delete sent it. Where its longest word has no room between the
+  glyph and the ×, the words go under the two, across the panel. A way to go and look stands under why as a
   Button. Standing among other things, as in Settings › Sources, it is outlined all round at the
   `control` corner. There is only ever one, and a second refusal replaces it rather than stacking. An
   act that failed is the Band too, "Could not show _DSC4411.ARW in Explorer." then why, and Settings,
@@ -1669,7 +1671,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   reason is never cut off. They go at the next key or click, which reaches what is under them, and the
   control keeps them in its tooltip or its `aria-description`; an undo that failed keeps the act's own
   Undo button.
-- **Line.** What an act did, in the Band's slot and shape without its alarm: a check in `add-ink`
+- **Line.** What an act did, in the Band's slot and shape, its words giving way as the Band's do, without its alarm: a check in `add-ink`
   after an act, the undo arrow in `fg-mid` after an undo; the sentence, the way back under it as an
   Undo button, and a dismiss. After an undo the button is Redo, with the redo arrow, its tooltip "Redo
   · Ctrl+Y"; a redo ends with the act's own line and Undo, and one that failed is the Band with Redo,

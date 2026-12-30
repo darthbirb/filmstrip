@@ -406,6 +406,28 @@ function NameField({
   useEffect(() => {
     if (taken) field.current?.focus();
   }, [taken]);
+  // The reason eases open after the row was placed. Where both do not fit, the row is the one shown.
+  useLayoutEffect(() => {
+    const row = field.current?.closest("[data-row]");
+    const reason = row?.nextElementSibling;
+    if (!taken || !row || !reason) return;
+    const place = () => {
+      show(reason);
+      show(row);
+    };
+    const growing = new ResizeObserver(place);
+    growing.observe(reason);
+    let live = true;
+    const eased = reason.getAnimations().map((animation) => animation.finished);
+    void Promise.allSettled(eased).then(() => {
+      growing.disconnect();
+      if (live) place();
+    });
+    return () => {
+      live = false;
+      growing.disconnect();
+    };
+  }, [taken]);
   // Closing a field that had the focus hands it back to the row, not to the page.
   const done = useRef(onDone);
   done.current = onDone;
