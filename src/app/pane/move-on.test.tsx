@@ -5,7 +5,9 @@ import { render } from "vitest-browser-react";
 import { resetBin } from "../../dev/mock";
 import { recording, theMock } from "../../dev/recording";
 import type { ItemsMoved } from "../../ipc/bindings/ItemsMoved";
+import type { ItemsRestored } from "../../ipc/bindings/ItemsRestored";
 import type { Moved } from "../../ipc/bindings/Moved";
+import type { Stayed } from "../../ipc/bindings/Stayed";
 import {
   createFolder,
   folderItems,
@@ -24,6 +26,7 @@ import { MovePickerHost, moveFiles, openMovePicker, watchMoves } from "./move-pi
 import { Pane } from "./Pane";
 import { PaneDetailProvider } from "./pane-detail";
 import { getPaneItem, showInPane } from "./pane-store";
+import { restoreFiles } from "./restore";
 
 // Against the dev mock: Pictures (1) holds cover.jpg, People (5, empty) and Trips (4) › Cairo (6),
 // whose files are felucca.mp4, pyramid.jpg and sphinx.jpg, in that order; Incoming (2) is the one
@@ -268,4 +271,52 @@ test("Restore to… in the Trash moves the pane on, the focus on Restore to… a
   await expect.poll(getPaneItem).toBe(sphinx);
   await expect.poll(shown).toBe("sphinx.jpg");
   await expect.element(bar.getByRole("button", { name: "Restore to…" })).toHaveFocus();
+});
+
+/** Cairo's files in their order, the pane taken from the first to the second before the answer. */
+async function takenToTheSecond(
+  cmd: string,
+  from: Place,
+  act: (ids: number[]) => Promise<unknown>,
+) {
+  const ids = (await folderItems(6)).map((row) => row.id);
+  const [, second] = ids as [number, number];
+  if (from.kind === "trash") await trashItems(ids, 0);
+  await showing(ids[0] as number, from);
+  const real = theMock();
+  const refused: Stayed = {
+    kind: "file",
+    id: second,
+    name: "pyramid.jpg",
+    at: { kind: "folder", folderId: 6, path: ["Pictures", "Trips", "Cairo"] },
+    reason: { kind: "busy" },
+  };
+  await recording(
+    async () => void (await act(ids)),
+    (asked, args) => {
+      if (asked !== cmd) return undefined;
+      showInPane(second, from);
+      const rest = { ...(args as object), itemIds: ids.filter((one) => one !== second) };
+      return real(cmd, rest).then((answer) => {
+        const done = answer as ItemsMoved | ItemsRestored;
+        if ("report" in done) done.report.refused.push(refused);
+        return done;
+      });
+    },
+  );
+  return second;
+}
+
+test("a move that could not take the file the pane went to leaves the pane on it", async () => {
+  const second = await takenToTheSecond("move_items", CAIRO, (ids) =>
+    moveFiles(ids, { id: 5, title: "People" }),
+  );
+  expect(await folderItems(5)).toHaveLength(2);
+  expect(getPaneItem()).toBe(second);
+});
+
+test("a restore that could not take the file the pane went to leaves the pane on it", async () => {
+  const second = await takenToTheSecond("restore_items", TRASH, (ids) => restoreFiles(ids));
+  expect((await folderItems(6)).map((row) => row.id)).not.toContain(second);
+  expect(getPaneItem()).toBe(second);
 });

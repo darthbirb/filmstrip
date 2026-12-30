@@ -175,7 +175,7 @@ test("the grid tells each tile's place among the files and whether it is checked
   );
 });
 
-test("the grid is one tab stop, on the tile in the pane, and the arrows move only the ring", async () => {
+test("the grid is one tab stop, on the tile in the pane, and beside no open pane the arrows move only the ring", async () => {
   await renderGrid();
   expect(tabStops()).toBe(1);
   expect((tile(0).element() as HTMLElement).tabIndex).toBe(0);

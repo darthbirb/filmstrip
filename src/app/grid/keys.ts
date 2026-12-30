@@ -38,6 +38,18 @@ function nearest(rows: Rows, row: number, x: number): number {
   return best;
 }
 
+/** The keys `step` answers. */
+export const MOVES: ReadonlySet<string> = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
+
 /**
  * Where a key moves the ring from `index` among `count` tiles, `page` pixels to a screen; null for
  * a key that does not move it. Reading order across rows. Artboards › Selecting.

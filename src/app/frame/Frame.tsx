@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useEffectEvent } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useLayoutEffect } from "react";
 
 import { SidePanel } from "./SidePanel";
 import { useFrameLayout } from "./useFrameLayout";
@@ -27,6 +27,8 @@ export type Regions = {
   paneOverlay?: ReactNode;
   /** Subscribes to the pane being given something to show, which opens it if folded or hidden. */
   revealPane?: (listener: () => void) => () => void;
+  /** Told whether the pane is in sight, neither folded nor hidden, as it changes. */
+  onPaneOpen?: (open: boolean) => void;
   /** Whether the pane has the window to itself. */
   full?: boolean;
 };
@@ -47,11 +49,17 @@ export function Frame({
   paneHeader,
   paneOverlay,
   revealPane,
+  onPaneOpen,
   full = false,
 }: Regions) {
   const layout = useFrameLayout();
   const reveal = useEffectEvent(() => layout.show("pane"));
   useEffect(() => revealPane?.(reveal), [revealPane]);
+  const paneOpen = full || !layout.folded.pane || layout.open === "pane";
+  useLayoutEffect(() => {
+    onPaneOpen?.(paneOpen);
+    return () => onPaneOpen?.(false);
+  }, [onPaneOpen, paneOpen]);
 
   return (
     <div ref={layout.frameRef} className="relative flex min-h-0 flex-1">

@@ -21,7 +21,7 @@ import { MovePickerHost } from "./pane/move-picker";
 import { NoBinQuestion } from "./pane/no-bin";
 import { Pane, PaneHeader } from "./pane/Pane";
 import { PaneDetailProvider } from "./pane/pane-detail";
-import { whenShownInPane } from "./pane/pane-store";
+import { setPaneOpen, whenShownInPane } from "./pane/pane-store";
 import { ExplorerGhost, PickHost, useExplorerDrops } from "./paste/drop";
 import { usePasteKey } from "./paste/keys";
 import { usePreferences, useScaleHotkeys } from "./preferences";
@@ -85,6 +85,7 @@ export function App() {
           paneHeader={<PaneHeader />}
           paneOverlay={<PaneDropRing />}
           revealPane={whenShownInPane}
+          onPaneOpen={setPaneOpen}
           full={full}
         />
       </PaneDetailProvider>

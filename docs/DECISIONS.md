@@ -942,12 +942,37 @@ the next act takes exactly them, and after a delete the pane shows the tile afte
 gone.
 
 **The grid is one tab stop, and the keyboard reaches all of it.** Tab lands on the tile in the
-pane, or the first; the arrows move the ring and nothing else, up and down keeping the column as
-near as the rows allow, and Home, End and the page keys go further. Space is the box, Shift with a
-move checks from the last one checked, and Enter shows the ringed tile in the pane; full screen is
-the tile's menu or a double-click. Ctrl+A checks the whole place, the tiles scrolled away too, and
-Escape clears it, after whatever else is open has closed. The ringed tile is drawn wherever the
-scroll is, so the focus is never dropped with it.
+pane, or the first; the arrows move the ring, up and down keeping the column as near as the rows
+allow, and Home, End and the page keys go further. Space is the box, Shift with a move checks from
+the last one checked, and Enter shows the ringed tile in the pane; full screen is the tile's menu or
+a double-click. Ctrl+A checks the whole place, the tiles scrolled away too, and Escape clears it,
+after whatever else is open has closed. The ringed tile is drawn wherever the scroll is, so the
+focus is never dropped with it.
+
+**While the pane is open, moving the ring shows the file it lands on**, as Photos and Lightroom do:
+browsing by keyboard would otherwise cost two keys a picture. Every key that moves the ring does it,
+the four arrows, Home, End, Page Up and Page Down, in every place and both layouts, and one with
+nowhere further to go shows the tile it is on. The focus stays on the tile, so the keys go on from
+there and a screen reader hears that file's name and nothing of the pane.
+
+- **A move with Shift never shows**, as a modified click never does, and a plain move leaves the
+  checked set as it was.
+- **A key held shows nothing on the way.** The first press shows its file at once, since nothing
+  tells it from a single press. As the key repeats only the ring moves: the picture, the orange ring
+  and the eye, and the strip all stay on that first file, so they never disagree, and nothing is read
+  for a file passed over. Letting go shows the file the ring is on. That follows the key and not a
+  timer, which would either delay a single press or fire on a slow machine in the middle of a hold.
+  The strip's own keys go file by file, as its one ring is the pane's and could not run ahead of it.
+- **Any other key settles a held one first**, so Delete, a digit or Ctrl+C acts on the file the ring
+  is on. So does the window losing the focus, as the release is then never heard. A press of the
+  pointer anywhere, or another place, lets the held key go: the pane goes only where that press takes
+  it, so a right-click leaves it as it was, and nothing comes late.
+- **Several files, or a folder, stay in the pane while the ring moves.** They were put there on
+  purpose and a set is work to rebuild, so the grid's arrows leave them, as Left and Right in the pane
+  do; Enter or a click shows one file in their place.
+- **A pane folded or hidden stays so, and nothing is read for it.** Only Enter or a click opens it.
+  Opened from its rail it shows the file it held, whose tile wore the orange ring all along, and the
+  next move takes it on.
 
 **A screen reader hears where a tile stands and whether it is checked.** The files are an ARIA
 grid, multi-selectable, of one-cell rows, one per file: each row says its place among all the
@@ -1116,7 +1141,8 @@ draws it; the sheet's ⋯ at 20rem also lists Delete, which would be the one ver
 once, so the ⋯ holds only what has left the bar. Delete asks nothing, because Undo is the answer to
 a delete. **When the pane was showing the file, it moves on** to the file that takes its tile's
 place, or the one before when it was the last, and to its empty state when none is left; "This File
-Has Gone" is for a file that went outside the app, never for the person's own act.
+Has Gone" is for a file that went outside the app, never for the person's own act. A pane already
+taken to another file while the delete was being sent stays on that one, unless it went too.
 
 **Rename is the Name row, where the name already is.** From the ⋯ or a file's menu it opens the
 details if they are shut and turns that row into a field, the stem selected and the extension in
@@ -1274,8 +1300,9 @@ another measure.
   as the room grows is the stand-in "The pane" turns down.
 - **A drop adds, a click replaces.** Files dragged onto the open pane join the end of what it
   shows, in the order carried, or take its place while it shows nothing; a click anywhere shows
-  one alone again. Each file keeps the place it was carried from, which it takes with it when it
-  is shown alone; the strip stays on the first's. A file already shown is neither added nor
+  one alone again, and so does Enter in the grid, whose arrows leave a set as it is ("The grid").
+  Each file keeps the place it was carried from, which it takes with it when it is shown alone; the
+  strip stays on the first's. A file already shown is neither added nor
   counted, so a drop of only those is refused, as one into a full pane is; past the limit what
   fits goes in and the foot's Line says how many of how many, with no Undo since the library did
   not change. A folded pane's rail takes no drop, and Explorer's files are never taken: they are
@@ -1527,7 +1554,7 @@ another measure.
 **A folder can stand where a file stands**, as Pane › folder draws it. It is its own thing, not a
 second mode: the pane keeps its four parts, and only what fills them changes, as a video fills them
 differently from a photograph. There is no switch and no way in but Show in Pane; a click on any
-file leaves it.
+file leaves it, or Enter, and the grid's arrows do not.
 
 - **Show in Pane heads every folder's and source's menu**, on its row, its favourite's row, the
   grid's ground and a search's folder card, as Full Screen heads a tile's, since both only look;

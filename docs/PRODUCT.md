@@ -144,7 +144,8 @@ folder.
 Navigation on one side, the grid in the middle, the pane on the other. Navigation lists the folders
 by name, each source a heading over its own; what a folder holds, and its size, is said over its
 menu. The pane shows the item
-you clicked; clicking another replaces it, and dragging items onto it adds them, up to a limit —
+you clicked; clicking another replaces it, and so does moving to one with the arrow keys while the
+pane is open. Dragging items onto it adds them, up to a limit —
 several at once are scaled together so all of them are in sight. Every clip among them plays,
 unless the machine falls behind with them; then the ones added last pause until it keeps up. One
 mode, not a preview mode and a grid mode. A folder can be shown there too, from its menu: its
@@ -166,6 +167,12 @@ keeps its own. Delete, Ctrl+C, Ctrl+Shift+C and the digits act on what is checke
 in the pane when nothing is. Held, Delete and the digits act once, and a second press before the
 files have gone sends nothing more.
 
+- **The arrows**, **Home**, **End**, **Page Up** and **Page Down** move through the grid. While the
+  pane is open it shows the file they land on; a key held shows the first file and the one it stops
+  at, and none between. With several files or a folder in the pane, or the pane folded, they move the
+  focus alone.
+- **Enter** shows the focused file in the pane, opening it if it is folded, and **Space** checks it.
+- **Shift** with one of those moves checks from the last file checked, and the pane stays as it is.
 - **Delete** sends the files to the Recycle Bin, as the bar's Delete does.
 - **F2** renames the focused tile's file, or the focused folder in navigation.
 - **Ctrl+C** copies the files, and **Ctrl+Shift+C** their paths.

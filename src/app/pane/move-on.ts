@@ -28,16 +28,17 @@ export async function moveOnFrom(going: number[]): Promise<MoveOn> {
   return { shown, origin, next: neighbour(order, going), going, order };
 }
 
-/** The pane moves on, unless its file is among those that stayed. */
-export function moveOn({ shown, origin, next }: MoveOn, stayed: readonly { id: number }[]) {
-  if (shown === null || next === shown || stayed.some((one) => one.id === shown)) return;
+/** The pane moves on, unless the file it holds by now is among those that stayed, or never went. */
+export function moveOn({ shown, origin, next, going }: MoveOn, stayed: readonly { id: number }[]) {
+  if (shown === null || next === shown || !paneMovesOn(going)) return;
+  if (stayed.some((one) => one.id === getPaneItem())) return;
   showInPane(next, origin);
 }
 
-/** Whether the pane's place still lists its file, asked again. */
-export async function stillListed({ shown, origin }: MoveOn) {
+/** Whether the pane's place, asked again, still lists the file the pane holds by now. */
+export async function stillListed({ origin }: MoveOn) {
   const rows = await placeItems(origin).catch(unasked);
-  return rows === null || rows.some((row) => row.id === shown);
+  return rows === null || rows.some((row) => row.id === getPaneItem());
 }
 
 /**
