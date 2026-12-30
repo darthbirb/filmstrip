@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use crate::db::items::{self, Known, Standing};
 use crate::db::jobs as table;
 use crate::error::Result;
-use crate::fs::acts::Batch;
+use crate::fs::acts::{Act, Batch};
 use crate::fs::binless::AskedDrive;
 use crate::fs::directories::{Drives, Homes};
 use crate::fs::empty::Counted;
@@ -73,10 +73,20 @@ pub fn enqueue_copy(conn: &Connection, folder_id: i64, paths: &[PathBuf]) -> Res
 
 /// Queues a move of files into a folder under a batch of its own, and returns the job that runs it.
 pub fn enqueue_move_items(conn: &Connection, item_ids: &[i64], into: i64) -> Result<i64> {
+    enqueue_move_under(conn, item_ids, into, &crate::db::journal::new_batch())
+}
+
+/// `enqueue_move_items` under the batch that made the folder, so one undo takes back both.
+pub fn enqueue_move_under(
+    conn: &Connection,
+    item_ids: &[i64],
+    into: i64,
+    batch_id: &str,
+) -> Result<i64> {
     enqueue_move(
         conn,
         kinds::MovePayload {
-            batch_id: crate::db::journal::new_batch(),
+            batch_id: batch_id.to_string(),
             into,
             item_ids: item_ids.to_vec(),
             whole: u32::try_from(item_ids.len()).unwrap_or(u32::MAX),
@@ -311,14 +321,7 @@ pub fn enqueue_empty(conn: &Connection, counted: Vec<Counted>) -> Result<i64> {
 /// Queues an undo of an act that moves files back between drives, described as it was asked, with
 /// the number its rows are marked with taken now, and returns the job that takes it back.
 pub fn enqueue_undo(conn: &Connection, batch: Batch, into: i64) -> Result<i64> {
-    use crate::fs::acts::Act;
-    let to = match &batch.act {
-        Act::Move {
-            from: Some(from), ..
-        } => from.clone(),
-        Act::DeleteFolder { name, .. } => name.clone(),
-        _ => String::new(),
-    };
+    let to = goes_back_to(&batch.act);
     let payload = kinds::UndoPayload {
         batch_id: batch.batch_id.clone(),
         batch,
@@ -335,6 +338,18 @@ pub fn enqueue_undo(conn: &Connection, batch: Batch, into: i64) -> Result<i64> {
         &serde_json::to_string(&payload)?,
         kinds::PRIORITY_COPY,
     )
+}
+
+/// The one place an undone act's files go back to, or nothing when there are several.
+fn goes_back_to(act: &Act) -> String {
+    match act {
+        Act::Move {
+            from: Some(from), ..
+        } => from.clone(),
+        Act::DeleteFolder { name, .. } => name.clone(),
+        Act::FillFolder { filled, .. } => goes_back_to(filled),
+        _ => String::new(),
+    }
 }
 
 /// Queues a redo of what an undo took back of an act that moves files between drives, described

@@ -30,35 +30,28 @@ pub mod asked;
 /// Makes a folder inside `parent_id` under `title`, as a directory and then a row.
 pub fn create(conn: &Connection, parent_id: i64, title: &str, batch_id: &str) -> Result<i64> {
     let _turn = super::turn();
-    make(conn, parent_id, title, Some(batch_id))
+    make(conn, parent_id, title, |tx, id| {
+        journal::record_folder_create(tx, batch_id, id, parent_id)
+    })
 }
 
-/// The making itself, which a redo also uses to make a folder again without journalling it.
+/// The making itself, for a caller that has the disk's turn: `record` journals the folder in the
+/// transaction that writes its row.
 pub(super) fn make(
     conn: &Connection,
     parent_id: i64,
     title: &str,
-    batch_id: Option<&str>,
+    record: impl FnOnce(&Connection, i64) -> Result<()>,
 ) -> Result<i64> {
     if !folders::is_live(conn, parent_id)? {
         return Err(AppError::refused(Reason::NotIndexed));
     }
-    sanitize::refuse_forbidden(title)?;
+    sanitize::refuse_folder_title(title)?;
     let title = sanitize::folder_title(title);
-    refuse_clash(conn, parent_id, &title, None)?;
-
-    let dir = paths::folder_dir(conn, parent_id)?.join(&title);
-    // Not create_dir_all: a directory already there is a folder the index has not read yet.
-    std::fs::create_dir(&dir).map_err(|err| match err.kind() {
-        std::io::ErrorKind::AlreadyExists => taken(conn, parent_id, &title),
-        _ => err.into(),
-    })?;
-
+    let dir = make_dir(conn, parent_id, &title)?;
     let recorded = in_transaction(conn, |tx| {
         let id = folders::create(tx, parent_id, &title)?;
-        if let Some(batch_id) = batch_id {
-            journal::record_folder_create(tx, batch_id, id, parent_id)?;
-        }
+        record(tx, id)?;
         Ok(id)
     });
     if recorded.is_err() {
@@ -67,10 +60,46 @@ pub(super) fn make(
     recorded
 }
 
+/// Makes a folder's directory, never its parent's, and never one already there: that is a folder
+/// the index has not read yet.
+fn make_dir(conn: &Connection, parent_id: i64, title: &str) -> Result<PathBuf> {
+    /// ERROR_FILENAME_EXCED_RANGE: a drive whose names are shorter than NTFS's.
+    const NAME_TOO_LONG: i32 = 206;
+
+    refuse_clash(conn, parent_id, title, None)?;
+    let dir = paths::folder_dir(conn, parent_id)?.join(title);
+    match noclobber::make_dir(&dir) {
+        Ok(()) => Ok(dir),
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err(AppError::refused(Reason::NameTaken {
+                place: crate::fs::acts::name(conn, parent_id)?,
+                name: title.to_string(),
+                folder: dir.is_dir(),
+            }))
+        }
+        Err(err) => {
+            refuse_away(conn, parent_id)?;
+            Err(match err.kind() {
+                std::io::ErrorKind::NotFound => AppError::refused(Reason::FolderGone {
+                    name: crate::fs::acts::name(conn, parent_id)?,
+                }),
+                _ if err.raw_os_error() == Some(NAME_TOO_LONG) => {
+                    AppError::refused(Reason::NameTooLong)
+                }
+                _ => err.into(),
+            })
+        }
+    }
+}
+
 /// Renames a folder's directory and then its row. `false` when the name is already the one it has.
 /// A source's own folder is renamed as a source, which touches no directory.
 pub fn rename(conn: &Connection, folder_id: i64, title: &str, batch_id: &str) -> Result<bool> {
     let _turn = super::turn();
+    // Here alone: an undo puts back a name the disk had, which a person could not have typed.
+    if folders::title(conn, folder_id)?.as_deref() != Some(title) {
+        sanitize::refuse_folder_title(title)?;
+    }
     rename_unjournalled(conn, folder_id, title, Some(batch_id))
 }
 
@@ -138,24 +167,19 @@ pub(super) fn move_unjournalled(
     if !folders::is_live(conn, folder_id)? || !folders::is_live(conn, parent_id)? {
         return Err(AppError::refused(Reason::NotIndexed));
     }
-    let Some(from_parent) = folders::parent(conn, folder_id)? else {
-        return Err(AppError::invalid(
-            "a source's own folder sits inside nothing",
-        ));
-    };
+    let from_parent = parent_to_leave(conn, folder_id)?;
     if from_parent == parent_id {
         return Ok(false);
     }
-    if folders::is_within(conn, parent_id, folder_id)? {
-        return Err(AppError::invalid("a folder cannot go inside itself"));
-    }
+    refuse_inside_itself(conn, folder_id, parent_id)?;
     let title = folders::title(conn, folder_id)?.unwrap_or_default();
     refuse_clash(conn, parent_id, &title, None)?;
 
     let from = paths::folder_dir(conn, folder_id)?;
     let to = paths::folder_dir(conn, parent_id)?.join(&title);
     relocate::relocate(&from, &to)
-        .map_err(relocate::taken_as(|| taken(conn, parent_id, &title)))?;
+        .map_err(relocate::taken_as(|| taken(conn, parent_id, &title)))
+        .map_err(|err| missing_as(conn, &from, from_parent, parent_id, err))?;
 
     let recorded = in_transaction(conn, |tx| {
         folders::set_parent(tx, folder_id, parent_id)?;
@@ -169,6 +193,27 @@ pub(super) fn move_unjournalled(
         let _ = relocate::relocate(&to, &from);
     }
     recorded
+}
+
+fn parent_to_leave(conn: &Connection, folder_id: i64) -> Result<i64> {
+    folders::parent(conn, folder_id)?
+        .ok_or_else(|| AppError::invalid("a source's own folder sits inside nothing"))
+}
+
+fn refuse_inside_itself(conn: &Connection, folder_id: i64, parent_id: i64) -> Result<()> {
+    if folders::is_within(conn, parent_id, folder_id)? {
+        return Err(AppError::invalid("a folder cannot go inside itself"));
+    }
+    Ok(())
+}
+
+/// Refuses a folder that could go nowhere under `parent_id`, before one is made there to take it.
+pub(super) fn refuse_under(conn: &Connection, folder_id: i64, parent_id: i64) -> Result<()> {
+    if !folders::is_live(conn, folder_id)? {
+        return Err(AppError::refused(Reason::NotIndexed));
+    }
+    parent_to_leave(conn, folder_id)?;
+    refuse_inside_itself(conn, folder_id, parent_id)
 }
 
 /// Where the files in a folder being deleted go. PRODUCT.md "Folders and sources".
@@ -810,6 +855,36 @@ fn refuse_away(conn: &Connection, folder_id: i64) -> Result<()> {
     }
 }
 
+/// What a move the disk refused came to, said by what is missing: a source away with its drive, what
+/// was to move, or the folder it was going into. Anything else is as it was.
+pub(super) fn missing_as(
+    conn: &Connection,
+    from: &Path,
+    left: i64,
+    into: i64,
+    err: AppError,
+) -> AppError {
+    let AppError::Io(io) = &err else {
+        return err;
+    };
+    if let Err(away) = refuse_away(conn, left).and_then(|()| refuse_away(conn, into)) {
+        return away;
+    }
+    if io.kind() != std::io::ErrorKind::NotFound {
+        return err;
+    }
+    if std::fs::symlink_metadata(from).is_err() {
+        let name = from.file_name().unwrap_or_default();
+        return AppError::refused(Reason::NotOnDisk {
+            name: name.to_string_lossy().into_owned(),
+        });
+    }
+    match crate::fs::acts::name(conn, into) {
+        Ok(name) => AppError::refused(Reason::FolderGone { name }),
+        Err(_) => err,
+    }
+}
+
 /// Takes away a folder that holds nothing the index shows, once only Windows' litter is left in
 /// it, and retires it and everything under it at `retired_at`; refused, naming what it holds.
 fn take_away_emptied(
@@ -858,34 +933,38 @@ pub(super) fn undelete(conn: &Connection, folder_id: i64, retired_at: i64) -> Re
     if back.is_empty() {
         return Ok(());
     }
-    let title = folders::title(conn, folder_id)?.unwrap_or_default();
-    let parent = folders::parent(conn, folder_id)?
-        .ok_or_else(|| AppError::invalid("a source's own folder is never deleted"))?;
-    let gone = || -> Result<AppError> {
-        Ok(AppError::refused(Reason::FolderGone {
-            name: folders::title(conn, parent)?.unwrap_or_default(),
-        }))
-    };
-    if !folders::is_live(conn, parent)? {
-        return Err(gone()?);
-    }
-    refuse_clash(conn, parent, &title, Some(folder_id))?;
-    let top = paths::folder_dir(conn, folder_id)?;
-    match noclobber::make_dir(&top) {
-        Ok(()) => {}
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Err(gone()?),
-        Err(err) => {
-            return Err(relocate::taken_as(|| taken(conn, parent, &title))(
-                err.into(),
-            ));
-        }
-    }
+    make_dir_again(conn, folder_id)?;
     for id in &back {
         std::fs::create_dir_all(paths::folder_dir(conn, *id)?)?;
     }
     in_transaction(conn, |tx| {
         folders::restore_retired_with(tx, folder_id, retired_at)
     })
+}
+
+/// Makes a retired folder's directory again, where it was and under its own title.
+fn make_dir_again(conn: &Connection, folder_id: i64) -> Result<PathBuf> {
+    let title =
+        folders::title(conn, folder_id)?.ok_or_else(|| AppError::refused(Reason::NotIndexed))?;
+    let parent = folders::parent(conn, folder_id)?
+        .ok_or_else(|| AppError::invalid("a source's own folder is never deleted"))?;
+    if !folders::is_live(conn, parent)? {
+        return Err(AppError::refused(Reason::FolderGone {
+            name: folders::title(conn, parent)?.unwrap_or_default(),
+        }));
+    }
+    make_dir(conn, parent, &title)
+}
+
+/// Makes again a folder whose making an undo took back, under its own id, by which what the same act
+/// put in it goes back, and its key and tags work again. Refused while one has its name.
+pub(super) fn remake(conn: &Connection, folder_id: i64) -> Result<()> {
+    let dir = make_dir_again(conn, folder_id)?;
+    let revived = folders::revive(conn, folder_id);
+    if revived.is_err() {
+        let _ = std::fs::remove_dir(&dir);
+    }
+    revived
 }
 
 /// A sorting source's own folder, which is where "move them to" puts what a deleted folder held.
@@ -993,65 +1072,67 @@ fn make_again(removed: &[PathBuf]) {
     }
 }
 
-/// Takes back a folder the app made: its directory, while still empty, and then its row.
-pub(super) fn unmake(conn: &Connection, folder_id: i64) -> Result<()> {
-    if !folders::is_live(conn, folder_id)? {
-        return Ok(()); // a walk found its directory gone and retired it already
-    }
-    let title = folders::title(conn, folder_id)?.unwrap_or_default();
-    if folders::holds_anything(conn, folder_id)? {
-        return Err(AppError::invalid(format!(
-            "{title} holds something now, so it stays"
-        )));
-    }
-    let dir = paths::folder_dir(conn, folder_id)?;
-    match take_away(&dir) {
-        Ok(()) => {}
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        // Files the index has not read yet: removing the directory would take them with it.
-        Err(_) => {
-            return Err(AppError::invalid(format!(
-                "{title} holds something now, so it stays"
-            )));
-        }
-    }
-    folders::forget(conn, folder_id)
-}
-
-/// Takes back a folder a copy made, once what came into it has gone: its directory while still
-/// empty, then its row, which is retired rather than forgotten since the trash still names it as
-/// where its files came from. When it was retired, for a redo to make it again.
-pub(super) fn unmake_copy(
+/// Takes back a folder the app made: its directory, only ever while empty, then its row, retired and
+/// not forgotten, since the trash and a redo name it by its id. Returns when it was retired. What the
+/// act `brought` in and a drive with no bin keeps there keeps the folder for good.
+pub(super) fn unmake(
     conn: &Connection,
     folder_id: i64,
     brought: &HashSet<i64>,
 ) -> Result<Option<i64>> {
     if !folders::is_live(conn, folder_id)? {
-        return Ok(None);
+        return Ok(None); // a walk found its directory gone and retired it already
     }
-    let title = folders::title(conn, folder_id)?.unwrap_or_default();
+    refuse_away(conn, folder_id)?;
     let dir = paths::folder_dir(conn, folder_id)?;
-    let holds = || AppError::invalid(format!("{title} holds something now, so it stays"));
-    if folders::holds_anything(conn, folder_id)? {
-        return Err(match Shell.binless(&dir) {
-            Some(drive)
-                if items::live_under(conn, folder_id)?
-                    .iter()
-                    .any(|id| brought.contains(id)) =>
-            {
-                AppError::refused(Reason::NoBin { drive })
-            }
-            _ => holds(),
-        });
+    let holds = folders::holds_anything(conn, folder_id)?;
+    if holds
+        && let Some(drive) = Shell.binless(&dir)
+        && items::live_under(conn, folder_id)?
+            .iter()
+            .any(|id| brought.contains(id))
+    {
+        return Err(AppError::refused(Reason::NoBin { drive }));
     }
-    match take_away(&dir) {
+    let taken_away = if holds {
+        Err(std::io::ErrorKind::DirectoryNotEmpty.into())
+    } else {
+        take_away(&dir)
+    };
+    match taken_away {
         Ok(()) => {}
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        Err(_) => return Err(holds()),
+        // Files the index has not read yet: removing the directory would take them with it.
+        Err(err) if err.kind() == std::io::ErrorKind::DirectoryNotEmpty => {
+            return Err(holding(conn, folder_id, &dir, err)?);
+        }
+        Err(err) => return Err(err.into()),
     }
     let retired_at = now();
     folders::retire_subtree_at(conn, folder_id, retired_at)?;
     Ok(Some(retired_at))
+}
+
+/// What keeps a folder from going, by the names of what is directly in it: what the index has there,
+/// or else what only the disk does, or else, with that gone since, `err` as it was.
+fn holding(conn: &Connection, folder_id: i64, dir: &Path, err: std::io::Error) -> Result<AppError> {
+    let mut names = Vec::new();
+    for item in items::in_folder(conn, folder_id)? {
+        names.push(item.disk_name);
+    }
+    for child in folders::live_children(conn, folder_id)? {
+        names.extend(folders::title(conn, child)?);
+    }
+    if names.is_empty() {
+        let entries = std::fs::read_dir(dir)?.flatten();
+        names.extend(entries.map(|entry| entry.file_name().to_string_lossy().into_owned()));
+    }
+    names.sort();
+    let more = names.len().saturating_sub(1) as u32;
+    Ok(match names.into_iter().next() {
+        Some(name) => AppError::refused(Reason::Holds { name, more }),
+        None => err.into(),
+    })
 }
 
 fn refuse_clash(conn: &Connection, parent_id: i64, title: &str, own: Option<i64>) -> Result<()> {

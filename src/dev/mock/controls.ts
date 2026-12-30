@@ -4,7 +4,9 @@ import {
   allItems,
   attach,
   backupsDrawn,
+  detach,
   FOLDERS,
+  folder,
   ITEMS,
   OWN,
   recount,
@@ -87,6 +89,10 @@ export const undoFails = () => state.undoFailing || toggled("undo-fails");
 // can be reached.
 export const movesAcross = () => toggled("across");
 
+// `?stays=felucca.mp4,Cairo` has those files and folders open in another app, so a move or a restore
+// leaves them: with some of what goes named it is done in part, with all of it nothing follows.
+state.staysPut = new Set(new URLSearchParams(location.search).get("stays")?.split(",") ?? []);
+
 // `?picks=D:\Filmstrip,D:\Pictures` has the folder picker answer with each of these in turn, as
 // long as `PICKING_MS` after it opens, then with nothing, as one cancelled. The first of them is
 // the app's own folder, which is refused. `?no-sources` alone picks D:\Pictures.
@@ -124,6 +130,13 @@ export function resetBackups(refused: Reason | null = null) {
 /** Has every restore forget files in the Trash, for tests. */
 export function forgetOnRestore(next: Forgetting | null) {
   state.forgetting = next;
+}
+
+/** A folder made in another as Explorer would, with nothing journalled; hands back what removes it. */
+export function makeOutside(parent: number, title: string) {
+  const node = folder(state.nextFolderId++, title, 0, 0);
+  attach(node, parent);
+  return () => detach(node);
 }
 
 /** Has every redo fail on a full disk, or succeed again. */

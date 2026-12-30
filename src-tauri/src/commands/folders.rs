@@ -12,6 +12,7 @@ use crate::db::items;
 use crate::db::journal;
 use crate::error::{AppError, Reason, Result};
 use crate::fs::acts::{self, Batch};
+use crate::fs::fill::{self, Filled, Filling};
 use crate::fs::folders::asked::{AskedFolder, ToDelete};
 use crate::fs::folders::{self as fs_folders, Contents, DeleteReport, Discard};
 use crate::fs::paths;
@@ -77,6 +78,38 @@ pub async fn create_folder(
         })
     })
     .await
+}
+
+/// A new folder with what the picker was asked about put in it, as one act; files going to it from
+/// another drive are a job. DECISIONS.md "A new folder while moving".
+#[tauri::command]
+pub async fn fill_new_folder(
+    state: State<'_, AppState>,
+    parent_id: i64,
+    title: String,
+    filling: Filling,
+) -> Result<Filled> {
+    run(&state, move |conn| {
+        start_fill(conn, parent_id, &title, &filling)
+    })
+    .await
+}
+
+pub fn start_fill(
+    conn: &Connection,
+    parent_id: i64,
+    title: &str,
+    filling: &Filling,
+) -> Result<Filled> {
+    let batch_id = journal::new_batch();
+    fill::fill(
+        conn,
+        parent_id,
+        title,
+        filling,
+        &batch_id,
+        jobs::enqueue_move_under,
+    )
 }
 
 /// A folder renamed on disk; the batch that undoes it, or nothing when the name did not change.

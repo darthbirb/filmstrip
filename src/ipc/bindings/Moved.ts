@@ -2,6 +2,7 @@
 import type { Batch } from "./Batch";
 import type { Reason } from "./Reason";
 import type { Stayed } from "./Stayed";
+import type { Unmade } from "./Unmade";
 
 /**
  * How a move between drives ended, as the line at the foot and the banner say it.
@@ -11,6 +12,10 @@ export type Moved = { jobId: number, folderId: number, to: string,
  * What went, as one batch; nothing when nothing did.
  */
 batch: Batch | null, 
+/**
+ * The folder the move had made, taken away again when nothing went, for a retry to make.
+ */
+unmade: Unmade | null, 
 /**
  * Every file the move carried, those that stayed included.
  */

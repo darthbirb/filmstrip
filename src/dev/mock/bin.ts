@@ -231,6 +231,36 @@ function startDeleteJob(
   return jobId;
 }
 
+/** Files taken out of the Trash into a folder, or back where they were, and those that stayed. */
+export function restoreInto(wanted: readonly number[], folderId: number | null) {
+  const steps: Step[] = [];
+  const refused: Stayed[] = [];
+  for (const item of (ITEMS[TRASH] ?? []).filter((one) => wanted.includes(one.id))) {
+    const to = folderId ?? item.folderId;
+    const gone = goneFromBin(item, to);
+    if (gone) {
+      refused.push(gone);
+      continue;
+    }
+    const went = trashed.get(item.id);
+    const at = { kind: "trash" as const };
+    const stayed = (reason: Reason) =>
+      refused.push({ kind: "file", id: item.id, name: item.diskName, at, reason });
+    if (!went || !liveFolder(to)) {
+      stayed({ kind: "folderGone", name: went?.folders.at(-1)?.title ?? "" });
+    } else if (state.staysPut.has(item.diskName)) {
+      stayed({ kind: "inUse" });
+    } else if (taken(to, item.diskName, item)) {
+      const place = placeName(to);
+      stayed({ kind: "nameTaken", place, name: item.diskName, folder: false });
+    } else {
+      steps.push({ op: "restore", item, left: item.folderId, to, went });
+      fromTrash(item, to);
+    }
+  }
+  return { steps, refused };
+}
+
 export const commands: Handlers = {
   trash_items: ({ itemIds, asked }): ItemsTrashed => {
     const steps: Step[] = [];
@@ -307,30 +337,7 @@ export const commands: Handlers = {
   trash_to_empty: () => toEmpty(),
   empty_trash: ({ counted }) => emptyTrash(counted as Counted[]),
   restore_items: ({ itemIds, folderId }) => {
-    const steps: Step[] = [];
-    const refused: Stayed[] = [];
-    const wanted = itemIds as number[];
-    for (const item of (ITEMS[TRASH] ?? []).filter((one) => wanted.includes(one.id))) {
-      const gone = goneFromBin(item, (folderId as number | null) ?? item.folderId);
-      if (gone) {
-        refused.push(gone);
-        continue;
-      }
-      const went = trashed.get(item.id);
-      const to = (folderId as number | null) ?? item.folderId;
-      const at = { kind: "trash" as const };
-      const stayed = (reason: Reason) =>
-        refused.push({ kind: "file", id: item.id, name: item.diskName, at, reason });
-      if (!went || !liveFolder(to)) {
-        stayed({ kind: "folderGone", name: went?.folders.at(-1)?.title ?? "" });
-      } else if (taken(to, item.diskName, item)) {
-        const place = placeName(to);
-        stayed({ kind: "nameTaken", place, name: item.diskName, folder: false });
-      } else {
-        steps.push({ op: "restore", item, left: item.folderId, to, went });
-        fromTrash(item, to);
-      }
-    }
+    const { steps, refused } = restoreInto(itemIds as number[], folderId as number | null);
     return { batch: record(steps), report: { restored: steps.length, refused } };
   },
   folder_file_count: ({ folderId }) => under(folderId as number).length,

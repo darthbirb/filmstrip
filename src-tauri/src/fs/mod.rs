@@ -5,6 +5,7 @@ pub mod clipboard;
 pub mod directories;
 pub mod empty;
 pub mod export;
+pub mod fill;
 pub mod folders;
 pub mod items;
 pub mod noclobber;

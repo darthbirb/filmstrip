@@ -496,9 +496,12 @@ pub fn holds_anything(conn: &Connection, folder_id: i64) -> Result<bool> {
     )?)
 }
 
-/// Removes a folder's row outright, for a folder the app made and has now unmade.
-pub fn forget(conn: &Connection, folder_id: i64) -> Result<()> {
-    conn.execute("DELETE FROM folder WHERE id = ?1", params![folder_id])?;
+/// Brings back a retired folder alone, whatever stamp it was retired with.
+pub fn revive(conn: &Connection, folder_id: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE folder SET deleted_at = NULL WHERE id = ?1",
+        params![folder_id],
+    )?;
     Ok(())
 }
 
@@ -608,10 +611,7 @@ pub fn retired_with(conn: &Connection, folder_id: i64, at: i64) -> Result<Vec<i6
 /// Brings back the folders `retired_with` names.
 pub fn restore_retired_with(conn: &Connection, folder_id: i64, at: i64) -> Result<()> {
     for id in retired_with(conn, folder_id, at)? {
-        conn.execute(
-            "UPDATE folder SET deleted_at = NULL WHERE id = ?1",
-            params![id],
-        )?;
+        revive(conn, id)?;
     }
     Ok(())
 }

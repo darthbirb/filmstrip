@@ -17,7 +17,7 @@ use crate::fs::folders::{DeleteOutcome, DeleteReport};
 use crate::fs::paste::{self, Halt};
 use crate::fs::stayed::Stayed;
 use crate::fs::trash::TrashReport;
-use crate::fs::{items as fs_items, paths, redo as fs_redo, undo as fs_undo, walk};
+use crate::fs::{fill, items as fs_items, paths, redo as fs_redo, undo as fs_undo, walk};
 use crate::jobs::kinds::{
     self, CopyPayload, DeleteFolderPayload, EmptyPayload, ExportPayload, FolderPayload,
     ForGoodPayload, ItemPayload, MovePayload, RedoPayload, TrashPayload, UndoPayload,
@@ -191,11 +191,13 @@ fn announce_move(
     payload: &MovePayload,
     ended: Ended,
 ) -> Result<()> {
+    let unmade = fill::take_away_unfilled(conn, &payload.batch_id)?;
     (inner.listeners.moved)(&Moved {
         job_id,
         folder_id: payload.into,
         to: crate::fs::acts::name(conn, payload.into).unwrap_or_default(),
         batch: batch_of(conn, &payload.batch_id)?,
+        unmade,
         whole: ended.whole,
         refused: ended.refused,
         cancelled: ended.cancelled,
@@ -281,14 +283,10 @@ fn redo_again(
         };
         return Ok(pause(conn, job_id, &carried));
     }
-    let cancelled = outcome.halted == Some(Halt::Cancel);
-    if cancelled {
-        let _ = fs_redo::clear_parts(conn, &payload.batch.batch_id);
-    }
     (inner.listeners.redone)(&Redid {
         job_id,
         report: outcome.report,
-        cancelled,
+        cancelled: outcome.halted == Some(Halt::Cancel),
         stopped: outcome.stopped,
         redo: redo_holds(conn, &payload.batch.batch_id)?,
     });
@@ -303,11 +301,9 @@ pub fn redone_waiting(
     job_id: i64,
     payload: &RedoPayload,
 ) -> Result<()> {
-    // Its job is already gone and its line ends, so a tidy that cannot run leaves the part hidden.
-    let _ = fs_redo::clear_parts(conn, &payload.batch.batch_id);
     (inner.listeners.redone)(&Redid {
         job_id,
-        report: fs_redo::redo_report(conn, &payload.batch, &payload.carried)?,
+        report: fs_redo::redo_given_up(conn, &payload.batch, &payload.carried)?,
         cancelled: true,
         stopped: None,
         redo: redo_holds(conn, &payload.batch.batch_id)?,

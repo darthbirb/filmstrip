@@ -137,6 +137,23 @@ test("Escape leaves nothing, and a name already there is said under the row", as
   expect(await titles(4)).toEqual(["Cairo"]);
 });
 
+test("a name Windows keeps for itself is said under the row, for a new folder and in a rename", async () => {
+  const screen = await render(<Harness />);
+  await openPictures(screen);
+  const line = screen.getByText("Windows keeps the name NUL.txt for itself.");
+  await choose(screen, "Trips", "Trips", "New Subfolder");
+  await userEvent.keyboard("NUL.txt{Enter}");
+  await expect.element(line).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(line).not.toBeInTheDocument();
+
+  await choose(screen, "Trips", "Trips", "Rename");
+  await userEvent.keyboard("NUL.txt{Enter}");
+  await expect.element(line).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  expect(await titles(4)).toEqual(["Cairo"]);
+});
+
 test("New Subfolder opens a shut folder, and on a source's row makes one at its top level", async () => {
   const screen = await render(<Harness />);
   await openPictures(screen);

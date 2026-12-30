@@ -29,7 +29,7 @@ export function ExportSheetHost() {
 
 /**
  * How the files are named, the first as it will be in the zip, the zip, and Export: against what
- * asked, in the menu's surface and width. DECISIONS.md "Exporting a zip".
+ * asked, in the menu's surface, `menu-facts` wide. DECISIONS.md "Exporting a zip".
  */
 export function ExportSheet({ sheet }: { sheet: Sheet }) {
   const { plan, zip, anchor, below } = sheet;

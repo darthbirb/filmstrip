@@ -26,6 +26,7 @@ export {
   failUndo,
   forgetOnRestore,
   holdOpen,
+  makeOutside,
   onDriveWithoutBin,
   refuseDeleting,
   refuseRecycling,

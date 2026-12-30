@@ -21,7 +21,7 @@ use crate::fs::acts::{self, Batch};
 use crate::fs::paste::Halt;
 use crate::fs::relocate::{self, Control, Unwatched};
 use crate::fs::stayed::{self, Stayed};
-use crate::fs::{folders, items, paths, trash};
+use crate::fs::{fill, folders, items, paths, trash};
 
 /// The act an undo or a redo carried, how much of it went, and what could not, each with where it
 /// still is and why.
@@ -398,11 +398,16 @@ enum Took {
     Halted(Halt),
 }
 
+/// The files an act brought in, which its undo sends to the bin of the drive they came to.
 fn brought_in(rows: &[Entry]) -> HashSet<i64> {
+    let item_id = |row: &Entry| match row.op.as_str() {
+        journal::ITEM_COPY => inverse::<ItemCopied>(row).ok().map(|came| came.item_id),
+        journal::ITEM_RESTORE => inverse::<ItemRestored>(row).ok().map(|back| back.item_id),
+        _ => None,
+    };
     rows.iter()
-        .filter(|row| row.op == journal::ITEM_COPY && journal::gone(row).is_none())
-        .filter_map(|row| inverse::<ItemCopied>(row).ok())
-        .map(|came| came.item_id)
+        .filter(|row| journal::gone(row).is_none())
+        .filter_map(item_id)
         .collect()
 }
 
@@ -504,19 +509,14 @@ fn reverse(
     let kept = match entry.op.as_str() {
         journal::FOLDER_CREATE => {
             let made: FolderCreated = inverse(entry)?;
-            let title = crate::db::folders::title(conn, made.folder_id)?;
-            folders::unmake(conn, made.folder_id)?;
-            Kept {
-                title,
-                ..Kept::default()
-            }
+            fill::clear_parts_in(conn, &made)?;
+            folders::unmake(conn, made.folder_id, brought)?;
+            Kept::default()
         }
         journal::FOLDER_COPY => {
             let made: FolderCopied = inverse(entry)?;
-            let retired_at = folders::unmake_copy(conn, made.folder_id, brought)?;
             Kept {
-                retired_at,
-                ..Kept::default()
+                retired_at: folders::unmake(conn, made.folder_id, brought)?,
             }
         }
         journal::ITEM_MOVE => {
@@ -654,7 +654,7 @@ mod tests {
             }
         );
         assert!(!dir.join("library/Trips/Lisbon").exists());
-        assert_eq!(rows::title(&conn, made).unwrap(), None);
+        assert!(!rows::is_live(&conn, made).unwrap());
         assert_eq!(undo_last(&conn).unwrap(), None, "nothing is left to undo");
     }
 

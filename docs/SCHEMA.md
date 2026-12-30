@@ -154,23 +154,28 @@ migration's own comments and in [DECISIONS.md](DECISIONS.md).
   of its own. Each row leaves its batch as it comes back, so a batch that came back in part keeps
   exactly the rows that stayed: migration 17's `undone` marks it with a number one higher than any
   the journal holds, so one undo's rows share it, and the row is the redo's. What its redo needs
-  that the undo took away is kept under `forward`'s `redo`: a folder made, whose row the undo
-  forgets, keeps its `title`, and a folder a copy made keeps when it was retired (`retiredAt`).
+  that the undo took away is kept under `forward`'s `redo`: a folder a copy made keeps when it was
+  retired (`retiredAt`). A folder made needs nothing kept, since its undo retires its row, which the
+  redo brings back.
   Nothing else reads an undone row as part of its batch, and `journal::latest_batch` passes over it.
-- A redo takes the batch with the highest `undone` and carries its rows out again oldest first, but
-  a `folder_delete` after the rest, the deepest folder first, and an `item_copy` or `folder_copy`
-  after the `folder_copy` of each folder above it, since a redo that stopped leaves rows with ids
-  out of that order (`journal::in_order`); each only while it is still marked: a tags screen act can
-  drop the redo partway, and the redo stops at the next row it checks. Each row that goes is written
-  again as the newest from the row in hand, its `redo` taken off and, for a folder made again, its
-  new `folderId`, and the undone row deleted in the same transaction, so the triggers keep its
-  subjects and the next undo reaches it first. A `retag` row is journalled afresh by the act itself,
-  found by the words its `change` names, since an undo can give terms back under other ids. What
-  stayed keeps its mark; one gone from the bin or bound for a drive with no bin is deleted, as an
-  undo's is.
+- A redo takes the batch with the highest `undone` and carries its rows out again oldest first, but a
+  `folder_delete` after the rest, the deepest folder first, and a row that put something in a folder its
+  batch made, by `folder_copy` or `folder_create`, after the row of each such folder above it, since a
+  redo that stopped leaves rows with ids out of that order (`journal::in_order`); each only while it is
+  still marked: a tags screen act can drop the redo partway, and the redo stops at the next row it
+  checks. Each row that goes is written again as the newest from the row in hand, its `redo` taken off,
+  and the undone row deleted in the same transaction, so the triggers keep its subjects and the next
+  undo reaches it first. A `retag` row is journalled afresh by the act itself, found by the words its
+  `change` names, since an undo can give terms back under other ids. What stayed keeps its mark; one
+  gone from the bin or bound for a drive with no bin is deleted, as an undo's is.
 - Every undone row is deleted as a row of a new act is written, unless its batch is the one being
   redone, and as a file is deleted for good or a restore sets the floor (`journal::drop_redo`).
   Undone rows are marked and dropped with the rest when a file leaves the journal.
+- A folder made for what is moved, or restored, into it is a `folder_create` row and theirs in one
+  batch: DECISIONS.md "A new folder while moving". Its row goes in with the folder's own and drops no
+  redo; the first row after it does, as any act's. An act nothing followed deletes the row again. A
+  folder it was made to take is its `forFolder`, and files from the Trash its `forTrashed`, for an
+  undo to clear what a crash left of a copy from another drive.
 - A set tagged at once is one row, `items_tag` or `items_untag`, naming every file it changed;
   an untag keeps each file's `added_at`, so an undo puts the tag back in its place. One file's
   tag is not journalled.

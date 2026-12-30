@@ -56,7 +56,7 @@ pub enum Reason {
     Changed,
     /// On another drive than the one it was asked about, put in at that one's letter since.
     OtherDrive,
-    /// A file the app does not show keeps a folder from going.
+    /// What is still in a folder keeps it from going, one thing in it named.
     Holds {
         name: String,
         more: u32,
@@ -106,6 +106,12 @@ pub enum Reason {
     ForbiddenCharacter {
         character: String,
     },
+    /// A name typed that Windows keeps for a device, as CON and NUL.txt are.
+    ReservedName {
+        name: String,
+    },
+    /// A name typed longer than Windows lets one be.
+    NameTooLong,
     /// Two names Windows takes for one, side by side in one folder of an index written before the
     /// app compared names as NTFS does, so a migration could not bring the index up to date.
     NameClash {
@@ -153,6 +159,8 @@ impl fmt::Display for Reason {
             Reason::ForbiddenCharacter { character } => {
                 write!(f, "a name cannot contain {character:?}")
             }
+            Reason::ReservedName { name } => write!(f, "Windows keeps the name {name} for itself"),
+            Reason::NameTooLong => f.write_str("its name is too long"),
             Reason::NameClash {
                 path,
                 first,

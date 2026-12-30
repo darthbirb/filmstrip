@@ -347,6 +347,19 @@ pub(super) fn find_in(
     Looking::default().find(conn, binned, file)
 }
 
+/// Where a trashed item's file is now, with its name: in the bin, or back at its own path.
+pub(super) fn file_now(conn: &Connection, item_id: i64) -> Result<Option<(PathBuf, String)>> {
+    let Some(file) = items::file_of(conn, item_id)? else {
+        return Ok(None);
+    };
+    let at = match find(conn, item_id, &file)? {
+        Found::Bin(binned) => binned,
+        Found::Back => paths::item_path(conn, file.folder_id, &file.disk_name)?,
+        Found::Gone | Found::Away => return Ok(None),
+    };
+    Ok(Some((at, file.disk_name)))
+}
+
 /// What a look at many trashed files reads once rather than per file: each folder's directory and
 /// each bin directory's volume.
 #[derive(Default)]
@@ -391,12 +404,9 @@ impl Looking {
 }
 
 /// Brings a file back from Explorer into the index, tags and all: live in its folder, or retired
-/// there, for the walk to find, while the folder is gone. A row the walk made for it meanwhile, or
-/// one retired at its name, describes the same file, and is forgotten. Whether it went live.
+/// there, for the walk to find, while the folder is gone. Whether it went live.
 pub(super) fn put_back(conn: &Connection, item_id: i64, file: &ItemFile) -> Result<bool> {
-    if let Some(held) = items::existing_by_disk_name(conn, file.folder_id, &file.disk_name)? {
-        items::forget(conn, held.id, Forgot::NotOnDisk)?;
-    }
+    forget_at_its_path(conn, file)?;
     if !folders::is_live(conn, file.folder_id)? {
         items::retire_trashed(conn, item_id, now())?;
         return Ok(false);
@@ -404,6 +414,15 @@ pub(super) fn put_back(conn: &Connection, item_id: i64, file: &ItemFile) -> Resu
     items::take_from_trash(conn, item_id)?;
     tags::rebuild_item(conn, item_id)?;
     Ok(true)
+}
+
+/// Forgets a row the walk made meanwhile for a file put back from Explorer, or one retired at its
+/// name: it describes the same file.
+fn forget_at_its_path(conn: &Connection, file: &ItemFile) -> Result<()> {
+    match items::existing_by_disk_name(conn, file.folder_id, &file.disk_name)? {
+        Some(held) => items::forget(conn, held.id, Forgot::NotOnDisk),
+        None => Ok(()),
+    }
 }
 
 /// Takes a file gone from the Recycle Bin out of the Trash and out of the journal, so an undo
@@ -506,6 +525,16 @@ pub fn restore_items(
     batch_id: &str,
 ) -> Result<RestoreReport> {
     let _turn = super::turn();
+    restore_each(conn, item_ids, to, batch_id)
+}
+
+/// `restore_items` for a caller that has the disk's turn.
+pub(super) fn restore_each(
+    conn: &Connection,
+    item_ids: &[i64],
+    to: Option<i64>,
+    batch_id: &str,
+) -> Result<RestoreReport> {
     let mut report = RestoreReport::default();
     for &item_id in item_ids {
         match restore_unjournalled(conn, item_id, to, Some(batch_id)) {
@@ -517,8 +546,8 @@ pub fn restore_items(
 }
 
 /// Takes an item back out of the Recycle Bin under its own name, into `to` or the folder it left or
-/// a live one at its place; a name taken there is never changed. One already back at its path is
-/// restored where it is; one emptied from the bin has its row retired, and says so.
+/// a live one at its place; a name taken there is never changed. One already back at its path goes on
+/// into `to` from there, or stays; one emptied from the bin has its row retired, and says so.
 pub(super) fn restore_unjournalled(
     conn: &Connection,
     item_id: i64,
@@ -531,8 +560,12 @@ pub(super) fn restore_unjournalled(
     let file =
         items::file_of(conn, item_id)?.ok_or_else(|| AppError::refused(Reason::NotIndexed))?;
     let trashed_at = items::trashed_at(conn, item_id)?.unwrap_or_default();
-    let binned = match find(conn, item_id, &file)? {
-        Found::Bin(binned) => binned,
+    let (from, in_bin) = match find(conn, item_id, &file)? {
+        Found::Bin(binned) => (binned, true),
+        Found::Back if to.is_some_and(|to| to != file.folder_id) => {
+            let back = paths::item_path(conn, file.folder_id, &file.disk_name)?;
+            (back, false)
+        }
         Found::Back => {
             return in_transaction(conn, |tx| {
                 if put_back(tx, item_id, &file)?
@@ -587,9 +620,12 @@ pub(super) fn restore_unjournalled(
         return Err(taken());
     }
     let dest = paths::item_path(conn, home, &file.disk_name)?;
-    relocate::relocate(&binned, &dest).map_err(relocate::taken_as(taken))?;
+    relocate::relocate(&from, &dest).map_err(relocate::taken_as(taken))?;
 
     let recorded = in_transaction(conn, |tx| {
+        if !in_bin {
+            forget_at_its_path(tx, &file)?;
+        }
         // A retired row holding the name describes a file that is gone; the returning one takes it.
         if let Some(stale) = &held {
             items::forget_retired(tx, stale.id)?;
@@ -611,9 +647,10 @@ pub(super) fn restore_unjournalled(
         Ok(())
     });
     match recorded {
-        Ok(()) => let_go(&binned),
+        Ok(()) if in_bin => let_go(&from),
+        Ok(()) => {}
         Err(_) => {
-            let _ = relocate::relocate(&dest, &binned);
+            let _ = relocate::relocate(&dest, &from);
         }
     }
     recorded

@@ -846,7 +846,7 @@ fn a_verb_waiting_while_the_walk_runs_freely_goes_before_its_next_directory() {
                     let _ = queued.send(());
                 });
                 let _turn = crate::fs::turn();
-                crate::fs::folders::make(&conn, top, "Lisbon", None).unwrap();
+                crate::fs::folders::make(&conn, top, "Lisbon", |_, _| Ok(())).unwrap();
                 ran_after.store(
                     listed.load(std::sync::atomic::Ordering::SeqCst),
                     std::sync::atomic::Ordering::SeqCst,

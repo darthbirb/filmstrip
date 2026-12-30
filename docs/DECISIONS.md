@@ -543,6 +543,9 @@ about is the worst of these, because the text looked kept.
 **A name Windows would refuse is refused, not cleaned.** Explorer refuses `\ / : * ? " < > |` in a
 name with a tip; dropping the character instead leaves a name the person did not type. A rename
 or a new folder holding one is refused with `ForbiddenCharacter`, the name field saying which.
+So is a folder's name that Windows keeps for itself, as CON or NUL.txt, with `ReservedName`, and
+one over 255 characters, with `NameTooLong`. **Only a name being given is checked for those two**:
+a disk can hold `aux.2019` all the same, so an undo and a redo put back whatever name a folder had.
 Names the app makes itself, an export's zip and the folders inside it, are still made safe
 quietly, since nobody typed them.
 
@@ -1874,6 +1877,38 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   folder walk beside the whole walk would have the whole walk retire what the folder walk had just
   found.
 
+## A new folder while moving
+
+**The folder and what goes in it are one act**, made by one command in one batch, since that is how it
+was asked for. Two acts would leave a first Ctrl+Z that empties a folder nobody asked to keep. The batch
+is a folder's row and then the moves' or the restores' own (SCHEMA.md "The undo journal"), so undo and
+redo need nothing of their own to carry it out: an undo sends the files back and then takes the folder,
+and a redo makes the folder first.
+
+- **The name is checked again on the disk**, by making the directory, which Windows refuses where
+  anything has the name. A folder already there is never taken over, since what is in it is not this
+  act's to undo. A name Windows would keep or cut is refused with why rather than changed, but for a
+  full stop or a space at its end, which Explorer drops without a word too. The old limit of 260
+  characters on a whole path does not hold here; a name's own of 255 does.
+- **A folder is there before the files are**, its row and the job for files from another drive written
+  together. A crash before that leaves at most an empty directory, which the next walk indexes; one after
+  it leaves a batch that says what is true, a folder alone or with the files that went, and the job goes
+  on with the rest. A folder, or files from the Trash, coming from another drive are copied inside the
+  command, with no job to clear the hidden part a crash leaves, which would keep the folder from ever
+  going: the folder's row names what it was made to take, so its undo clears that part first.
+- **A folder nothing followed is taken away again**, and its row in the journal with it, so the act did
+  nothing and drops no redo. It is only ever removed while it is empty, by the call that refuses any
+  other: something put in it meanwhile keeps it, as an act of its own. So a move or a redo that is
+  cancelled, as it waits or as it runs, clears the part a crash left before it takes the folder.
+- **An undo keeps a folder something else is in**, and says so on the line rather than in a banner, since
+  everything the act moved is back and there is nothing to try again. A redo then puts the files in the
+  same folder. A redo that finds the name taken moves nothing, and says only that.
+- **A folder never goes into a new one inside itself.** The command refuses it before anything is
+  made.
+- **A destination key is not part of the act.** Giving one is a setting, as "Destination keys" says, so
+  the line and the Undo are the folder's alone. That undo retires the folder rather than forgetting it,
+  so the key stays and says it is gone, as a deleted folder's does, and a redo gives it back its folder.
+
 ## Destination keys
 
 **The ten digits move files to the folders used most**, as PRODUCT.md keeps them, with no bar of
@@ -2036,25 +2071,25 @@ delete for good, and both ask first: Empty Trash…, and Delete on a drive with 
   the pane; after a refused Restore it is Restore to…, since the answer is a place to choose.
 
 - **What an undo took back can be redone, until the next act.** Ctrl+Y and Ctrl+Shift+Z, and Redo on
-  the line after an undo, carry it out again, as Explorer and Lightroom do. The rows an undo took
-  back stay in the journal, marked undone, rather than going, so whatever forgets or drops a file
-  from the journal reaches them too and a redo answers per file as an undo does: what cannot go
-  again stays in the banner with Retry, saying why. Each undo marks its rows one higher than the
-  last, so redo walks back through the undos the last first, and each row redone is journalled again
-  as the newest, so Ctrl+Z takes it back once more. A new act drops the redo as it writes its first
-  row, since what it would put back no longer follows from what is there; so does a file deleted for
-  good, by Empty Trash… or on a drive with no bin, and a restore of the index. The line after an
-  undo loses its Redo once the redo is dropped, checked as a copy, move or delete going on reports,
-  since those journal as they go. A tags screen act does not wait for the disk, so a redo checks
-  each row is still undone before carrying it out, and stops at the first that is not. The row
-  already past its check when the new act came is carried out and journalled, as is everything
-  before it; nothing after it is. The line then counts what went against what the redo held and says
-  a newer act stopped it; when rows also stayed, the banner says so after its count, without Retry,
-  since the newer act dropped what was left of the redo. **A redo never deletes for good:** a file
-  whose drive has lost its bin since stays, as an undo's does, and nothing that cannot be undone is
-  ever offered as a redo, since it was never journalled. A folder an undo took away keeps its title
-  for the redo, made again under a new id; a tags screen act is carried out again by the words its
-  line names, since its undo can give terms back under other ids.
+  the line after an undo, carry it out again, as Explorer and Lightroom do. The rows an undo took back
+  stay in the journal, marked undone, rather than going, so whatever forgets or drops a file from the
+  journal reaches them too and a redo answers per file as an undo does: what cannot go again stays in
+  the banner with Retry, saying why. Each undo marks its rows one higher than the last, so redo walks
+  back through the undos the last first, and each row redone is journalled again as the newest, so
+  Ctrl+Z takes it back once more. A new act drops the redo as it writes its first row, since what it
+  would put back no longer follows from what is there; so does a file deleted for good, by Empty Trash…
+  or on a drive with no bin, and a restore of the index. The line after an undo loses its Redo once the
+  redo is dropped, checked as a copy, move or delete going on reports, since those journal as they go.
+  A tags screen act does not wait for the disk, so a redo checks each row is still undone before
+  carrying it out, and stops at the first that is not. The row already past its check when the new act
+  came is carried out and journalled, as is everything before it; nothing after it is. The line then
+  counts what went against what the redo held and says a newer act stopped it; when rows also stayed,
+  the banner says so after its count, without Retry, since the newer act dropped what was left of the
+  redo. **A redo never deletes for good:** a file whose drive has lost its bin since stays, as an
+  undo's does, and nothing that cannot be undone is ever offered as a redo, since it was never
+  journalled. A folder an undo took away is only retired, so the redo makes it again under its own id,
+  with its key and its tags; a tags screen act is carried out again by the words its line names, since
+  its undo can give terms back under other ids.
 - **The disk changes first, then the index and the journal together.** A disk that refuses leaves
   nothing claiming it succeeded, and a transaction that fails puts the disk back.
 - **One act, one batch, one undo.** A batch comes back newest row first. Each row leaves the
@@ -2064,8 +2099,8 @@ delete for good, and both ask first: Empty Trash…, and Delete on a drive with 
   leaves the rest under older ids. Undone and redone again by those ids, a folder's delete would
   come before its files, be refused since it still held them, and take a Retry to finish; so would a
   file a copy brought in, tried before the folder made for it. So a redo carries out a folder's
-  delete after every other row of its act, the deepest folder first, and what a copy brought in
-  after the folders it made above it (`journal::in_order`), and an undo goes the other way round. No
+  delete after every other row of its act, the deepest folder first, and what an act put in a folder it
+  made after that folder (`journal::in_order`), and an undo goes the other way round. No
   other row waits for another of its act, so the rest go by age, as they were written.
   - **Not kept in the rows**: the newest act is found by its newest id, so a row redone needs a new
     one, and a place written beside it would leave an act already in a journal as it was.
@@ -2401,9 +2436,12 @@ one place a deleted file waits, where Explorer can see it too.
   in every drive's bin, where the send has already seen the one name it needs.
 - **Restore, Restore to… and Ctrl+Z move the file back out**, from its name in the bin to its folder
   or the one picked, by the same no-clobber move the app's other moves use, under its own name; a
-  taken name or a gone folder keeps it in the Trash. Once the file is out, the shell's record of it,
-  `$I…` beside it, is removed too, so Explorer's bin stops listing a file it no longer holds, as the
-  shell's own restore does. Only a record inside the bin whose file has gone is ever removed.
+  taken name or a gone folder keeps it in the Trash. One already put back from Explorer goes on into
+  the folder picked from its own, since that is where it was asked for and where the line says it is;
+  it is a restore all the same, so its Undo sends it to the Trash. Once a file is out of the bin, the
+  shell's record of it, `$I…` beside it, is removed too, so Explorer's bin stops listing a file it no
+  longer holds, as the shell's own restore does. Only a record inside the bin whose file has gone is
+  ever removed.
 - **The Trash looks in the bin at launch and whenever it opens.** At launch the window asks once it
   has opened, never before it is built, since a look reads every trashed file on disk and a Trash of
   thousands would keep the window from appearing for seconds. The look reads without the disk's

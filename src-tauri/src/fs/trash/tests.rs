@@ -246,6 +246,51 @@ fn restore_to_another_folder_leaves_the_trash_remembering_where_the_file_came_fr
     );
 }
 
+#[test]
+fn a_file_put_back_from_explorer_and_restored_to_another_folder_goes_on_into_it() {
+    let (conn, root, cairo) = library("restore-to-put-back");
+    std::fs::create_dir_all(root.join("People")).unwrap();
+    walk::reconcile(&conn).unwrap();
+    let top = folders::source_root_folder(&conn, 1).unwrap();
+    let people = folders::child_id(&conn, top, "People").unwrap().unwrap();
+    let pyramid = id_of(&conn, cairo, "pyramid.jpg");
+    trash_items(&conn, &[pyramid], &journal::new_batch()).unwrap();
+    let in_cairo = root.join("Trips/Cairo/pyramid.jpg");
+    std::fs::rename(bin_file(&conn, pyramid), &in_cairo).unwrap();
+    walk::reconcile(&conn).unwrap();
+    let newcomer = id_of(&conn, cairo, "pyramid.jpg");
+    assert_ne!(newcomer, pyramid);
+
+    std::fs::write(root.join("People/pyramid.jpg"), "theirs").unwrap();
+    let batch = journal::new_batch();
+    let refused = restore_items(&conn, &[pyramid], Some(people), &batch).unwrap();
+    assert!(matches!(
+        refused.refused[0].reason,
+        Reason::NameTaken { folder: false, .. }
+    ));
+    assert!(in_cairo.is_file(), "it stays where Explorer put it");
+    assert!(items::is_live(&conn, newcomer).unwrap());
+    crate::fs::remove_once_let_go(&root.join("People/pyramid.jpg"));
+
+    let report = restore_items(&conn, &[pyramid], Some(people), &batch).unwrap();
+    assert_eq!((report.restored, report.refused.len()), (1, 0));
+    cairo_holds(&root, &["sphinx.jpg"]);
+    assert_eq!(items::folder_of(&conn, pyramid).unwrap(), Some(people));
+    assert!(root.join("People/pyramid.jpg").is_file());
+    assert!(items::file_of(&conn, newcomer).unwrap().is_none());
+    assert!(
+        stand_in().let_go.borrow().is_empty(),
+        "the bin has no record of it"
+    );
+
+    undo::undo_batch(&conn, &batch).unwrap();
+    assert!(!root.join("People/pyramid.jpg").exists());
+    assert_eq!(
+        listing(&conn).unwrap()[0].from.path,
+        ["Library", "Trips", "Cairo"]
+    );
+}
+
 fn theirs_appears_just_before_the_move() {
     crate::fs::noclobber::just_before_the_next(|to| std::fs::write(to, "theirs").unwrap());
 }

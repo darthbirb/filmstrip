@@ -3,17 +3,22 @@ import type { AddOutcome } from "../../ipc/bindings/AddOutcome";
 import type { Crumb } from "../../ipc/bindings/Crumb";
 import type { DestinationKey } from "../../ipc/bindings/DestinationKey";
 import type { FavouritePlace } from "../../ipc/bindings/FavouritePlace";
+import type { Filled } from "../../ipc/bindings/Filled";
+import type { Filling } from "../../ipc/bindings/Filling";
 import type { FolderEntry } from "../../ipc/bindings/FolderEntry";
 import type { FolderHolds } from "../../ipc/bindings/FolderHolds";
 import type { ItemRow } from "../../ipc/bindings/ItemRow";
 import type { ItemsMoved } from "../../ipc/bindings/ItemsMoved";
 import type { LibraryTotals } from "../../ipc/bindings/LibraryTotals";
 import type { Moved } from "../../ipc/bindings/Moved";
+import type { Reason } from "../../ipc/bindings/Reason";
 import type { SourceKind } from "../../ipc/bindings/SourceKind";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import type { Tally } from "../../ipc/bindings/Tally";
 import type { AppError } from "../../ipc/commands";
+import { refusedTitle, tidied } from "../../lib/folder-name";
+import { restoreInto } from "./bin";
 import { movesAcross, nextPick, PICKING_MS } from "./controls";
 import { MOVE_STEP_MS, sendProgress } from "./jobs";
 import { record, type Step } from "./journal";
@@ -38,6 +43,7 @@ import {
   SOURCES,
   sorted,
   source,
+  stayedFolder,
   stayedIn,
   TRASH,
   taken,
@@ -65,14 +71,22 @@ function refusedName(parent: number, name: string, folder: boolean) {
   });
 }
 
+const refuse = (reason: Reason) => Promise.reject<AppError>({ kind: "refused", reason });
+
 /** A name holding a character Windows refuses, refused with it named as the Rust side does. */
 function forbidden(name: string) {
-  const character = [...name].find((one) => /[<>:"/\\|?*\p{Cc}]/u.test(one));
-  if (character === undefined) return null;
-  return Promise.reject<AppError>({
-    kind: "refused",
-    reason: { kind: "forbiddenCharacter", character },
-  });
+  const reason = refusedTitle(name);
+  return reason?.kind === "forbiddenCharacter" ? refuse(reason) : null;
+}
+
+/** Why no folder of this name can be made there, refused as `folders::make` refuses it. */
+function unmakeable(parent: number, name: string) {
+  const reason = refusedTitle(name);
+  if (reason) return refuse(reason);
+  const { home } = crumbs(parent);
+  if (!home) return refuse({ kind: "notIndexed" });
+  if (!home.reachable) return refuse({ kind: "offline", source: home.title });
+  return folderTaken(parent, name) ? refusedName(parent, name, true) : null;
 }
 
 function withTrashCount(one: SourceSummary): SourceSummary {
@@ -134,9 +148,13 @@ function removeSource(id: number) {
   return null;
 }
 
-/** One file moved into a folder, or refused there as a name taken. */
+/** One file moved into a folder, or refused there as a name taken or for what holds it. */
 function moveOne(item: ItemRow, to: number, steps: Step[], refused: Stayed[]) {
   if (item.folderId === to) return;
+  if (state.staysPut.has(item.diskName)) {
+    refused.push(stayedIn(item, { kind: "inUse" }));
+    return;
+  }
   if (taken(to, item.diskName, item)) {
     const reason = { kind: "nameTaken" as const, place: placeName(to), folder: false };
     refused.push(stayedIn(item, { ...reason, name: item.diskName }));
@@ -146,8 +164,20 @@ function moveOne(item: ItemRow, to: number, steps: Step[], refused: Stayed[]) {
   relocate(item, to);
 }
 
-/** A move between drives, a file a step, ending as the Rust job ends: what went, as one batch. */
-function startMoveJob(going: ItemRow[], to: number): ItemsMoved {
+type Making = Extract<Step, { op: "createFolder" }>;
+
+/** An act's steps after the folder made for them, or nothing with the folder taken away again. */
+function filledWith(made: Making, steps: Step[]) {
+  if (steps.length > 0) return record([made, ...steps]);
+  detach(made.node);
+  return null;
+}
+
+/**
+ * A move between drives, a file a step, ending as the Rust job ends: what went, as one batch, with
+ * the folder `made` for them.
+ */
+function startMoveJob(going: ItemRow[], to: number, made?: Making) {
   const jobId = state.nextMoveJob++;
   const whole = going.length;
   const steps: Step[] = [];
@@ -165,16 +195,19 @@ function startMoveJob(going: ItemRow[], to: number): ItemsMoved {
     moving.delete(jobId);
     cancelMoves.delete(jobId);
     sendProgress();
-    const batch = record(steps);
+    const name = placeName(to);
+    const batch = made ? filledWith(made, steps) : record(steps);
+    const at = made && !batch ? made.parent : null;
     const moved: Moved = {
       jobId,
       folderId: to,
-      to: placeName(to),
+      to: name,
       batch,
       whole,
       refused,
       cancelled,
       stopped: null,
+      unmade: at === null ? null : { parentId: at, parent: placeName(at), title: name },
     };
     void emit("move-done", moved);
   };
@@ -193,7 +226,35 @@ function startMoveJob(going: ItemRow[], to: number): ItemsMoved {
     setTimeout(step, MOVE_STEP_MS);
   });
   cancelMoves.set(jobId, () => ended(true));
-  return { kind: "started", jobId };
+  return jobId;
+}
+
+/** Makes a folder and puts what is sent in it, as `fill::fill` does. */
+function fillNewFolder(parent: number, name: string, filling: Filling): Filled {
+  const node = folder(state.nextFolderId++, name, 0, 0);
+  const made: Making = { op: "createFolder", node, parent };
+  attach(node, parent);
+  let steps: Step[] = [];
+  let refused: Stayed[] = [];
+  if (filling.kind === "files") {
+    const going = everyItem().filter((one) => filling.itemIds.includes(one.id));
+    if (movesAcross())
+      return { kind: "started", folderId: node.id, jobId: startMoveJob(going, node.id, made) };
+    for (const item of going) moveOne(item, node.id, steps, refused);
+  } else if (filling.kind === "trashed") {
+    ({ steps, refused } = restoreInto(filling.itemIds, node.id));
+  } else {
+    const sent = live(filling.folderId);
+    if (sent && state.staysPut.has(sent.node.title)) {
+      refused.push(stayedFolder(sent.node, sent.parent, { kind: "inUse" }));
+    } else if (sent) {
+      detach(sent.node);
+      attach(sent.node, node.id);
+      steps.push({ op: "moveFolder", node: sent.node, from: sent.parent, to: node.id });
+    }
+  }
+  const batch = filledWith(made, steps);
+  return { kind: "done", folderId: batch && node.id, batch, refused, stopped: null };
 }
 
 export const commands: Handlers = {
@@ -221,21 +282,27 @@ export const commands: Handlers = {
   read_folder_again: () => null,
   create_folder: ({ parentId, title }) => {
     const parent = parentId as number;
-    const name = (title as string).trim();
-    const refused = forbidden(name);
+    const name = tidied(title as string);
+    const refused = unmakeable(parent, name);
     if (refused) return refused;
-    if (folderTaken(parent, name)) return refusedName(parent, name, true);
     const node = folder(state.nextFolderId++, name, 0, 0);
     attach(node, parent);
     return { folderId: node.id, batch: record([{ op: "createFolder", node, parent }]) };
+  },
+  fill_new_folder: ({ parentId, title, filling }) => {
+    const [parent, name, sent] = [parentId as number, tidied(title as string), filling as Filling];
+    const inside = sent.kind === "folder" ? sent.folderId : null;
+    if (inside !== null && crumbs(parent).folders.some((crumb) => crumb.id === inside))
+      return invalid();
+    return unmakeable(parent, name) ?? fillNewFolder(parent, name, sent);
   },
   rename_folder: ({ folderId, title }) => {
     const found = live(folderId as number);
     if (!found) return invalid();
     const { node, parent } = found;
-    const name = (title as string).trim();
-    const refused = forbidden(name);
-    if (refused) return refused;
+    const name = tidied(title as string);
+    const reason = refusedTitle(name);
+    if (reason) return refuse(reason);
     if (name === node.title) return null;
     if (folderTaken(parent, name, node)) return refusedName(parent, name, true);
     const from = node.title;
@@ -251,6 +318,7 @@ export const commands: Handlers = {
     const { node, parent } = found;
     if (parent === to) return null;
     if (crumbs(to).folders.some((crumb) => crumb.id === node.id)) return invalid();
+    if (state.staysPut.has(node.title)) return refuse({ kind: "inUse" });
     if (folderTaken(to, node.title)) return refusedName(to, node.title, true);
     detach(node);
     attach(node, to);
@@ -259,7 +327,7 @@ export const commands: Handlers = {
   move_items: ({ itemIds, folderId }): ItemsMoved => {
     const to = folderId as number;
     const going = everyItem().filter((one) => (itemIds as number[]).includes(one.id));
-    if (movesAcross()) return startMoveJob(going, to);
+    if (movesAcross()) return { kind: "started", jobId: startMoveJob(going, to) };
     const steps: Step[] = [];
     const refused: Stayed[] = [];
     for (const item of going) moveOne(item, to, steps, refused);
