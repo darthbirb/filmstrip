@@ -13,8 +13,8 @@ type Props = Omit<ComponentProps<"button">, "type" | "title" | "aria-label" | "c
 };
 
 /**
- * A glyph that acts, laid over a picture: a `badge` square on the plate's glass, as the cover's
- * pencil is, taking a wash under the pointer. DESIGN.md "Components".
+ * A glyph that acts, laid over a picture: a `badge` square on the video plate's glass, taking a
+ * wash under the pointer. DESIGN.md "Components".
  */
 export function BadgeButton({ glyph, label, pressed, className = "", ...button }: Props) {
   return (

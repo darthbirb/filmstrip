@@ -182,7 +182,7 @@ test("the folders the picture sits in each lead there", async () => {
   await expect.element(screen.getByRole("button", { name: "hotel.jpg" })).toBeVisible();
 });
 
-test("a video plays in the pane over its poster, and the header says how long it runs", async ({
+test("a video plays in the pane over its poster, under its file's name, and the header says how long it runs", async ({
   task,
 }) => {
   const url = await inTime(task, "the recorded test clip", clip(160, 90, 400));
@@ -199,6 +199,7 @@ test("a video plays in the pane over its poster, and the header says how long it
     // Played on a plate of the app's own, never the furniture the window brings with it.
     expect(video.controls).toBe(false);
     expect(video.poster).toMatch(/^data:image\/svg/);
+    await expect.element(video).toHaveAccessibleName("felucca.mp4");
   } finally {
     undo();
     URL.revokeObjectURL(url);

@@ -262,10 +262,7 @@ function StandIns({ widths }: { widths: string[] }) {
   return (
     <div aria-hidden className="flex flex-wrap gap-1.5 px-2 pb-1.5">
       {widths.map((width) => (
-        <span
-          key={width}
-          className={`h-chip ${width} rounded-full bg-ground inset-ring inset-ring-line`}
-        />
+        <span key={width} className={`h-chip ${width} rounded-full bg-ground`} />
       ))}
     </div>
   );

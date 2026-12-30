@@ -95,6 +95,27 @@ test("opened asking about a source far down, Settings shows its row with the que
   });
 });
 
+for (const [how, leave, back] of [
+  ["another section", () => button("Trash").click(), () => button("Sources").click()],
+  [
+    "what is typed to find a setting",
+    () => page.getByRole("searchbox").fill("trash"),
+    () => page.getByRole("searchbox").fill(""),
+  ],
+] as const) {
+  test(`opened asking to remove a source, Sources left by ${how} does not ask again`, async () => {
+    await openedAsking(1, async () => {
+      await expect.element(button("Cancel")).toHaveFocus();
+      await leave();
+      await expect.element(page.getByRole("region", { name: "Trash" })).toBeVisible();
+      await back();
+      await expect.element(page.getByRole("region", { name: "Sources" })).toBeVisible();
+      await expect.element(button("Remove Pictures")).toBeEnabled();
+      expect(button("Cancel").elements()).toHaveLength(0);
+    });
+  });
+}
+
 for (const [what, words] of [
   ["Sources asking to remove one", /^Remove Pictures\? The folder stays on disk\./],
   ["Tags asking to delete one", /^Delete dawn\?/],

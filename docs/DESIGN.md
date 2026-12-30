@@ -188,7 +188,6 @@ spacing:
   tick-bar: clamp(2.75rem, 13dvh, 3.875rem)
   caption-button: 2.875rem
   mark: 1.5rem
-  toolbar: 2.75rem
   rail: 3.625rem
   rail-button: 2.375rem
   foot: 2.625rem
@@ -713,11 +712,8 @@ token or a component with nothing using it yet does not exist in this file.
 **Reading this as:** a dense Windows utility for people looking at their own photos and videos
 for hours, in a quiet, photo-first language.
 
-**The reference is [docs/design/LOOK.md](design/LOOK.md)** and the drawings beside it, built a step
-at a time. The colours, the type, the icons, the buttons, the tags, the fields, the scrollbars, what
-opens over the window, navigation, the window bar, the grid with everything round it, the pane with its
-filmstrip, full screen, a folder's details, the messages, search, the Trash, the empty places, what is
-dragged and every section of Settings are the new look's. Where the build departs from the drawings, DECISIONS.md "The look" says so.
+**The reference is [docs/design/LOOK.md](design/LOOK.md)** and the drawings beside it. Where the build
+departs from the drawings, DECISIONS.md "The look" says so.
 
 The chrome is neutral grey with black lines, and the type is heavy. The pictures are most of the
 colour on screen. **There is no accent, and a colour says what kind of act it is:** green adds, yellow
@@ -966,8 +962,8 @@ measured, never a breakpoint. DECISIONS.md "The interface size" has the reasonin
 
 ## Elevation & Depth
 
-Depth is lightness first: `ground`, `panel`, `card` and `raised` step apart, and a black hairline
-of `line` marks a panel's edge. A shadow is hard: the black of the outline it belongs to, down and to
+Depth is lightness first: `ground`, `panel`, `card` and `raised` step apart, and an `--outline`
+(2px) of `line` marks a panel's edge. A shadow is hard: the black of the outline it belongs to, down and to
 the right, with no blur.
 
 **What lies over the window has the larger one.** `overlay` is `card` in an `--outline` (2px) of `line`
@@ -1011,8 +1007,8 @@ for one that does not.
 Six radii: `overlay` for what lies over the window, a message over the grid and a folder a search found; `plate` for a video's
 controls; `control` for a control, a row, a tile and the picture in the pane; `nested` for anything
 inside one, such as an option, a label chip or a small button; `box` for a tile's selection box, a
-frame of the strip, a picture in the cover picker and the one on a folder's card; `badge` for a small plate over a picture, a
-checkbox, a key and a step of the breadcrumb. A tag is a pill, so the two chip families differ by
+frame of the strip, a destination key, a picture in the cover picker and the one on a folder's card; `badge` for a small plate over a picture, a
+checkbox, the Tab key in the search field and a step of the breadcrumb. A tag is a pill, so the two chip families differ by
 shape, never by height.
 
 **An upright line stands between two figures side by side**, "384 files | 2.9 GB": `upright`,
@@ -1072,7 +1068,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   in place, the name becomes a `chip`-tall field at the `nested` corner, the whole name selected in
   `fg-mid` with `panel` ink, as any selected text is; the row keeps everything else. A folder's name
   that is taken turns the outline red, and where it is taken comes down under the row as a
-  push-down, in `small` `fg-dim`, lined up with the name. New Subfolder's row is the same field,
+  push-down, in `small` `fg-dim`, lined up with the name; where its longest word has no room there, it
+  gives up the indent and the glyph's room and runs across the row. New Subfolder's row is the same field,
   arriving in its place among the folders it joins. With no sources the app's own two are quiet:
   `fg-dim` names, `fg-faint` glyphs, no wash, no menu and no tab stop. While no library source is
   there, one `small` `fg-dim` line stands under a `rule` where they will be.
@@ -1511,7 +1508,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   wide as the longest of them, a term beside a control on the control's middle, values in `ui` at 600
   in `fg`, each row at least the height of a chip. **What a file measures is plain figures**, its
   shape, length and size in `fg`, then its kind and codec in `fg-dim`, an upright between each two and
-  none where a line starts. A folder of a path is words that take `hover-wash` under the pointer, a
+  none where a line starts. A folder of a path is words that take the `wash` under the pointer, a
   chevron after each.
 - **Chip.** A tag is a pill in bold `small`, `on-tag-ground` on `tag-ground`; one that comes from a
   folder is quieter, `fg-mid` on `panel`. A label is `split`: its key sunk on `ground` in `fg-mid` and

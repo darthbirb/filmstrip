@@ -14,10 +14,10 @@ export const queryOf = ({ chips, text }: Held) =>
   [...chips.map((chip) => chip.text), text.trim()].filter((part) => part !== "").join(" ");
 
 /**
- * Where ↓ or ↑ takes the plate: from no row to the first or the last, and off either end back to
+ * Where ↓ or ↑ takes the chosen row: from no row to the first or the last, and off either end back to
  * no row, so Enter can still run the words as typed.
  */
-export function movePlate(at: number | null, by: 1 | -1, count: number): number | null {
+export function moveChosen(at: number | null, by: 1 | -1, count: number): number | null {
   if (count === 0) return null;
   if (at === null) return by === 1 ? 0 : count - 1;
   const next = at + by;

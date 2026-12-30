@@ -23,7 +23,7 @@ type Props = {
   /** The words in the field, which the Words row runs as they are. */
   typed: string;
   /** The row ↓ and ↑ stand on; none until one of them is pressed. */
-  plate: number | null;
+  chosen: number | null;
   onPick: (row: Suggestion) => void;
 };
 
@@ -46,18 +46,18 @@ function Term({ row, typed }: { row: Suggestion; typed: string }) {
 
 /**
  * The list under the search field: a term a row, its kind said at the row's end. The caret stays
- * in the field, so a row is pressed or plated and never focused. Components › "The field holds the query".
+ * in the field, so a row is pressed or chosen and never focused. Components › "The field holds the query".
  */
-export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
+export function Suggestions({ id, anchor, rows, typed, chosen, onPick }: Props) {
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     list.current?.showPopover();
   }, []);
   useLayoutEffect(() => {
-    if (plate !== null) {
-      document.getElementById(`${id}-${plate}`)?.scrollIntoView({ block: "nearest" });
+    if (chosen !== null) {
+      document.getElementById(`${id}-${chosen}`)?.scrollIntoView({ block: "nearest" });
     }
-  }, [id, plate]);
+  }, [id, chosen]);
 
   return (
     <div
@@ -86,11 +86,11 @@ export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
           <div
             id={`${id}-${index}`}
             role="option"
-            aria-selected={plate === index}
+            aria-selected={chosen === index}
             tabIndex={-1}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onPick(row)}
-            className={`cursor-default ${OPTION} ${plate === index ? "ground-chosen" : ""}`}
+            className={`cursor-default ${OPTION} ${chosen === index ? "ground-chosen" : ""}`}
           >
             <Glyph
               name={KINDS[row.kind].glyph}

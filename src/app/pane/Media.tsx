@@ -118,6 +118,7 @@ export function Media({ item, fill = false }: Props) {
     body = (
       <Video
         key={attempt}
+        name={item.diskName}
         className={picture}
         ring={full && fill ? "outline-none" : ring}
         style={{ aspectRatio: aspect(item) }}

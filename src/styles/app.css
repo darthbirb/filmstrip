@@ -247,7 +247,6 @@
   --spacing-tick-bar: clamp(2.75rem, 13dvh, 3.875rem);
   --spacing-caption-button: 2.875rem;
   --spacing-mark: 1.5rem;
-  --spacing-toolbar: 2.75rem;
   --spacing-rail: 3.625rem;
   --spacing-rail-button: 2.375rem;
   /* The panel's baseline, which the indexing line grows above without moving it. */

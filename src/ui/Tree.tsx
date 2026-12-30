@@ -317,16 +317,17 @@ export function Tree({
         {renaming?.id === row.id && (
           // Tight under its row: the tree's own gap would open before the reason does.
           <PushDown open={Boolean(renaming.taken)} className="mx-row-inset -mt-row-gap">
-            {/* Under the name, so the reason reads as the field's own. */}
-            <p className="m-0 flex gap-2.25 px-2.25 pb-1 text-fg-dim text-small">
-              {indent}
-              <span aria-hidden="true" className={chevron} />
-              {row.glyph && (
-                <Glyph name={row.glyph} filled className="invisible shrink-0 text-icon" />
-              )}
+            {/* Under the name, or across the row where a word has no room there: it wraps, and what
+                it stood after has no height. */}
+            <p className="m-0 flex flex-wrap gap-x-2.25 px-2.25 pb-1 text-fg-dim text-small">
+              <span aria-hidden="true" className="invisible flex h-0 min-w-0 gap-2.25">
+                {indent}
+                <span className={chevron} />
+                {row.glyph && <Glyph name={row.glyph} filled className="shrink-0 text-icon" />}
+              </span>
               <span
                 id={`${row.id}-taken`}
-                className="wrap-anywhere min-w-row-name-min flex-1 px-1.5"
+                className="wrap-break-word min-w-0 grow basis-[min-content] px-1.5"
               >
                 {renaming.taken}
               </span>

@@ -50,7 +50,7 @@ beforeEach(async () => {
 async function renderHeader(place: Place, rem = WIDE) {
   setPlace(place);
   const screen = await render(
-    <div className="flex h-toolbar" style={{ width: `${rem}rem` }}>
+    <div className="flex h-header" style={{ width: `${rem}rem` }}>
       <GridHeader />
     </div>,
   );
@@ -58,7 +58,7 @@ async function renderHeader(place: Place, rem = WIDE) {
   return screen;
 }
 
-const frame = () => document.querySelector(".h-toolbar") as HTMLElement;
+const frame = () => document.querySelector(".h-header") as HTMLElement;
 const resize = async (rem: number) => {
   frame().style.width = `${rem}rem`;
   await settled();

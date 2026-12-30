@@ -204,7 +204,7 @@ test("each kind of place keeps the order last chosen in it, and the Trash has no
 
 test("as the header narrows the tile size gives up its word first, then the sort", async () => {
   const screen = await render(
-    <div className="flex h-toolbar" style={{ width: "44.5rem" }}>
+    <div className="flex h-header" style={{ width: "44.5rem" }}>
       <GridHeader />
     </div>,
   );

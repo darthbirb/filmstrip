@@ -232,7 +232,8 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
   const [chosen, setChosen] = useState<string | null>(section ?? null);
   const held = useSettingsHeld();
   const term = query.trim().toLowerCase();
-  const found = useSections(asking)
+  const [asked, setAsked] = useState(asking);
+  const found = useSections(asked)
     .map((section) => ({
       ...section,
       rows: section.rows.filter((row) => row.label.toLowerCase().includes(term)),
@@ -241,6 +242,8 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
       section.body ? section.title.toLowerCase().includes(term) : section.rows.length > 0,
     );
   const shown = found.find((section) => section.id === chosen) ?? found[0];
+  // Asked once: the section left and come back to is drawn again, and would ask again.
+  if (asked !== undefined && shown?.id !== section) setAsked(undefined);
   const groups = [...new Set(found.map((section) => section.group))];
 
   return (

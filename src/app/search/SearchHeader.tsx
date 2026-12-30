@@ -41,7 +41,7 @@ export function SearchHeader({
       {/* The place's name, as a folder's title is the grid's. */}
       <h2
         title={count && !fit.count ? [place.query, ...count].join(" · ") : undefined}
-        className="m-0 flex min-w-0 flex-1 items-center font-medium"
+        className="m-0 flex min-w-0 flex-1 items-center"
       >
         <TermLine keep="first" tall piece="name" whole={place.query}>
           {found ? <Terms terms={found.terms} /> : <TermWords>{place.query}</TermWords>}

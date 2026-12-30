@@ -176,6 +176,63 @@ test("a name being edited keeps three rem however deep it is, and why it is take
   }
 });
 
+for (const rem of [16, 32]) {
+  test(`why a name is taken breaks no word five folders deep in the narrowest panel, at ${rem / 0.16}%`, async () => {
+    let parent = 6;
+    for (const name of ["Khan el-Khalili", "Rooftops at dusk"])
+      parent = (await createFolder(parent, name)).folderId;
+    const deep = (await createFolder(parent, "Everything")).folderId;
+    await createFolder(parent, "Postcards");
+    await loadIndex();
+    openFolders([1, 4, 6, parent - 1, parent]);
+    document.documentElement.style.fontSize = `${rem}px`;
+    await page.viewport(1800, 1000);
+    const screen = await render(<App />);
+    const field = screen.getByRole("textbox", { name: "Rename Everything" });
+    await screen.getByRole("treeitem", { name: "Everything" }).click();
+    await userEvent.keyboard("{F2}");
+    await expect.element(field).toBeVisible();
+    await userEvent.keyboard("Postcards{Enter}");
+    await expect.element(field).toHaveAccessibleDescription(/a folder named Postcards/);
+    await Promise.all([...document.fonts].map((face) => face.load()));
+    const why = document.getElementById(`folder-${deep}-taken`) as HTMLElement;
+    const scroller = screen.getByRole("tree").element().parentElement as HTMLElement;
+    expect(box(scroller).width).toBe(10 * rem - 2);
+    const words = why.firstChild as Text;
+    for (const taken of SCROLLBARS) {
+      scroller.style.paddingRight = `${taken}px`;
+      await settled();
+      for (const { index, 0: word } of words.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(words, index);
+        range.setEnd(words, index + word.length);
+        expect([...range.getClientRects()], word).toHaveLength(1);
+        expect(range.getBoundingClientRect().right, word).toBeLessThanOrEqual(innerRight(scroller));
+      }
+      const row = field.element().closest('[role="treeitem"]') as Element;
+      expect(box(why.parentElement as Element).top).toBeCloseTo(box(row).bottom, 0);
+      expect(box(why).top).toBeCloseTo(box(row).bottom, 0);
+    }
+  });
+}
+
+test("with room for it, why a name is taken stands under the name", async () => {
+  updatePreferences({ widths: { nav: 20, pane: 20 } });
+  await page.viewport(1280, 720);
+  const screen = await render(<App />);
+  const people = screen.getByRole("treeitem", { name: "People" });
+  await people.click();
+  await userEvent.keyboard("{F2}");
+  const field = screen.getByRole("textbox", { name: "Rename People" });
+  await expect.element(field).toBeVisible();
+  await userEvent.keyboard("Trips{Enter}");
+  await expect.element(field).toHaveAccessibleDescription(/a folder named Trips/);
+  await settled();
+  const why = screen.getByText("Pictures already has a folder named Trips.").element();
+  expect(box(why).left).toBeCloseTo(box(field.element()).left, 0);
+  expect(box(why).right).toBeCloseTo(box(field.element()).right, 0);
+});
+
 for (const [panel, width, said] of [
   ["the narrowest panel", 10, false],
   ["a panel as wide as it starts", 15.625, true],
