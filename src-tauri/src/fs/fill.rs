@@ -13,7 +13,7 @@ use crate::error::{AppError, Reason, Result};
 use crate::fs::acts::{self, Batch};
 use crate::fs::relocate::Unwatched;
 use crate::fs::stayed::{self, Stayed};
-use crate::fs::{folders, items, trash};
+use crate::fs::{folders, items, paths, relocate, trash};
 
 /// What goes into a folder made for it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
@@ -85,7 +85,19 @@ pub fn fill(
     }
     let mut queued = None;
     let folder_id = folders::make(conn, parent_id, title, |tx, id| {
-        journal::record_folder_to_fill(tx, batch_id, id, parent_id)?;
+        let made = FolderCreated {
+            folder_id: id,
+            parent_id,
+            for_folder: match filling {
+                Filling::Folder { folder_id } => Some(*folder_id),
+                _ => None,
+            },
+            for_trashed: match filling {
+                Filling::Trashed { item_ids } => item_ids.clone(),
+                _ => Vec::new(),
+            },
+        };
+        journal::record_folder_to_fill(tx, batch_id, &made)?;
         if let Filling::Files { item_ids } = filling
             && items::cross_drives(tx, item_ids, id)?
         {
@@ -136,6 +148,29 @@ fn put_in(
             (report.refused, None)
         }
     })
+}
+
+/// Clears the part a crash left, in a folder an undo is about to take back, of what was being copied
+/// into it from another drive. Only what mirrors the original goes.
+pub(super) fn clear_parts_in(conn: &Connection, made: &FolderCreated) -> Result<()> {
+    let Ok(dir) = paths::folder_dir(conn, made.folder_id) else {
+        return Ok(());
+    };
+    if !std::fs::read_dir(&dir).is_ok_and(|mut held| held.next().is_some()) {
+        return Ok(());
+    }
+    if let Some(folder_id) = made.for_folder
+        && let Some(title) = crate::db::folders::title(conn, folder_id)?
+        && let Ok(from) = paths::folder_dir(conn, folder_id)
+    {
+        relocate::clear_part_of(&from, &dir.join(title));
+    }
+    for &item_id in &made.for_trashed {
+        if let Some((from, name)) = trash::file_now(conn, item_id)? {
+            relocate::clear_part_of(&from, &dir.join(name));
+        }
+    }
+    Ok(())
 }
 
 /// Takes away the folder a move on the queue had made, once it has ended with nothing in it.

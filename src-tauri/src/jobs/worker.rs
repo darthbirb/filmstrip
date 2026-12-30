@@ -283,14 +283,10 @@ fn redo_again(
         };
         return Ok(pause(conn, job_id, &carried));
     }
-    let cancelled = outcome.halted == Some(Halt::Cancel);
-    if cancelled {
-        let _ = fs_redo::clear_parts(conn, &payload.batch.batch_id);
-    }
     (inner.listeners.redone)(&Redid {
         job_id,
         report: outcome.report,
-        cancelled,
+        cancelled: outcome.halted == Some(Halt::Cancel),
         stopped: outcome.stopped,
         redo: redo_holds(conn, &payload.batch.batch_id)?,
     });
@@ -305,11 +301,9 @@ pub fn redone_waiting(
     job_id: i64,
     payload: &RedoPayload,
 ) -> Result<()> {
-    // Its job is already gone and its line ends, so a tidy that cannot run leaves the part hidden.
-    let _ = fs_redo::clear_parts(conn, &payload.batch.batch_id);
     (inner.listeners.redone)(&Redid {
         job_id,
-        report: fs_redo::redo_report(conn, &payload.batch, &payload.carried)?,
+        report: fs_redo::redo_given_up(conn, &payload.batch, &payload.carried)?,
         cancelled: true,
         stopped: None,
         redo: redo_holds(conn, &payload.batch.batch_id)?,

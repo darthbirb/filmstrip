@@ -120,6 +120,61 @@ fn a_rename_that_only_changes_case_is_a_rename_and_the_same_name_is_nothing() {
 }
 
 #[test]
+fn a_folder_whose_name_could_not_be_typed_keeps_it_through_every_undo_and_redo() {
+    let (conn, root, top, trips) = library("untypable");
+    std::fs::rename(root.join("Trips/Cairo"), root.join("Trips/aux.2019")).unwrap();
+    std::fs::create_dir(root.join("Trips/nul.old")).unwrap();
+    walk::reconcile(&conn).unwrap();
+    let folder = |title: &str| folders::child_id(&conn, trips, title).unwrap().unwrap();
+    let (aux, nul) = (folder("aux.2019"), folder("nul.old"));
+    let trips_holds = |names: &[&str]| settles_to(&root.join("Trips"), names);
+    let undo = || {
+        let back = crate::fs::undo::undo_last(&conn).unwrap().unwrap();
+        assert_eq!(back.stayed, []);
+    };
+    let redo = || {
+        let again = crate::fs::redo::redo_last(&conn).unwrap().unwrap();
+        assert_eq!(again.stayed, []);
+    };
+
+    rename(&conn, aux, "Khan", &journal::new_batch()).unwrap();
+    undo();
+    trips_holds(&["aux.2019", "nul.old"]);
+    redo();
+    trips_holds(&["Khan", "nul.old"]);
+    undo();
+    assert!(!rename(&conn, aux, "aux.2019", &journal::new_batch()).unwrap());
+
+    delete(&conn, nul, None, &journal::new_batch()).unwrap();
+    undo();
+    trips_holds(&["aux.2019", "nul.old"]);
+    redo();
+    undo();
+
+    move_into(&conn, aux, top, &journal::new_batch()).unwrap();
+    undo();
+    trips_holds(&["aux.2019", "nul.old"]);
+}
+
+#[test]
+fn what_kept_a_folder_and_has_gone_since_is_never_named_as_nothing() {
+    let (conn, root, _, trips) = library("held-no-more");
+    let made = create(&conn, trips, "Lisbon", &journal::new_batch()).unwrap();
+    let dir = root.join("Trips/Lisbon");
+    let refused = || {
+        let err = std::io::ErrorKind::PermissionDenied.into();
+        Reason::of(&holding(&conn, made, &dir, err).unwrap())
+    };
+    assert_eq!(refused(), Reason::PermissionDenied);
+    std::fs::write(dir.join("theirs.txt"), "theirs").unwrap();
+    let holds = Reason::Holds {
+        name: "theirs.txt".into(),
+        more: 0,
+    };
+    assert_eq!(refused(), holds);
+}
+
+#[test]
 fn a_sources_own_folder_is_not_renamed_on_disk() {
     let (conn, root, top, _) = library("root");
     assert!(rename(&conn, top, "Elsewhere", &journal::new_batch()).is_err());

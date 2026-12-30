@@ -173,7 +173,9 @@ migration's own comments and in [DECISIONS.md](DECISIONS.md).
   Undone rows are marked and dropped with the rest when a file leaves the journal.
 - A folder made for what is moved, or restored, into it is a `folder_create` row and theirs in one
   batch: DECISIONS.md "A new folder while moving". Its row goes in with the folder's own and drops no
-  redo; the first row after it does, as any act's. An act nothing followed deletes the row again.
+  redo; the first row after it does, as any act's. An act nothing followed deletes the row again. A
+  folder it was made to take is its `forFolder`, and files from the Trash its `forTrashed`, for an
+  undo to clear what a crash left of a copy from another drive.
 - A set tagged at once is one row, `items_tag` or `items_untag`, naming every file it changed;
   an untag keeps each file's `added_at`, so an undo puts the tag back in its place. One file's
   tag is not journalled.

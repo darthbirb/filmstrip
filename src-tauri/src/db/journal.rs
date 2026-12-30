@@ -53,6 +53,12 @@ pub struct FolderCopied {
 pub struct FolderCreated {
     pub folder_id: i64,
     pub parent_id: i64,
+    /// What an act made it to take inside the command, for an undo to clear the part a crash left of
+    /// a copy from another drive: a folder, or files from the trash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub for_folder: Option<i64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub for_trashed: Vec<i64>,
 }
 
 /// A folder renamed on disk. The inverse swaps `from` and `to`.
@@ -307,6 +313,8 @@ pub fn record_folder_create(
     let made = FolderCreated {
         folder_id,
         parent_id,
+        for_folder: None,
+        for_trashed: Vec::new(),
     };
     record(conn, batch_id, FOLDER_CREATE, &made, &made)
 }
@@ -316,14 +324,9 @@ pub fn record_folder_create(
 pub fn record_folder_to_fill(
     conn: &Connection,
     batch_id: &str,
-    folder_id: i64,
-    parent_id: i64,
+    made: &FolderCreated,
 ) -> Result<()> {
-    let made = FolderCreated {
-        folder_id,
-        parent_id,
-    };
-    insert(conn, batch_id, FOLDER_CREATE, &made, &made)
+    insert(conn, batch_id, FOLDER_CREATE, made, made)
 }
 
 pub fn record_folder_rename(

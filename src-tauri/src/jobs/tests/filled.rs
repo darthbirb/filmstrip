@@ -296,6 +296,43 @@ fn an_undo_and_a_redo_on_the_queue_take_the_folder_with_its_files() {
 }
 
 #[test]
+fn a_redo_cancelled_before_anything_went_takes_the_folder_away_and_what_a_crash_left_in_it() {
+    for (waiting, part) in [(true, false), (true, true), (false, false), (false, true)] {
+        let lib = library(&format!("fill-redo-cancelled-{waiting}-{part}"));
+        let (made, batch) = lib.filled();
+        undo::undo_last(&lib.conn).unwrap().unwrap();
+        let job_id = enqueue_redo(&lib.conn, batch, made).unwrap();
+        let (said, heard) = mpsc::channel();
+        let inner = Arc::new(hearing_redos(&lib.dir, said));
+        stop_at_turn(&inner, 1);
+        assert!(matches!(run_here(&inner, &lib.dir), worker::Done::Paused));
+        crate::fs::just_after_queueing(|| {});
+        inner.stop.store(false, Ordering::Relaxed);
+        assert!(lib.khan().is_dir(), "made again, with nothing in it yet");
+        if part {
+            std::fs::write(lib.khan().join(".nile.jpg.filmstrip-part"), "ni").unwrap();
+        }
+
+        if waiting {
+            assert!(inner.cancel_move(&lib.conn, job_id).unwrap());
+        } else {
+            run_claimed(&inner, &lib.dir, |job_id| {
+                assert!(inner.cancel_move(&lib.conn, job_id).unwrap());
+            });
+        }
+        let redid = heard.try_recv().unwrap();
+        assert!(redid.cancelled && redid.redo, "{redid:?}");
+        assert_eq!((redid.report.files_back, redid.report.folders_back), (0, 0));
+        assert!(!lib.khan().exists(), "waiting {waiting}, part {part}");
+        assert_eq!(journal::latest_batch(&lib.conn).unwrap(), None);
+        assert_eq!(in_folder(&lib.conn, &lib.ids, lib.phone), 2);
+
+        let again = redo::redo_last(&lib.conn).unwrap().unwrap();
+        assert_eq!((again.files_back, again.folders_back), (2, 1));
+    }
+}
+
+#[test]
 fn a_redo_on_the_queue_that_nothing_could_follow_takes_the_folder_away_again() {
     let lib = library("fill-redo-none");
     let (made, batch) = lib.filled();

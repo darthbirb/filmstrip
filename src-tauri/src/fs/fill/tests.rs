@@ -259,6 +259,31 @@ fn files_restored_to_a_new_folder_go_back_to_the_trash_on_undo() {
 }
 
 #[test]
+fn a_file_already_put_back_in_explorer_goes_on_into_the_folder_it_was_restored_to() {
+    for count in [1, 2] {
+        let lib = library(&format!("restore-put-back-{count}"));
+        let item_ids = lib.ids[..count].to_vec();
+        trash::trash_items(&lib.conn, &item_ids, &journal::new_batch()).unwrap();
+        let (binned, _) = files::binned(&lib.conn, lib.ids[0]).unwrap().unwrap();
+        std::fs::rename(binned, lib.at("Cairo/nile.jpg")).unwrap();
+
+        let went = lib.fill(&Filling::Trashed { item_ids });
+        let batch = went.batch.unwrap();
+        assert_eq!((batch.files, batch.folders), (count as u32, 1));
+        assert!(went.refused.is_empty(), "{:?}", went.refused);
+        assert_eq!(names_in(&lib.at("Khan")), NAMES[..count]);
+        assert_eq!(names_in(&lib.at("Cairo")), NAMES[count..]);
+        assert_eq!(lib.in_folder(went.folder_id.unwrap()), count);
+
+        assert_eq!(lib.undo().files_back, count as u32);
+        assert!(!lib.at("Khan").exists());
+        assert_eq!(names_in(&lib.at("Cairo")), NAMES[count..]);
+        assert_eq!(lib.redo().files_back, count as u32);
+        assert_eq!(names_in(&lib.at("Khan")), NAMES[..count]);
+    }
+}
+
+#[test]
 fn what_can_follow_goes_and_what_cannot_stays_with_why() {
     let lib = library("in-part");
     std::fs::remove_file(lib.at("Cairo/nile.jpg")).unwrap();
@@ -553,15 +578,20 @@ fn a_redo_done_in_part_is_finished_by_a_retry_and_undone_as_one_act() {
 /// Ends the act as it is about to write its `nth` name on the disk, as a crash would, and opens
 /// the library again as the next launch does.
 fn killed_at(name: &str, nth: usize) -> Lib {
+    let lib = library(name);
+    let filling = lib.cairo_files();
+    killed_filling(lib, &filling, nth)
+}
+
+fn killed_filling(mut lib: Lib, filling: &Filling, nth: usize) -> Lib {
     fn arm(left: usize) {
         just_before_the_next(move |_| match left {
             1 => panic!("the app is gone"),
             _ => arm(left - 1),
         });
     }
-    let mut lib = library(name);
     arm(nth);
-    let act = std::panic::AssertUnwindSafe(|| lib.fill(&lib.cairo_files()));
+    let act = std::panic::AssertUnwindSafe(|| lib.fill(filling));
     assert!(std::panic::catch_unwind(act).is_err());
     lib.conn = db::open(&lib.dir.join("library.db")).unwrap();
     walk::reconcile(&lib.conn).unwrap();
@@ -593,6 +623,52 @@ fn a_crash_partway_through_the_files_leaves_an_undo_of_what_went() {
     assert_eq!((back.files_back, back.folders_back), (1, 1));
     assert_eq!(names_in(&lib.at("Cairo")), NAMES);
     assert!(!lib.at("Khan").exists());
+}
+
+#[test]
+fn an_undo_clears_what_a_crash_left_of_a_copy_from_another_drive_and_takes_the_folder() {
+    let lib = library("killed-folder-copy");
+    let filling = Filling::Folder {
+        folder_id: lib.lisbon,
+    };
+    let lib = killed_filling(lib, &filling, 2);
+    let part = lib.at("Khan/.Lisbon.filmstrip-part");
+    std::fs::create_dir(&part).unwrap();
+    std::fs::write(part.join("tram.jpg"), "tr").unwrap();
+    assert_eq!(lib.undo().folders_back, 1);
+    assert!(!lib.at("Khan").exists());
+    assert_eq!(names_in(&lib.at("Lisbon")), ["tram.jpg"]);
+
+    let lib = library("killed-restore-copy");
+    trash::trash_items(&lib.conn, &lib.ids, &journal::new_batch()).unwrap();
+    let filling = Filling::Trashed {
+        item_ids: lib.ids.clone(),
+    };
+    let lib = killed_filling(lib, &filling, 3);
+    std::fs::write(lib.at("Khan/.pyramid.jpg.filmstrip-part"), "py").unwrap();
+    let back = lib.undo();
+    assert_eq!((back.files_back, back.folders_back), (1, 1));
+    assert!(!lib.at("Khan").exists());
+    let trashed = |id: &i64| files::is_trashed(&lib.conn, *id).unwrap();
+    assert!(lib.ids.iter().all(trashed));
+}
+
+#[test]
+fn an_undo_leaves_a_part_that_is_not_its_own_and_says_so() {
+    let lib = library("killed-part-theirs");
+    let filling = Filling::Folder {
+        folder_id: lib.lisbon,
+    };
+    let lib = killed_filling(lib, &filling, 2);
+    std::fs::write(lib.at("Khan/.cover.jpg.filmstrip-part"), "theirs").unwrap();
+    let back = lib.undo();
+    assert_eq!(back.folders_back, 0);
+    let holds = Reason::Holds {
+        name: ".cover.jpg.filmstrip-part".into(),
+        more: 0,
+    };
+    assert_eq!(back.stayed[0].reason, holds);
+    assert!(lib.at("Khan/.cover.jpg.filmstrip-part").is_file());
 }
 
 #[test]

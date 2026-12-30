@@ -543,6 +543,9 @@ about is the worst of these, because the text looked kept.
 **A name Windows would refuse is refused, not cleaned.** Explorer refuses `\ / : * ? " < > |` in a
 name with a tip; dropping the character instead leaves a name the person did not type. A rename
 or a new folder holding one is refused with `ForbiddenCharacter`, the name field saying which.
+So is a folder's name that Windows keeps for itself, as CON or NUL.txt, with `ReservedName`, and
+one over 255 characters, with `NameTooLong`. **Only a name being given is checked for those two**:
+a disk can hold `aux.2019` all the same, so an undo and a redo put back whatever name a folder had.
 Names the app makes itself, an export's zip and the folders inside it, are still made safe
 quietly, since nobody typed them.
 
@@ -1890,10 +1893,13 @@ and a redo makes the folder first.
 - **A folder is there before the files are**, its row and the job for files from another drive written
   together. A crash before that leaves at most an empty directory, which the next walk indexes; one after
   it leaves a batch that says what is true, a folder alone or with the files that went, and the job goes
-  on with the rest.
+  on with the rest. A folder, or files from the Trash, coming from another drive are copied inside the
+  command, with no job to clear the hidden part a crash leaves, which would keep the folder from ever
+  going: the folder's row names what it was made to take, so its undo clears that part first.
 - **A folder nothing followed is taken away again**, and its row in the journal with it, so the act did
   nothing and drops no redo. It is only ever removed while it is empty, by the call that refuses any
-  other: something put in it meanwhile keeps it, as an act of its own.
+  other: something put in it meanwhile keeps it, as an act of its own. So a move or a redo that is
+  cancelled, as it waits or as it runs, clears the part a crash left before it takes the folder.
 - **An undo keeps a folder something else is in**, and says so on the line rather than in a banner, since
   everything the act moved is back and there is nothing to try again. A redo then puts the files in the
   same folder. A redo that finds the name taken moves nothing, and says only that.
@@ -2430,9 +2436,12 @@ one place a deleted file waits, where Explorer can see it too.
   in every drive's bin, where the send has already seen the one name it needs.
 - **Restore, Restore to… and Ctrl+Z move the file back out**, from its name in the bin to its folder
   or the one picked, by the same no-clobber move the app's other moves use, under its own name; a
-  taken name or a gone folder keeps it in the Trash. Once the file is out, the shell's record of it,
-  `$I…` beside it, is removed too, so Explorer's bin stops listing a file it no longer holds, as the
-  shell's own restore does. Only a record inside the bin whose file has gone is ever removed.
+  taken name or a gone folder keeps it in the Trash. One already put back from Explorer goes on into
+  the folder picked from its own, since that is where it was asked for and where the line says it is;
+  it is a restore all the same, so its Undo sends it to the Trash. Once a file is out of the bin, the
+  shell's record of it, `$I…` beside it, is removed too, so Explorer's bin stops listing a file it no
+  longer holds, as the shell's own restore does. Only a record inside the bin whose file has gone is
+  ever removed.
 - **The Trash looks in the bin at launch and whenever it opens.** At launch the window asks once it
   has opened, never before it is built, since a look reads every trashed file on disk and a Trash of
   thousands would keep the window from appearing for seconds. The look reads without the disk's

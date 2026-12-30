@@ -96,6 +96,10 @@ fn make_dir(conn: &Connection, parent_id: i64, title: &str) -> Result<PathBuf> {
 /// A source's own folder is renamed as a source, which touches no directory.
 pub fn rename(conn: &Connection, folder_id: i64, title: &str, batch_id: &str) -> Result<bool> {
     let _turn = super::turn();
+    // Here alone: an undo puts back a name the disk had, which a person could not have typed.
+    if folders::title(conn, folder_id)?.as_deref() != Some(title) {
+        sanitize::refuse_folder_title(title)?;
+    }
     rename_unjournalled(conn, folder_id, title, Some(batch_id))
 }
 
@@ -114,7 +118,7 @@ pub(super) fn rename_unjournalled(
             "a source's own folder is renamed as a source",
         ));
     };
-    sanitize::refuse_folder_title(title)?;
+    sanitize::refuse_forbidden(title)?;
     let old = folders::title(conn, folder_id)?.unwrap_or_default();
     let title = sanitize::folder_title(title);
     if title == old {
@@ -1081,24 +1085,26 @@ pub(super) fn unmake(
     }
     refuse_away(conn, folder_id)?;
     let dir = paths::folder_dir(conn, folder_id)?;
-    if folders::holds_anything(conn, folder_id)? {
-        return Err(match Shell.binless(&dir) {
-            Some(drive)
-                if items::live_under(conn, folder_id)?
-                    .iter()
-                    .any(|id| brought.contains(id)) =>
-            {
-                AppError::refused(Reason::NoBin { drive })
-            }
-            _ => holding(conn, folder_id, &dir)?,
-        });
+    let holds = folders::holds_anything(conn, folder_id)?;
+    if holds
+        && let Some(drive) = Shell.binless(&dir)
+        && items::live_under(conn, folder_id)?
+            .iter()
+            .any(|id| brought.contains(id))
+    {
+        return Err(AppError::refused(Reason::NoBin { drive }));
     }
-    match take_away(&dir) {
+    let taken_away = if holds {
+        Err(std::io::ErrorKind::DirectoryNotEmpty.into())
+    } else {
+        take_away(&dir)
+    };
+    match taken_away {
         Ok(()) => {}
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         // Files the index has not read yet: removing the directory would take them with it.
         Err(err) if err.kind() == std::io::ErrorKind::DirectoryNotEmpty => {
-            return Err(holding(conn, folder_id, &dir)?);
+            return Err(holding(conn, folder_id, &dir, err)?);
         }
         Err(err) => return Err(err.into()),
     }
@@ -1108,8 +1114,8 @@ pub(super) fn unmake(
 }
 
 /// What keeps a folder from going, by the names of what is directly in it: what the index has there,
-/// or else what only the disk does.
-fn holding(conn: &Connection, folder_id: i64, dir: &Path) -> Result<AppError> {
+/// or else what only the disk does, or else, with that gone since, `err` as it was.
+fn holding(conn: &Connection, folder_id: i64, dir: &Path, err: std::io::Error) -> Result<AppError> {
     let mut names = Vec::new();
     for item in items::in_folder(conn, folder_id)? {
         names.push(item.disk_name);
@@ -1123,8 +1129,10 @@ fn holding(conn: &Connection, folder_id: i64, dir: &Path) -> Result<AppError> {
     }
     names.sort();
     let more = names.len().saturating_sub(1) as u32;
-    let name = names.into_iter().next().unwrap_or_default();
-    Ok(AppError::refused(Reason::Holds { name, more }))
+    Ok(match names.into_iter().next() {
+        Some(name) => AppError::refused(Reason::Holds { name, more }),
+        None => err.into(),
+    })
 }
 
 fn refuse_clash(conn: &Connection, parent_id: i64, title: &str, own: Option<i64>) -> Result<()> {

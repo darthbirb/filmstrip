@@ -85,7 +85,7 @@ fn redo_or_queue(
 
 /// Clears the part each file and folder a redo on the queue had still to move has where it was
 /// going, for a redo that will not run again.
-pub fn clear_parts(conn: &Connection, batch_id: &str) -> Result<()> {
+fn clear_parts(conn: &Connection, batch_id: &str) -> Result<()> {
     let _turn = super::turn();
     let rows = journal::undone_batch(conn, batch_id)?;
     undo::clear_parts_of(conn, &rows, |row| &row.forward)
@@ -226,11 +226,13 @@ pub fn redo_watched(
             Ok((halted, overtaken)) => (halted, overtaken, None),
             Err(err) => (None, false, Some(Reason::of(&err))),
         };
-    if fills_a_folder(batch) && halted != Some(Halt::Stop) {
-        let _turn = super::turn();
-        if let Err(err) = fill::unfill_again(conn, batch) {
-            stopped.get_or_insert(Reason::of(&err));
-        }
+    let ended = match halted {
+        Some(Halt::Stop) => Ok(()),
+        Some(Halt::Cancel) => give_up(conn, batch),
+        None => unfill(conn, batch),
+    };
+    if let Err(err) = ended {
+        stopped.get_or_insert(Reason::of(&err));
     }
     let went = carried.went(conn, &batch.batch_id).unwrap_or_else(|err| {
         stopped.get_or_insert(Reason::of(&err));
@@ -243,10 +245,28 @@ pub fn redo_watched(
     }
 }
 
-/// What a redo on the queue had carried out again when it was taken off it.
-pub fn redo_report(conn: &Connection, batch: &Batch, carried: &Carried) -> Result<UndoReport> {
+/// Ends a redo taken off the queue as it waited, as one cancelled while running ends: what a run
+/// before a restart had carried out again.
+pub fn redo_given_up(conn: &Connection, batch: &Batch, carried: &Carried) -> Result<UndoReport> {
+    give_up(conn, batch)?;
     let went = carried.went(conn, &batch.batch_id)?;
     Ok(report(batch.clone(), went, carried.let_go.clone(), false))
+}
+
+/// Clears what a crash left of a cancelled redo, then takes away the folder it made for files none of
+/// which went: in that order, since a part in the folder keeps it.
+fn give_up(conn: &Connection, batch: &Batch) -> Result<()> {
+    // The redo ends either way, so a tidy that cannot run leaves the part hidden.
+    let _ = clear_parts(conn, &batch.batch_id);
+    unfill(conn, batch)
+}
+
+fn unfill(conn: &Connection, batch: &Batch) -> Result<()> {
+    if fills_a_folder(batch) {
+        let _turn = super::turn();
+        fill::unfill_again(conn, batch)?;
+    }
+    Ok(())
 }
 
 /// Each row the redo still holds, a turn each; whether a halt or a newer act stopped it.

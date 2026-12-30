@@ -21,7 +21,7 @@ use crate::fs::acts::{self, Batch};
 use crate::fs::paste::Halt;
 use crate::fs::relocate::{self, Control, Unwatched};
 use crate::fs::stayed::{self, Stayed};
-use crate::fs::{folders, items, paths, trash};
+use crate::fs::{fill, folders, items, paths, trash};
 
 /// The act an undo or a redo carried, how much of it went, and what could not, each with where it
 /// still is and why.
@@ -509,6 +509,7 @@ fn reverse(
     let kept = match entry.op.as_str() {
         journal::FOLDER_CREATE => {
             let made: FolderCreated = inverse(entry)?;
+            fill::clear_parts_in(conn, &made)?;
             folders::unmake(conn, made.folder_id, brought)?;
             Kept::default()
         }
