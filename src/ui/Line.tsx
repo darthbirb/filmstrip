@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 
-import { DismissButton } from "./DismissButton";
-import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
+import { Note } from "./Note";
 
 type Props = {
   glyph: GlyphName;
@@ -10,22 +9,18 @@ type Props = {
   sentence: string;
   /** The way back, under the sentence, when there is one. */
   action?: ReactNode;
+  boxed?: boolean;
   onDismiss: () => void;
 };
 
 /**
  * What just happened at your request, at the foot of the panel it was asked from: the Band's
- * slot and shape without its alarm. DESIGN.md "Components".
+ * slot and shape without its alarm, a check in green. DESIGN.md "Components".
  */
-export function Line({ glyph, sentence, action, onDismiss }: Props) {
+export function Line({ glyph, sentence, ...note }: Props) {
   return (
-    <div className="flex items-start gap-2 border-line border-t py-2 pr-1.5 pl-2.5">
-      <Glyph name={glyph} className="shrink-0 pt-0.5 text-fg-dim text-glyph" />
-      <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-        <span className="text-pretty text-fg text-ui tabular-nums">{sentence}</span>
-        {action}
-      </span>
-      <DismissButton label="Dismiss" onClick={onDismiss} />
-    </div>
+    <Note glyph={glyph} ink={glyph === "done" ? "text-add-ink" : "text-fg-mid"} {...note}>
+      <span className="text-pretty font-semibold text-fg text-ui tabular-nums">{sentence}</span>
+    </Note>
   );
 }

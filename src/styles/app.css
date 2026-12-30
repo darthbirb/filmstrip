@@ -149,7 +149,6 @@
   /* The outline left on what cannot be pressed. */
   --color-line-off: #383838;
   --color-line-danger: rgb(255 141 133 / 0.7);
-  --color-danger-wash: rgb(255 141 133 / 0.1);
 
   --color-fg: #f3f3f3;
   --color-fg-mid: #cecece;
@@ -216,7 +215,7 @@
   --radius-control: 9px;
   /* What lies across a picture's foot: a video's controls, and why a file is not shown. */
   --radius-plate: 10px;
-  /* What lies over the window. */
+  /* What lies over the window, and a message over the grid. */
   --radius-overlay: 12px;
 
   --shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.6);
@@ -242,8 +241,8 @@
   --spacing-rail: 3.625rem;
   --spacing-rail-button: 2.375rem;
   /* The panel's baseline, which the indexing line grows above without moving it. */
-  --spacing-foot: 2.25rem;
-  --spacing-progress: 0.1875rem;
+  --spacing-foot: 2.625rem;
+  --spacing-progress: 0.625rem;
   /* The space between the dashes of a track with nothing to run along. */
   --spacing-track-gap: 0.25rem;
   --spacing-splitter: 0.25rem;
@@ -309,9 +308,15 @@
   --spacing-card: 17rem;
   --spacing-card-cover: 5rem;
   --spacing-card-cover-height: 3.75rem;
-  /* A folder's band: the picture beside its details. */
-  --spacing-band-cover: 9rem;
-  --spacing-band-cover-height: 6.75rem;
+  /* A folder's band: the picture beside its details, smaller in a window short for its text. */
+  --spacing-band-cover: min(11rem, 38dvh);
+  --spacing-band-cover-height: min(8.25rem, 28.5dvh);
+  /* What the grid keeps, and what the messages over it do, when its column is short of room: the
+     second is a control and its focus ring. */
+  --spacing-grid-least: max(2rem, 40dvh - 4rem);
+  --spacing-messages-least: 3rem;
+  /* The list under a message over the grid, before it scrolls. */
+  --spacing-notice-list: min(11.25rem, 37.5dvh);
   /* A picture the cover picker offers, three to a row. */
   --spacing-cover-choice: 3.25rem;
   /* Round the picture in the pane, its outline inside it. This and the strip's frames give way in a
@@ -403,7 +408,7 @@
   --text-glyph-bar--line-height: 1;
   --text-icon: 1.125rem;
   --text-icon--line-height: 1;
-  /* A place in the folded rail. */
+  /* A place in the folded rail, and a message over the grid. */
   --text-glyph-rail: 1.25rem;
   --text-glyph-rail--line-height: 1;
   /* Where a tile has no picture. */
@@ -431,7 +436,6 @@
   --color-line-strong: #757575;
   --color-line-off: #d2d2d2;
   --color-line-danger: rgb(179 38 30 / 0.7);
-  --color-danger-wash: rgb(179 38 30 / 0.1);
   --color-fg: #1a1a1a;
   --color-fg-mid: #454545;
   --color-fg-dim: #636363;
@@ -493,6 +497,12 @@
 @position-try --slide {
   inset-block: auto var(--drop);
   margin-block: 0;
+}
+
+/* With no room beside what it opens from either, it stands in the window's corner. */
+@position-try --corner {
+  inset: auto var(--drop) var(--drop) auto;
+  margin: 0;
 }
 
 /* A box arriving under the row above it: it grows, lifts and fades as one move, and at rest it is

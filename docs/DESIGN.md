@@ -18,7 +18,6 @@ colors:
   line-off: "#383838"
   line-strong: "#868686"
   line-danger: "rgb(255 141 133 / 0.7)"
-  danger-wash: "rgb(255 141 133 / 0.1)"
   fg: "#f3f3f3"
   fg-mid: "#cecece"
   fg-dim: "#a8a8a8"
@@ -188,8 +187,8 @@ spacing:
   toolbar: 2.75rem
   rail: 3.625rem
   rail-button: 2.375rem
-  foot: 2.25rem
-  progress: 0.1875rem
+  foot: 2.625rem
+  progress: 0.625rem
   track-gap: 0.25rem
   splitter: 0.25rem
   grip: 1.625rem
@@ -235,8 +234,11 @@ spacing:
   card: 17rem
   card-cover: 5rem
   card-cover-height: 3.75rem
-  band-cover: 9rem
-  band-cover-height: 6.75rem
+  band-cover: min(11rem, 38dvh)
+  band-cover-height: min(8.25rem, 28.5dvh)
+  grid-least: max(2rem, 40dvh - 4rem)
+  messages-least: 3rem
+  notice-list: min(11.25rem, 37.5dvh)
   cover-choice: 3.25rem
   stage: clamp(0.375rem, 3dvh, 0.875rem)
   strip-frame: clamp(1.25rem, 15.5dvh - 1rem, 3.625rem)
@@ -371,6 +373,7 @@ components:
     textColor: "{colors.fg-mid}"
   progress-track:
     backgroundColor: "{colors.ground}"
+    borderColor: "{colors.line}"
     height: "{spacing.progress}"
   progress-fill:
     backgroundColor: "{colors.fg-mid}"
@@ -392,13 +395,23 @@ components:
     backgroundColor: "{colors.fg-mid}"
     textColor: "{colors.panel}"
   notice:
-    backgroundColor: "{colors.panel}"
+    backgroundColor: "{colors.card}"
     textColor: "{colors.fg}"
+    borderColor: "{colors.line}"
     typography: "{typography.ui}"
-    rounded: "{rounded.control}"
+    rounded: "{rounded.overlay}"
   notice-warning:
     textColor: "{colors.danger-ink}"
-    borderColor: "{colors.line-danger}"
+  notice-question:
+    textColor: "{colors.fg-mid}"
+  notice-row:
+    textColor: "{colors.fg}"
+    borderColor: "{colors.rule}"
+    height: "{spacing.control}"
+  notice-row-hover:
+    backgroundColor: "{colors.wash}"
+  line-done:
+    textColor: "{colors.add-ink}"
   breadcrumb-step:
     textColor: "{colors.fg-mid}"
     typography: "{typography.ui}"
@@ -621,9 +634,9 @@ components:
     height: "{spacing.strip-frame}"
   facts-term:
     textColor: "{colors.fg-dim}"
-    typography: "{typography.eyebrow}"
+    typography: "{typography.ui}"
   facts-value:
-    textColor: "{colors.fg-mid}"
+    textColor: "{colors.fg}"
     typography: "{typography.ui}"
   chip-tag:
     backgroundColor: "{colors.tag-ground}"
@@ -690,10 +703,10 @@ for hours, in a quiet, photo-first language.
 
 **The reference is [docs/design/LOOK.md](design/LOOK.md)** and the drawings beside it, built a step
 at a time. The colours, the type, the icons, the buttons, the tags, the fields, the scrollbars, what
-opens over the window, navigation, the window bar, the grid with everything round it and the pane
-with its filmstrip are the new look's; full screen, a folder's details, the messages, the Trash and
-the sections inside Settings are still laid out as the older sheets in `docs/design/` draw them. Where the build departs from the
-drawings, DECISIONS.md "The look" says so.
+opens over the window, navigation, the window bar, the grid with everything round it, the pane with its
+filmstrip, a folder's details and the messages are the new look's; full screen, search, the Trash, the
+empty places and the sections inside Settings are still laid out as the older sheets in `docs/design/`
+draw them. Where the build departs from the drawings, DECISIONS.md "The look" says so.
 
 The chrome is neutral grey with black lines, and the type is heavy. The pictures are most of the
 colour on screen. **There is no accent, and a colour says what kind of act it is:** green adds, yellow
@@ -712,21 +725,21 @@ neutral in all three, never tinted.
 | Role | For |
 | --- | --- |
 | `ground` | The window body, the grid's surround, the gap a splitter sits in; a source heading its folders in navigation or a picker; and what is sunk: a field, a label chip's key half, a trough, a key chip, a progress track. |
-| `panel` | The bar, navigation, the pane, the grid's header row, the filmstrip, Settings' rail, a banner; a group of settings, an inherited tag that searches, a tile still being read. |
-| `card` | What opens over the window: a menu, a picker, a dropdown's list, a sheet, Settings, what is dragged. |
+| `panel` | The bar, navigation, the pane, the grid's header row, the filmstrip, Settings' rail; a group of settings, an inherited tag that searches, a tile still being read. |
+| `card` | What opens over the window: a menu, a picker, a dropdown's list, a sheet, Settings, what is dragged; and a message over the grid or beside the folded rail. |
 | `raised`, `raised-hi` | A control at rest, and under the pointer, open or on. |
 | `wash` | A row or a control that is not raised under the pointer, or while what it opened is open; an inherited tag that cannot be pressed; a tile under its picture. It is opaque, so a control that stands on one takes `chosen` instead. |
 | `chosen` | The place, the option and the setting that is on, in `fg`; a menu's, a list's or a picker's row under the pointer or the keyboard; and a control under the pointer where its row or header is on a `wash`. |
 | `drop` | A row of navigation that will take what is dragged over it: about a quarter `move` over `panel`, and opaque, since a source's heading lies over other rows. |
 | `hatch`, `hatch-alt` | The stand-in for a picture whose thumbnail is not made yet. |
-| `line` | The outline and the hard shadow of a control and of what opens over the window, and a panel's edge. Black, or all but, in every theme. |
-| `rule` | The quieter line between the rows and groups of a menu, a table or Settings. |
+| `line` | The outline and the hard shadow of a control and of what opens over the window; the outline of a message, a cover and a progress bar; and a panel's edge. Black, or all but, in every theme. |
+| `rule` | The quieter line between the rows and groups of a menu, a message's list, a table or Settings. |
 | `line-off` | The outline of a button that cannot be pressed now. |
 | `line-strong` | An outline that has to be seen: an unticked checkbox, the search field while it has the caret from a click, the dashes round a pill that adds; and a splitter's grip. |
 | `fg`, `fg-mid`, `fg-dim` | Ink: titles and body; a control's label at rest; counts and captions. |
 | `fg-faint` | Glyphs alone: the foot's glyph while the index cannot be opened, an offline source's glyph, an unfocused window's caption glyphs, an empty place's glyph. Never text, not even a placeholder, a hint, a zero or a row that cannot be picked: those are `fg-dim`, since it is under 4.5:1. |
 | `focus` | Where the keyboard is, and only that: a 3px blue ring, 3px clear of the element and 1px clear of a field. On the glass over a picture it is `focus-on-veil`. |
-| `add`, `add-ink` | A button that adds a source or a folder; the icon of an option that adds one, or a new tag, key or value. |
+| `add`, `add-ink` | A button that adds a source or a folder; the icon of an option that adds one, or a new tag, key or value; the check beside what is done. |
 | `favourite`, `favourite-ink` | A favourite's button; its icon in a menu, and the star of one in navigation. |
 | `tag`, `tag-ink` | A button that tags; the icon of an option that does. |
 | `tag-ground`, `tag-ground-hi`, `on-tag-ground` | A tag's pill, under the pointer, and its words. |
@@ -734,7 +747,7 @@ neutral in all three, never tinted.
 | `in-pane` | The item the pane shows: the ring on its tile and frame, and the plate its eye is on. |
 | `danger` | A button that deletes or forgets. |
 | `danger-ink` | Words and glyphs that failed or were refused, the icon of an option that deletes, and the outline of a field, a tag or a key that was. |
-| `line-danger`, `danger-wash` | The ring round a question or a notice; the ground of the band that says what failed. |
+| `line-danger` | The ring round a question asked on its row in Settings, and round what the search field refuses. |
 | `on-act` | Near-black words and glyphs on any of the act colours, in every theme. |
 | `stage` | Full screen's ground, black behind the picture in every theme. The header, the details, the actions and the filmstrip stay on `panel`. |
 | `veil`, `veil-wash` | Dark glass over a picture, for what must read on any photograph, and the white laid over it under the pointer. |
@@ -793,8 +806,8 @@ bold family on a control, where it names an action. All ship inside the app and 
 | `glyph-play`, `glyph-path`, `glyph-check` | 10, 11 and 13 | The play before a video's length. The chevrons of the breadcrumb and of a path in the details. The check in a tile's box. |
 | `glyph-small`, `glyph`, `icon` | 12, 15 and 18 | A dropdown's caret, and the pane's details'. Chevrons, a menu option, a tile's star. A control's or a row's glyph. |
 | `glyph-bar` | 16 | Every glyph in the window bar and on the video plate, a strip step, and a tile's eye. |
-| `glyph-rail` | 20 | A place's glyph in a folded panel's rail. |
-| `glyph-none` | 22 | The glyph on a tile with No Preview. |
+| `glyph-rail` | 20 | A place's glyph in a folded panel's rail, and the glyph of a message over the grid. |
+| `glyph-none` | 22 | The glyph on a tile with No Preview, and on a folder's cover with nothing to show. |
 | `glyph-large` | 32 | The glyph that stands in an empty pane or an empty place. |
 
 Nothing is set in capitals.
@@ -958,8 +971,7 @@ fading with it. On its way out it keeps what it held and takes no click. A list 
 suggestions or a tag field's offers, goes at once: it comes and goes between two letters.
 
 **A soft shadow is left where the new look has not reached**: `shadow-overlay`, under a folded panel
-opened over the grid at `--z-overlay`, the drag ghost, the search field's
-refusal and the lines that come out beside the folded rail.
+opened over the grid at `--z-overlay`, the drag ghost and the search field's refusal.
 
 **The small one says a thing can be pressed.** `raise` draws both parts of it: an `--outline` (2px) in
 `line` inside the edge, and a shadow of the same black, `--raise` (2px) down and to the right, with no
@@ -972,19 +984,20 @@ shadow, a `line-off` outline, its words and its glyph in `fg-dim`. None of it ta
 stands beside it. Under reduced motion it lifts and goes down at once.
 
 **Nothing else is raised.** A count, a heading, a message, a plain fact and a tag that cannot be
-pressed are flat. So is a row, in navigation, a menu or a list, and what acts at a row's end or puts a
-thing away: a ⋯, a ×, a step back. A picture and a tile never move, and what acts on a picture is glass.
-A parent that clips leaves a raised control the shadow's and the focus ring's room;
-`src/app/raised-room.test.tsx` looks for one that does not.
+pressed are flat, and a message's outline alone sets it off: only the buttons in it are raised. So is
+a row, in navigation, a menu or a list, and what acts at a row's end or puts a thing away: a ⋯, a ×, a
+step back. A picture and a tile never move, and what acts on a picture is glass. A parent that clips
+leaves a raised control the shadow's and the focus ring's room; `src/app/raised-room.test.tsx` looks
+for one that does not.
 
 ## Shapes
 
-Six radii: `overlay` for what lies over the window; `plate` for a video's controls; `control` for a
-control, a row, a tile and the picture in the pane; `nested`
-for anything inside one, such as an option, a label chip or a small button; `box` for a tile's
-selection box and a frame of the strip; `badge` for a small plate over a picture, a checkbox, a key and a step of the
-breadcrumb. A tag is a pill, so the two chip families differ by shape,
-never by height.
+Six radii: `overlay` for what lies over the window and a message over the grid; `plate` for a video's
+controls; `control` for a control, a row, a tile and the picture in the pane; `nested` for anything
+inside one, such as an option, a label chip or a small button; `box` for a tile's selection box, a
+frame of the strip and a picture in the cover picker; `badge` for a small plate over a picture, a
+checkbox, a key and a step of the breadcrumb. A tag is a pill, so the two chip families differ by
+shape, never by height.
 
 **An upright line stands between two figures side by side**, "384 files | 2.9 GB": `upright`,
 2px wide, as tall as the figures, in their own ink at 40%, 8px clear of each. It is read aloud as a
@@ -1018,15 +1031,17 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   panel's name in `heading` and its fold button.
 - **Button.** A named move in words: raised, `control`-tall at the `control` corner, bold `ui` text, a
   glyph before the label where it has one and a count or chevron after it. **Its `kind` is the act it
-  does, and gives it its fill:** `add` for a source, `favourite`, `tag`, `move` for what moves a file or
-  puts it back, `danger` for what deletes or forgets, each with its words, its glyph and its count in
-  `on-act`. Anything else is `plain`, `fg` on `raised`: copying, exporting, opening, undoing, saving,
-  cancelling. A plain one stays `raised-hi` while the sheet it opened is open, and a coloured one keeps
-  the lighter fill the pointer gives it. Every button that acts takes a kind, the glyph button and the
-  chip button too. Its label is Title Case, as every label is: "Words" above. A label never wraps: too little room ends it in an ellipsis, and the panel it
-  sits in stops before it comes to that. DECISIONS.md "The frame". A row's own button, as a backup's
-  Restore… is, is the small one: `chip`-tall at the `nested` corner, `small` text. Disabled, either size
-  of any kind lies flat and the pointer lights nothing, as Empty Trash… does while its question is open.
+  does, and gives it its fill:** `add` for a source, `favourite`, `tag`, `move` for what moves a file
+  or puts it back, `danger` for what deletes or forgets, each with its words, its glyph and its count
+  in `on-act`. Anything else is `plain`, `fg` on `raised`: copying, exporting, opening, undoing,
+  saving, cancelling. A plain one stays `raised-hi` while the sheet it opened is open, and a coloured
+  one keeps the lighter fill the pointer gives it. Every button that acts takes a kind, the glyph
+  button too. Its label is Title Case, as every label is: "Words" above. A label never wraps: too
+  little room ends it in an ellipsis, and the panel it sits in stops before it comes to that.
+  DECISIONS.md "The frame". A row's own button, as a backup's Restore… is, and a field's own Cancel
+  and Save, are the small one: `chip`-tall at the `nested` corner, `small` text. Disabled, either size
+  of any kind lies flat and the pointer lights nothing, as Empty Trash… does while its question is
+  open.
 - **Glyph button.** The button as a `control` square holding a glyph, of any kind. Beside a title it is
   the small one, as Details is: a `chip` square at the `nested` corner, its glyph `glyph-small`.
 - **Tree row.** Chevron, glyph and name, and nothing to press: what a row can do is on its menu, the
@@ -1063,38 +1078,53 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   sources the Sorting Box's and the Trash's are quiet, as their rows are: the glyph `fg-faint`, no
   wash and nothing to press. In a window too short for them the squares scroll between the header
   and the foot.
-- **Panel foot.** Pinned under a panel: a `foot`-tall baseline of what the library holds and
-  weighs, 41,236 files | 312 GB, in `small` tabular `fg-dim`, and above it, only while a walk
-  runs, its line and a `progress`-thin track on `ground` filling with `fg-mid`. The baseline never
-  moves; the line appears above it and leaves. The baseline is a button: a `wash` and `fg-mid`
-  under the pointer, and while its totals are open, its focus ring inside, flush to the
-  edge. Where the line does not fit, "files" goes first, then the size, whole, and the count
-  stands alone; the tooltip then gives the whole line. Folded, it keeps its glyph alone, the line
-  in its tooltip. While the index cannot be opened it says nothing: its glyph alone in `fg-faint`,
-  and it does not open. Its totals open as tallies a `tile-gap` above the foot and whatever line
-  stands on it and a `tile-gap` in from its left edge, which is the window's, flipping below only
-  without room; folded, a `tile-gap` beside the rail and up from the window's foot.
+- **Panel foot.** Pinned under a panel: a `foot`-tall baseline of what the library holds and weighs,
+  41,236 files | 312 GB, in `small` tabular `fg-dim` after the source glyph, under an `--outline` of
+  `line`. What is under way and what has just happened stand above it, each under a line of its own,
+  and it never moves. The baseline is a button: a `wash` and `fg-mid` under the pointer, and while its
+  totals are open, its focus ring inside, flush to the edge. Where the line does not fit, "files" goes
+  first, then the size, whole, and the count stands alone; the tooltip then gives the whole line.
+  Folded, it keeps its glyph alone, the line in its tooltip. While the index cannot be opened it says
+  nothing: its glyph alone in `fg-faint`, and it does not open. Its totals open as tallies a
+  `tile-gap` above the foot and whatever line stands on it and a `tile-gap` in from its left edge,
+  which is the window's, flipping below only without room; folded, a `tile-gap` beside the rail and up
+  from the window's foot. All of it takes two thirds of the panel at most, what stands over the
+  baseline scrolling past that, back to the top for news, or as near it as keeps the button with the
+  keyboard in sight.
+- **Work line.** Work under way, above the baseline: what is being done in `ui` at 600 in `fg`, on two
+  lines at most, its percentage at the end, and a × where it can be stopped; under them a bar the
+  panel's width, `progress` tall on `ground` in an `--outline` of `line`, filling with `fg-mid`. Its
+  tooltip is the whole of what it says and how much is left. Folded, the rail keeps the bar alone.
+  Indexing has the lowest, "Indexing 1,204…", there only while a walk runs, and no ×.
 - **Tallies.** Figures under a heading in the menu's surface and width: the `heading`
   `chip` tall, then rows `chip` tall, each a name in `ui` `fg-dim`, its count right-aligned in
   tabular `fg-mid`, `fg` for the figure the rest add up to, and a quiet trail in `small` `fg-dim`,
   a size or how many are away; a `rule` between groups. What the figures cannot vouch for
   follows in `small` `fg-dim`, a line each, after the `unplugged` glyph in `fg-faint`.
-- **Notice.** A banner above the grid on `panel` at the `control` corner, holding a glyph, a line,
-  its actions and a dismiss. What needs a decision takes a `line-danger` hairline and a `danger-ink`
-  glyph, never a fill; what is only worth knowing takes the ordinary `line` ring. Its list opens in
-  place beneath it rather than in a dialog: `eyebrow` headings over rows `control` tall, each row
-  the name, why, and at its end a quiet way to go and look, `chosen` under the pointer since its row
-  is then on the `wash`. What the walk could not read is a row per file: its path from inside its
-  source, its Reason and its Attempts. What an act or an undo could not finish is grouped under a
-  heading per place it is still in, "Reason" said over the first; a file emptied from the Recycle
-  Bin outside the app is under Gone from the Recycle Bin, last, and one the index forgot under Gone
-  from the folder or source it was last in, neither with a way to look, and Retry stays only while a
-  row of neither kind could succeed. Its toggle is Show Files and Hide Files, or Show All and Hide
-  All once a folder is among the rows.
-- **Question.** The notice's shape, asking: the `danger-ink` glyph, the question and × to answer
-  none on one line; under the question its answers as buttons, those that move the files `move` and the
-  one that destroys last, `danger`; under them, where an answer can be kept, a checkbox. The answers hold
-  the line or all fold into one button with a caret, whose menu names them, glyphs in `move-ink`, a
+- **Notice.** A banner above the grid: flat, on `card` in an `--outline` of `line` at the `overlay`
+  corner, `grid-inset` in from the grid's edges and from the one over it. Its glyph is a `danger-ink`
+  `warning` at `glyph-rail`, the only colour in it; then the sentence in bold `ui`, its buttons, and ×
+  at the far end. The buttons go under the sentence where beside it they would leave it no room, and ×
+  keeps the first line. Its list opens in place under the line, `notice-list` tall at most: `eyebrow`
+  headings over rows at least `control` tall, an `--outline` of `rule` over each, each row the name in
+  `fg`, ending in an ellipsis and then whole in its tooltip, why in `fg-mid`, whole on as many lines
+  as it takes, and at its end a quiet way to go and look, `chosen` under the pointer since its row is
+  then on the `wash`. What the walk could not read is a row per file: its path from inside its source,
+  its Reason and its Attempts. What an act or an undo could not finish is grouped under a heading per
+  place it is still in, "Reason" said over the first; a file emptied from the Recycle Bin outside the
+  app is under Gone from the Recycle Bin, last, and one the index forgot under Gone from the folder or
+  source it was last in, neither with a way to look, and Retry stays only while a row of neither kind
+  could succeed. Its toggle is Show Files and Hide Files, a caret after it while open, or Show All and
+  Hide All once a folder is among the rows. However many there are they take half the grid's column at
+  most and scroll in it, less when a folder's details are open: the grid keeps `grid-least` and the
+  bar for ticked files its whole height, the messages are never under `messages-least`, and from there
+  they and the details grow by the same amount, each up to what it holds. One that arrives out of
+  sight is scrolled to, and leaves the keyboard and a question being answered where they are.
+- **Question.** The notice's shape, asking: a `question` glyph in `fg-mid`, since nothing has failed,
+  the question and × to answer none on one line; under the question its answers as buttons, those that
+  move the files `move` with the folder glyph and, at the far end of the line, the one that destroys,
+  `danger` with the trash; under them, where an answer can be kept, a checkbox. The answers hold the
+  line or all fold into one button with a caret, whose menu names them, glyphs in `move-ink`, a
   `tile-gap` under it; folded answers that still do not fit take a line each, left-aligned. Only the
   answers ever change shape. An answer that needs telling from the next carries quiet words after its
   label, on the line and in the fold alike. Why it is asked can stand under the question in `small`
@@ -1102,7 +1132,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   as the notice's, each file's size where a reason would be. Where an answer cannot be undone the
   keyboard starts on the way out, ×; over the grid, Delete's question about a drive with no Recycle
   Bin puts Cancel after its answers in place of ×, with the focus, and Hide Files takes ×'s place.
-  The second click of a double click on an answer does nothing.
+  Asked while the messages are scrolled, it is scrolled to, and where it does not all fit, to the
+  button that has the keyboard. The second click of a double click on an answer does nothing.
 - **Selection bar.** The grid's own foot row while anything is ticked: `tick-bar` tall on `panel`
   under an `--outline` of `line`, growing up from the foot over `--motion-size`, the grid giving up its
   height; nothing in it fades or slides. From the left: "2 selected" in `heading` `fg`, **flat words
@@ -1111,7 +1142,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   buttons, each of its kind, Delete with the count, and × at the far end. What has no room leaves for a
   More menu in a fixed order. Past that the space closes up, then Move to… or Restore keeps its glyph
   alone, the `rule` goes, and last the word "selected"; the count, that button and × never leave.
-- **Dismiss.** A flat `control` square holding ×, `fg-dim` with no outline, the `wash` under the pointer: the way to put something away.
+- **Dismiss.** A flat `control` square holding ×, `fg-mid` with no outline, the `wash` and `fg` under
+  the pointer: the way to put something away.
 - **Key chip.** A destination key drawn as a key: its digit in bold `key` in `fg`, a `badge` square
   at the `badge` corner on `ground` in a `line` outline, flat. It heads its row in Settings › Destination Keys and
   is drawn nowhere else; a key whose folder has gone is `danger-ink` in an outline of the same.
@@ -1195,15 +1227,16 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   The … step is a quiet `chip` square, on a `wash` under the pointer and while open, its tooltip
   "Folders Above". Its menu holds the folders that folded and no others, the source first, each with
   its filled glyph.
-- **Folder band.** Under a folder's header on its `panel`, pushed down: a `band-cover` picture at
-  the `control` corner beside the folder's Facts, Path, Status, Labels, Tags and Note. Path is the
-  source's directory then each folder down, each a way there, the folder itself in `fg`. Status
-  is a chip-sized Segmented, then when it was set in `key` `fg-dim`, then Favourite as a chip
-  button. The cover is the chosen one, a *Cover* plate on it, or the first picture standing
-  in; a frame on a `line` ring holds no-picture in `fg-faint` for a folder with nothing at
-  or below it, or the unplugged glyph in `fg-faint` while the drive is away, when the path is
-  text followed by when it was last indexed in `key`. It is capped at half the
-  grid's height and scrolls past that.
+- **Folder band.** Under a folder's header on its `panel`, pushed down: a `band-cover` picture at the
+  `control` corner in an `--outline` of `line`, beside the folder's Facts, Path, Status, Labels, Tags
+  and Note, or over them where the column is narrow. Path is in mono, the source's directory then each
+  folder down, each a way there, the folder itself in `fg`. Status is a Segmented that stacks, then
+  Favourite as a button, plain until it is on and then `favourite` with its star filled, then when the
+  status was set in `key` `fg-dim`. The cover is the chosen one, a *Cover* plate a `tile-inset` in
+  from its corner, or the first picture standing in; the same frame on the `wash` holds no-picture at
+  `glyph-none` in `fg-dim` for a folder with nothing at or below it, or the unplugged glyph while the
+  drive is away, when the path is text followed by when it was last indexed in `key`. With the header
+  it takes half the column at most, less under a message as Notice says, and scrolls past that.
 - **Dropdown.** One named choice: a plain button naming what it is on, a caret after it that turns
   over while it is open, opening the menu's surface beneath it with an option for every choice.
   The chosen one is on `chosen` at 800 and ends in the `done` glyph in `fg-dim`, which is `fg-mid`
@@ -1285,7 +1318,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   so over its path, with no bar and only the fold in the header.
 - **Badge button.** A glyph that acts on a picture: a `badge` square at the `badge` corner on
   `veil`, its glyph `glyph-small` in `on-veil`, `hover-wash` under the pointer and the focus ring
-  for the keyboard; the cover's pencil is one too.
+  for the keyboard, as on the pane's set.
 - **Pane disclosure.** The pane's header row, a plain button the row's width: a `glyph-small` caret
   in `fg-dim` and the item's shape, length and size in bold tabular `ui` figures, uprights between
   them. With no room for all three the last goes first, and is still read aloud. Opened, it keeps
@@ -1421,11 +1454,12 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   bottom-left states the scale, and is the way back: under the pointer the figure becomes the `fit`
   glyph and **Fit**. The media area clips the picture at its `control` corner at every scale. The
   pointer is the grab hand only while there is somewhere to drag to.
-- **Facts.** Terms in `ui` at 600 in `fg-dim`, in a column 52px wide or as wide as the longest of them,
-  values in `ui` at 600 in `fg`, each row at least the height of a chip. **What a file measures is
-  plain figures**, its shape, length and size in `fg`, then its kind and codec in `fg-dim`, an upright
-  between each two and none where a line starts. A folder of a path is words that take `hover-wash`
-  under the pointer, a chevron after each.
+- **Facts.** Terms in `ui` at 600 in `fg-dim`, in a column 52px wide, 62 in a folder's band, or as
+  wide as the longest of them, a term beside a control on the control's middle, values in `ui` at 600
+  in `fg`, each row at least the height of a chip. **What a file measures is plain figures**, its
+  shape, length and size in `fg`, then its kind and codec in `fg-dim`, an upright between each two and
+  none where a line starts. A folder of a path is words that take `hover-wash` under the pointer, a
+  chevron after each.
 - **Chip.** A tag is a pill in bold `small`, `on-tag-ground` on `tag-ground`; one that comes from a
   folder is quieter, `fg-mid` on `panel`. A label is `split`: its key sunk on `ground` in `fg-mid` and
   its value on `raised`, the outline running round the two and between them, and it is never shown
@@ -1481,21 +1515,19 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   holds is refused the same way, the line naming that folder, with nothing in the row to outline. A
   folder's own label shows its × on the value half, and a click on that half makes it a field with
   its text selected; an emptied one turns its outline red and says a label needs a value.
-- **Chip button.** The button in a row of the details, a `chip` high at the `nested` corner in `small`
-  text, of any kind: Favourite in a folder's band is one, plain until it is on and then `favourite`
-  with its star filled. A field's Cancel and Save are both plain.
 - **Pill that adds.** The way to add what a row has none of yet, Add Note…, Add Label… or Add Tag…:
-  a chip button with no fill and no shadow, a `plus` before its words in `fg-mid`, in a dashed
+  the small button with no fill and no shadow, a `plus` before its words in `fg-mid`, in a dashed
   `--outline` of `line-strong`; the `wash` and `fg` under the pointer, and it stays where it is. It is
   grey whatever it adds. Add Tag… is a full pill, as a tag is.
-- **Cover picker.** A pencil on the band's cover, a `badge` square on `veil` at the `badge`
-  corner, a `wash` under the pointer and while its picker is open, ringed in `on-veil` then. The
-  picker opens beside the cover in the menu's shape: "Cover for Cairo" in `heading`, then
-  every picture in the branch three to a row, `cover-choice` tall at the `badge` corner, scrolling
-  past three rows. The first wears a *First* plate and the chosen one a *Cover* plate, the band's
-  own; an `on-veil` hairline under the pointer, the `focus` ring for the keyboard.
-  While one is chosen a rule and Clear Cover follow, "back to the first" after it in `key` `fg-dim`.
-  A folder with nothing at or below it, and one whose drive is away, has no pencil.
+- **Cover picker.** A pencil on the cover, a small glyph button a `tile-inset` in from its corner,
+  which stays lifted while its picker is open. The picker opens beside the cover in the menu's shape:
+  "Cover for Cairo" in `heading`, then every picture in the branch three to a row, `cover-choice` tall
+  at the `box` corner in an `--outline` of `line`, scrolling past three rows. The first wears a
+  *First* plate and the chosen one a *Cover* plate, the cover's own; the outline is `line-strong`
+  under the pointer, and the focus ring is inside it. While one is chosen a rule and Clear Cover
+  follow, "back to the first" after it in `key` `fg-dim`. With no room beside the cover it goes over
+  it or into the window's corner, always whole. A folder with nothing at or below it, and one whose
+  drive is away, has no pencil.
 - **Note field.** A note reads as prose in `fg-mid`; under the pointer or the keyboard the Name
   row's rename glyph comes after it, and a click anywhere in it opens it. Opened, it is a box on
   `ground` at the `nested` corner, three lines tall to begin with and
@@ -1560,38 +1592,38 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   the question inside one `line-danger` ring, the `warning` glyph in `danger-ink` at `icon` and the
   question in `ui` `fg-mid` with the terms it names in `fg`, over its answers at the question's
   indent, the one that acts first and Cancel, which has the focus. Esc puts the row back.
-- **Band.** What could not be done, at the foot of the panel it was asked from: a sentence, the
-  folder's path under it in `--font-mono` or why in `small` `fg-dim`, and a dismiss, on a
-  `danger-wash` ground, as when the Recycle Bin would not take a file Delete sent it. A way to go
-  and look stands under why as a Button. There is only ever one, and a second refusal replaces it rather
-  than stacking. An act that failed is the Band too, "Could not show _DSC4411.ARW in Explorer."
-  then why, and Settings, over the foot, shows it at its own foot while it is open. An undo that
-  failed is the Band, naming its act and why, with Undo under it to try again. Folded, the rail keeps the Undo glyph button, and the sentence comes out beside it as
-  "Nothing to undo." does, in the Band's alarm: the `warning` glyph in `danger-ink` on `danger-wash`
-  inside a `line-danger` ring. A long one wraps a `tile-gap` short of the window's edge, growing
-  up from the slot, so its reason is never cut off. It goes at the next key or click, and the
-  button, the same one the act's Undo was, keeps it in its `aria-description`.
-- **Line.** What an act did, in the Band's slot and shape without its alarm: a `glyph` in `fg-dim`
-  (a check after an act, the undo arrow after an undo), the sentence in `ui`, the way back under it
-  as an Undo button, and a dismiss. After an undo the button is Redo, with the redo arrow,
-  its tooltip "Redo · Ctrl+Y"; a redo ends with the act's own line and Undo, and one that failed is
-  the Band with Redo, as an undo's is, the rail keeping the Redo glyph button. "Nothing to redo."
-  is said as "Nothing to undo." is, with the redo arrow. An act that changed nothing in the
-  library, as a drop on the pane past its limit, has no Undo, and leaves the folded rail; so does
-  an act's line once the act has left the journal, as when the Trash finds its files emptied from
-  the Recycle Bin, its sentence kept, and the line after an undo loses its Redo the same way once
-  a newer act has dropped the redo. It shares the one slot with the Band, and the newest of the
-  two replaces the other. Folded, the rail keeps the Undo glyph button alone, its tooltip
-  "Undo · Ctrl+Z" and its sentence in its `aria-description`; "Nothing to undo." comes out beside
-  the rail on `card` with the overlay shadow, as
-  does "The clipboard holds no files.", with the clipboard glyph.
-- **Copy line.** A copy in progress has the walk's line of its own at the foot, above the walk:
-  "Copying to Lisbon…" in `small` `fg-mid`, its figure in `fg`, a dismiss whose tooltip is Cancel
-  Copy, and the `progress` bar in `fg-mid` under them. Its tooltip counts what is left. Each copy
-  has one, the newest highest, a copy waiting its turn included at none settled; folded, the rail
-  keeps the bar alone. One that stops on its own says why: in the Line after what came in, or in
-  the Band when nothing did. What it left out before it stopped is still in the banner, and then
-  the Band gives the reason alone.
+- **Band.** What could not be done, at the foot of the panel it was asked from: flat, under an
+  `--outline` of `line` with no ground of its own, a `danger-ink` `warning` at `icon`, the sentence in
+  `ui` at 600, why in `small` `fg-dim` or the folder's path in mono under it, and a dismiss, as when
+  the Recycle Bin would not take a file Delete sent it. A way to go and look stands under why as a
+  Button. Standing among other things, as in Settings › Sources, it is outlined all round at the
+  `control` corner. There is only ever one, and a second refusal replaces it rather than stacking. An
+  act that failed is the Band too, "Could not show _DSC4411.ARW in Explorer." then why, and Settings,
+  over the foot, shows it at its own foot while it is open. An undo that failed is the Band, naming
+  its act and why, with Undo under it to try again. Folded, the rail keeps one control, × or the
+  Band's way on, and the words come out beside it, flat on `card` in an `--outline` of `line` with the
+  same glyph. Long ones wrap a `tile-gap` short of the window's edge, growing up from the slot, so a
+  reason is never cut off. They go at the next key or click, which reaches what is under them, and the
+  control keeps them in its tooltip or its `aria-description`; an undo that failed keeps the act's own
+  Undo button.
+- **Line.** What an act did, in the Band's slot and shape without its alarm: a check in `add-ink`
+  after an act, the undo arrow in `fg-mid` after an undo; the sentence, the way back under it as an
+  Undo button, and a dismiss. After an undo the button is Redo, with the redo arrow, its tooltip "Redo
+  · Ctrl+Y"; a redo ends with the act's own line and Undo, and one that failed is the Band with Redo,
+  as an undo's is, the rail keeping the Redo glyph button. "Nothing to redo." is said as "Nothing to
+  undo." is, with the redo arrow. An act that changed nothing in the library, as a drop on the pane
+  past its limit, has no Undo, and leaves the folded rail; so does an act's line once the act has left
+  the journal, as when the Trash finds its files emptied from the Recycle Bin, its sentence kept, and
+  the line after an undo loses its Redo the same way once a newer act has dropped the redo. It shares
+  the one slot with the Band, and the newest of the two replaces the other. Folded, the rail keeps the
+  Undo glyph button alone, its tooltip "Undo · Ctrl+Z" and its sentence in its `aria-description`;
+  "Nothing to undo." comes out beside the rail as the Band's words do, without a glyph, as does "The
+  clipboard holds no files.", with the clipboard glyph in the slot.
+- **Copy line.** A copy in progress has a work line of its own above the walk's: "Copying to Lisbon…",
+  its × called Cancel Copy. Each copy has one, the newest highest, a copy waiting its turn included at
+  none settled. One that stops on its own says why: in the Line after what came in, or in the Band
+  when nothing did. What it left out before it stopped is still in the banner, and then the Band gives
+  the reason alone.
 - **Move line.** A move between drives has the copy's line: "Moving to Lisbon…", its figure,
   Cancel Move on its dismiss, and the bar; it stacks with copies and exports, the newest highest.
   It ends as a move on one drive does, with the Line and Undo, and the banner for what stayed.
@@ -1614,12 +1646,12 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   files also counts those that had gone before it reached them: "Moved 8 of 12 files to the Recycle
   Bin. 4 were no longer in the library.", and a permanent one, "Permanently deleted 8 of 12 files.",
   the same way. So does the banner's sentence when files stayed, "8 of 12 files went to the Recycle
-  Bin · 3 were no longer in the library", and its Retry leaves out a file that changed or is on
+  Bin. 3 were no longer in the library.", and its Retry leaves out a file that changed or is on
   another drive. A permanent delete that left files is the Band, and where another drive had been put
   in at the letter it says so under its sentence, "Another drive is there now.", as the banner does
   in its Reason column. A folder's counts the gone too, and in the banner's sentence when the folder
-  stays: "30 of Lisbon’s 40 files are in the Trash · 9 were no longer in the library · Lisbon
-  stayed".
+  stays: "30 of Lisbon’s 40 files are in the Trash. 9 were no longer in the library. Lisbon
+  stayed." A banner of one fact has no full stop, as a heading has none.
 - **Export line.** An export's line is the copy's: "Exporting Trips.zip…", its figure, Cancel
   Export on its dismiss, and the bar, its tooltip the whole path and what is left. Copies and
   exports stack together, the newest highest. It ends with the Line and Show in Explorer where
@@ -1630,8 +1662,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Segmented.** A value with few enough answers to show them all at once, in a field's trough. The one
   it is on has a `chosen` ground that slides to the next, so every segment is as wide as the widest;
   the others are `fg-mid`. Real radios, so the arrow keys move between them. Its
-  segments sit flush in the trough, so the keyboard's ring is drawn inside the segment. In a
-  row of the details it is a `chip` high, in `small`. In a sheet it fills the width.
+  segments sit flush in the trough, so the keyboard's ring is drawn inside the segment. In a sheet it
+  fills the width. A folder's status **stacks**: where its place is too narrow for the words side by side,
+  one answer stands over another and the ground slides down.
 - **Source row.** In Settings, two lines: the source's glyph, its name as a field where it stands,
   its count — or the walk, while one reads this source — its kind as a segmented group, then
   reveal and remove; its path beneath in `--font-mono`. One that cannot be read keeps its remove and loses its reveal,
@@ -1644,7 +1677,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 - **Push-down.** A box arriving under the row above it: it grows from no height, lifts the
   `--push-lift` it started above where it settles, and fades, all as one move. Closed, it is out of
   sight and out of the tab order rather than sitting at no height. The pane's details and the
-  indexing line are the same shape, and the folder's band will be.
+  indexing line are the same shape, and so is the folder's band.
 
 **Three durations, and what moves is a box changing size.** `--motion-size` (180ms) is every box
 that changes size: a panel folding, a push-down, the pane growing to full screen, Settings and its

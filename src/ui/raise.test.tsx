@@ -3,10 +3,10 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { contrast, type Rgb } from "../lib/contrast";
+import { AddPill } from "./AddPill";
 import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
 import { Chip, KeyOnlyChip } from "./Chip";
-import { AddPill, ChipButton } from "./ChipButton";
 import { Dropdown } from "./Dropdown";
 import { Facts } from "./Facts";
 import { FolderCard } from "./FolderCard";
@@ -97,9 +97,9 @@ const pressable = (
       <GlyphButton key={kind} kind={kind} glyph="trash" label={`Glyph ${kind}`} onClick={none} />
     ))}
     {EVERY_KIND.map((kind) => (
-      <ChipButton key={kind} kind={kind} glyph="star" onClick={none}>
+      <Button small key={kind} kind={kind} glyph="star" onClick={none}>
         {`Chip ${kind}`}
-      </ChipButton>
+      </Button>
     ))}
     <Button small onClick={none}>
       Small

@@ -4,7 +4,6 @@ import { render } from "vitest-browser-react";
 
 import { contrast, type Rgb } from "../lib/contrast";
 import { Button } from "./Button";
-import { ChipButton } from "./ChipButton";
 import { NoteField } from "./NoteField";
 import { Picker } from "./Picker";
 import { PlaceButton } from "./PlaceButton";
@@ -88,9 +87,9 @@ test("on a filled button the star, the glyph and the count take the ink of its w
       <Button glyph="star" kind="favourite" filled onClick={none}>
         Remove Favourite
       </Button>
-      <ChipButton glyph="star" kind="favourite" filled onClick={none}>
+      <Button small glyph="star" kind="favourite" filled onClick={none}>
         Favourite
-      </ChipButton>
+      </Button>
       <Button glyph="trash" kind="danger" detail="3" onClick={none}>
         Delete
       </Button>

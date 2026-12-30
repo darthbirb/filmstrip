@@ -190,7 +190,7 @@ test("a delete says how many files were no longer in the library as it reached t
     line: "Moved 40 of 46 files to the Recycle Bin. 4 were no longer in the library. The other 2 are in the banner.",
   });
   expect(getReport()).toMatchObject({
-    sentence: "40 of 46 files went to the Recycle Bin · 4 were no longer in the library",
+    sentence: "40 of 46 files went to the Recycle Bin. 4 were no longer in the library.",
     rows: [changed, held],
   });
 
@@ -214,7 +214,7 @@ test("a delete cancelled or stopped partway says what had gone, and its banner w
   await afterDeleted({ ...files, report, gone: 4, cancelled: true });
   expect(getNews()).toEqual({ kind: "done", line, batchId: "d1" });
   const banner = {
-    sentence: "40 of 120 files went to the Recycle Bin · 4 were no longer in the library",
+    sentence: "40 of 120 files went to the Recycle Bin. 4 were no longer in the library.",
     rows: report.refused,
   };
   expect(getReport()).toMatchObject(banner);
@@ -490,7 +490,7 @@ test("a folder kept by a file that came while the app was closed says what went,
     });
     const went = binned > 0 ? "are in the Trash" : "are gone permanently";
     expect(getReport()?.sentence).toBe(
-      `8 of Cairo’s 12 files ${went} · 3 were no longer in the library · Cairo stayed`,
+      `8 of Cairo’s 12 files ${went}. 3 were no longer in the library. Cairo stayed.`,
     );
     expect(getReport()?.rows).toEqual([stayed]);
 

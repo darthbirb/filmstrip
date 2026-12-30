@@ -3,7 +3,7 @@ import { type CSSProperties, type KeyboardEvent, useId, useRef, useState } from 
 
 import type { CoverChoice } from "../../ipc/bindings/CoverChoice";
 import { folderCoverChoices, setFolderCover } from "../../ipc/commands";
-import { BadgeButton } from "../../ui/BadgeButton";
+import { GlyphButton } from "../../ui/GlyphButton";
 import { Plate } from "../../ui/Plate";
 import { HEADING, OPTION, RULE, SURFACE } from "../../ui/surface";
 import { failed } from "../failure";
@@ -61,18 +61,20 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
 
   return (
     <>
-      <BadgeButton
-        ref={pencil}
-        glyph="pencil"
-        label={chosen === null ? "Choose Cover · First Picture Now" : "Change Cover"}
-        aria-description={
-          chosen === null ? "Until one is chosen, the first picture is the cover." : undefined
-        }
-        popoverTarget={id}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        className="absolute top-1.5 right-1.5 aria-expanded:outline-(length:--focus-width) aria-expanded:outline-on-veil aria-expanded:outline-offset-(--focus-gap)"
-      />
+      <span className="absolute top-tile-inset right-tile-inset grid">
+        <GlyphButton
+          ref={pencil}
+          small
+          glyph="pencil"
+          label={chosen === null ? "Choose Cover · First Picture Now" : "Change Cover"}
+          description={
+            chosen === null ? "Until one is chosen, the first picture is the cover." : undefined
+          }
+          popoverTarget={id}
+          opens="listbox"
+          expanded={open}
+        />
+      </span>
       <div
         ref={panel}
         id={id}
@@ -100,10 +102,10 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
             positionAnchor: anchor,
             top: "anchor(top)",
             left: "anchor(right)",
-            positionTryFallbacks: "flip-inline",
+            positionTryFallbacks: "flip-inline, --slide, --slide flip-inline, --corner",
           } as CSSProperties
         }
-        className={`mr-(--drop) mb-(--drop) ml-tile-gap w-menu origin-top-left ${SURFACE}`}
+        className={`mr-(--drop) mb-(--drop) ml-tile-gap max-h-[calc(100dvh-2*var(--drop))] w-menu origin-top-left ${SURFACE}`}
       >
         <p className={HEADING}>
           <span className="truncate">Cover for {title}</span>
@@ -111,7 +113,7 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
         <div
           role="listbox"
           aria-label={`Cover for ${title}`}
-          className="grid max-h-[calc(3*var(--spacing-cover-choice)+5*var(--spacing))] grid-cols-3 gap-1.5 overflow-y-auto px-1.5 pt-0.5 pb-1.5"
+          className="grid min-h-0 max-h-[calc(3*var(--spacing-cover-choice)+5*var(--spacing))] grid-cols-3 gap-1.5 overflow-y-auto px-1.5 pt-0.5 pb-1.5"
         >
           {choices.map((choice, index) => {
             const mark = choice.itemId === chosen ? "Cover" : index === 0 ? "First" : null;
@@ -125,18 +127,21 @@ export function CoverPicker({ folderId, title, chosen, anchor }: Props) {
                 data-choice={choice.itemId}
                 tabIndex={-1}
                 onClick={() => pick(choice.itemId)}
-                className="focus-ring relative h-cover-choice overflow-hidden rounded-badge bg-ground hover:inset-ring hover:inset-ring-on-veil"
+                // A layer of its own, so its focus ring is drawn over the picture and not under it.
+                className="group focus-ring-inset relative isolate h-cover-choice rounded-box [--ring-in:var(--outline)]"
               >
-                {choice.thumb && (
-                  <img
-                    src={convertFileSrc(choice.thumb)}
-                    alt=""
-                    loading="lazy"
-                    draggable={false}
-                    className="absolute inset-0 size-full object-cover"
-                  />
-                )}
-                {mark && <Plate className="absolute bottom-1 left-1">{mark}</Plate>}
+                <span className="block size-full overflow-hidden rounded-box border-(length:--outline) border-line bg-wash transition-colors duration-(--motion-quick) group-hover:border-line-strong motion-reduce:transition-none">
+                  {choice.thumb && (
+                    <img
+                      src={convertFileSrc(choice.thumb)}
+                      alt=""
+                      loading="lazy"
+                      draggable={false}
+                      className="size-full object-cover"
+                    />
+                  )}
+                </span>
+                {mark && <Plate className="absolute bottom-1.5 left-1.5">{mark}</Plate>}
               </button>
             );
           })}

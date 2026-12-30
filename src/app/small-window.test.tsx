@@ -57,7 +57,8 @@ for (const [size, tall] of [
 
     const bar = page.getByRole("banner").element();
     const place = page.getByRole("navigation", { name: "Location" }).element();
-    const row = place.closest(".shrink-0.items-center") as Element;
+    const row = page.getByRole("main").element().firstElementChild as Element;
+    expect(row.contains(place)).toBe(true);
     const outline = 2;
     expect(box(bar).height).toBe(tall.bar);
     expect(box(row).height + outline).toBe(tall.header);

@@ -178,6 +178,25 @@ describe("check:docs pointers", () => {
     ]);
   });
 
+  it("fails on a wrong indent in the design doc's front matter", () => {
+    const css = ":root {\n  --color-ink: #111;\n  --color-lit: #eee;\n}\n";
+    const at = DOCS.DESIGN;
+    for (const [indents, wrong] of [
+      [["  ", "  "], []],
+      [["  ", "    "], ["4  lit is indented by 4, not 2"]],
+      [["    ", "  "], ["3  ink is indented by 4, not 2"]],
+      [["  ", " "], ["4  lit is indented by 1, not 2"]],
+    ]) {
+      const [ink, lit] = indents;
+      const design = `---\ncolors:\n${ink}ink: "#111"\n${lit}lit: "#eee"\n---\n`;
+      const failures = checkDesignTokens(fixture({ "src/styles/app.css": css, [at]: design }));
+      assert.deepEqual(
+        failures,
+        wrong.map((said) => `${at}:${said}`),
+      );
+    }
+  });
+
   it("leaves the vendored skills and the drawn sheets alone", () => {
     const dead = FORMS.plain("DECISIONS", "Gone");
     const { pointers, failures } = repo({

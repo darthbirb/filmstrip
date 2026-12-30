@@ -188,7 +188,8 @@ export function undoBannerLine({ batch, filesBack, stayed }: UndoReport): string
  */
 export function redoBannerLine(report: UndoReport): string {
   const line = redoneInPart(report);
-  return report.stopped ? `${line} · a newer act stopped the redo` : line;
+  if (!report.stopped) return line;
+  return `${line.endsWith(".") ? line : `${line}.`} A newer act stopped the redo.`;
 }
 
 function redoneInPart({ batch, filesBack, stayed }: UndoReport): string {
@@ -331,7 +332,7 @@ export function deletePartLine(trashed: number, whole: number, gone = 0, stayed 
  */
 export function deletedBannerLine(trashed: number, whole: number, one?: string, gone = 0) {
   if (trashed + gone > 0)
-    return `${formatCount(trashed)} of ${files(whole)} went to the Recycle Bin${goneClause(gone)}`;
+    return withGone(`${formatCount(trashed)} of ${files(whole)} went to the Recycle Bin`, gone);
   return `${one ?? `The ${files(whole)}`} could not go to the Recycle Bin`;
 }
 
@@ -392,10 +393,10 @@ export function folderStayedBanner(
   if (whole === 0) return `${name} could not go`;
   if (carried === 0 && gone > 0) return onlyGoneBanner(name, gone, whole);
   if (carried === whole)
-    return `${name} could not go · its ${files(whole)} ${are(whole)} in ${place}`;
+    return `${name} could not go. Its ${files(whole)} ${are(whole)} in ${place}.`;
   if (carried === 0)
-    return `${whose(name)} ${files(whole)} could not go to ${place} · ${name} stayed`;
-  return `${someOf(name, carried, whole)} ${are(carried)} in ${place}${goneClause(gone)} · ${name} stayed`;
+    return `${whose(name)} ${files(whole)} could not go to ${place}. ${name} stayed.`;
+  return `${someOf(name, carried, whole)} ${are(carried)} in ${place}.${alsoGone(gone)} ${name} stayed.`;
 }
 
 /** Where a file that stayed is, by its folder's name, when it is in one. */
@@ -488,13 +489,14 @@ const were = (count: number) => (count === 1 ? "was" : "were");
 
 const goneBefore = (gone: number) => `${formatCount(gone)} ${were(gone)} no longer in the library`;
 
-/** The sentence, or the banner's clause, a delete adds for files gone before their turn. */
+/** The sentence a delete adds for files gone before their turn. */
 const alsoGone = (gone: number) => (gone === 0 ? "" : ` ${goneBefore(gone)}.`);
-const goneClause = (gone: number) => (gone === 0 ? "" : ` · ${goneBefore(gone)}`);
+/** A banner's one fact, unstopped as a heading is, or that and those gone as two sentences. */
+const withGone = (fact: string, gone: number) => (gone === 0 ? fact : `${fact}.${alsoGone(gone)}`);
 
 /** The banner's sentence for a folder that stayed when all its delete found was files gone before. */
 const onlyGoneBanner = (name: string, gone: number, whole: number) =>
-  `${someOf(name, gone, whole)} ${were(gone)} no longer in the library · ${name} stayed`;
+  `${someOf(name, gone, whole)} ${were(gone)} no longer in the library. ${name} stayed.`;
 
 /**
  * The line at the foot after a permanent delete on the queue that did not delete every file it was
@@ -610,11 +612,11 @@ export function folderKeptBanner(
   const went = binned + outright;
   if (whole === 0) return folderStayedBanner(name, 0, 0, null);
   if (went === 0 && gone > 0) return onlyGoneBanner(name, gone, whole);
-  if (went === 0) return `${whose(name)} ${files(whole)} could not be deleted · ${name} stayed`;
+  if (went === 0) return `${whose(name)} ${files(whole)} could not be deleted. ${name} stayed.`;
   if (outright === 0) return folderStayedBanner(name, binned, whole, null, gone);
   if (went === whole)
-    return `${name} could not go · its ${files(whole)} ${are(whole)} gone${ofThem(binned, outright)}`;
-  return `${someOf(name, went, whole)} ${are(went)} gone${ofThem(binned, outright)}${goneClause(gone)} · ${name} stayed`;
+    return `${name} could not go. Its ${files(whole)} ${are(whole)} gone${ofThem(binned, outright)}.`;
+  return `${someOf(name, went, whole)} ${are(went)} gone${ofThem(binned, outright)}.${alsoGone(gone)} ${name} stayed.`;
 }
 
 /** Why it may have refused, said once, since the app cannot tell which it was. */

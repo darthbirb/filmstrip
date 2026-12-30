@@ -63,10 +63,13 @@ export function Sources({ asking }: { asking?: number }) {
         <Band
           sentence={refusalSentence(refused.why, refused.clash)}
           path={refused.path}
+          boxed
           onDismiss={() => setRefused(null)}
         />
       )}
-      {!refused && ended && <Band sentence={ended.sentence} onDismiss={() => finishRemove(null)} />}
+      {!refused && ended && (
+        <Band boxed sentence={ended.sentence} onDismiss={() => finishRemove(null)} />
+      )}
       <div className="flex gap-1.5">
         <Button glyph="plus" kind="add" onClick={() => void addFolder("library")}>
           Add Source…

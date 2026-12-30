@@ -3,11 +3,13 @@ import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useSta
 import { FilesToggle } from "./Banner";
 import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
+import { DismissButton } from "./DismissButton";
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { ContextMenu } from "./Menu";
+import { comeIntoSight, NOTICE, NOTICE_PLACE, NoticeHead, NoticeList } from "./Notice";
 
-/** One answer. `short` names it in the folded menu, where the question already says the verb. */
+/** One answer, which moves files. `short` names it in the folded menu, where the question already says the verb. */
 export type Answer = {
   id: string;
   label: string;
@@ -55,10 +57,12 @@ const once = (choose: () => void) => (event: MouseEvent) => {
   if (event.detail < 2) choose();
 };
 
+const MEASURED = "invisible absolute flex w-max gap-2.25";
+
 /**
  * Something only you can settle, above the grid in the banner's shape: the question, its answers
- * under it, and × to answer none, or Cancel after the answers. The answers hold one line or all
- * fold into one button, and a fold that still does not fit stacks. Measured against its own line.
+ * under it, the one that destroys at the far end, and × to answer none, or Cancel after them. The
+ * answers hold one line or all fold into one button, and a fold that still does not fit stacks.
  * DESIGN.md "Components".
  */
 export function Question({
@@ -90,6 +94,7 @@ export function Question({
   useLayoutEffect(() => {
     const first = guarded ? out.current : root.current;
     first?.focus({ preventScroll: true });
+    if (root.current) comeIntoSight(root.current);
   }, [guarded]);
 
   useLayoutEffect(() => {
@@ -107,22 +112,27 @@ export function Question({
     return () => observer.disconnect();
   }, [labels]);
 
-  const lastButton = last && (
-    <Button kind="danger" onClick={once(last.onChoose)}>
-      {last.label}
-    </Button>
+  // Apart from the answers that keep the files, at the line's far end.
+  const wayOut = (shown: boolean) => (
+    <span className="ml-auto flex min-w-0 flex-wrap justify-end gap-2.25">
+      {last && (
+        <Button kind="danger" glyph="trash" onClick={once(last.onChoose)}>
+          {last.label}
+        </Button>
+      )}
+      {cancelOnLine && (
+        <Button ref={shown ? out : undefined} onClick={onDismiss}>
+          {dismiss}
+        </Button>
+      )}
+    </span>
   );
-  const cancelButton = (shown: boolean) =>
-    cancelOnLine && (
-      <Button ref={shown ? out : undefined} onClick={onDismiss}>
-        {dismiss}
-      </Button>
-    );
   // Drawn twice, once out of sight to be measured, so only the one on the line holds the ref.
   const foldedButton = (shown: boolean) => (
     <Button
       ref={shown ? foldButton : undefined}
       kind="move"
+      glyph="moveTo"
       opens="menu"
       expanded={menu !== null}
       detail={<Glyph name="chevronDown" className="text-glyph-small" />}
@@ -132,13 +142,19 @@ export function Question({
     </Button>
   );
   const everyChoice = choices.map((choice) => (
-    <Button key={choice.id} kind="move" detail={choice.detail} onClick={once(choice.onChoose)}>
+    <Button
+      key={choice.id}
+      kind="move"
+      glyph="moveTo"
+      detail={choice.detail}
+      onClick={once(choice.onChoose)}
+    >
       {choice.label}
     </Button>
   ));
 
   return (
-    <div className="shrink-0 px-3 pb-2">
+    <div className={NOTICE_PLACE}>
       <section
         ref={root}
         aria-labelledby={said}
@@ -149,84 +165,45 @@ export function Question({
           event.stopPropagation();
           onDismiss();
         }}
-        className="flex flex-col rounded-control bg-panel outline-none inset-ring inset-ring-line-danger"
+        className={`${NOTICE} outline-none`}
       >
-        <div
-          className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 py-2 pr-2 pl-3 ${files?.open ? "border-rule border-b" : ""}`}
-        >
-          <Glyph name="warning" className="text-danger-ink text-icon" />
-          <span className="flex min-w-0 items-center gap-2.5">
-            <span id={said} className="min-w-0 flex-1 text-fg text-ui tabular-nums">
-              {sentence}
-            </span>
-            {files && !cancelOnLine && <FilesToggle open={files.open} onToggle={files.onToggle} />}
-          </span>
-          {cancelOnLine ? (
-            files ? (
-              <FilesToggle open={files.open} onToggle={files.onToggle} />
-            ) : (
-              <span />
-            )
-          ) : (
-            <button
-              ref={out}
-              type="button"
-              aria-label={dismiss}
-              title={dismiss}
-              onClick={onDismiss}
-              className="focus-ring grid size-control shrink-0 place-items-center rounded-control text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none"
-            >
-              <Glyph name="close" />
-            </button>
-          )}
-          {detail && (
-            <span className="col-span-2 col-start-2 text-pretty text-fg-dim text-small tabular-nums">
-              {detail}
-            </span>
-          )}
-          {(choices.length > 0 || last) && (
-            <div ref={line} className="relative col-span-2 col-start-2 min-w-0">
-              {/* Both lines as they would be drawn, out of sight, so the fold is measured, not guessed. */}
-              {choices.length > 0 && (
-                <>
-                  <div
-                    ref={named}
-                    inert
-                    aria-hidden
-                    className="invisible absolute flex w-max gap-1.5"
-                  >
-                    {everyChoice}
-                    {lastButton}
-                    {cancelButton(false)}
-                  </div>
-                  <div
-                    ref={folded}
-                    inert
-                    aria-hidden
-                    className="invisible absolute flex w-max gap-1.5"
-                  >
-                    {foldedButton(false)}
-                    {lastButton}
-                    {cancelButton(false)}
-                  </div>
-                </>
-              )}
-              <div
-                className={`flex gap-1.5 ${shape === "stacked" ? "flex-col items-start" : "items-center"}`}
-              >
-                {shape === "named" ? everyChoice : foldedButton(true)}
-                {lastButton}
-                {cancelButton(true)}
+        <NoticeHead
+          glyph="question"
+          id={said}
+          sentence={sentence}
+          detail={detail}
+          actions={files && <FilesToggle open={files.open} onToggle={files.onToggle} />}
+          end={!cancelOnLine && <DismissButton ref={out} label={dismiss} onClick={onDismiss} />}
+        />
+        {(choices.length > 0 || last || box) && (
+          <div className="flex flex-col gap-2.5 px-3 pb-3">
+            {(choices.length > 0 || last) && (
+              <div ref={line} className="relative min-w-0">
+                {/* Both lines as they would be drawn, out of sight, so the fold is measured, not guessed. */}
+                {choices.length > 0 && (
+                  <>
+                    <div ref={named} inert aria-hidden className={MEASURED}>
+                      {everyChoice}
+                      {wayOut(false)}
+                    </div>
+                    <div ref={folded} inert aria-hidden className={MEASURED}>
+                      {foldedButton(false)}
+                      {wayOut(false)}
+                    </div>
+                  </>
+                )}
+                <div
+                  className={`flex gap-2.25 ${shape === "stacked" ? "flex-col items-start *:ml-0" : "items-start"}`}
+                >
+                  {shape === "named" ? everyChoice : foldedButton(true)}
+                  {wayOut(true)}
+                </div>
               </div>
-            </div>
-          )}
-          {box && (
-            <div className="col-span-2 col-start-2">
-              <Checkbox label={box.label} checked={box.checked} onChange={box.onChange} />
-            </div>
-          )}
-        </div>
-        {files?.open && <div className="max-h-45 overflow-auto">{files.list}</div>}
+            )}
+            {box && <Checkbox label={box.label} checked={box.checked} onChange={box.onChange} />}
+          </div>
+        )}
+        {files?.open && <NoticeList>{files.list}</NoticeList>}
       </section>
       {menu && (
         <ContextMenu

@@ -512,9 +512,10 @@ test("the rail's own line for a key that did nothing stays out of sight while th
     </>,
   );
   setNews({ kind: "noFiles" });
-  await expect.element(screen.getByText("The clipboard holds no files.").first()).toBeVisible();
+  await expect.element(screen.getByText("The clipboard holds no files.").last()).toBeVisible();
   const lines = [...document.querySelectorAll("[popover=manual]")];
   expect(lines.length).toBe(1);
+  expect(lines.some((line) => line.checkVisibility())).toBe(false);
   expect(lines.some((line) => line.matches(":popover-open"))).toBe(false);
   setNews(null);
 });

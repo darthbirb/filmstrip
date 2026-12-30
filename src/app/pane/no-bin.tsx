@@ -3,7 +3,7 @@ import { Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore } fro
 import type { BinlessDrive } from "../../ipc/bindings/BinlessDrive";
 import { revealItem } from "../../ipc/commands";
 import { formatBytes } from "../../lib/format";
-import { LIST_HEADING, LIST_ROW, listRow } from "../../ui/Banner";
+import { LIST_HEADING, LIST_ROW, ListName, listRow } from "../../ui/Banner";
 import { Question } from "../../ui/Question";
 import { failed } from "../failure";
 import { noBinDetail, noBinHead, shownFailed } from "../undo/lines";
@@ -48,7 +48,7 @@ export function NoBinQuestion() {
   return shown ? <Asked key={count} {...shown} /> : null;
 }
 
-const COLUMNS = listRow("control");
+const COLUMNS = listRow("sizeControl");
 
 function Asked({ drives, whole, went, back, onDelete }: NoBinAsking) {
   const [open, setOpen] = useState(true);
@@ -97,15 +97,15 @@ function Asked({ drives, whole, went, back, onDelete }: NoBinAsking) {
 function DriveList({ drives }: { drives: readonly BinlessDrive[] }) {
   return drives.map((drive, index) => (
     <Fragment key={drive.drive}>
-      <div className={`${COLUMNS} ${LIST_HEADING} ${index > 0 ? "border-rule border-t" : ""}`}>
-        <span className="truncate">On {drive.drive}</span>
+      <div className={`${COLUMNS} ${LIST_HEADING}`}>
+        <span>On {drive.drive}</span>
         <span>{index === 0 ? "Size" : ""}</span>
         <span />
       </div>
       {drive.files.map((file) => (
         <div key={file.id} className={`${COLUMNS} ${LIST_ROW}`}>
-          <span className="truncate text-fg">{file.name}</span>
-          <span className="truncate text-fg-dim tabular-nums">{formatBytes(file.bytes)}</span>
+          <ListName>{file.name}</ListName>
+          <span className="text-fg-mid tabular-nums">{formatBytes(file.bytes)}</span>
           <ShowInExplorer
             name={file.name}
             onClick={() => void revealItem(file.id).catch(failed(shownFailed(file.name)))}

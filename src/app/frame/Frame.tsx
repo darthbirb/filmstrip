@@ -33,6 +33,14 @@ export type Regions = {
   full?: boolean;
 };
 
+/**
+ * The grid's column: the header, a folder's details, the messages, the grid and the bar for ticked
+ * files. The two in the middle grow alike up to what they hold, on what the rest leaves them.
+ * DECISIONS.md "The window".
+ */
+const ROWS =
+  "grid-rows-[calc(var(--spacing-header)-var(--outline))_fit-content(calc(50%-var(--spacing-header)+var(--outline)))_fit-content(50%)_minmax(var(--spacing-grid-least),1fr)_max-content]";
+
 /** Navigation, the grid and the pane as docked columns, each with its own header row. DECISIONS.md "The frame". */
 export function Frame({
   nav,
@@ -77,20 +85,23 @@ export function Frame({
       </SidePanel>
       <main
         inert={full}
-        className={`flex min-w-0 flex-1 flex-col ${full ? "opacity-0" : "opacity-100"} ${
+        className={`grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] ${ROWS} ${full ? "opacity-0" : "opacity-100"} ${
           layout.settled
             ? "transition-opacity duration-(--motion-swap) ease-out motion-reduce:transition-none"
             : ""
         }`}
       >
-        <div className="flex max-h-1/2 shrink-0 flex-col border-line border-b-(length:--outline) bg-panel">
-          <div className="flex h-[calc(var(--spacing-header)-var(--outline))] shrink-0 items-center">
-            {location}
-          </div>
+        <div className="flex items-center bg-panel">{location}</div>
+        <div className="flex min-h-0 flex-col border-line border-b-(length:--outline) bg-panel">
           {band}
         </div>
-        {notices}
-        <div className="min-h-0 flex-1 overflow-auto">{grid}</div>
+        <div
+          data-messages
+          className="min-h-0 overflow-y-auto overflow-x-hidden not-empty:min-h-messages-least"
+        >
+          {notices}
+        </div>
+        <div className="min-h-0 overflow-auto">{grid}</div>
         {gridFoot}
       </main>
       <SidePanel

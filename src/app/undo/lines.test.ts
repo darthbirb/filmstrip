@@ -152,10 +152,10 @@ test("a verb's own banner counts what went, or says none did", () => {
     "IMG_0031.jpg could not go to the Recycle Bin",
   );
   expect(deletedBannerLine(3, 5, undefined, 1)).toBe(
-    "3 of 5 files went to the Recycle Bin · 1 was no longer in the library",
+    "3 of 5 files went to the Recycle Bin. 1 was no longer in the library.",
   );
   expect(deletedBannerLine(0, 5, undefined, 2)).toBe(
-    "0 of 5 files went to the Recycle Bin · 2 were no longer in the library",
+    "0 of 5 files went to the Recycle Bin. 2 were no longer in the library.",
   );
 });
 
@@ -442,13 +442,13 @@ test("a folder's delete asks, and says what went when the folder stayed, as the 
     "Moved Trips’ 5 files to the Recycle Bin. Trips is in the banner.",
   );
   expect(folderStayedBanner("Lisbon", 214, 214, "Inbox")).toBe(
-    "Lisbon could not go · its 214 files are in Inbox",
+    "Lisbon could not go. Its 214 files are in Inbox.",
   );
   expect(folderStayedBanner("Lisbon", 211, 214, "Inbox")).toBe(
-    "211 of Lisbon’s 214 files are in Inbox · Lisbon stayed",
+    "211 of Lisbon’s 214 files are in Inbox. Lisbon stayed.",
   );
   expect(folderStayedBanner("Lisbon", 211, 214, null)).toBe(
-    "211 of Lisbon’s 214 files are in the Trash · Lisbon stayed",
+    "211 of Lisbon’s 214 files are in the Trash. Lisbon stayed.",
   );
   expect(folderStayedBanner("Egypt", 0, 0, null)).toBe("Egypt could not go");
 });
@@ -684,16 +684,16 @@ test("what went permanently is said with no Undo, and what would not go is named
   );
   expect(folderKeptLine("Lisbon", 0, 0, 1)).toBeNull();
   expect(folderKeptBanner("Lisbon", 0, 213, 214)).toBe(
-    "213 of Lisbon’s 214 files are gone permanently · Lisbon stayed",
+    "213 of Lisbon’s 214 files are gone permanently. Lisbon stayed.",
   );
   expect(folderKeptBanner("Trips", 1, 2, 3)).toBe(
-    "Trips could not go · its 3 files are gone, 2 of them permanently",
+    "Trips could not go. Its 3 files are gone, 2 of them permanently.",
   );
   expect(folderKeptBanner("Lisbon", 0, 0, 214)).toBe(
-    "Lisbon’s 214 files could not be deleted · Lisbon stayed",
+    "Lisbon’s 214 files could not be deleted. Lisbon stayed.",
   );
   expect(folderKeptBanner("Lisbon", 0, 214, 214)).toBe(
-    "Lisbon could not go · its 214 files are gone permanently",
+    "Lisbon could not go. Its 214 files are gone permanently.",
   );
   expect(folderKeptBanner("Lisbon", 0, 0, 0)).toBe("Lisbon could not go");
 });
@@ -716,16 +716,16 @@ test("a folder's delete counts the files no longer in the library beside those i
   );
   expect(folderKeptLine("Lisbon", 0, 0, 40, 9)).toBeNull();
   expect(folderKeptBanner("Lisbon", 0, 30, 40, 9)).toBe(
-    "30 of Lisbon’s 40 files are gone permanently · 9 were no longer in the library · Lisbon stayed",
+    "30 of Lisbon’s 40 files are gone permanently. 9 were no longer in the library. Lisbon stayed.",
   );
   expect(folderKeptBanner("Lisbon", 30, 0, 40, 9)).toBe(
-    "30 of Lisbon’s 40 files are in the Trash · 9 were no longer in the library · Lisbon stayed",
+    "30 of Lisbon’s 40 files are in the Trash. 9 were no longer in the library. Lisbon stayed.",
   );
   for (const banner of [
     folderKeptBanner("Lisbon", 0, 0, 40, 9),
     folderStayedBanner("Lisbon", 0, 40, null, 9),
   ])
-    expect(banner).toBe("9 of Lisbon’s 40 files were no longer in the library · Lisbon stayed");
+    expect(banner).toBe("9 of Lisbon’s 40 files were no longer in the library. Lisbon stayed.");
   expect(folderCancelledLine("Lisbon", 0, 3, 40, 4)).toBe(
     "Deleted 3 of Lisbon’s 40 files permanently. 4 were no longer in the library. Lisbon stays.",
   );
@@ -773,17 +773,17 @@ test("a redo that went in part is counted as its act's banner counts it, or turn
     reason: { kind: "holds", name: "tram.jpg", more: 0 },
   };
   expect(redoBannerLine(undone(TO_TRASH, 3, 2, [folder]))).toBe(
-    "2 of Lisbon’s 3 files are in the Trash · Lisbon stayed",
+    "2 of Lisbon’s 3 files are in the Trash. Lisbon stayed.",
   );
 });
 
 test("a redo a newer act stopped with rows that stayed says it stopped in its banner too", () => {
-  const stop = "a newer act stopped the redo";
+  const stop = "A newer act stopped the redo.";
   expect(redoBannerLine({ ...undone(MOVE, 5, 2), stopped: true })).toBe(
-    `2 of 5 files moved to Cairo · ${stop}`,
+    `2 of 5 files moved to Cairo. ${stop}`,
   );
   expect(redoBannerLine({ ...undone(DELETE, 4, 0), stopped: true })).toBe(
-    `The 4 files could not go to the Recycle Bin · ${stop}`,
+    `The 4 files could not go to the Recycle Bin. ${stop}`,
   );
 });
 

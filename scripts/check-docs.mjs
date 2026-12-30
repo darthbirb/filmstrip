@@ -157,17 +157,21 @@ function cssTokens(read) {
 }
 
 /** The front matter's nested maps, as far as DESIGN.md uses YAML: keys, maps and scalars. */
-function frontMatter(text) {
+function frontMatter(text, path, failures) {
   const block = text.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
   const root = {};
   const stack = [{ indent: -1, node: root }];
-  for (const line of block.split("\n")) {
+  for (const [at, line] of block.split("\n").entries()) {
     const entry = line.trim().match(/^([^:#]+):\s*(.*)$/);
     if (!entry) continue;
     const indent = line.length - line.trimStart().length;
     while (stack.at(-1).indent >= indent) stack.pop();
     const parent = stack.at(-1).node;
     const [, key, value] = entry;
+    const expected = 2 * (stack.length - 1);
+    if (indent !== expected) {
+      failures.push(`${path}:${at + 2}  ${key} is indented by ${indent}, not ${expected}`);
+    }
     if (value === "") {
       parent[key] = {};
       stack.push({ indent, node: parent[key] });
@@ -190,8 +194,8 @@ const firstFamily = (value) =>
 export function checkDesignTokens(root = ROOT, path = DOCS.DESIGN) {
   const read = reader(root);
   const tokens = cssTokens(read);
-  const design = frontMatter(read(path));
   const failures = [];
+  const design = frontMatter(read(path), path, failures);
   const documented = new Set();
   const expect = (where, name, stated) => {
     documented.add(name);

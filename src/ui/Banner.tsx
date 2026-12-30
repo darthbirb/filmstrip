@@ -1,7 +1,10 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { Button } from "./Button";
+import { DismissButton } from "./DismissButton";
 import { Glyph } from "./Glyph";
+import { comeIntoSight, NOTICE, NOTICE_PLACE, NoticeHead, NoticeList } from "./Notice";
+import { wholeWhenCut } from "./tooltip";
 
 type Props = {
   /** One line: what happened, counted. */
@@ -22,27 +25,28 @@ type Props = {
  * it is about, in a list that opens under it. DESIGN.md "Components".
  */
 export function Banner({ sentence, retry, open, onToggle, all, onDismiss, children }: Props) {
+  const head = useRef<HTMLDivElement>(null);
+  // As it arrives and never after: more rows, or another count, are no reason to move who is reading.
+  useLayoutEffect(() => {
+    if (head.current) comeIntoSight(head.current);
+  }, []);
   return (
-    <div className="shrink-0 px-3 pb-2">
-      <div className="flex flex-col rounded-control bg-panel inset-ring inset-ring-line-danger">
-        <div
-          className={`flex min-h-toolbar items-center gap-2.5 py-1.5 pr-2 pl-3 ${open ? "border-rule border-b" : ""}`}
-        >
-          <Glyph name="warning" className="shrink-0 text-danger-ink text-icon" />
-          <span className="min-w-0 flex-1 text-fg text-ui tabular-nums">{sentence}</span>
-          {retry && <Button onClick={retry}>Retry</Button>}
-          <FilesToggle open={open} onToggle={onToggle} all={all} />
-          <button
-            type="button"
-            aria-label="Dismiss"
-            title="Dismiss"
-            onClick={onDismiss}
-            className="focus-ring grid size-control shrink-0 place-items-center rounded-control text-fg-dim text-glyph transition-colors duration-(--motion-quick) hover:bg-wash hover:text-fg motion-reduce:transition-none"
-          >
-            <Glyph name="close" />
-          </button>
-        </div>
-        {open && <div className="max-h-45 overflow-auto">{children}</div>}
+    <div className={NOTICE_PLACE}>
+      <div className={NOTICE}>
+        <NoticeHead
+          ref={head}
+          glyph="warning"
+          bad
+          sentence={sentence}
+          actions={
+            <>
+              {retry && <Button onClick={retry}>Retry</Button>}
+              <FilesToggle open={open} onToggle={onToggle} all={all} />
+            </>
+          }
+          end={<DismissButton label="Dismiss" onClick={onDismiss} />}
+        />
+        {open && <NoticeList>{children}</NoticeList>}
       </div>
     </div>
   );
@@ -69,15 +73,34 @@ export function FilesToggle({
   );
 }
 
+const END = {
+  control: "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_var(--spacing-control)]",
+  figureControl: "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_--spacing(14)_var(--spacing-control)]",
+  sizeControl: "grid-cols-[minmax(0,2fr)_minmax(0,1fr)_var(--spacing-control)]",
+};
+
 /**
  * A list row's columns: the name, why, and narrow end columns. `end` is their widths: a control's,
- * or a figure's then a control's.
+ * or a figure's then a control's. A size stands where a reason would, and needs less of the room.
  */
-export const listRow = (end: "control" | "figureControl") =>
-  `grid ${end === "control" ? "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_var(--spacing-control)]" : "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_3.5rem_var(--spacing-control)]"} items-center gap-3.5 px-3`;
+export const listRow = (end: keyof typeof END) => `grid ${END[end]} items-center gap-3.5 px-3.5`;
 
-/** The headings over a list's columns. */
-export const LIST_HEADING = "h-7 text-eyebrow text-fg-dim";
+/** The headings over a list's columns, and over each group after the first. */
+export const LIST_HEADING =
+  "min-h-7 border-rule wrap-anywhere py-1.5 text-eyebrow text-fg-dim not-first:border-t-(length:--outline)";
 
 /** One row of a list. */
-export const LIST_ROW = "min-h-control border-rule border-t text-ui hover:bg-wash";
+export const LIST_ROW =
+  "min-h-control border-rule border-t-(length:--outline) font-semibold text-ui hover:bg-wash";
+
+/** Why, in a row: whole, on as many lines as it takes. */
+export const LIST_WHY = "wrap-anywhere text-pretty py-1.5 text-fg-mid";
+
+/** The name a row is about, cut short in a narrow list and then whole in its tooltip. */
+export function ListName({ children }: { children: string }) {
+  return (
+    <span className="min-w-0 truncate text-fg" {...wholeWhenCut(children)}>
+      {children}
+    </span>
+  );
+}

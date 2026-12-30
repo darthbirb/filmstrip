@@ -7,7 +7,8 @@ import {
   useState,
 } from "react";
 
-import { AddPill, ChipButton } from "./ChipButton";
+import { AddPill } from "./AddPill";
+import { Button } from "./Button";
 import { Glyph } from "./Glyph";
 import { Figures } from "./Upright";
 
@@ -184,8 +185,12 @@ function Box({ note, of, why, focus, onDone }: BoxProps) {
             <Figures parts={["Ctrl+Enter saves", "Esc abandons"]} />
           </span>
         )}
-        <ChipButton onClick={() => finish(false)}>Cancel</ChipButton>
-        <ChipButton onClick={() => finish(true)}>Save</ChipButton>
+        <Button small onClick={() => finish(false)}>
+          Cancel
+        </Button>
+        <Button small onClick={() => finish(true)}>
+          Save
+        </Button>
       </span>
     </fieldset>
   );

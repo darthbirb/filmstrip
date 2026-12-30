@@ -1,4 +1,4 @@
-import { type MouseEvent, useState } from "react";
+import { type ComponentProps, type MouseEvent, type Ref, useState } from "react";
 
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
@@ -13,7 +13,11 @@ type Props = {
   /** The key its tooltip names after the label. */
   shortcut?: AskKey;
   /** The click, whose button a picker opened from it anchors to. */
-  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  /** The popover it opens and shuts, by its id. */
+  popoverTarget?: string;
+  /** What it opens, which it stays lifted for while `expanded`. */
+  opens?: ComponentProps<"button">["aria-haspopup"];
   kind?: Kind;
   pressed?: boolean;
   /** Whether what it discloses is open. */
@@ -29,6 +33,7 @@ type Props = {
   swells?: boolean;
   /** Mirrors the glyph, for the panel on the other side. */
   flip?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 /** A raised square holding one glyph; its label is its name and its tooltip. DESIGN.md "Components". */
@@ -38,6 +43,8 @@ export function GlyphButton({
   description,
   shortcut,
   onClick,
+  popoverTarget,
+  opens,
   kind = "plain",
   pressed,
   expanded,
@@ -47,12 +54,16 @@ export function GlyphButton({
   disabled = false,
   swells = false,
   flip,
+  ref,
 }: Props) {
   const [was, setWas] = useState({ pressed, turned: false });
   if (was.pressed !== pressed) setWas({ pressed, turned: true });
   return (
     <button
+      ref={ref}
       type="button"
+      popoverTarget={popoverTarget}
+      aria-haspopup={opens}
       aria-label={label}
       aria-description={description}
       aria-pressed={pressed}
