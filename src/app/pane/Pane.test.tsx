@@ -105,7 +105,8 @@ test("the way into full screen leads the header row, and goes with the item", as
   const out = pane.getByRole("button", { name: "Exit Full Screen" });
   await expect.element(out).toHaveAttribute("aria-pressed", "true");
   expect(out.element().querySelector(".glyph")?.textContent).toBe(String.fromCodePoint(0xe064));
-  await out.click();
+  // Without the frame the picture lies over the header; full-bars.test.tsx clicks it in the app.
+  (out.element() as HTMLElement).click();
   await expect.element(pane.getByRole("button", { name: "Full Screen" })).toBeVisible();
 });
 

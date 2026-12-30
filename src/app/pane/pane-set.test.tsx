@@ -288,7 +288,7 @@ test("after × on the first file in full screen, one Escape only leaves full scr
   );
   setFullScreen(true);
   await expect.element(file("pyramid.jpg")).toBeVisible();
-  await tabIn();
+  // Full screen puts the focus on what it shows, so there is no way to Tab in.
   await expect.element(file("pyramid.jpg")).toHaveFocus();
   await userEvent.tab();
   await userEvent.keyboard("{Enter}");

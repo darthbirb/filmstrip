@@ -326,7 +326,7 @@ test("F11 with the pointer resting at an edge shows the picture alone until it m
   expect(reachable()).toBe(true);
 });
 
-test("entered by a click near an edge, the bars are there until the pointer has left them", async () => {
+test("entered by a click near an edge, the bars stay until the pointer has left them, and Exit is a click", async () => {
   await render(<App />);
   await show();
   await expect.element(area()).toBeVisible();
@@ -339,6 +339,11 @@ test("entered by a click near an edge, the bars are there until the pointer has 
   await middle();
   pause();
   await expect.poll(reachable).toBe(false);
+
+  await moveTo(1000, 4);
+  await userEvent.click(pane().getByRole("button", { name: "Exit Full Screen" }));
+  expect(getFullScreen()).toBe(false);
+  await expect.element(pane().getByRole("button", { name: "Full Screen" })).toBeVisible();
 });
 
 test("Next steps from a bar and from a key, and the bars stand where they stood", async () => {
