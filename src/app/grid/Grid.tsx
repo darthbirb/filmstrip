@@ -34,10 +34,10 @@ import { useIndex } from "../navigation/index-store";
 import { useFailures } from "../navigation/work-store";
 import { answerOnGrid } from "../pane/act-focus";
 import { setFullScreen } from "../pane/full-screen";
-import { showInPane, usePaneItem, usePaneSet } from "../pane/pane-store";
+import { paneFollows, showInPane, usePaneItem, usePaneSet } from "../pane/pane-store";
 import { startRename } from "../pane/rename";
 import { useOutsideDrag } from "../paste/drop";
-import { type Place, setPlace, usePlace } from "../place";
+import { type Place, placeKey, setPlace, usePlace } from "../place";
 import { usePreferences } from "../preferences";
 import { useSearchOutcome } from "../search/results";
 import { scopeTo } from "../search/search";
@@ -45,6 +45,7 @@ import { saidPath } from "../sorting-box";
 import { pressTile } from "./drag";
 import { EmptyPlace } from "./EmptyPlace";
 import { FirstLaunch } from "./FirstLaunch";
+import { whenReleased } from "./held-key";
 import { rowOf, step } from "./keys";
 import { type LayoutMode, rowAt } from "./layout";
 import { inTrash } from "./place-items";
@@ -160,7 +161,21 @@ export function Grid({ mode }: { mode: LayoutMode }) {
     return item && !inTrash(item) ? item : null;
   };
 
-  // The arrows move the ring and nothing else; Space is the box, Enter shows the tile, F2 renames it.
+  // The open pane goes where the ring goes; a key held takes it along only once it is let go, if
+  // the focus is still in the grid and the grid still on that place. DECISIONS.md "The grid".
+  const follow = (id: number) => {
+    if (paneFollows()) showInPane(id, place);
+  };
+  const here = placeKey(place);
+  const settle = useRef((_: string) => {});
+  settle.current = (pressedIn) => {
+    if (ring === null || pressedIn !== here) return;
+    if (scroller.current?.contains(document.activeElement)) follow(ring);
+  };
+  const forgetHeld = useRef(() => {});
+  useEffect(() => () => forgetHeld.current(), []);
+
+  // The arrows move the ring; Space is the box, Enter shows the tile, F2 renames it.
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const target = event.target instanceof HTMLElement ? event.target : null;
     const from = Number(target?.dataset.item);
@@ -184,9 +199,13 @@ export function Grid({ mode }: { mode: LayoutMode }) {
     const to = next === null ? undefined : order[next];
     if (to === undefined) return;
     event.preventDefault();
-    if (event.shiftKey) checkRange(order, to, false, from);
     setRinged(to);
     focusing.current = to;
+    forgetHeld.current();
+    if (event.shiftKey) checkRange(order, to, false, from);
+    else if (event.repeat)
+      forgetHeld.current = whenReleased(event.code, () => settle.current(here));
+    else follow(to);
   };
 
   // A modified click changes only the set, and the pane stays where it is.

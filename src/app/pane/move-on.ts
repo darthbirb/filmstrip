@@ -28,9 +28,10 @@ export async function moveOnFrom(going: number[]): Promise<MoveOn> {
   return { shown, origin, next: neighbour(order, going), going, order };
 }
 
-/** The pane moves on, unless its file is among those that stayed. */
-export function moveOn({ shown, origin, next }: MoveOn, stayed: readonly { id: number }[]) {
+/** The pane moves on, unless its file is among those that stayed or it has gone to another since. */
+export function moveOn({ shown, origin, next, going }: MoveOn, stayed: readonly { id: number }[]) {
   if (shown === null || next === shown || stayed.some((one) => one.id === shown)) return;
+  if (!paneMovesOn(going)) return;
   showInPane(next, origin);
 }
 

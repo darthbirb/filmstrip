@@ -115,6 +115,21 @@ export function usePaneSet() {
   return useSyncExternalStore(subscribe, getPaneSet);
 }
 
+let open = false;
+
+/** Told by the frame: whether the pane is in sight, docked, over the grid or whole. */
+export function setPaneOpen(next: boolean) {
+  open = next;
+}
+
+/**
+ * Whether the grid's keys take the pane along: it is open, and holds one file or nothing. Several
+ * files or a folder were put there on purpose. DECISIONS.md "The grid".
+ */
+export function paneFollows() {
+  return open && folder === null && (shown === null || shown.set.length === 1);
+}
+
 /** What a drop of these files on the pane would do. DECISIONS.md "Several files in the pane". */
 export type PaneDrop =
   /** Nothing new to add, or no room for it: the pane does not take the drop. */
