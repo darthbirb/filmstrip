@@ -349,7 +349,7 @@ test("a folder whose files could not all go stays, and the banner says where the
   await screen.getByRole("button", { name: "Move Files to Sorting Box" }).click();
 
   await expect
-    .element(screen.getByText("4 of Trips’ 5 files are in Sorting Box · Trips stayed"))
+    .element(screen.getByText("4 of Trips’ 5 files are in Sorting Box. Trips stayed."))
     .toBeVisible();
   await expect
     .element(screen.getByText("Moved 4 of Trips’ 5 files to Sorting Box. Trips is in the banner."))
@@ -390,7 +390,7 @@ test("deleting a folder a Redo could not take away puts the Redo's banner away",
     () => redo(),
     (cmd) => (cmd === "redo_last" ? redone : undefined),
   );
-  const banner = "Cairo could not go · its 3 files are in the Trash";
+  const banner = "Cairo could not go. Its 3 files are in the Trash.";
   await goesWithBanner(screen, banner, "Cairo", "Cairo");
 });
 
@@ -446,7 +446,7 @@ test("deleting a folder into the Sorting Box puts away the banner of one kept in
   const screen = await render(<Harness />);
   await choose(screen, "Cairo", "Cairo", "Delete");
   await screen.getByRole("button", { name: "Delete Files Too" }).click();
-  await expect.element(screen.getByText(/· Cairo stayed$/)).toBeVisible();
+  await expect.element(screen.getByText(/\. Cairo stayed\.$/)).toBeVisible();
   refuseRecycling([]);
 
   updatePreferences({ deleteInto: 2 });

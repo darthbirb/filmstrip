@@ -89,7 +89,8 @@ export function Frame({
           </div>
           {band}
         </div>
-        {notices}
+        {/* Its own scroller, so however many there are and however long, the grid keeps its half. */}
+        <div className="max-h-1/2 shrink-0 overflow-y-auto overflow-x-hidden">{notices}</div>
         <div className="min-h-0 flex-1 overflow-auto">{grid}</div>
         {gridFoot}
       </main>

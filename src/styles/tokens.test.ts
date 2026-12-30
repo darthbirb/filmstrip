@@ -32,7 +32,7 @@ function painted(layers: readonly string[]): Rgb {
   return [red, green, blue];
 }
 
-/** Grounds as roles, or as roles over one another: "panel + danger-wash". */
+/** Grounds as roles, or as roles over one another: "#ffffff + veil". */
 const layersOf = (ground: string) =>
   ground.split(" + ").map((role) => (role.startsWith("#") ? role : token(role)));
 
@@ -43,18 +43,9 @@ const TILE_PLATE = ["#ffffff + tile-plate", "#000000 + tile-plate"];
 
 /** Words, at 4.5:1. On `raised-hi` and `chosen` quiet words are `fg-mid`, as ink.test.tsx holds. */
 const WORDS: Record<string, readonly string[]> = {
-  fg: [...SURFACES, "drop", "panel + danger-wash", "card + danger-wash"],
+  fg: [...SURFACES, "drop"],
   "fg-mid": SURFACES,
-  "fg-dim": [
-    "ground",
-    "panel",
-    "card",
-    "raised",
-    "wash",
-    "hatch",
-    "hatch-alt",
-    "panel + danger-wash",
-  ],
+  "fg-dim": ["ground", "panel", "card", "raised", "wash", "hatch", "hatch-alt"],
   "danger-ink": ["ground", "panel", "card", "raised", "wash"],
   panel: ["fg-mid"],
   "on-act": FILLS,

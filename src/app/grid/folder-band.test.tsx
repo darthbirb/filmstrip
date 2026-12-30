@@ -337,7 +337,7 @@ test("the pencil picks a cover from the branch, the first standing in until one 
   expect(screen.getByText("Cover", { exact: true }).elements()).toHaveLength(0);
 });
 
-test("the band's Cover plate and the picker's plates are one plate, and the open pencil keeps its wash and ring", async () => {
+test("the band's Cover plate and the picker's plates are one plate, and the pencil stays lifted while its picker is open", async () => {
   const [, second] = await folderCoverChoices(6);
   await setFolderCover(6, second?.itemId ?? null);
   try {
@@ -360,17 +360,25 @@ test("the band's Cover plate and the picker's plates are one plate, and the open
     for (const plate of plates) expect(plate.getBoundingClientRect().height).toBe(badge);
     expect(new Set(plates.map((plate) => getComputedStyle(plate).fontSize)).size).toBe(1);
 
-    // Away from the pointer, so the wash is the open state's and not the hover's.
+    // Away from the pointer, so the lift is the open state's and not the hover's.
     await details(screen).hover();
     await expect.element(picker).toBeVisible();
-    const open = getComputedStyle(pencil.element());
-    expect(open.boxShadow).toContain("inset");
-    expect(open.outlineWidth).toBe(root.getPropertyValue("--focus-width").trim());
-    expect(open.outlineOffset).toBe(root.getPropertyValue("--focus-gap").trim());
+    await settled();
+    const look = () => {
+      const { backgroundColor, transform, boxShadow } = getComputedStyle(pencil.element());
+      return { backgroundColor, transform, boxShadow };
+    };
+    const open = look();
+    const lift = root.getPropertyValue("--lift").trim().replace("px", "");
+    expect(open.transform).toBe(`matrix(1, 0, 0, 1, -${lift}, -${lift})`);
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => picker.query()).toBeNull();
     await screen.getByText("Path", { exact: true }).hover();
-    expect(getComputedStyle(pencil.element()).boxShadow).toBe("none");
+    await settled();
+    const rest = look();
+    expect(rest.transform).toBe("none");
+    expect(rest.boxShadow).not.toBe(open.boxShadow);
+    expect(rest.backgroundColor).not.toBe(open.backgroundColor);
   } finally {
     await setFolderCover(6, null);
   }

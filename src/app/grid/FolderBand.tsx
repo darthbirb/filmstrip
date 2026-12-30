@@ -18,8 +18,8 @@ import {
 } from "../../ipc/commands";
 import { formatDate, midSentence } from "../../lib/format";
 import { labelTerm } from "../../lib/queryTerm";
+import { Button } from "../../ui/Button";
 import { Chip } from "../../ui/Chip";
-import { ChipButton } from "../../ui/ChipButton";
 import { type Fact, Facts } from "../../ui/Facts";
 import { Glyph } from "../../ui/Glyph";
 import { LabelField, LabelValueField } from "../../ui/LabelField";
@@ -60,9 +60,9 @@ export function FolderBand() {
     <PushDown open={open && detail !== null} className="min-h-0">
       {folder && detail && source && (
         // Positioned, so the radios a segmented group hides are clipped with the rest of it.
-        <div className="relative flex h-full gap-4.5 overflow-y-auto pr-3 pb-3 pl-3.5">
+        <div className="relative flex h-full flex-wrap content-start items-start gap-x-4.5 gap-y-3 overflow-y-auto px-3.5 pt-0.5 pb-4 [--term:--spacing(15.5)]">
           <Cover detail={detail} title={folderTitle(detail, source)} source={source} />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-60">
             <FolderFacts detail={detail} source={source} />
           </div>
         </div>
@@ -111,15 +111,15 @@ export function FolderFacts({ detail, source }: FactsProps) {
     ["Path", <BandPath key="path" place={place} source={source} />],
     [
       "Status",
-      <span key="status" className="flex flex-wrap items-center gap-1.75">
+      <span key="status" className="flex flex-wrap items-center gap-2.25">
         <Segmented
           label="Status"
-          size="chip"
+          stacks
           options={STATUSES}
           value={detail.status ?? "none"}
           onChange={status}
         />
-        <ChipButton
+        <Button
           glyph="star"
           kind={favourite ? "favourite" : "plain"}
           filled={favourite}
@@ -128,13 +128,14 @@ export function FolderFacts({ detail, source }: FactsProps) {
           onClick={star}
         >
           Favourite
-        </ChipButton>
+        </Button>
         {detail.status !== null && detail.statusSetAt !== null && (
           <span className="text-fg-dim text-key tabular-nums">
             set {midSentence(formatDate(detail.statusSetAt))}
           </span>
         )}
       </span>,
+      "tall",
     ],
   ];
   facts.push([
@@ -192,8 +193,9 @@ function Cover({
   title: string;
   source: SourceSummary;
 }) {
-  const frame =
-    "grid h-band-cover-height w-band-cover shrink-0 place-items-center rounded-control inset-ring inset-ring-line";
+  const box =
+    "h-band-cover-height w-band-cover shrink-0 rounded-control border-(length:--outline) border-line bg-wash";
+  const none = `grid place-items-center text-fg-dim text-glyph-none ${box}`;
   if (!source.reachable) {
     const why =
       detail.path.length === 1
@@ -205,7 +207,7 @@ function Cover({
         aria-label={OFFLINE_COVER}
         aria-description={why}
         title={OFFLINE_COVER}
-        className={`${frame} text-fg-faint text-icon`}
+        className={none}
       >
         <Glyph name="unplugged" />
       </span>
@@ -213,10 +215,7 @@ function Cover({
   }
   if (detail.allCount === 0) {
     return (
-      <span
-        title={`Nothing in ${title} to use as a cover`}
-        className={`${frame} text-icon text-fg-faint`}
-      >
+      <span title={`Nothing in ${title} to use as a cover`} className={none}>
         <Glyph name="noCover" />
       </span>
     );
@@ -226,7 +225,7 @@ function Cover({
   return (
     <span
       style={{ anchorName: anchor } as CSSProperties}
-      className="relative h-band-cover-height w-band-cover shrink-0 overflow-hidden rounded-control bg-ground"
+      className={`relative overflow-hidden ${box}`}
     >
       {/* Its picture exists once its thumbnail is made; until then the ground stands in. */}
       {detail.cover && (
@@ -237,11 +236,15 @@ function Cover({
           className="size-full object-cover"
         />
       )}
-      {detail.coverItemId !== null && <Plate className="absolute bottom-1.5 left-1.5">Cover</Plate>}
+      {detail.coverItemId !== null && (
+        <Plate className="absolute bottom-tile-inset left-tile-inset">Cover</Plate>
+      )}
       <CoverPicker folderId={detail.id} title={title} chosen={detail.coverItemId} anchor={anchor} />
     </span>
   );
 }
+
+const PATH = "wrap-anywhere font-mono font-normal";
 
 /** The source's folder, then each folder down, each one a way there; the drive's away, only text. */
 function BandPath({ place, source }: { place: Place & { kind: "folder" }; source: SourceSummary }) {
@@ -251,7 +254,7 @@ function BandPath({ place, source }: { place: Place & { kind: "folder" }; source
     const path = diskPath(root, place.path);
     return (
       <span className="flex flex-wrap gap-x-2">
-        <span>{path}</span>
+        <span className={`min-w-0 ${PATH}`}>{path}</span>
         {indexedAt !== null && (
           <span className="text-fg-dim text-key leading-(--spacing-chip)">
             last indexed {midSentence(formatDate(indexedAt))}
@@ -260,13 +263,13 @@ function BandPath({ place, source }: { place: Place & { kind: "folder" }; source
       </span>
     );
   }
-  if (below.length === 0) return <span>{root}</span>;
+  if (below.length === 0) return <span className={PATH}>{root}</span>;
   // The source's own folder goes by its directory here, as a path is written.
   const steps = place.path
     .slice(0, -1)
     .map((crumb, index) => ({ id: crumb.id, title: index === 0 ? root : crumb.title }));
   return (
-    <span className="flex flex-wrap items-center gap-x-1.5">
+    <span className={`flex flex-wrap items-center gap-x-1.5 ${PATH}`}>
       {steps.map((step, index) => (
         <PathStep
           key={step.id}

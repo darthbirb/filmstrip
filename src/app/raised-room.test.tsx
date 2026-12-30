@@ -3,11 +3,12 @@ import { type Locator, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { settled } from "../dev/places";
-import { folderItems, undoLast } from "../ipc/commands";
+import { folderItems, listSources, undoLast } from "../ipc/commands";
 import { restingBox } from "../ui/Still";
 import { App } from "./App";
 import { setBandOpen } from "./grid/folder-detail";
 import { clearChecked } from "./grid/selection";
+import { deleteFolderAsking } from "./navigation/delete-folder";
 import { setNews } from "./navigation/foot-slot";
 import { loadIndex, resetIndex } from "./navigation/index-store";
 import { setOpenFolders } from "./navigation/open-folders";
@@ -15,6 +16,7 @@ import { setFullScreen } from "./pane/full-screen";
 import { showInPane } from "./pane/pane-store";
 import { type Place, setPlace } from "./place";
 import { updatePreferences } from "./preferences";
+import { showReport } from "./undo/report-store";
 
 // A shadow and a ring stand outside what they belong to, so a parent that clips has to leave them
 // room. DECISIONS.md "The look". Against the dev mock: Cairo (6) holds sphinx.jpg.
@@ -143,6 +145,22 @@ test("nor the ring of a step in the folder band's Path", async () => {
   expect(step.getBoundingClientRect().top - reach).toBeGreaterThanOrEqual(
     band.getBoundingClientRect().top,
   );
+});
+
+test("nor in a message over the grid, a question, or a line at the foot", async () => {
+  await opened(1000);
+  try {
+    setNews({ kind: "done", line: "Moved 3 files to Lisbon.", batchId: "a" });
+    void deleteFolderAsking({ id: 4, name: "Trips" }, await listSources());
+    await expectRoom(button("Delete Files Too"));
+    showReport({ sentence: "3 of 5 files moved to Lisbon", retry: () => undefined, rows: [] });
+    await expectRoom(button("Hide Files"));
+    await expectRoom(button("Undo"));
+  } finally {
+    await userEvent.keyboard("{Escape}");
+    showReport(null);
+    setNews(null);
+  }
 });
 
 test("nor in the ticked bar, its tag sheet or its More", async () => {

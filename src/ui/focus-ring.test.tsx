@@ -141,7 +141,6 @@ test("a segmented option draws the focus ring inside itself, at the focus width"
       ]}
       value="a"
       onChange={none}
-      size="chip"
     />,
   );
   await userEvent.tab();

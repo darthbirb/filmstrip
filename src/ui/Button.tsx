@@ -18,6 +18,8 @@ type Props = {
   /** For a button a row offers: a chip high, in `small`. */
   small?: boolean;
   expanded?: boolean;
+  /** For a toggle: whether it is on. */
+  pressed?: boolean;
   /** What it opens and shuts, which it stays lifted for while `expanded`. */
   opens?: "dialog" | "menu";
   /** Flat and out of reach while what it starts is already asking. */
@@ -50,6 +52,7 @@ export function Button({
   kind = "plain",
   small = false,
   expanded,
+  pressed,
   opens,
   disabled = false,
   title,
@@ -64,6 +67,7 @@ export function Button({
       {...tooltip(title, shortcut)}
       aria-haspopup={opens}
       aria-expanded={expanded}
+      aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
       className={`${SHAPE} ${SIZES[small ? "chip" : "control"]} ${KINDS[kind]}`}
@@ -72,7 +76,9 @@ export function Button({
       <span data-label={!named || undefined} className="min-w-0 truncate">
         {children}
       </span>
-      {detail && <span className="shrink-0 text-fg-dim tabular-nums">{detail}</span>}
+      {detail && (
+        <span className="flex shrink-0 items-center text-fg-dim tabular-nums">{detail}</span>
+      )}
     </button>
   );
 }

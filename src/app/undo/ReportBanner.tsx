@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import { revealFolder, revealHeld, revealItem, revealPath } from "../../ipc/commands";
-import { Banner, LIST_HEADING, LIST_ROW, listRow } from "../../ui/Banner";
+import { Banner, LIST_HEADING, LIST_ROW, LIST_WHY, ListName, listRow } from "../../ui/Banner";
 import { Glyph } from "../../ui/Glyph";
 import { failed } from "../failure";
 import { useIndex } from "../navigation/index-store";
@@ -37,8 +37,8 @@ function Shown({ report }: { report: Report }) {
     >
       {groups.map((group, index) => (
         <Fragment key={group.heading}>
-          <div className={`${COLUMNS} ${LIST_HEADING} ${index > 0 ? "border-rule border-t" : ""}`}>
-            <span className="truncate">{group.heading}</span>
+          <div className={`${COLUMNS} ${LIST_HEADING}`}>
+            <span>{group.heading}</span>
             {/* Said once, over the first group. */}
             <span>{index === 0 ? "Reason" : ""}</span>
             <span />
@@ -77,13 +77,13 @@ function Row({ row, inTrash }: { row: Stayed; inTrash: "show" | "restoreTo" }) {
     row.reason.kind !== "offline";
   return (
     <div className={`${COLUMNS} ${LIST_ROW}`}>
-      <span className="flex min-w-0 items-center gap-2 text-fg">
+      <span className="flex min-w-0 items-center gap-2">
         {row.kind === "folder" && (
           <Glyph name="folder" className="shrink-0 text-fg-dim text-glyph" />
         )}
-        <span className="truncate">{row.name}</span>
+        <ListName>{row.name}</ListName>
       </span>
-      <span className="truncate text-fg-dim">{reasonText(row.reason)}</span>
+      <span className={LIST_WHY}>{reasonText(row.reason)}</span>
       {showable ? (
         <ShowInExplorer
           name={row.name}

@@ -12,7 +12,7 @@ import {
 
 import { formatCounted } from "../lib/format";
 import { fold } from "../lib/queryTerm";
-import { AddPill } from "./ChipButton";
+import { AddPill } from "./AddPill";
 import { useFocusBack } from "./focus-back";
 import { ADDS, anchorOf, OfferList, type OfferRow, useOffers } from "./OfferList";
 import { RefusalLine } from "./RefusalLine";

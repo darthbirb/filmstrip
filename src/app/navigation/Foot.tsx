@@ -19,8 +19,8 @@ import type { Tally } from "../../ipc/bindings/Tally";
 import { cancelCopy, cancelDelete, cancelExport, cancelMove, revealPath } from "../../ipc/commands";
 import { files, formatBytes, formatCount, formatDate, midSentence } from "../../lib/format";
 import { Band } from "../../ui/Band";
-import { Bar } from "../../ui/Bar";
 import { Button } from "../../ui/Button";
+import { DismissButton } from "../../ui/DismissButton";
 import { FirstFit } from "../../ui/FirstFit";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
@@ -30,6 +30,7 @@ import { PushDown } from "../../ui/PushDown";
 import { OVER, SURFACE } from "../../ui/surface";
 import { Tallies, type TallyNote, type TallyRow } from "../../ui/Tallies";
 import type { Wording } from "../../ui/Upright";
+import { WorkLine } from "../../ui/WorkLine";
 import { whenFaded } from "../../ui/when-faded";
 import { failed } from "../failure";
 import { showInPane } from "../pane/pane-store";
@@ -68,34 +69,19 @@ export function Foot({ rail = false }: { rail?: boolean }) {
 
   return (
     // Ordered by permanence from the bottom: the count, the walk, then what waits to be read.
-    <div className="w-full shrink-0" style={{ anchorName: anchor } as CSSProperties}>
-      <PushDown open={shown}>{shown && <News news={news} rail={rail} />}</PushDown>
-      {jobs.map((job) =>
-        job.kind === "export" ? (
-          <ExportLine key={job.jobId} job={job} rail={rail} />
-        ) : job.kind === "delete" ? (
-          <DeleteLine key={job.jobId} job={job} rail={rail} />
-        ) : (
-          <CarryLine key={job.jobId} job={job} rail={rail} />
-        ),
-      )}
-      <PushDown open={busy}>
-        {rail ? (
-          <div className="border-line border-t px-1.5 pt-2 pb-1.5">
-            <Bar percent={percent} />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1 border-line border-t px-2.5 pt-2 pb-1.5">
-            <span className="flex items-baseline gap-2 text-fg-mid text-small">
-              <span className="min-w-0 flex-1 truncate tabular-nums">
-                Indexing {formatCount(left)}…
-              </span>
-              <span className="text-fg tabular-nums">{percent}%</span>
-            </span>
-            <Bar percent={percent} />
-          </div>
-        )}
-      </PushDown>
+    <div
+      className="flex max-h-2/3 w-full shrink-0 flex-col"
+      style={{ anchorName: anchor } as CSSProperties}
+    >
+      <div className="min-h-0 overflow-y-auto overflow-x-hidden">
+        <PushDown open={shown}>{shown && <News news={news} rail={rail} />}</PushDown>
+        {jobs.map((job) => (
+          <JobLine key={job.jobId} job={job} rail={rail} />
+        ))}
+        <PushDown open={busy}>
+          <WorkLine what={`Indexing ${formatCount(left)}`} percent={percent} rail={rail} />
+        </PushDown>
+      </div>
       <Baseline rail={rail} anchor={anchor} />
     </div>
   );
@@ -155,7 +141,7 @@ function Baseline({ rail, anchor }: { rail: boolean; anchor: string }) {
         disabled={unopened !== null}
         title={(rail || fit > 0) && whole ? whole : "Library · Show Totals"}
         style={rail ? ({ anchorName: own } as CSSProperties) : undefined}
-        className={`focus-ring-inset flex h-foot w-full items-center border-line border-t text-small transition-colors duration-(--motion-quick) motion-reduce:transition-none ${rail ? "justify-center" : "gap-2 px-2.5 text-left"} ${open ? "bg-wash text-fg-mid" : "text-fg-dim enabled:hover:bg-wash enabled:hover:text-fg-mid disabled:text-fg-faint"}`}
+        className={`focus-ring-inset flex h-foot w-full shrink-0 items-center border-line border-t-(length:--outline) text-small transition-colors duration-(--motion-quick) motion-reduce:transition-none ${rail ? "justify-center" : "gap-2.25 pr-2 pl-4 text-left"} ${open ? "bg-wash text-fg-mid" : "text-fg-dim enabled:hover:bg-wash enabled:hover:text-fg-mid disabled:text-fg-faint"}`}
       >
         <Glyph name="source" className="text-glyph" />
         {!rail && <FirstFit texts={texts} onFit={setFit} className="flex-1 tabular-nums" />}
@@ -238,43 +224,79 @@ function offlineNote(source: SourceSummary): TallyNote {
   };
 }
 
+const RAIL_SLOT = "grid place-items-center border-line border-t-(length:--outline) py-2";
+
+/** What the Band says, for news of something refused or not done that has no Undo or Redo. */
+function troubleIn(news: FootNews): { sentence: string; detail?: string; path?: string } | null {
+  switch (news.kind) {
+    case "refused": {
+      const { why, clash, path } = news.refused;
+      return { sentence: refusalSentence(why, clash), path };
+    }
+    case "keyRefused":
+      return { sentence: news.line, detail: news.detail, path: news.path };
+    case "binRefused":
+    case "kept":
+      return { sentence: news.line, detail: news.detail };
+    case "failed":
+    case "skipped":
+      return { sentence: news.line };
+    default:
+      return null;
+  }
+}
+
 /** The slot's one piece of news: a refusal, or what an act or an undo did. DECISIONS.md "Undo". */
 function News({ news, rail }: { news: FootNews; rail: boolean }) {
   const { sources } = useIndex();
   const dismiss = () => setNews(null);
-  if (news.kind === "refused") {
-    const { why, clash, path } = news.refused;
-    return <Band sentence={refusalSentence(why, clash)} path={path} onDismiss={dismiss} />;
-  }
-  if (news.kind === "keyRefused") {
-    return <Band sentence={news.line} detail={news.detail} path={news.path} onDismiss={dismiss} />;
-  }
-  if (news.kind === "binRefused" || news.kind === "kept") {
-    return <Band sentence={news.line} detail={news.detail} onDismiss={dismiss} />;
-  }
-  if (news.kind === "failed") {
-    return <Band sentence={news.line} onDismiss={dismiss} />;
-  }
-  if (news.kind === "skipped") {
-    const { first } = news;
+  const trouble = troubleIn(news);
+  if (trouble) {
+    const { sentence, detail, path } = trouble;
+    const first = news.kind === "skipped" && sources?.length !== 0 ? news.first : null;
+    if (!rail) {
+      return (
+        <Band
+          sentence={sentence}
+          detail={detail}
+          path={path}
+          action={
+            first !== null && (
+              <Button glyph="trash" onClick={() => showInTrash(first)}>
+                Show in Trash
+              </Button>
+            )
+          }
+          onDismiss={dismiss}
+        />
+      );
+    }
+    const whole = [sentence, detail, path].filter(Boolean).join(" ");
     return (
-      <Band
-        sentence={news.line}
-        action={
-          first !== null &&
-          sources?.length !== 0 && (
-            <Button glyph="trash" onClick={() => showInTrash(first)}>
-              Show in Trash
-            </Button>
-          )
-        }
-        onDismiss={dismiss}
-      />
+      <div className={RAIL_SLOT}>
+        <OutOfRail
+          news={news}
+          sentence={[sentence, detail].filter(Boolean).join(" ")}
+          path={path}
+          alarm
+        >
+          {first !== null ? (
+            <GlyphButton
+              glyph="trash"
+              label="Show in Trash"
+              description={whole}
+              onClick={() => showInTrash(first)}
+            />
+          ) : (
+            <DismissButton label="Dismiss" title={whole} onClick={dismiss} />
+          )}
+        </OutOfRail>
+      </div>
     );
   }
   if (rail) {
     return (
-      <div className="grid place-items-center border-line border-t py-1.5">
+      <div className={RAIL_SLOT}>
         {news.kind === "done" || news.kind === "undoFailed" ? (
           // One button for both, so a failed press keeps the focus on it.
           <OutOfRail news={news} sentence={news.kind === "undoFailed" ? news.line : null} alarm>
@@ -362,17 +384,20 @@ function showInTrash(itemId: number) {
 }
 
 /**
- * Folded, the rail has no room for the sentence, so it comes out beside the slot, and goes at the
- * next key or click; a failure comes out in the Band's alarm, wrapping short of the window's edge.
+ * Folded, the rail has no room for the sentence, so it comes out beside the slot, wrapping short of
+ * the window's edge, and goes at the next key or click, which reaches what is under it. A failure
+ * has the Band's glyph.
  */
 function OutOfRail({
   news,
   sentence,
+  path,
   alarm = false,
   children,
 }: {
   news: FootNews;
   sentence: string | null;
+  path?: string;
   alarm?: boolean;
   children: ReactNode;
 }) {
@@ -401,7 +426,7 @@ function OutOfRail({
   return (
     <span style={{ anchorName: anchor } as CSSProperties} className="grid">
       {children}
-      {sentence !== null && alarm && (
+      {sentence !== null && (
         <div
           ref={line}
           popover="manual"
@@ -414,22 +439,13 @@ function OutOfRail({
               right: "var(--spacing-tile-gap)",
             } as CSSProperties
           }
-          className="m-0 ml-1.5 flex min-h-control items-center gap-2 rounded-control border-0 bg-[linear-gradient(var(--color-danger-wash),var(--color-danger-wash))] bg-card px-2.5 py-1.5 text-fg text-ui shadow-overlay inset-ring inset-ring-line-danger"
+          className="pointer-events-none m-0 ml-tile-gap flex min-h-control items-center gap-2 rounded-control border-(length:--outline) border-line bg-card px-2.5 py-1.25 font-semibold text-fg text-ui"
         >
-          <Glyph name="warning" className="shrink-0 text-danger-ink text-glyph" />
-          <span className="min-w-0 text-pretty wrap-anywhere">{sentence}</span>
-        </div>
-      )}
-      {sentence !== null && !alarm && (
-        <div
-          ref={line}
-          popover="manual"
-          style={
-            { positionAnchor: anchor, left: "anchor(right)", top: "anchor(top)" } as CSSProperties
-          }
-          className="m-0 ml-1.5 flex h-control items-center whitespace-nowrap rounded-control border-0 bg-card px-2.5 text-fg text-ui shadow-overlay inset-ring inset-ring-line"
-        >
-          {sentence}
+          {alarm && <Glyph name="warning" className="shrink-0 text-danger-ink text-icon" />}
+          <span className="min-w-0 text-pretty wrap-anywhere">
+            {sentence}
+            {path && <span className="font-mono font-normal text-fg-dim"> {path}</span>}
+          </span>
         </div>
       )}
     </span>
@@ -443,124 +459,47 @@ function carrying(job: Extract<Job, { kind: "copy" | "move" }>) {
   return job.to ? `Moving back to ${job.to}` : `Moving ${files(job.whole)} back`;
 }
 
-function cancelLabel(job: Extract<Job, { kind: "copy" | "move" }>) {
-  if (job.kind === "copy") return "Cancel Copy";
-  if (job.back) return "Cancel Undo";
-  return job.redo ? "Cancel Redo" : "Cancel Move";
-}
-
-/**
- * A copy's or a move's own line, the walk's shape: where it is going, how far, and its dismiss,
- * which cancels it after the file in hand. Artboards › Bringing files in.
- */
-function CarryLine({ job, rail }: { job: Extract<Job, { kind: "copy" | "move" }>; rail: boolean }) {
-  const percent = job.whole > 0 ? Math.round((job.done / job.whole) * 100) : 0;
-  const cancel = job.kind === "copy" ? cancelCopy : cancelMove;
-  const what = carrying(job);
-  const left = `${what} · ${formatCount(job.whole - job.done)} of ${formatCount(job.whole)} left`;
-  if (rail) {
-    return (
-      <div title={left} className="border-line border-t px-1.5 pt-2 pb-1.5">
-        <Bar percent={percent} />
-      </div>
-    );
-  }
-  return (
-    <div title={left} className="flex flex-col gap-1 border-line border-t py-1.5 pr-1.5 pl-2.5">
-      <span className="flex items-center gap-2 text-fg-mid text-small">
-        <span className="min-w-0 flex-1 truncate">{what}…</span>
-        <span className="text-fg tabular-nums">{percent}%</span>
-        <GlyphButton
-          glyph="close"
-          label={cancelLabel(job)}
-          onClick={() => void cancel(job.jobId).catch(() => false)}
-        />
-      </span>
-      <span className="pr-1">
-        <Bar percent={percent} />
-      </span>
-    </div>
-  );
-}
-
-/**
- * An export's own line, as a copy's: the zip it is writing, how far, and its dismiss, which
- * cancels it and leaves no zip. Artboards › Exporting a zip.
- */
-function ExportLine({ job, rail }: { job: Exporting; rail: boolean }) {
-  const percent = job.whole > 0 ? Math.round((job.done / job.whole) * 100) : 0;
-  const left = `Exporting to ${job.path} · ${formatCount(job.whole - job.done)} of ${formatCount(job.whole)} left`;
-  if (rail) {
-    return (
-      <div title={left} className="border-line border-t px-1.5 pt-2 pb-1.5">
-        <Bar percent={percent} />
-      </div>
-    );
-  }
-  return (
-    <div title={left} className="flex flex-col gap-1 border-line border-t py-1.5 pr-1.5 pl-2.5">
-      <span className="flex items-center gap-2 text-fg-mid text-small">
-        <span className="min-w-0 flex-1 truncate">Exporting {job.zip}…</span>
-        <span className="text-fg tabular-nums">{percent}%</span>
-        <GlyphButton
-          glyph="close"
-          label="Cancel Export"
-          onClick={() => void cancelExport(job.jobId).catch(() => false)}
-        />
-      </span>
-      <span className="pr-1">
-        <Bar percent={percent} />
-      </span>
-    </div>
-  );
-}
-
 /** What a delete's line says it is deleting. */
-function deletingWhat(job: Extract<Job, { kind: "delete" }>) {
+function deleting(job: Extract<Job, { kind: "delete" }>) {
   if (job.deleting === "empty") return "Emptying the Trash";
   if (job.deleting === "folder") return `Deleting ${job.name}`;
   if (job.deleting === "forGood") return `Deleting ${files(job.whole)} permanently`;
   return `Deleting ${files(job.whole)}`;
 }
 
+/** What a job's line says, and what its × is called and does. */
+function working(job: Job): { what: string; stop: string; cancel: typeof cancelCopy } {
+  if (job.kind === "export")
+    return { what: `Exporting ${job.zip}`, stop: "Cancel Export", cancel: cancelExport };
+  if (job.kind === "delete")
+    return { what: deleting(job), stop: "Cancel Delete", cancel: cancelDelete };
+  const what = carrying(job);
+  if (job.kind === "copy") return { what, stop: "Cancel Copy", cancel: cancelCopy };
+  const act = job.back ? "Undo" : job.redo ? "Redo" : "Move";
+  return { what, stop: `Cancel ${act}`, cancel: cancelMove };
+}
+
 /**
- * A delete's own line, as a move's: what it deletes, how far, and its dismiss, which cancels it
- * after the file in hand. Emptying the Trash has none, since what has gone has gone, and its
- * description says so. DECISIONS.md "Background work".
+ * A job's own line, the walk's shape: what it does, how far, and its ×, which cancels it after the
+ * file in hand. Emptying the Trash has none, since what has gone has gone, and its description says
+ * so. DECISIONS.md "Background work".
  */
-function DeleteLine({ job, rail }: { job: Extract<Job, { kind: "delete" }>; rail: boolean }) {
-  const percent = job.whole > 0 ? Math.round((job.done / job.whole) * 100) : 0;
-  const what = deletingWhat(job);
-  const emptying = job.deleting === "empty";
-  const left = `${what} · ${formatCount(job.whole - job.done)} of ${formatCount(job.whole)} left`;
-  const why = emptying ? "It cannot be cancelled: what has gone has gone." : undefined;
-  if (rail) {
-    return (
-      <div title={left} aria-description={why} className="border-line border-t px-1.5 pt-2 pb-1.5">
-        <Bar percent={percent} />
-      </div>
-    );
-  }
+function JobLine({ job, rail }: { job: Job; rail: boolean }) {
+  const { what, stop, cancel } = working(job);
+  const emptying = job.kind === "delete" && job.deleting === "empty";
+  const whole = job.kind === "export" ? `Exporting to ${job.path}` : what;
   return (
-    <div
-      title={left}
-      aria-description={why}
-      className={`flex flex-col gap-1 border-line border-t py-1.5 pl-2.5 ${emptying ? "pr-2.5" : "pr-1.5"}`}
-    >
-      <span className="flex min-h-control items-center gap-2 text-fg-mid text-small">
-        <span className="min-w-0 flex-1 truncate">{what}…</span>
-        <span className="text-fg tabular-nums">{percent}%</span>
-        {!emptying && (
-          <GlyphButton
-            glyph="close"
-            label="Cancel Delete"
-            onClick={() => void cancelDelete(job.jobId).catch(() => false)}
-          />
-        )}
-      </span>
-      <span className={emptying ? undefined : "pr-1"}>
-        <Bar percent={percent} />
-      </span>
-    </div>
+    <WorkLine
+      what={what}
+      percent={job.whole > 0 ? Math.round((job.done / job.whole) * 100) : 0}
+      title={`${whole} · ${formatCount(job.whole - job.done)} of ${formatCount(job.whole)} left`}
+      description={emptying ? "It cannot be cancelled: what has gone has gone." : undefined}
+      cancel={
+        emptying
+          ? undefined
+          : { label: stop, onCancel: () => void cancel(job.jobId).catch(() => false) }
+      }
+      rail={rail}
+    />
   );
 }

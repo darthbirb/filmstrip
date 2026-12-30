@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Failure } from "../../ipc/bindings/Failure";
 import { revealFolder, revealItem } from "../../ipc/commands";
 import { files } from "../../lib/format";
-import { Banner, LIST_HEADING, LIST_ROW, listRow } from "../../ui/Banner";
+import { Banner, LIST_HEADING, LIST_ROW, LIST_WHY, ListName, listRow } from "../../ui/Banner";
 import { failed } from "../failure";
 import { retryFailures, useWork } from "../navigation/work-store";
 import { reasonText, shownFailed } from "../undo/lines";
@@ -36,9 +36,9 @@ export function Notices() {
       </div>
       {failures.map((failure) => (
         <div key={failure.jobId} className={`${COLUMNS} ${LIST_ROW}`}>
-          <span className="truncate text-fg">{placeOf(failure)}</span>
-          <span className="truncate text-fg-dim">{reasonText(failure.reason)}</span>
-          <span className="text-right text-fg-dim tabular-nums">{failure.attempts}</span>
+          <ListName>{placeOf(failure)}</ListName>
+          <span className={LIST_WHY}>{reasonText(failure.reason)}</span>
+          <span className="text-right text-fg-mid tabular-nums">{failure.attempts}</span>
           <Look failure={failure} />
         </div>
       ))}

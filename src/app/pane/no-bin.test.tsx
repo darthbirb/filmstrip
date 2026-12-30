@@ -525,7 +525,7 @@ test("a folder none of whose files would go keeps them, and the foot keeps the a
 
   await expect
     .poll(() => getReport()?.sentence)
-    .toBe("Cairo’s 2 files could not be deleted · Cairo stayed");
+    .toBe("Cairo’s 2 files could not be deleted. Cairo stayed.");
   expect(getNews()).toEqual(before);
   await expect.element(screen.getByText("Moved felucca.mp4 to the Recycle Bin.")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Undo" })).toBeVisible();

@@ -119,7 +119,7 @@ for (const kind of ["trash", "permanently"] as const) {
     await retry.click();
     const could = kind === "trash" ? "go to the Trash" : "be deleted";
     await expect
-      .element(screen.getByText(`Cairo’s 1 file could not ${could} · Cairo stayed`))
+      .element(screen.getByText(`Cairo’s 1 file could not ${could}. Cairo stayed.`))
       .toBeVisible();
     expect(question.query()).toBeNull();
 
@@ -192,7 +192,7 @@ for (const kind of ["trash", "permanently"] as const) {
     await retry.click();
     const could = kind === "trash" ? "go to the Trash" : "be deleted";
     await expect
-      .element(screen.getByText(`Egypt 2019’s 1 file could not ${could} · Egypt 2019 stayed`))
+      .element(screen.getByText(`Egypt 2019’s 1 file could not ${could}. Egypt 2019 stayed.`))
       .toBeVisible();
 
     await arrive(kind, "hotel.jpg");

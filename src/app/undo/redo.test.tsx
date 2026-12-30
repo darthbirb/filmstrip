@@ -174,7 +174,7 @@ test("a stopped redo with a file that stayed says in the banner that it stopped,
     await screen.getByRole("button", { name: "Redo", exact: true }).click();
     await expect
       .element(
-        screen.getByText("The 2 files could not go to People · a newer act stopped the redo"),
+        screen.getByText("The 2 files could not go to People. A newer act stopped the redo."),
       )
       .toBeVisible();
   } finally {
