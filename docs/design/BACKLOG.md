@@ -25,10 +25,11 @@ Source question goes first, since it understates what is lost.
 | The Remove Source question | The folder stays on disk. Its tags and notes are lost. | The folder and its files stay on disk. What you added to them in Filmstrip is lost: tags, labels, notes, statuses, favourites, covers and destination keys. |
 | An offline source, in the totals at the foot | Archive is offline. Its 6,120 files are counted from the last walk, 3 Oct 2025. | Archive is offline. Its 6,120 files were last indexed on 3 Oct 2025. |
 | The same, indexed today | …the last walk, today. | …were last indexed today. |
-| The band's pencil, while the first picture stands in | Choose Cover · First Picture Now | Choose Cover |
 | The line after a tag comes off a set | Took felucca off 12 files. | Removed felucca from 12 files. |
 | The end of a line for an act finished in part | The other 2 are in the banner. | 2 stayed in Cairo. |
 | The same, from several places | The other 2 are in the banner. | 2 stayed where they were. |
+| The end of a copy's line, files brought in | The other 2 are in the banner. | 2 were not copied. |
+| The end of a delete's line, files left on a drive with no Recycle Bin | The other 2 are in the banner. | 2 were not moved. |
 | The end of an export's line | The other 2 are in the banner. | 2 were left out. |
 | The end of a folder's line, the folder kept by files that stayed | Lisbon is in the banner. | 3 stayed in Lisbon. |
 | The banner of a folder that stayed | Lisbon could not go. Its 214 files are in Inbox. | Lisbon could not be deleted. Its 214 files are in Inbox. |
@@ -102,7 +103,8 @@ button comes on those rows.
 back to the parent, the picker still open; a second Esc closes it. A click on another folder moves
 the files there as ever, and nothing is made.
 
-**It is one act**: one line at the foot, one Undo, one Redo.
+**It is one act**: one line at the foot, one Undo, one Redo. The lines are the two acts' own,
+joined, for a folder, Restore to… and a destination key as for files:
 
 | After | The line |
 | --- | --- |

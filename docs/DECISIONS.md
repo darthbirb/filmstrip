@@ -882,8 +882,8 @@ layout and the tile size are kept with the other preferences.
 thumbnail job has read its size.
 
 **While a place is read, stand-ins hold its shape**: rows of blocks in the panel's grey, in
-photograph shapes at the tile size, never a spinner over the
-grid. A place read again because background work moved on keeps its tiles meanwhile.
+photograph shapes at the tile size, never a spinner over the grid. A place read again because
+background work moved on keeps its tiles meanwhile.
 
 **Background work patches tiles rather than reading the place again**: a place of 40,000 files read
 on every half-second report would spend the window reading rows it already has. Each report names
@@ -1956,14 +1956,14 @@ taken scope goes with the rest and the field offers it again. **Ctrl+Click adds 
 keeps everything the query holds, scope included, as Ctrl+Click adds a tile to a set; it never
 writes a scope, and a term the query already holds is not added twice.
 
-**A search is a place**, so the grid, the pane and
-the selection work in it as anywhere. Its header names it by its terms and its back arrow, or
-Escape once nothing else is open, returns to where the search began; no row in navigation is lit,
-because none is this place. Folders come first, each saying what it matched. **A matched folder
-has two targets**: the card is the folder, so a click goes into it and leaves the search, as a
-row in navigation does; its glass is the search, so a click asks the same question inside that
-folder, which takes the scope's place while the other terms stay. Each file says where it lives,
-and a trashed one where it came from, keeping the Trash's verbs.
+**A search is a place**, so the grid, the pane and the selection work in it as anywhere. Its header
+names it by its terms and its back arrow, or Escape once nothing else is open, returns to where the
+search began; no row in navigation is lit, because none is this place. Folders come first, each
+saying what it matched. **A matched folder has two targets**: the card is the folder, so
+a click goes into it and leaves the search, as a row in navigation does; its glass is the search, so
+a click asks the same question inside that folder, which takes the scope's place while the other
+terms stay. Each file says where it lives, and a trashed one where it came from, keeping the Trash's
+verbs.
 
 **A search describes all its folders at once.** Each folder's path, counts, cover and what it
 matched come from one statement per kind for the whole result, and every list of ids is bound as
