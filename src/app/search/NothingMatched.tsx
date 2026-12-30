@@ -25,7 +25,8 @@ export function NothingMatched({ place }: { place: Place & { kind: "search" } })
   const asked = withoutScope(outcome.terms) ?? place.query;
   const note = asked ? (
     <>
-      No file {where ? `in ${where}` : "anywhere"} matches <span className="text-fg">{asked}</span>.
+      No file {where ? `in ${where}` : "anywhere"} matches{" "}
+      <b className="font-extrabold text-fg">{asked}</b>.
     </>
   ) : undefined;
   return (

@@ -132,6 +132,8 @@ const RAISED = [
   "Previous",
   "Trips",
 ];
+/** A folder a search found is as large as a message, and its shadow a step deeper. */
+const depthOf = (name: string) => (name === "Trips" ? 3 : 2);
 const named = (name: string) =>
   page.getByRole("button", { name: new RegExp(`^.?\\s?${name}`) }).first();
 
@@ -143,7 +145,7 @@ test("what can be pressed is outlined in black on a hard black shadow, in every 
     for (const name of RAISED) {
       expect(cast(named(name).element()), `${name} in ${theme}`).toEqual({
         outline: outlined(),
-        shadow: deep(2),
+        shadow: deep(depthOf(name)),
       });
     }
   }
@@ -162,7 +164,7 @@ test("it lifts under the pointer, goes down onto its shadow when pressed, and mo
     const element = control.element();
     await userEvent.hover(control);
     await expect.poll(() => movedBy(element), { message: name }).toEqual([-1, -1]);
-    await expect.poll(() => cast(element).shadow, { message: name }).toBe(deep(3));
+    await expect.poll(() => cast(element).shadow, { message: name }).toBe(deep(depthOf(name) + 1));
     expect(places(), name).toEqual(before);
   }
   const button = named("Button plain").element();

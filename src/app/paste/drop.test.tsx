@@ -160,11 +160,12 @@ test("a folder's grid takes them as its row does, ringed, and copies into the fo
   const folder = ["C:\\Users\\Ana\\Downloads\\Alexandria"];
   await carryOver(folder, grid);
   await expect.element(ghost("Copy 1 folder to Cairo")).toBeVisible();
-  await expect.poll(() => grid.className).toContain("inset-ring-move-ink");
+  const ring = () => document.querySelector("[data-grid-lit]");
+  await expect.poll(() => ring()?.className).toContain("inset-ring-move-ink");
 
   await emit("tauri://drag-drop", { paths: folder, position: over(grid) });
   await expect.element(page.getByText("Copied Alexandria to Cairo.")).toBeVisible();
-  expect(grid.className).not.toContain("inset-ring-move-ink");
+  expect(ring()).toBeNull();
 });
 
 test("resting near the tree's foot or top scrolls it, a row's height a second, as a move's drag does", async () => {

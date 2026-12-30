@@ -69,6 +69,11 @@ typography:
     lineHeight: 1.75rem
     fontWeight: 800
     letterSpacing: -0.015em
+  welcome:
+    fontFamily: Archivo
+    fontSize: 1.5rem
+    lineHeight: 2rem
+    fontWeight: 800
   dialog:
     fontFamily: Archivo
     fontSize: 1.1875rem
@@ -167,7 +172,7 @@ typography:
     lineHeight: "1"
   glyph-large:
     fontFamily: Phosphor-Bold
-    fontSize: 2rem
+    fontSize: 2.375rem
     lineHeight: "1"
 rounded:
   mark-badge: 5px
@@ -230,10 +235,14 @@ spacing:
   count: 3.25rem
   row-action: 4.625rem
   head-progress: 6rem
-  ghost-thumb: 1.5rem
-  card: 17rem
-  card-cover: 5rem
-  card-cover-height: 3.75rem
+  ghost: 22rem
+  ghost-thumb: 2.125rem
+  ghost-thumb-height: 1.625rem
+  term: 1.375rem
+  card: 21.25rem
+  card-gap: 0.875rem
+  card-cover: 5.75rem
+  card-cover-height: 4.375rem
   band-cover: min(11rem, 38dvh)
   band-cover-height: min(8.25rem, 28.5dvh)
   grid-least: max(2rem, 40dvh - 4rem)
@@ -255,6 +264,7 @@ spacing:
   dialog-height: 28.75rem
   dialog-rail: 13rem
   note: 34ch
+  first-ways: 38.75rem
   first-way: 14rem
 components:
   window-bar:
@@ -613,7 +623,7 @@ components:
     rounded: "{rounded.nested}"
     height: "{spacing.chip}"
   empty-state-glyph:
-    textColor: "{colors.fg-faint}"
+    textColor: "{colors.fg-dim}"
     typography: "{typography.glyph-large}"
   stand-in:
     backgroundColor: "{colors.panel}"
@@ -704,9 +714,9 @@ for hours, in a quiet, photo-first language.
 **The reference is [docs/design/LOOK.md](design/LOOK.md)** and the drawings beside it, built a step
 at a time. The colours, the type, the icons, the buttons, the tags, the fields, the scrollbars, what
 opens over the window, navigation, the window bar, the grid with everything round it, the pane with its
-filmstrip, a folder's details and the messages are the new look's; full screen, search, the Trash, the
-empty places and the sections inside Settings are still laid out as the older sheets in `docs/design/`
-draw them. Where the build departs from the drawings, DECISIONS.md "The look" says so.
+filmstrip, a folder's details, the messages, search, the Trash, the empty places and what is dragged are
+the new look's; full screen and the sections inside Settings are still laid out as the older sheets in
+`docs/design/` draw them. Where the build departs from the drawings, DECISIONS.md "The look" says so.
 
 The chrome is neutral grey with black lines, and the type is heavy. The pictures are most of the
 colour on screen. **There is no accent, and a colour says what kind of act it is:** green adds, yellow
@@ -735,9 +745,9 @@ neutral in all three, never tinted.
 | `line` | The outline and the hard shadow of a control and of what opens over the window; the outline of a message, a cover and a progress bar; and a panel's edge. Black, or all but, in every theme. |
 | `rule` | The quieter line between the rows and groups of a menu, a message's list, a table or Settings. |
 | `line-off` | The outline of a button that cannot be pressed now. |
-| `line-strong` | An outline that has to be seen: an unticked checkbox, the search field while it has the caret from a click, the dashes round a pill that adds; and a splitter's grip. |
+| `line-strong` | An outline that has to be seen: an unticked checkbox, the search field while it has the caret from a click, the dashes round a pill that adds and round the place the search field offers; a splitter's grip; and the files stacked behind a dragged one. |
 | `fg`, `fg-mid`, `fg-dim` | Ink: titles and body; a control's label at rest; counts and captions. |
-| `fg-faint` | Glyphs alone: the foot's glyph while the index cannot be opened, an offline source's glyph, an unfocused window's caption glyphs, an empty place's glyph. Never text, not even a placeholder, a hint, a zero or a row that cannot be picked: those are `fg-dim`, since it is under 4.5:1. |
+| `fg-faint` | Glyphs alone: the foot's glyph while the index cannot be opened, an offline source's glyph, an unfocused window's caption glyphs. Never text, not even a placeholder, a hint, a zero or a row that cannot be picked: those are `fg-dim`, since it is under 4.5:1. |
 | `focus` | Where the keyboard is, and only that: a 3px blue ring, 3px clear of the element and 1px clear of a field. On the glass over a picture it is `focus-on-veil`. |
 | `add`, `add-ink` | A button that adds a source or a folder; the icon of an option that adds one, or a new tag, key or value; the check beside what is done. |
 | `favourite`, `favourite-ink` | A favourite's button; its icon in a menu, and the star of one in navigation. |
@@ -747,7 +757,7 @@ neutral in all three, never tinted.
 | `in-pane` | The item the pane shows: the ring on its tile and frame, and the plate its eye is on. |
 | `danger` | A button that deletes or forgets. |
 | `danger-ink` | Words and glyphs that failed or were refused, the icon of an option that deletes, and the outline of a field, a tag or a key that was. |
-| `line-danger` | The ring round a question asked on its row in Settings, and round what the search field refuses. |
+| `line-danger` | The ring round a question asked on its row in Settings. |
 | `on-act` | Near-black words and glyphs on any of the act colours, in every theme. |
 | `stage` | Full screen's ground, black behind the picture in every theme. The header, the details, the actions and the filmstrip stay on `panel`. |
 | `veil`, `veil-wash` | Dark glass over a picture, for what must read on any photograph, and the white laid over it under the pointer. |
@@ -790,10 +800,11 @@ bold family on a control, where it names an action. All ship inside the app and 
 
 | Role | Size and line, weight | For |
 | --- | --- | --- |
-| `title` | 21 on 28, 800, tight | The place the grid shows. |
+| `welcome` | 24 on 32, 800 | The first launch's line. |
+| `title` | 21 on 28, 800, tight | The place the grid shows, and the words of a search. |
 | `dialog` | 19 on 26, 800 | Settings' own name, and the name of the section it shows. |
-| `empty` | 17 on 24, 800 | An empty place's line. |
-| `heading` | 15 on 20, 800 | A panel's name, a menu's or a sheet's heading. |
+| `empty` | 17 on 24, 800 | An empty place's line, and the first launch's where it is short of height. |
+| `heading` | 15 on 20, 800 | A panel's name, a menu's or a sheet's heading, the name of a folder a search found. |
 | `source` | 14.5 on 20, 800 | A source's name, heading its folders in navigation or a picker. |
 | `run` | 14 on 20, 800 | The heading over a run of tiles, its count at 600. |
 | `row` | 14 on 20, 600 | A navigation row, 800 when it is the open one; a folder in a picker. |
@@ -808,7 +819,7 @@ bold family on a control, where it names an action. All ship inside the app and 
 | `glyph-bar` | 16 | Every glyph in the window bar and on the video plate, a strip step, and a tile's eye. |
 | `glyph-rail` | 20 | A place's glyph in a folded panel's rail, and the glyph of a message over the grid. |
 | `glyph-none` | 22 | The glyph on a tile with No Preview, and on a folder's cover with nothing to show. |
-| `glyph-large` | 32 | The glyph that stands in an empty pane or an empty place. |
+| `glyph-large` | 38 | The glyph that stands in an empty pane or an empty place. |
 
 Nothing is set in capitals.
 
@@ -970,8 +981,9 @@ unflipped, now the far one. Settings starts at 0.97 over `--motion-size`, from i
 fading with it. On its way out it keeps what it held and takes no click. A list that follows typing,
 suggestions or a tag field's offers, goes at once: it comes and goes between two letters.
 
-**A soft shadow is left where the new look has not reached**: `shadow-overlay`, under a folded panel
-opened over the grid at `--z-overlay`, the drag ghost and the search field's refusal.
+**One soft shadow is left**, `shadow-overlay`, under a folded panel opened over the grid at
+`--z-overlay`. What is dragged and what the search field refuses lie over the window with the outline
+and no shadow, since neither can be pressed.
 
 **The small one says a thing can be pressed.** `raise` draws both parts of it: an `--outline` (2px) in
 `line` inside the edge, and a shadow of the same black, `--raise` (2px) down and to the right, with no
@@ -981,7 +993,9 @@ menu, a dropdown's choices, the tag sheet or a question's folded answers are ope
 came from stays lifted; Move to… and Export… settle back. What opens stands against the button's place
 at rest and keeps still while it moves. A button that cannot be pressed now lies flat: no fill, no
 shadow, a `line-off` outline, its words and its glyph in `fg-dim`. None of it takes room or moves what
-stands beside it. Under reduced motion it lifts and goes down at once.
+stands beside it. Under reduced motion it lifts and goes down at once. A folder a search found is as
+large as several buttons, so `raise-card` makes its shadow `--raise-card` (3px) deep, and its focus
+ring stands clear of that.
 
 **Nothing else is raised.** A count, a heading, a message, a plain fact and a tag that cannot be
 pressed are flat, and a message's outline alone sets it off: only the buttons in it are raised. So is
@@ -992,10 +1006,10 @@ for one that does not.
 
 ## Shapes
 
-Six radii: `overlay` for what lies over the window and a message over the grid; `plate` for a video's
+Six radii: `overlay` for what lies over the window, a message over the grid and a folder a search found; `plate` for a video's
 controls; `control` for a control, a row, a tile and the picture in the pane; `nested` for anything
 inside one, such as an option, a label chip or a small button; `box` for a tile's selection box, a
-frame of the strip and a picture in the cover picker; `badge` for a small plate over a picture, a
+frame of the strip, a picture in the cover picker and the one on a folder's card; `badge` for a small plate over a picture, a
 checkbox, a key and a step of the breadcrumb. A tag is a pill, so the two chip families differ by
 shape, never by height.
 
@@ -1158,46 +1172,64 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   glass in `glyph-bar` `fg-dim`, the terms as chips, then the words in `ui` `fg`, or the word Search in
   `fg-dim` while it holds nothing, the caret in it or not. Arriving by Ctrl+F draws the focus ring; a
   click makes the outline `line-strong` instead. While focused with no scope,
-  where you stand is offered at its end: a `badge`-tall plate at the `badge` corner edged in dashed
-  `line-strong`, its place's outlined glyph and "in Cairo" in `small` `fg-dim`, then, only while Tab
-  would take it, a key cap, `eyebrow` "Tab" on `panel` at the `badge` corner; under
-  the pointer it lifts to `panel` with `fg` ink. A query that does not read turns the outline
-  `danger-ink`, underlines the character in it, and hangs one sentence below it on `card` in a
-  `line-danger` ring with the warning glyph.
-- **Suggestion list.** Under the search field while a word is being typed, at the field's width:
-  the menu's surface and its options. A row is its kind's glyph in `fg-mid`, since finding a tag is
-  not tagging
+  where you stand is offered at its end: `term` tall at the `nested` corner in a dashed `line-strong`
+  outline, its place's outlined glyph and "in Cairo" in bold `small` `fg-mid`, then, only while Tab
+  would take it, "Tab" in `key` `fg-dim` on `panel` at the `badge` corner; under the pointer it takes
+  the `wash` and `fg`. It takes half the field at most, a long name cut. The words keep 4rem while the
+  caret is in them, and at rest no more than they are long. A field narrower than `--container-offer`
+  makes no offer, and one narrower than `--container-search-glass` that holds terms leaves out the
+  glass, so the … that stands for them always has its place. A query that does not read turns the outline
+  `danger-ink`, underlines the character in it, and hangs one sentence below it, flat on `card` in an
+  `--outline` of `line` with the `danger-ink` warning glyph: only what is wrong is red.
+- **Suggestion list.** Under the search field while a word is being typed, at the field's width and
+  never under `offers`: the menu's surface and its options. A row is its kind's glyph in `fg-mid`, since
+  finding a tag is not tagging
   (text-aa, the filled folder, tag, tag-simple), the term as the field will show it, and the
   kind's word at the end in `small` `fg-dim`: Words, Folder, Tag, Label. A folder is its path in
   `fg-dim` and its title in `fg`; a tag and a label are their term chips. A `rule` parts the
-  Words row from the rest. The row under the pointer or the arrow keys is on `chosen`.
+  Words row from the rest. The row under the pointer or the arrow keys is on `chosen`. In a window too
+  short for all of them the list scrolls, and keeps the arrows' row in sight.
 - **Term chip.** A search term the field understood, in the shape its kind has in the pane's
-  details, at `badge` height in `small`: a folder or a place a square at the `badge` corner with its
-  filled glyph in `fg-dim`, a tag a `tag-ground` pill, a label its key sunk on `panel` beside
-  its value on `raised`, all flat. In the field each ends with a `size-4` × at the `mark-badge` corner;
-  Backspace turns the last one `fg-mid` with `panel` ink before removing it. Words are never chips.
+  details, bold `small`: a folder or a place a square at the `nested` corner with its
+  filled glyph in `fg-dim`, a tag a `tag-ground` pill, a label its key sunk beside its value. **It has
+  neither outline nor shadow**, since it cannot be pressed. `term` tall in the field and the list,
+  `chip` tall in the results' header. Its grey is `raised` in the field and the `wash` elsewhere, a
+  label's key `panel` in the field and `ground` elsewhere. In the field each ends with a round
+  `chip-remove` ×, on `chosen` under the pointer, `raised` on a tag; Backspace turns the last one
+  `fg-mid` with `panel` ink before removing it. Words are never chips.
+- **Line of terms.** What has no room is cut between two terms and never through one, and a … in
+  `fg-mid` stands where it was, its tooltip the whole query. The field keeps the last terms, where the
+  next is added, and the results' header the first. The only term there is
+  room for ends in an ellipsis, down to `header-name-min`; under that a letter of it would say less, and
+  the … stands for them all, though a term Backspace has lit stays. A term out of sight is still read aloud.
 - **Results header.** The grid's header for a search: the back glyph button, then the query's
-  terms read-only, words in `ui` `fg` and every other term its chip, the count after them in
+  terms read-only and in its order, words in `title` `fg` and every other term its chip, the count after them in
   `small` `fg-dim`, and Search Everywhere as a button while the query holds a scope.
   Narrowing, it follows the header's order: its count goes before its terms are cut, and after
   everything else Search Everywhere keeps only a search glyph.
-- **Folder card.** A folder a search found, raised as one plain button: `card` wide at the `control`
-  corner. Its cover is `card-cover` by
-  `card-cover-height` at the `badge` corner; beside it the name in `row` at 800, the
-  folders above it and what it holds, in Pictures | 5 files, in `small` `fg-dim`, and what it matched, key first. In its top-right
-  corner, a tile-inset in, the glass: a flat `size-6` square at the `nested` corner, the search glyph
-  in `fg-dim`, `chosen` with `fg` under the pointer. Folders come under a run heading, before the files, which then take one of their own.
-- **Drag ghost.** One `control`-tall line following the pointer, `--ghost-x` and `--ghost-y` from
-  its tip, or as far to its left where the window has no room on the right, as over the pane: `card`
-  at the `control` corner in a `line` ring, with the overlay shadow. It holds the pressed file's
-  picture, or the first carried one's that has one, as a `ghost-thumb` square at the `badge` corner,
-  the rest stacked `--ghost-stack` behind it in `line-strong`, then its words in bold `ui` `fg`: the
-  count, the act, or after a `danger-ink` prohibit the reason. A tree row that will take the drop, a
-  source's heading included, is on `drop` inside a 2px `move-ink` ring, all its ink `fg`; on one that
-  refuses, what the row holds fades to `--refused` and the pointer lights nothing. Files from
-  Explorer wear the same ghost under Explorer's own picture, the hatch where a picture will be since
-  nothing is read until they land, and say Copy rather than Move. A folder's grid that will take
-  them wears the row's 2px `move-ink` ring inside its edge at the `control` corner, and no tint.
+- **Folder card.** A folder a search found, raised as one plain button on its deeper shadow: `card`
+  wide, or as wide as the grid where that is less, at the `overlay` corner, `card-gap` apart. Its
+  picture is `card-cover` by `card-cover-height` at the `box` corner in an `--outline` of `line`, and
+  **stays where it is while the card lifts and goes down**. Beside it the name in `heading` `fg`; the
+  folders above it and what it holds, in Pictures | 5 files; and what it matched, Tag: **dawn**, those two
+  in `small` `fg-mid` with the match in bold `fg`. An empty folder's holds no-picture at `glyph-none`.
+  In a card narrower than `--container-card` the picture goes over the words. In its top-right
+  corner is the glass: a flat `size-7` square at the `box` corner, the search glyph
+  in `fg-mid`, `chosen` with `fg` under the pointer. Folders come under a run heading, before the files,
+  which then take one of their own.
+- **Drag ghost.** What a drag carries, following the pointer `--ghost-x` and `--ghost-y` from
+  its tip, or to its left and over it where the window has no room, and always whole in the window. Flat
+  on `card` at the `control` corner in an `--outline` of `line`. It holds the pressed file's
+  picture, or the first carried one's that has one, `ghost-thumb` by `ghost-thumb-height` in an outline
+  of its own, the rest stacked `--ghost-stack` behind it in `line-strong`, then its words in bold `ui`
+  `fg`: the count, the act, or after a `danger-ink` prohibit the reason. A long name wraps, `ghost` wide
+  at most. A tree row that will take the drop, a
+  source's heading included, is on `drop` inside a 2px `move-ink` ring, all its ink `fg` and a folder's
+  glyph open; on one that refuses, what the row holds fades to `--refused` and the pointer lights
+  nothing. Files from Explorer wear the same ghost under Explorer's own picture, the hatch where a
+  picture will be since nothing is read until they land, and say Copy rather than Move. A folder's grid
+  that will take them wears the row's 2px `move-ink` ring inside its edge at the `control` corner, over
+  the tiles, and no tint.
 - **Checkbox.** A `badge` square at the `badge` corner on `ground` in a `line-strong` outline, since a
   black one would not be seen; ticked, filled with `move` in a `line` outline, the check in `on-act`; its sentence beside it in `fg-mid`,
   `fg` under the pointer or ticked. The ring the keyboard sees is on the square.
@@ -1395,23 +1427,26 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   it, a plain raised button `strip-step` wide and as tall as a frame, disabled at the first or last.
   The `in-pane` ring grows in over `--motion-size`, and over `--motion-key` (60ms) for the keyboard,
   whose own ring lies inside a frame's outline, since the strip would cut one outside it.
-- **Empty state.** A `glyph-large` glyph in `fg-faint` over a Title Case line in `empty`,
+- **Empty state.** A `glyph-large` glyph in `fg-dim` over a Title Case line in `empty`,
   but for a state word, which keeps its own case: Archive is offline.
   One shape for every empty place, with its own glyph and its own words: a cleared Sorting Box, an
   emptied Trash, a folder of folders, an empty folder, an unreachable source, the pane with
   nothing clicked or a file gone, a list a filter narrows to nothing, the `search` glyph over
   Nothing Matches “zebra”, and navigation when the index would not open, the `warning`
   glyph over Could Not Open the Index, why under it and Retry. A line under the title carries a
-  count, a name, a path, a query or a reason — `small`, held to a `note` measure, a path in
-  `--font-mono` — or there is no line; it never explains the app. Where there is one move worth offering it follows as
+  count, a name, a path, a query or a reason — `ui` at 600 in `fg-mid`, held to a `note` measure, a
+  query in `fg` at 800, a path in `--font-mono` — or there is no line; it never explains the app. Where there is one move worth offering it follows as
   buttons: a folder's folders, and Add Sorting Source… under Nothing to Sort; most
-  places have none.
+  places have none. One taller than its place scrolls from its glyph down:
+  in the grid with the grid, in the pane with the pane, and under a filter field or a section's name, as
+  in Settings, in the room left to it, `EmptyRoom`. In a room under 8rem tall it leaves out its glyph.
 - **First launch.** The empty state of the grid with no sources, and the one that says what to do:
-  its lead in `small` `fg-dim`, then the ways in, each `first-way` wide, an `add` button with its
-  `plus` over the line saying what it is for. They stand side by side, or one over the other where
-  they do not fit. Where the whole is taller than the grid the glyph goes, the lead keeps its second
-  half, and each line becomes its button's tooltip. While the picker is open every way waits,
-  disabled. The header above it is a bare strip, and the pane beside it is empty.
+  its line in `welcome`, its lead in `ui` at 600 in `fg-mid`, then the ways in, `first-ways` across
+  between them, each an `add` button with its `plus` over the line saying what it is for, left-aligned.
+  They stand side by side, or one over the other where one would be under `first-way`. Where the whole
+  is taller than the grid the glyph goes; where that is not enough its line is in `empty`, the lead
+  keeps its second half, and each way's line becomes its button's tooltip. While the picker is open
+  every way waits, disabled. The header above it is a bare strip, and the pane beside it is empty.
 - **Stand-in.** A tile still being read: `panel` at the `control` corner, in rows of photograph
   shapes at the tile size, filling the view until the place's tiles arrive. Never a spinner.
 - **Plate.** A small fact laid over a picture: `badge`-tall at the `badge` corner on `veil`, bold
@@ -1587,7 +1622,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   files, which stay there; when what it forgets cannot be read, it says any source added since is
   forgotten and its files stay in the bin, with no names or count, and while it restores the answers give way to the walk's line and bar inside the same
   ring, and Settings holds still: the rail's sections and its filter field are disabled, those
-  not shown in `fg-dim`, and Esc and the close wait. The list scrolls inside the group, and No Backups Yet takes its place when there are none.
+  not shown in `fg-dim`, and Esc and the close wait. The list scrolls inside the group, and No Backups Yet takes its
+  place when there are none, the whole section then scrolling where it is too short for that.
 - **Row question.** A question on the row it is about, in the source row's remove shape: the row and
   the question inside one `line-danger` ring, the `warning` glyph in `danger-ink` at `icon` and the
   question in `ui` `fg-mid` with the terms it names in `fg`, over its answers at the question's

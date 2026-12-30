@@ -65,6 +65,7 @@ export function EmptyPlace({ place }: { place: Place }) {
       {inside.map((child) => (
         <Button
           key={child.id}
+          named
           glyph="folder"
           filled
           onClick={() =>

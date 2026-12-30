@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 
 import { settled } from "../dev/places";
 import { recording } from "../dev/recording";
+import { overlapping, past, slides } from "../dev/room";
 import type { FolderDetail } from "../ipc/bindings/FolderDetail";
 import type { Progress } from "../ipc/bindings/Progress";
 import type { Stayed } from "../ipc/bindings/Stayed";
@@ -127,63 +128,6 @@ const SIZES = [
 ] as const;
 const called = ([width, height, size]: readonly [number, number, number]) =>
   `${width} by ${height} at ${size / 0.16}%`;
-
-/** What is drawn past either side of `within`: a word, a control or a picture. */
-function past(within: Element) {
-  const edge = box(within);
-  return [...within.querySelectorAll("*")]
-    .filter((one) => !one.closest("[inert], [popover], .sr-only"))
-    .filter((one) => one.checkVisibility({ visibilityProperty: true }))
-    .filter((one) => {
-      const { left, right, width } = box(one);
-      return width > 0 && (left < edge.left - 0.5 || right > edge.right + 0.5);
-    })
-    .map((one) => `${one.tagName} ${one.textContent?.slice(0, 40)}`);
-}
-
-/** What of an element is in sight inside `within`, once each scroller between has cut it. */
-function seen(one: Element, within: Element) {
-  let { left, right, top, bottom } = box(one);
-  for (let up = one.parentElement; up && within.contains(up); up = up.parentElement) {
-    if (getComputedStyle(up).overflowY === "visible") continue;
-    const edge = box(up);
-    [left, right] = [Math.max(left, edge.left), Math.min(right, edge.right)];
-    [top, bottom] = [Math.max(top, edge.top), Math.min(bottom, edge.bottom)];
-  }
-  return { left, right, top, bottom, name: one.getAttribute("aria-label") ?? one.textContent };
-}
-
-/** Pairs of buttons, boxes and radios inside `within` that lie over one another. */
-function overlapping(within: Element) {
-  const all = [...within.querySelectorAll("button, label")]
-    .filter((one) => !one.closest("[inert], [popover]"))
-    .map((one) => ({ one, ...seen(one, within) }))
-    .filter((each) => each.right > each.left && each.bottom > each.top);
-  return all.flatMap((a, index) =>
-    all
-      .slice(index + 1)
-      .filter((b) => !a.one.contains(b.one) && !b.one.contains(a.one))
-      .filter(
-        (b) =>
-          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
-          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5,
-      )
-      .map((b) => `${a.name} over ${b.name}`),
-  );
-}
-
-/** Every box inside `within` that something could scroll sideways, but for a name cut short. */
-const slides = (within: Element) =>
-  [within, ...within.querySelectorAll("*")]
-    .filter((one) => getComputedStyle(one).textOverflow !== "ellipsis")
-    .filter((one) => {
-      const was = one.scrollLeft;
-      one.scrollLeft = 1000;
-      const slid = one.scrollLeft !== was;
-      one.scrollLeft = was;
-      return slid;
-    })
-    .map((one) => `${one.tagName} ${one.className} ${one.textContent?.slice(0, 40)}`);
 
 /** The scroller the messages over the grid share. */
 const messagesIn = () =>

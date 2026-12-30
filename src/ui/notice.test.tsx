@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-
+import { painted } from "../dev/ink";
 import { settled } from "../dev/places";
-import { contrast, type Rgb } from "../lib/contrast";
+import { contrast } from "../lib/contrast";
 import { Band } from "./Band";
 import { Banner, LIST_HEADING, LIST_ROW, LIST_WHY, ListName, listRow } from "./Banner";
 import { Button } from "./Button";
@@ -21,18 +21,6 @@ afterEach(() => {
   delete document.documentElement.dataset.theme;
 });
 
-/** A colour as the browser paints it, read back from one canvas pixel. */
-function painted(colour: string): Rgb {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1;
-  canvas.height = 1;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("no 2d canvas");
-  context.fillStyle = colour;
-  context.fillRect(0, 0, 1, 1);
-  const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data;
-  return [red, green, blue];
-}
 const token = (role: string) =>
   painted(getComputedStyle(document.documentElement).getPropertyValue(`--color-${role}`).trim());
 const ink = (element: Element) => painted(getComputedStyle(element).color);

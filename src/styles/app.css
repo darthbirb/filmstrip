@@ -46,6 +46,8 @@
   /* What can be pressed: how deep its shadow is, and how far it lifts under the pointer. */
   --raise: 2px;
   --lift: 1px;
+  /* How deep it is under a folder a search found, as large as it is. */
+  --raise-card: 3px;
   /* How deep the shadow is under what lies over the window. */
   --drop: 4px;
   /* How much of its own colour a filled control keeps under the pointer; the rest is white. */
@@ -224,6 +226,12 @@
   --ease-pop: cubic-bezier(0.3, 1.5, 0.5, 1);
   /* A panel narrower than this says a source is offline with its glyph alone. */
   --container-offline: 12.5rem;
+  /* A search field narrower than these has no room beside the words being typed for the offer of
+     where you stand, and then for its own glyph beside the … that stands for its terms. */
+  --container-offer: 10rem;
+  --container-search-glass: 7rem;
+  /* A folder a search found narrower than this has its picture over its words. */
+  --container-card: 16rem;
   /* The name beside the mark, the search field at its least and the caption buttons. A window bar
      narrower than this keeps the mark alone. */
   --container-bar-name: 24.5rem;
@@ -252,7 +260,8 @@
   --spacing-bar-search: 32.5rem;
   /* The narrowest the search field gets, before the name beside the mark goes instead. */
   --spacing-bar-search-min: 5rem;
-  /* The shortest the grid's header cuts the name of the place it shows. */
+  /* The shortest the grid's header cuts the name of the place it shows, and a line of terms the only
+     one it has room for. */
   --spacing-header-name-min: 4.5rem;
   --spacing-row: 2.25rem;
   --spacing-row-inset: 0.5rem;
@@ -302,12 +311,17 @@
   --spacing-row-action: 4.625rem;
   /* The walk's bar where a section's head had its button, as the Trash shows emptying. */
   --spacing-head-progress: 6rem;
-  /* A dragged ghost's picture. */
-  --spacing-ghost-thumb: 1.5rem;
-  /* A folder a search found: the card, and the picture that stands for it. */
-  --spacing-card: 17rem;
-  --spacing-card-cover: 5rem;
-  --spacing-card-cover-height: 3.75rem;
+  /* What a drag carries, before its words wrap, and its picture. */
+  --spacing-ghost: 22rem;
+  --spacing-ghost-thumb: 2.125rem;
+  --spacing-ghost-thumb-height: 1.625rem;
+  /* A search's term in the field, inside the field's outline. */
+  --spacing-term: 1.375rem;
+  /* A folder a search found: the card, the space between two, and the picture that stands for it. */
+  --spacing-card: 21.25rem;
+  --spacing-card-gap: 0.875rem;
+  --spacing-card-cover: 5.75rem;
+  --spacing-card-cover-height: 4.375rem;
   /* A folder's band: the picture beside its details, smaller in a window short for its text. */
   --spacing-band-cover: min(11rem, 38dvh);
   --spacing-band-cover-height: min(8.25rem, 28.5dvh);
@@ -343,13 +357,17 @@
   --spacing-dialog-rail: 13rem;
   /* The measure of the line under an empty state's title, so it never runs the grid's width. */
   --spacing-note: 34ch;
-  /* Each of the two ways in at first launch, its line wrapping under its button. */
+  /* The ways in at first launch side by side, and the least each takes before they stack. */
+  --spacing-first-ways: 38.75rem;
   --spacing-first-way: 14rem;
 
   --text-title: 1.3125rem;
   --text-title--line-height: 1.75rem;
   --text-title--font-weight: 800;
   --text-title--letter-spacing: -0.015em;
+  --text-welcome: 1.5rem;
+  --text-welcome--line-height: 2rem;
+  --text-welcome--font-weight: 800;
   --text-dialog: 1.1875rem;
   --text-dialog--line-height: 1.625rem;
   --text-dialog--font-weight: 800;
@@ -414,7 +432,7 @@
   /* Where a tile has no picture. */
   --text-glyph-none: 1.375rem;
   --text-glyph-none--line-height: 1;
-  --text-glyph-large: 2rem;
+  --text-glyph-large: 2.375rem;
   --text-glyph-large--line-height: 1;
 }
 
@@ -503,6 +521,11 @@
 @position-try --corner {
   inset: auto var(--drop) var(--drop) auto;
   margin: 0;
+}
+
+/* What hangs from the search field, where neither edge of a narrow field leaves it room. */
+@position-try --slide-across {
+  inset-inline: auto var(--spacing-tile-inset);
 }
 
 /* A box arriving under the row above it: it grows, lifts and fades as one move, and at rest it is
@@ -603,6 +626,14 @@
   --at-rest: 0px;
   --at-hover: var(--raise);
   --at-press: var(--lift);
+}
+
+/* With `raise`, on a folder a search found: a deeper shadow, and the ring clear of it. */
+@utility raise-card {
+  --at-rest: var(--raise-card);
+  --at-hover: calc(var(--raise-card) + var(--lift));
+  --at-press: var(--raise-card);
+  --focus-gap: calc(var(--raise-card) + var(--lift));
 }
 
 /* A button that is one part of such a chip: it reaches as far as the chip moves, so a click at its
@@ -768,6 +799,9 @@
   top: --spacing(-1.25);
   right: max(--spacing(-1.75), --spacing(0.5) - (100cqi - var(--spacing-rail-button)) / 2);
 }
+
+/* An empty state in an `EmptyRoom` too short for its glyph over its words. */
+@custom-variant short (@container (height < 8rem));
 
 /* The short faint line between two figures. DESIGN.md "Shapes". */
 @utility upright {

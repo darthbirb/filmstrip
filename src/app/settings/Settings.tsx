@@ -10,7 +10,7 @@ import {
 import type { Theme } from "../../ipc/bindings/Theme";
 import { Band } from "../../ui/Band";
 import { Dropdown } from "../../ui/Dropdown";
-import { NothingMatches } from "../../ui/EmptyState";
+import { EmptyRoom, NothingMatches } from "../../ui/EmptyState";
 import { Glyph } from "../../ui/Glyph";
 import { GlyphButton } from "../../ui/GlyphButton";
 import type { GlyphName } from "../../ui/glyphs";
@@ -322,8 +322,10 @@ function Body({ onClose, section, asking }: Omit<Props, "open">) {
             )}
           </section>
         ) : (
-          <div className="min-h-0 flex-1 px-6 pt-14">
-            <NothingMatches term={query.trim()} />
+          <div className="flex min-h-0 flex-1 flex-col pt-14">
+            <EmptyRoom>
+              <NothingMatches term={query.trim()} />
+            </EmptyRoom>
           </div>
         )}
         <Failed />

@@ -225,9 +225,14 @@ export function Backups() {
     );
   };
 
+  // Then nothing in the section scrolls of its own, so all of it does.
+  const none = backups.length === 0 && pending === null;
+
   return (
     <div ref={root} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-6 pt-1.5 pb-4">
+      <div
+        className={`flex min-h-0 flex-1 flex-col gap-2.5 px-6 pt-1.5 pb-4 ${none ? "overflow-auto" : ""}`}
+      >
         <Head count={count} onBackUp={backUp} />
         <Rows
           rows={[
@@ -250,8 +255,8 @@ export function Backups() {
             },
           ]}
         />
-        {backups.length === 0 && pending === null ? (
-          <div className="flex min-h-0 flex-1 flex-col justify-center rounded-control bg-panel inset-ring inset-ring-line">
+        {none ? (
+          <div className="min-h-fit flex-1 rounded-control bg-panel inset-ring inset-ring-line">
             <EmptyState glyph="backups" title="No Backups Yet" />
           </div>
         ) : (

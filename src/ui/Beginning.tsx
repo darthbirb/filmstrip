@@ -20,19 +20,21 @@ type Props = {
 
 /**
  * The empty state for someone who has seen nothing yet: a lead, then each way to begin over what
- * it is for. Where the whole of it is taller than its place the glyph goes, and each line becomes
- * its button's tooltip. DESIGN.md "Components".
+ * it is for. Where the whole of it is taller than its place the glyph goes, and where that is not
+ * enough each line becomes its button's tooltip. DESIGN.md "Components".
  */
 export function Beginning(props: Props) {
   const { ways, waiting } = props;
   const place = useRef<HTMLDivElement>(null);
   const whole = useRef<HTMLDivElement>(null);
-  const [cut, setCut] = useState(false);
+  const [cut, setCut] = useState<Cut>("none");
 
   const measure = () => {
     const room = place.current?.getBoundingClientRect().height ?? 0;
     const needs = whole.current?.getBoundingClientRect().height ?? 0;
-    if (room > 0) setCut(needs > room);
+    const [glyph, title] = whole.current?.querySelectorAll<HTMLElement>(".glyph, p") ?? [];
+    const without = needs - ((title?.offsetTop ?? 0) - (glyph?.offsetTop ?? 0));
+    if (room > 0) setCut(needs <= room ? "none" : without <= room ? "glyph" : "lines");
   };
   useLayoutEffect(measure);
   const resized = useEffectEvent(measure);
@@ -69,33 +71,40 @@ export function Beginning(props: Props) {
       {/* The whole of it, out of sight, so what has no room is measured. */}
       <div inert aria-hidden className="invisible absolute inset-0 overflow-hidden">
         <div ref={whole}>
-          <Face {...props} cut={false} />
+          <Face {...props} cut="none" />
         </div>
       </div>
     </div>
   );
 }
 
+/** What has gone for want of height: nothing, the glyph, or every way's line with it. */
+type Cut = "none" | "glyph" | "lines";
+
 type FaceProps = Omit<Props, "ways"> & {
-  cut: boolean;
+  cut: Cut;
   ways: readonly (Omit<Way, "onClick"> & { onClick: (button: HTMLButtonElement) => void })[];
 };
 
-function Face({ glyph, title, lead, short, ways, waiting, cut }: FaceProps) {
+function Face({ glyph, title, lead, short, ways, waiting, cut: gone }: FaceProps) {
+  const cut = gone === "lines";
   return (
     <div
-      className={`flex w-full flex-col items-center gap-2 text-center ${cut ? "px-2" : "px-6 py-4"}`}
+      className={`flex w-full flex-col items-center text-center ${cut ? "gap-1 px-2" : "gap-1.75 px-5 py-3"}`}
     >
-      {!cut && <Glyph name={glyph} className="text-fg-faint text-glyph-large" />}
-      <p className="m-0 text-empty text-fg">{title}</p>
-      <p className="m-0 max-w-(--spacing-note) text-pretty text-fg-dim text-small">
+      {gone === "none" && <Glyph name={glyph} className="mb-1 text-fg-dim text-glyph-large" />}
+      <p className={`m-0 text-fg ${cut ? "text-empty" : "text-welcome"}`}>{title}</p>
+      <p className="m-0 max-w-first-ways text-pretty font-semibold text-fg-mid text-ui">
         {cut ? short : lead}
       </p>
       <div
-        className={`flex max-w-full flex-wrap justify-center gap-x-6 ${cut ? "gap-y-1.5 pt-1.5" : "gap-y-3 pt-4"}`}
+        className={`flex max-w-full flex-wrap ${cut ? "justify-center gap-x-2.25 gap-y-1.5 pt-1.5" : "mt-3 w-first-ways gap-x-8 gap-y-4"}`}
       >
         {ways.map((way) => (
-          <div key={way.label} className="flex w-first-way max-w-full flex-col items-center gap-2">
+          <div
+            key={way.label}
+            className={`flex max-w-full flex-col items-start gap-2.5 text-left ${cut ? "" : "min-w-0 flex-1 basis-first-way"}`}
+          >
             <Button
               glyph={way.glyph}
               kind="add"
@@ -106,9 +115,7 @@ function Face({ glyph, title, lead, short, ways, waiting, cut }: FaceProps) {
               {way.label}
             </Button>
             {!cut && (
-              <p className="m-0 max-w-(--spacing-note) text-pretty text-fg-dim text-small">
-                {way.line}
-              </p>
+              <p className="m-0 text-pretty font-semibold text-fg-mid text-ui">{way.line}</p>
             )}
           </div>
         ))}

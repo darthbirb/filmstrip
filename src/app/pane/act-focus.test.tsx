@@ -136,7 +136,8 @@ async function besideGrid(file: number, from: Place, grid: Place = from) {
 }
 
 /** Whether the grid itself, not one of its tiles, holds the focus. */
-const onGrid = () => document.activeElement?.matches('section[aria-label="Grid"] > div') ?? false;
+const onGrid = () =>
+  document.activeElement?.matches('section[aria-label="Grid"] [data-drop="grid"]') ?? false;
 
 async function restoreTo(screen: Awaited<ReturnType<typeof besideGrid>>["screen"]) {
   await screen

@@ -16,6 +16,7 @@ import { readQuery, searchSuggestions } from "../../ipc/commands";
 import { Glyph } from "../../ui/Glyph";
 import type { GlyphName } from "../../ui/glyphs";
 import { TermChip } from "../../ui/TermChip";
+import { TermLine } from "../../ui/TermLine";
 import { withKey } from "../../ui/tooltip";
 import { unasked } from "../failure";
 import { backFrom, getPlace, type Place, placeKey, usePlace } from "../place";
@@ -257,6 +258,9 @@ export function SearchField() {
   const marked = fault && marksCharacter(fault.why) ? fault.at - prefix : -1;
   const marking = marked >= 0 && marked < text.length;
   const resting = !focused && chips.length === 0 && text === "";
+  // The words keep room for the caret, but not from the terms while Backspace has lit the last; at
+  // rest they need no more than they are long.
+  const words = plated ? "0px" : focused ? "100%" : `${text.length && text.length + 1}ch`;
   const ring = fault
     ? "inset-ring-danger-ink"
     : focused && !ringed
@@ -268,7 +272,7 @@ export function SearchField() {
     <div
       ref={frame}
       style={{ anchorName: anchor } as CSSProperties}
-      className={`relative flex h-full min-w-0 flex-1 cursor-text items-center gap-2 overflow-hidden rounded-control pr-1 pl-3 inset-ring-(length:--outline) bg-ground transition-colors duration-(--motion-quick) motion-reduce:transition-none ${ring} ${focused ? "" : "hover:bg-wash"} ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap-field) outline-solid" : ""}`}
+      className={`@container relative flex h-full min-w-0 flex-1 cursor-text items-center gap-2 overflow-clip rounded-control pr-1.25 pl-3 inset-ring-(length:--outline) bg-ground transition-colors duration-(--motion-quick) motion-reduce:transition-none ${ring} ${focused ? "" : "hover:bg-wash"} ${ringed && focused ? "outline-(length:--focus-width) outline-focus outline-offset-(--focus-gap-field) outline-solid" : ""}`}
       onMouseDown={(event) => {
         setRinged(false);
         if (event.target !== input.current) {
@@ -277,23 +281,32 @@ export function SearchField() {
         }
       }}
     >
-      <Glyph name="search" className="text-fg-dim text-glyph-bar" />
+      <Glyph
+        name="search"
+        className={`text-fg-dim text-glyph-bar ${chips.length > 0 ? "@max-search-glass:hidden" : ""}`}
+      />
       {resting && <span className="truncate text-fg-dim text-ui">Search</span>}
-      {chips.map((chip, index) => (
-        <TermChip
-          key={chip.text}
-          shape={chip.shape}
-          text={chip.text}
-          plated={plated && index === chips.length - 1}
-          onRemove={() => {
-            setChips((held) => held.filter((_, at) => at !== index));
-            setFault(null);
-          }}
-        />
-      ))}
+      {chips.length > 0 && (
+        <TermLine keep="last" held={plated} whole={chips.map((chip) => chip.text).join(" ")}>
+          {chips.map((chip, index) => (
+            <TermChip
+              key={chip.text}
+              place={-index}
+              shape={chip.shape}
+              text={chip.text}
+              plated={plated && index === chips.length - 1}
+              onRemove={() => {
+                setChips((held) => held.filter((_, at) => at !== index));
+                setFault(null);
+              }}
+            />
+          ))}
+        </TermLine>
+      )}
       {/* Resting, the field is its one word; the input lies over it all, unseen, to take the click. */}
       <div
-        className={`h-full ${resting ? "absolute inset-0 opacity-0" : "relative min-w-16 flex-1"}`}
+        style={{ "--words": words } as CSSProperties}
+        className={`h-full text-ui ${resting ? "absolute inset-0 opacity-0" : "relative min-w-[min(--spacing(16),100%---spacing(6),var(--words))] flex-1 overflow-clip"}`}
       >
         {marking && (
           <div
@@ -353,7 +366,7 @@ export function SearchField() {
         />
       </div>
       {offering && (
-        // Dashed, because it is not yet a term. The caret stays in the field; Tab takes it too.
+        // Dashed, as what adds a term is. The caret stays in the field; Tab takes it too.
         <button
           type="button"
           tabIndex={-1}
@@ -361,12 +374,12 @@ export function SearchField() {
           title={withKey(`Search Only in ${placeName(here)}`, tabTakes ? "Tab" : null)}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void takeOffer()}
-          className={`flex h-badge shrink-0 items-center gap-1.25 whitespace-nowrap rounded-badge border-(length:--outline) border-line-strong border-dashed pl-1.5 text-fg-dim text-small hover:bg-panel hover:text-fg ${tabTakes ? "pr-0.75" : "pr-1.5"}`}
+          className={`flex h-term min-w-0 max-w-1/2 items-center gap-1.25 whitespace-nowrap rounded-nested border-(length:--outline) border-line-strong border-dashed pl-1.5 font-bold text-fg-mid text-small transition-colors duration-(--motion-quick) @max-offer:hidden hover:bg-wash hover:text-fg motion-reduce:transition-none ${tabTakes ? "pr-0.5" : "pr-1.5"}`}
         >
           <Glyph name={OFFER_GLYPHS[here.kind]} className="text-glyph-small" />
-          in {placeName(here)}
+          <span className="truncate">in {placeName(here)}</span>
           {tabTakes && (
-            <span className="flex items-center rounded-badge bg-panel px-1.25 text-eyebrow text-fg-dim">
+            <span className="shrink-0 rounded-badge bg-panel px-1.25 text-fg-dim text-key leading-4">
               Tab
             </span>
           )}
@@ -393,13 +406,15 @@ export function SearchField() {
               positionAnchor: anchor,
               top: "anchor(bottom)",
               left: "anchor(left)",
-              width: "anchor-size(width)",
+              width:
+                "max(anchor-size(width), min(var(--spacing-offers), 100dvw - 2 * var(--spacing-tile-inset)))",
+              positionTryFallbacks: "flip-inline, --slide-across",
             } as CSSProperties
           }
-          className="m-0 mt-1 flex min-h-control items-center gap-2 rounded-control border-0 bg-card px-2.5 py-1.5 text-fg text-ui shadow-overlay inset-ring inset-ring-line-danger"
+          className="inset-auto m-0 mt-tile-gap min-h-control items-center gap-2 rounded-control border-(length:--outline) border-line bg-card px-2.5 py-1.25 font-semibold text-fg text-ui open:flex"
         >
-          <Glyph name="warning" className="shrink-0 text-danger-ink text-glyph" />
-          <span className="text-pretty">{sentence}</span>
+          <Glyph name="warning" className="text-danger-ink text-icon" />
+          <span className="wrap-anywhere min-w-0 text-pretty">{sentence}</span>
         </div>
       )}
     </div>
