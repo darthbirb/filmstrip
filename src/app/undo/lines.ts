@@ -1,5 +1,6 @@
 import type { Batch } from "../../ipc/bindings/Batch";
 import type { Change } from "../../ipc/bindings/Change";
+import type { DeleteReport } from "../../ipc/bindings/DeleteReport";
 import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import type { UndoReport } from "../../ipc/bindings/UndoReport";
@@ -20,11 +21,8 @@ function leftLine(left: number, rows: readonly Stayed[], done: "moved" | "restor
   const count = formatCount(left);
   if (rows.length < left || rows.some((row) => letGo(row) || goneFrom(row)))
     return `${count} ${were(left)} not ${done}.`;
-  const places = new Set(
-    rows.map((one) => (one.at.kind === "trash" ? "the Trash" : folderOf(one))),
-  );
-  const [place] = places;
-  if (places.size === 1 && place) return `${count} stayed in ${place}.`;
+  const place = onePlace(rows);
+  if (place) return `${count} stayed in ${place}.`;
   return `${count} stayed ${left === 1 ? "where it was" : "where they were"}.`;
 }
 
@@ -393,28 +391,43 @@ const someOf = (name: string, count: number, whole: number) =>
     ? `${whose(name)} ${files(whole)}`
     : `${formatCount(count)} of ${whose(name)} ${files(whole)}`;
 
-/** The end of a kept folder's line: how many files stayed in it, or that it stayed when none did. */
-function keptLine(name: string, left: number, rows: readonly Stayed[]) {
-  return left > 0 && !rows.some(goneFrom)
+/**
+ * How many files a folder's delete is known to have left in it, those in a subfolder that stayed
+ * too; none when one has gone from the disk. `left` lists all but one no longer the file asked about.
+ */
+export function stayedInside({ refused, left }: DeleteReport) {
+  if (refused.some(goneFrom)) return 0;
+  const other = refused.filter(
+    (row) =>
+      row.kind === "file" && (row.reason.kind === "changed" || row.reason.kind === "otherDrive"),
+  );
+  return left.files.length + other.length;
+}
+
+/**
+ * The end of a kept folder's line: how many files stayed in it, once those that did account for
+ * all that did not go, since one can be moved out meanwhile; or only that it stayed.
+ */
+const keptLine = (name: string, left: number, stayed: number) =>
+  left > 0 && stayed === left
     ? `${formatCount(left)} stayed in ${name}.`
     : `${name} could not be deleted.`;
-}
 
 /**
  * The line at the foot after a folder's delete that kept the folder: what went is the act, and
  * it is undone as any move or delete of files is. `into` is the sorting source, or the Recycle Bin;
- * `gone` counts files no longer in the library when their turn came, and `rows` are what stayed.
+ * `gone` counts files no longer in the library when their turn came, `stayed` those known to be in it.
  */
 export function folderStayedLine(
   name: string,
   carried: number,
   whole: number,
   into: string | null,
-  gone = 0,
-  rows: readonly Stayed[] = [],
+  gone: number,
+  stayed: number,
 ) {
   const act = `Moved ${someOf(name, carried, whole)} to ${into ?? "the Recycle Bin"}.`;
-  return `${act}${alsoGone(gone)} ${keptLine(name, whole - carried - gone, rows)}`;
+  return `${act}${alsoGone(gone)} ${keptLine(name, whole - carried - gone, stayed)}`;
 }
 
 /** The banner's sentence for a folder that stayed: where its files went, counted, or why not. */
@@ -438,6 +451,14 @@ export function folderStayedBanner(
 /** Where a file that stayed is, by its folder's name, when it is in one. */
 const folderOf = (one: Stayed) => (one.at.kind === "folder" ? (one.at.path.at(-1) ?? null) : null);
 
+/** The one place every row is still in, or null: two folders can have one name. */
+function onePlace(rows: readonly Stayed[]) {
+  const [first] = rows;
+  const places = new Set(rows.map(({ at }) => (at.kind === "folder" ? at.folderId : at.kind)));
+  if (!first || places.size > 1) return null;
+  return first.at.kind === "trash" ? "the Trash" : folderOf(first);
+}
+
 /**
  * What the foot says when the Recycle Bin would not take files Delete sent it: what went, when
  * any did, out of all it was asked to delete, those no longer in the library, then where the
@@ -445,9 +466,8 @@ const folderOf = (one: Stayed) => (one.at.kind === "folder" ? (one.at.path.at(-1
  */
 export function binRefusedLine(rows: readonly Stayed[], trashed = 0, asked = 0, gone = 0) {
   const [first] = rows;
-  const places = new Set(rows.map(folderOf));
-  const [place] = places;
-  const where = places.size === 1 && place ? ` in ${place}` : " where they were";
+  const place = onePlace(rows);
+  const where = place ? ` in ${place}` : " where they were";
   const bin = trashed === 0 || gone > 0 ? "The Recycle Bin" : "It";
   const refused =
     rows.length === 1 && first
@@ -503,10 +523,10 @@ export function folderNoBinDetail(
   held: number,
   bytes: number,
 ) {
-  // One drive is the subject "its" reads back to; several are not.
-  const [Its, its] = drives.length === 1 ? ["Its", "its"] : ["The", "the"];
-  const all = held === 1 ? `${Its} file` : `${Its} ${files(held)}`;
-  const what = asked < held ? `${formatCount(asked)} of ${its} ${files(held)}` : all;
+  // Every file is on the drive, so "its" can read back to it; not to several, nor for some of them.
+  const the = drives.length === 1 ? "Its" : "The";
+  const all = held === 1 ? `${the} file` : `${the} ${files(held)}`;
+  const what = asked < held ? `${formatCount(asked)} of the ${files(held)}` : all;
   const it = asked === 1 ? "it" : "them";
   return `${noBinDrives(drives)}. ${what}, ${formatBytes(bytes)}, will be deleted permanently. Undo cannot bring ${it} back.`;
 }
@@ -554,9 +574,8 @@ export function forGoodKeptLine(
   gone = 0,
 ) {
   const [first] = rows;
-  const places = new Set(rows.map(folderOf));
-  const [place] = places;
-  const where = places.size === 1 && place ? ` in ${place}` : " where they were";
+  const place = onePlace(rows);
+  const where = place ? ` in ${place}` : " where they were";
   const kept =
     rows.length === 1 && first
       ? `${first.name} could not be deleted and stays${place ? ` in ${place}` : " where it was"}.`
@@ -600,14 +619,14 @@ export function folderKeptLine(
   binned: number,
   outright: number,
   whole: number,
-  gone = 0,
-  rows: readonly Stayed[] = [],
+  gone: number,
+  stayed: number,
 ) {
   const went = binned + outright;
   if (went === 0) return null;
-  if (outright === 0) return folderStayedLine(name, binned, whole, null, gone, rows);
+  if (outright === 0) return folderStayedLine(name, binned, whole, null, gone, stayed);
   const act = `Deleted ${someOf(name, went, whole)}${ofThem(binned, outright)}.`;
-  return `${act}${alsoGone(gone)} ${keptLine(name, whole - went - gone, rows)}`;
+  return `${act}${alsoGone(gone)} ${keptLine(name, whole - went - gone, stayed)}`;
 }
 
 /**

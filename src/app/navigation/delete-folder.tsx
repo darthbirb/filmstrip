@@ -32,6 +32,7 @@ import {
   folderStayedLine,
   holdsLine,
   reasonSentence,
+  stayedInside,
 } from "../undo/lines";
 import { getReport, type Report, showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
@@ -255,7 +256,7 @@ function settled(
     else if (line) setNews({ kind: "said", line });
     putAwayBanner(folder);
   } else if (forGood) {
-    const line = folderKeptLine(folder.name, binned, outright, held, gone, report.refused);
+    const line = folderKeptLine(folder.name, binned, outright, held, gone, stayedInside(report));
     if (line && batch) afterAct(batch, line);
     else if (line) setNews({ kind: "said", line });
     showReport({
@@ -267,7 +268,10 @@ function settled(
   } else {
     const carried = batch?.files ?? 0;
     if (batch)
-      afterAct(batch, folderStayedLine(folder.name, carried, held, into, gone, report.refused));
+      afterAct(
+        batch,
+        folderStayedLine(folder.name, carried, held, into, gone, stayedInside(report)),
+      );
     showReport({
       sentence: folderStayedBanner(folder.name, carried, held, into, gone),
       rows: report.refused,

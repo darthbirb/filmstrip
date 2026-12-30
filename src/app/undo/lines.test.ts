@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import fixture from "../../../tests/fixtures/reason-sentences.json?raw";
 import type { Act } from "../../ipc/bindings/Act";
+import type { DeleteReport } from "../../ipc/bindings/DeleteReport";
 import type { Reason } from "../../ipc/bindings/Reason";
 import type { Stayed } from "../../ipc/bindings/Stayed";
 import type { UndoReport } from "../../ipc/bindings/UndoReport";
@@ -44,6 +45,7 @@ import {
   restoredFailed,
   shownFailed,
   stayedGroups,
+  stayedInside,
   undoBannerLine,
   undoCancelledLine,
   undoFailedLine,
@@ -153,6 +155,15 @@ test("files left in several places stayed where they were, and one at a source's
   const [trips, lisbon] = [inFolder("Trips"), inFolder("Lisbon")];
   expect(actLine(batch(MOVE, 1204), [trips, lisbon])).toBe(
     "Moved 1,204 of 1,206 files to Cairo. 2 stayed where they were.",
+  );
+  const [day, other] = [4, 6].map(
+    (folderId): Stayed => ({ ...trips, at: { kind: "folder", folderId, path: ["A", "Day 1"] } }),
+  ) as [Stayed, Stayed];
+  expect(actLine(batch(MOVE, 3), [day, day])).toBe(
+    "Moved 3 of 5 files to Cairo. 2 stayed in Day 1.",
+  );
+  expect(actLine(batch(MOVE, 3), [day, other]), "two folders of one name").toBe(
+    "Moved 3 of 5 files to Cairo. 2 stayed where they were.",
   );
   const nowhere: Stayed = { ...trips, at: { kind: "folder", folderId: 9, path: [] } };
   expect(actLine(batch(MOVE, 3), [nowhere])).toBe(
@@ -307,7 +318,7 @@ test("the sentences a launch's message box shares are worded as it words them", 
 test("what the foot says when the Recycle Bin would not take what Delete sent it", () => {
   const at = (place: string) => ({
     kind: "folder" as const,
-    folderId: 1,
+    folderId: place.length,
     path: ["Pictures", place],
   });
   const refused = (name: string, place = "Cairo"): Stayed => ({
@@ -340,6 +351,11 @@ test("what the foot says when the Recycle Bin would not take what Delete sent it
   );
   expect(binRefusedLine([refused("a.mov"), refused("b.mov", "Lisbon")], 1)).toBe(
     "Moved 1 of 3 files to the Recycle Bin. It would not take 2 files, so they stay where they were.",
+  );
+  const [first, second] = [refused("a.mov", "Day 1"), refused("b.mov", "Day 1")];
+  const elsewhere = { ...second, at: { kind: "folder" as const, folderId: 9, path: ["Day 1"] } };
+  expect(binRefusedLine([first, elsewhere]), "two folders of one name").toBe(
+    "The Recycle Bin would not take 2 files, so they stay where they were.",
   );
   expect(binRefusedDetail(1)).toBe(
     "It may be too large for the Recycle Bin, or the Recycle Bin is turned off. Nothing was deleted.",
@@ -488,14 +504,13 @@ test("a folder's delete asks, and says what went when the folder stayed, as the 
   expect(holdsLine("Lisbon", 1, true)).toBe("Lisbon holds 1 file. Where should it go?");
   expect(holdsLine("Lisbon", 214, false)).toBe("Lisbon holds 214 files. Delete them too?");
   expect(holdsLine("Lisbon", 1, false)).toBe("Lisbon holds 1 file. Delete it too?");
-  expect(folderStayedLine("Lisbon", 211, 214, "Inbox")).toBe(
+  expect(folderStayedLine("Lisbon", 211, 214, "Inbox", 0, 3)).toBe(
     "Moved 211 of Lisbon’s 214 files to Inbox. 3 stayed in Lisbon.",
   );
-  const missing = inFolder("Lisbon", { kind: "notOnDisk", name: "a.jpg" });
-  expect(folderStayedLine("Lisbon", 213, 214, "Inbox", 0, [missing])).toBe(
+  expect(folderStayedLine("Lisbon", 213, 214, "Inbox", 0, 0)).toBe(
     "Moved 213 of Lisbon’s 214 files to Inbox. Lisbon could not be deleted.",
   );
-  expect(folderStayedLine("Trips", 5, 5, null)).toBe(
+  expect(folderStayedLine("Trips", 5, 5, null, 0, 0)).toBe(
     "Moved Trips’ 5 files to the Recycle Bin. Trips could not be deleted.",
   );
   expect(folderStayedBanner("Lisbon", 214, 214, "Inbox")).toBe(
@@ -687,10 +702,10 @@ test("the question says what goes permanently, its size, and what went to the Re
     "USB Drive (E:) has no Recycle Bin. Its 214 files, 3 MB, will be deleted permanently. Undo cannot bring them back.",
   );
   expect(folderNoBinDetail(["USB Drive (E:)"], 2, 5, mb)).toBe(
-    "USB Drive (E:) has no Recycle Bin. 2 of its 5 files, 1 MB, will be deleted permanently. Undo cannot bring them back.",
+    "USB Drive (E:) has no Recycle Bin. 2 of the 5 files, 1 MB, will be deleted permanently. Undo cannot bring them back.",
   );
   expect(folderNoBinDetail(["USB Drive (E:)"], 1, 5, mb)).toBe(
-    "USB Drive (E:) has no Recycle Bin. 1 of its 5 files, 1 MB, will be deleted permanently. Undo cannot bring it back.",
+    "USB Drive (E:) has no Recycle Bin. 1 of the 5 files, 1 MB, will be deleted permanently. Undo cannot bring it back.",
   );
   expect(folderNoBinDetail(["USB Drive (E:)"], 1, 1, mb)).toBe(
     "USB Drive (E:) has no Recycle Bin. Its file, 1 MB, will be deleted permanently. Undo cannot bring it back.",
@@ -703,12 +718,58 @@ test("the question says what goes permanently, its size, and what went to the Re
   );
 });
 
+test("a kept folder's line counts what stayed only when the files known to be in it are all of them", () => {
+  const list = (count: number) => ({
+    made: 0,
+    on: {},
+    files: Array.from({ length: count }, (_, at) => ({
+      uuid: `${at}`,
+      seen: { size: 1, mtime: 1, dir: null },
+    })),
+  });
+  const report = (refused: Stayed[], left: number): DeleteReport => ({
+    deleted: false,
+    refused,
+    outright: 0,
+    left: list(left),
+  });
+  const line = (carried: number, whole: number, one: DeleteReport) =>
+    folderStayedLine("Lisbon", carried, whole, null, 0, stayedInside(one));
+  const holds: Reason = { kind: "holds", name: "new.jpg", more: 0 };
+  const folder = (id: number, reason: Reason): Stayed => ({
+    ...inFolder("Lisbon", reason),
+    kind: "folder",
+    id,
+  });
+
+  expect(line(37, 40, report([folder(1, holds)], 0)), "three moved out, a new one keeps it").toBe(
+    "Moved 37 of Lisbon’s 40 files to the Recycle Bin. Lisbon could not be deleted.",
+  );
+  expect(line(36, 40, report([inFolder("Lisbon")], 1)), "three moved out, one refused").toBe(
+    "Moved 36 of Lisbon’s 40 files to the Recycle Bin. Lisbon could not be deleted.",
+  );
+  expect(line(37, 40, report([folder(2, { kind: "inUse" })], 3)), "a subfolder of three").toBe(
+    "Moved 37 of Lisbon’s 40 files to the Recycle Bin. 3 stayed in Lisbon.",
+  );
+  const changed = inFolder("Lisbon", { kind: "changed" });
+  expect(line(38, 40, report([inFolder("Lisbon"), changed], 1)), "one changed since").toBe(
+    "Moved 38 of Lisbon’s 40 files to the Recycle Bin. 2 stayed in Lisbon.",
+  );
+  const missing = inFolder("Lisbon", { kind: "notOnDisk", name: "a.jpg" });
+  expect(line(39, 40, report([missing], 1)), "one gone from the disk").toBe(
+    "Moved 39 of Lisbon’s 40 files to the Recycle Bin. Lisbon could not be deleted.",
+  );
+  expect(folderKeptLine("Lisbon", 0, 37, 40, 0, 0)).toBe(
+    "Deleted 37 of Lisbon’s 40 files permanently. Lisbon could not be deleted.",
+  );
+});
+
 test("what went permanently is said with no Undo, and what would not go is named", () => {
   const kept = (name: string, place = "Lisbon"): Stayed => ({
     kind: "file",
     id: name.length,
     name,
-    at: { kind: "folder", folderId: 1, path: ["Pictures", place] },
+    at: { kind: "folder", folderId: place.length, path: ["Pictures", place] },
     reason: { kind: "inUse" },
   });
   expect(forGoodLine(3, ["USB Drive (E:)"])).toBe(
@@ -748,19 +809,19 @@ test("what went permanently is said with no Undo, and what would not go is named
     "Deleted Trips and its 3 files, 2 of them permanently.",
   );
   expect(folderDeletedLine("Trips", 3, 0)).toBe("Deleted Trips and its 3 files.");
-  expect(folderKeptLine("Lisbon", 0, 213, 214)).toBe(
+  expect(folderKeptLine("Lisbon", 0, 213, 214, 0, 1)).toBe(
     "Deleted 213 of Lisbon’s 214 files permanently. 1 stayed in Lisbon.",
   );
-  expect(folderKeptLine("Trips", 1, 2, 4)).toBe(
+  expect(folderKeptLine("Trips", 1, 2, 4, 0, 1)).toBe(
     "Deleted 3 of Trips’ 4 files, 2 of them permanently. 1 stayed in Trips.",
   );
-  expect(folderKeptLine("Trips", 1, 0, 4)).toBe(
+  expect(folderKeptLine("Trips", 1, 0, 4, 0, 3)).toBe(
     "Moved 1 of Trips’ 4 files to the Recycle Bin. 3 stayed in Trips.",
   );
-  expect(folderKeptLine("Lisbon", 0, 214, 214)).toBe(
+  expect(folderKeptLine("Lisbon", 0, 214, 214, 0, 0)).toBe(
     "Deleted Lisbon’s 214 files permanently. Lisbon could not be deleted.",
   );
-  expect(folderKeptLine("Lisbon", 0, 0, 1)).toBeNull();
+  expect(folderKeptLine("Lisbon", 0, 0, 1, 0, 1)).toBeNull();
   expect(folderKeptBanner("Lisbon", 0, 213, 214)).toBe(
     "213 of Lisbon’s 214 files are gone permanently. Lisbon could not be deleted.",
   );
@@ -786,13 +847,13 @@ test("a folder's delete counts the files no longer in the library beside those i
   expect(folderDeletedLine("Lisbon", 0, 0, 40, 40)).toBe(
     "Deleted Lisbon. Its 40 files were no longer in the library.",
   );
-  expect(folderKeptLine("Lisbon", 0, 30, 40, 9)).toBe(
+  expect(folderKeptLine("Lisbon", 0, 30, 40, 9, 1)).toBe(
     "Deleted 30 of Lisbon’s 40 files permanently. 9 were no longer in the library. 1 stayed in Lisbon.",
   );
-  expect(folderKeptLine("Lisbon", 30, 0, 40, 9)).toBe(
+  expect(folderKeptLine("Lisbon", 30, 0, 40, 9, 1)).toBe(
     "Moved 30 of Lisbon’s 40 files to the Recycle Bin. 9 were no longer in the library. 1 stayed in Lisbon.",
   );
-  expect(folderKeptLine("Lisbon", 0, 0, 40, 9)).toBeNull();
+  expect(folderKeptLine("Lisbon", 0, 0, 40, 9, 31)).toBeNull();
   expect(folderKeptBanner("Lisbon", 0, 30, 40, 9)).toBe(
     "30 of Lisbon’s 40 files are gone permanently. 9 were no longer in the library. Lisbon could not be deleted.",
   );

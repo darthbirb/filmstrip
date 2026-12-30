@@ -150,7 +150,7 @@ export function TagSheet({ itemIds, anchor, maxHeight, onClose, onGone }: Props)
   const remove = (tag: SetTag) =>
     act(
       () => removeItemsTag(wanted(), tag.tagId),
-      `Could not take ${tag.key ? `${tag.key}: ${tag.value}` : tag.value} off ${them()}.`,
+      `Could not remove ${tag.key ? `${tag.key}: ${tag.value}` : tag.value} from ${them()}.`,
     );
 
   // A chip taken off with the keyboard hands its stop to the one after it.

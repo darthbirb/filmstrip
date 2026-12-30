@@ -404,6 +404,41 @@ test("a folder's delete cancelled partway says what went and that the folder sta
   });
 });
 
+test("a kept folder's line counts the files in a subfolder that stayed, never one moved out", async () => {
+  const batch: Batch = {
+    batchId: "f3",
+    act: { kind: "delete", from: null, one: null },
+    files: 9,
+    folders: 0,
+  };
+  const row = (id: number, name: string, reason: Reason): Stayed => ({
+    kind: "folder",
+    id,
+    name,
+    at: { kind: "folder", folderId: 6, path: ["Pictures", "Trips", "Cairo"] },
+    reason,
+  });
+  const stayed = { uuid: "u", seen: { size: 1, mtime: 1, dir: null } };
+  const ended = (refused: Stayed, left: number) => ({
+    ...folder,
+    batch,
+    report: {
+      deleted: false,
+      refused: [refused],
+      outright: 0,
+      left: { ...NONE_LEFT, files: Array.from({ length: left }, () => stayed) },
+    },
+  });
+  await afterDeleted(ended(row(60, "Day 1", { kind: "inUse" }), 3));
+  expect(getNews()).toMatchObject({
+    line: "Moved 9 of Cairo’s 12 files to the Recycle Bin. 3 stayed in Cairo.",
+  });
+  await afterDeleted(ended(row(6, "Cairo", { kind: "holds", name: "new.jpg", more: 0 }), 0));
+  expect(getNews()).toMatchObject({
+    line: "Moved 9 of Cairo’s 12 files to the Recycle Bin. Cairo could not be deleted.",
+  });
+});
+
 test("a folder's delete that went on after a crash counts the files that were gone in each end", async () => {
   const permanently = { ...folder, contents: { kind: "permanently" }, batch: null } as const;
   const gone = 4;

@@ -337,6 +337,29 @@ test("a note that could not be saved keeps what was written and says it is not s
   }
 });
 
+test("a label and a tag that would not come off are named as a removal at the foot", async () => {
+  await setFolderLabel(6, "camera", "x100");
+  const own = (await folderDetail(6))?.tags.find((tag) => tag.key === "camera");
+  failCommand("remove_folder_tag", { kind: "busy" });
+  try {
+    const screen = await renderHeader(CAIRO);
+    await details(screen).click();
+    for (const said of ["camera: x100", "egypt"]) {
+      setNews(null);
+      const cross = screen.getByRole("button", { name: `Remove ${said}`, includeHidden: true });
+      await userEvent.hover(cross.element().closest("[data-chip]") as Element);
+      await cross.click();
+      await expect.poll(getNews).toEqual({
+        kind: "failed",
+        line: `Could not remove ${said} from Cairo. The index is busy. Try again in a moment.`,
+      });
+    }
+  } finally {
+    failCommand("remove_folder_tag", null);
+    if (own) await removeFolderTag(6, own.tagId);
+  }
+});
+
 test("a tag that could not be added is typed in the field again, and the foot says why", async () => {
   setNews(null);
   failCommand("add_folder_tag", { kind: "busy" });

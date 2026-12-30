@@ -181,7 +181,7 @@ test("an add or a take-off that fails says why at the foot, and the typed value 
     await userEvent.click(sheet(3).getByRole("button", { name: "Remove from 3 Files" }));
     await expect.poll(getNews).toEqual({
       kind: "failed",
-      line: "Could not take felucca off 3 files. The index is busy. Try again in a moment.",
+      line: "Could not remove felucca from 3 files. The index is busy. Try again in a moment.",
     });
     expect(own()).toEqual(["felucca"]);
   } finally {

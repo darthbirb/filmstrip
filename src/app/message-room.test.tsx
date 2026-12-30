@@ -14,6 +14,7 @@ import type { SourceSummary } from "../ipc/bindings/SourceSummary";
 import type { Stayed } from "../ipc/bindings/Stayed";
 import { folderDetail, folderItems, listSources } from "../ipc/commands";
 import { App } from "./App";
+import { exportChecked, exportFiles, openSheet } from "./export/export";
 import { setBandOpen } from "./grid/folder-detail";
 import { checkAll, clearChecked } from "./grid/selection";
 import { deleteFolderAsking } from "./navigation/delete-folder";
@@ -24,6 +25,7 @@ import { askNoBin, type NoBinAsking, resetNoBinQuestion } from "./pane/no-bin";
 import { showFolderInPane, showInPane } from "./pane/pane-store";
 import { setPlace } from "./place";
 import { updatePreferences } from "./preferences";
+import { closeSettings, openSettings } from "./settings/settings-store";
 import { showReport } from "./undo/report-store";
 
 // A folder's details, the messages over the grid and the foot, in the real window at its least, with
@@ -377,6 +379,96 @@ for (const size of LEAST) {
         await userEvent.keyboard("{Escape}");
       });
     });
+}
+
+/** The nearest box round an element that can scroll down. */
+const scrollerOf = (element: Element) => {
+  for (let up = element.parentElement; up; up = up.parentElement)
+    if (/auto|scroll/.test(getComputedStyle(up).overflowY)) return up;
+  throw new Error("nothing scrolls it");
+};
+
+test("answers that stack stand in a scroller that keeps its scrollbar's room", async () => {
+  await inWindow([1280, 800, 16], { pane: true }, async () => {
+    setBandOpen(true);
+    showFolderInPane(6, 1);
+    openSettings({ section: "appearance" });
+    const groups = [
+      page.getByRole("main").getByRole("group", { name: "Status" }),
+      page.getByRole("region", { name: "Details" }).getByRole("group", { name: "Status" }),
+      page.getByRole("dialog", { name: "Settings" }).getByRole("group", { name: "Theme" }),
+    ];
+    for (const group of groups) {
+      await expect.element(group).toBeInTheDocument();
+      // Kept or not, no scrollbar here takes any: without it, answers that stack beside one flip.
+      expect(getComputedStyle(scrollerOf(group.element())).scrollbarGutter).toBe("stable");
+    }
+    closeSettings();
+  });
+});
+
+for (const [width, height, text] of [[1280, 800, 32], ...LEAST] as const) {
+  test(`in the narrowest pane a folder's rows fit beside a scrollbar in ${called([width, height, text])}`, async () => {
+    folder = { statusSetAt: LONG_AGO };
+    root.style.setProperty("--frame-pane", "16rem");
+    await inWindow([width, height, text], { pane: true }, async () => {
+      showFolderInPane(6, 1);
+      const details = page.getByRole("region", { name: "Details" });
+      await expect.element(details.getByRole("radio", { name: "Working" })).toBeInTheDocument();
+      const scroller = details.element() as HTMLElement;
+      const whole = box(scroller).width;
+      for (const taken of [10, 20]) {
+        scroller.style.width = `${whole - taken}px`;
+        await settled();
+        expect(past(scroller), `${taken}px gone`).toEqual([]);
+        expect(scroller.scrollWidth, `${taken}px gone`).toBe(scroller.clientWidth);
+      }
+    });
+  });
+}
+
+for (const size of SIZES) {
+  for (const from of ["the bar", "a folder"] as const) {
+    test(`the names an export gives keep their padding, opened from ${from} in ${called(size)}`, async () => {
+      await inWindow(size, {}, async () => {
+        const main = page.getByRole("main").element();
+        if (from === "the bar") {
+          checkAll();
+          await expect.element(page.getByRole("toolbar", { name: "Selection" })).toBeVisible();
+          exportChecked((await folderItems(6)).map((row) => row.id));
+        } else
+          void exportFiles({
+            scope: { kind: "branch", folderId: 6 },
+            name: "Cairo",
+            folder: "Cairo",
+            anchor: () => main.querySelector<HTMLElement>("button"),
+            below: true,
+          });
+        const pair = page.getByRole("group", { name: "Names in the zip" });
+        await expect.element(pair).toBeInTheDocument();
+        await Promise.all([...document.fonts].map((face) => face.load()));
+        await settled();
+        const sheet = pair.element().closest("[popover]") as HTMLElement;
+        for (const answer of pair.element().querySelectorAll("label")) {
+          const { paddingLeft, paddingRight } = getComputedStyle(answer);
+          const words = box(answer.querySelector("[data-words]") as Element);
+          const room = `${answer.textContent} in ${box(answer).width}px`;
+          expect(words.left - box(answer).left, room).toBeGreaterThanOrEqual(
+            Number.parseFloat(paddingLeft) - 0.5,
+          );
+          expect(box(answer).right - words.right, room).toBeGreaterThanOrEqual(
+            Number.parseFloat(paddingRight) - 0.5,
+          );
+        }
+        expect(box(sheet).left).toBeGreaterThanOrEqual(0);
+        expect(box(sheet).right).toBeLessThanOrEqual(window.innerWidth);
+        expect(box(sheet).top).toBeGreaterThanOrEqual(0);
+        expect(box(sheet).bottom).toBeLessThanOrEqual(window.innerHeight);
+        expect(slides(sheet)).toEqual([]);
+        openSheet(null);
+      });
+    });
+  }
 }
 
 const CROWDED = [
