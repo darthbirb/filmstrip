@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
@@ -15,6 +15,8 @@ const LONG = "a-name-that-goes-on-and-on-and-on-and-on-and-on-and-on-and-on";
 const PICTURE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const root = document.documentElement;
 
+// Wider than the widest card: hovering can scroll a page that is narrower, and the card with it.
+beforeEach(() => page.viewport(800, 600));
 afterEach(() => {
   delete root.dataset.theme;
   root.style.fontSize = "";

@@ -7,9 +7,10 @@ import { tagTerm } from "../../../lib/queryTerm";
 import { Chip } from "../../../ui/Chip";
 import { Glyph } from "../../../ui/Glyph";
 import type { OfferRow } from "../../../ui/OfferList";
+import { Term } from "../../../ui/RowQuestion";
 import { TermField, TypedTerm } from "../../../ui/TermField";
 import { filesAndFolders } from "../../undo/lines";
-import { byName, comesOff, EditRow, Said, Term, useCommit, useEdit } from "./edit";
+import { byName, comesOff, EditRow, Said, useCommit, useEdit } from "./edit";
 
 export function TagRow({ tag, tags }: { tag: Tag; tags: readonly Tag[] }) {
   const row = `tag:${tag.tagId}`;

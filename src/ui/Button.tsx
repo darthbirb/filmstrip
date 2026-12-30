@@ -17,6 +17,8 @@ type Props = {
   kind?: Kind;
   /** For a button a row offers: a chip high, in `small`. */
   small?: boolean;
+  /** Where nothing can give it more room, its label goes over lines rather than be cut. */
+  wraps?: boolean;
   expanded?: boolean;
   /** For a toggle: whether it is on. */
   pressed?: boolean;
@@ -33,13 +35,14 @@ type Props = {
   ref?: Ref<HTMLButtonElement>;
 };
 
-// A label never wraps, and a panel stops before it would. DECISIONS.md "The frame".
-const SHAPE =
-  "focus-ring raise flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap font-bold";
+// A label keeps to one line unless the button `wraps`: a panel stops before one would be cut.
+// DECISIONS.md "The frame".
+const SHAPE = "focus-ring raise flex max-w-full shrink-0 items-center gap-1.5 font-bold";
 
 const SIZES = {
-  control: "h-control rounded-control px-2.5 text-ui",
-  chip: "h-chip rounded-nested px-2 text-small",
+  control: "h-control whitespace-nowrap rounded-control px-2.5 text-ui",
+  wrapped: "min-h-control rounded-control px-2.5 py-1 text-left text-ui",
+  chip: "h-chip whitespace-nowrap rounded-nested px-2 text-small",
 };
 
 /** A named move, in words. Every text button in the app is one of these. DESIGN.md "Shapes". */
@@ -51,6 +54,7 @@ export function Button({
   detail,
   kind = "plain",
   small = false,
+  wraps = false,
   expanded,
   pressed,
   opens,
@@ -70,10 +74,13 @@ export function Button({
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className={`${SHAPE} ${SIZES[small ? "chip" : "control"]} ${KINDS[kind]}`}
+      className={`${SHAPE} ${SIZES[small ? "chip" : wraps ? "wrapped" : "control"]} ${KINDS[kind]}`}
     >
       {glyph && <Glyph name={glyph} filled={filled} className="text-glyph" />}
-      <span data-label={!named || undefined} className="min-w-0 truncate">
+      <span
+        data-label={!named || undefined}
+        className={`min-w-0 ${wraps ? "wrap-anywhere" : "truncate"}`}
+      >
         {children}
       </span>
       {detail && (

@@ -86,17 +86,18 @@ test("the grid's layout is chosen in Settings, and the grid follows and remember
 
 test("the theme is one of four, Dark until another is chosen, and the page wears it", async () => {
   const screen = await render(<Harness />);
-  await screen.getByRole("button", { name: "Theme: Dark" }).click();
-  const themes = screen.getByRole("listbox", { name: "Theme" }).getByRole("option");
-  expect(themes.elements().map((option) => option.firstChild?.textContent)).toEqual([
+  const themes = screen.getByRole("group", { name: "Theme" }).getByRole("radio");
+  await expect.element(themes.first()).toBeInTheDocument();
+  expect(themes.elements().map((one) => one.parentElement?.textContent)).toEqual([
     "System",
     "Dark",
     "Light",
     "Black",
   ]);
+  await expect.element(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
 
-  await screen.getByRole("option", { name: "Light" }).click();
-  await expect.element(screen.getByRole("button", { name: "Theme: Light" })).toBeVisible();
+  await screen.getByRole("group", { name: "Theme" }).getByText("Light").click();
+  await expect.element(screen.getByRole("radio", { name: "Light" })).toBeChecked();
   await expect.poll(() => document.documentElement.dataset.theme).toBe("light");
   expect(getPreferences().theme).toBe("light");
 });
@@ -370,7 +371,9 @@ test("Sources lists every folder read, and an offline one keeps remove but loses
   await expect.element(section.getByText("D:Pictures")).toBeVisible();
   await expect.element(section.getByText("6 files")).toBeVisible();
   await expect.element(section.getByText("1 file", { exact: true })).toBeVisible();
-  await expect.element(section.getByRole("radio", { name: "Library" }).first()).toBeChecked();
+  await expect
+    .element(section.getByRole("button", { name: "Kind of Pictures: Library", exact: true }))
+    .toBeVisible();
 
   await expect
     .element(section.getByRole("button", { name: "Show Pictures in Explorer" }))
@@ -386,7 +389,8 @@ test("Sources lists every folder read, and an offline one keeps remove but loses
 test("an offline source's kind and remove stand in the column of the rows above it", async () => {
   await page.viewport(1100, 700);
   const section = await onSources();
-  const kind = (title: string) => section.getByRole("group", { name: `Kind of ${title}` });
+  const kind = (title: string) =>
+    section.getByRole("button", { name: new RegExp(`^Kind of ${title}:`) });
   const remove = (title: string) => section.getByRole("button", { name: `Remove ${title}` });
   const left = (at: { element: () => Element }) => at.element().getBoundingClientRect().left;
   await expect.element(kind("Archive")).toBeVisible();
@@ -399,7 +403,8 @@ test("an offline source's kind and remove stand in the column of the rows above 
 test("only the source a walk is reading says Indexing, and only it gives up its kind", async () => {
   const section = await onSources();
   await watchWork();
-  const kind = (title: string) => section.getByRole("group", { name: `Kind of ${title}` });
+  const kind = (title: string) =>
+    section.getByRole("button", { name: new RegExp(`^Kind of ${title}:`) });
   const walking: Progress = {
     phase: "walking",
     pending: 4119,
@@ -449,24 +454,25 @@ test("pressing remove asks on the row, and Cancel or Escape puts the row back", 
   const section = await onSources(removed);
   await section.getByRole("button", { name: "Remove Pictures" }).click();
 
-  const question = section.getByRole("group", { name: "Remove Pictures?" });
+  const question = section.getByRole("group", { name: /^Remove Pictures\?/ });
   await expect.element(question.getByText(/The folder stays on disk\./)).toBeVisible();
-  // The name and the count stay; the kind, reveal and remove give up their space.
-  await expect.element(question.getByText("Pictures", { exact: true })).toBeVisible();
-  await expect.element(question.getByText("6 files")).toBeVisible();
-  expect(
-    section.getByRole("button", { name: "Show Pictures in Explorer" }).elements(),
-  ).toHaveLength(0);
+  // The row stays whole over it; its kind, reveal and remove cannot be pressed meanwhile.
+  await expect.element(section.getByText("Pictures", { exact: true })).toBeVisible();
+  await expect.element(section.getByText("6 files")).toBeVisible();
+  for (const name of [/^Kind of Pictures:/, "Show Pictures in Explorer", "Remove Pictures"]) {
+    await expect.element(section.getByRole("button", { name })).toBeVisible();
+    await expect.element(section.getByRole("button", { name })).toBeDisabled();
+  }
   await expect.element(question.getByRole("button", { name: "Cancel" })).toHaveFocus();
   expect(removed).toEqual([]);
 
   await question.getByRole("button", { name: "Cancel" }).click();
-  await expect.element(section.getByRole("button", { name: "Remove Pictures" })).toBeVisible();
+  await expect.element(section.getByRole("button", { name: "Remove Pictures" })).toHaveFocus();
 
   await section.getByRole("button", { name: "Remove Pictures" }).click();
-  await expect.element(section.getByRole("group", { name: "Remove Pictures?" })).toBeVisible();
+  await expect.element(section.getByRole("group", { name: /^Remove Pictures\?/ })).toBeVisible();
   await userEvent.keyboard("{Escape}");
-  await expect.element(section.getByRole("button", { name: "Remove Pictures" })).toBeVisible();
+  await expect.element(section.getByRole("button", { name: "Remove Pictures" })).toHaveFocus();
   // Escape answered the question, so it does not also put Settings away.
   await expect.element(section).toBeVisible();
   expect(removed).toEqual([]);
@@ -505,4 +511,18 @@ test("the close button names Esc, and not while a question on a row has it", asy
   await expect.poll(() => document.activeElement?.closest("[data-question]")).not.toBeNull();
   await close.hover();
   await expect.element(close).toHaveAttribute("title", "Close Settings");
+});
+
+test("Escape or Enter in a source's name field leaves the field alone, with the keyboard on the name", async () => {
+  const section = await onSources();
+  const name = section.getByRole("button", { name: "Pictures", exact: true });
+  const field = section.getByRole("textbox", { name: "Rename Pictures" });
+  for (const key of ["{Escape}", "{Enter}"]) {
+    await name.click();
+    await expect.element(field).toHaveFocus();
+    await userEvent.keyboard(key);
+    await expect.element(field).not.toBeInTheDocument();
+    await expect.element(name).toHaveFocus();
+    await expect.element(section).toBeVisible();
+  }
 });

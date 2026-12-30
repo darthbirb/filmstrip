@@ -5,7 +5,7 @@ import { serveFiles } from "../dev/media";
 import { ITEMS, SOURCES } from "../dev/mock/library";
 import { settled } from "../dev/places";
 import { recording } from "../dev/recording";
-import { past } from "../dev/room";
+import { broken, past } from "../dev/room";
 import { itemDetail } from "../ipc/commands";
 import { App } from "./App";
 import { loadIndex, resetIndex } from "./navigation/index-store";
@@ -127,24 +127,6 @@ function holder(element: Element) {
   let at = element.parentElement as HTMLElement;
   while (getComputedStyle(at).overflowY === "visible" && at.parentElement) at = at.parentElement;
   return at;
-}
-
-/** Short words drawn on more than one line. */
-function broken(within: Element) {
-  const walker = document.createTreeWalker(within, NodeFilter.SHOW_TEXT);
-  const split: string[] = [];
-  while (walker.nextNode()) {
-    const text = walker.currentNode.nodeValue ?? "";
-    for (const word of text.matchAll(/[\p{L}’“”]+/gu)) {
-      const range = document.createRange();
-      range.setStart(walker.currentNode, word.index);
-      range.setEnd(walker.currentNode, word.index + word[0].length);
-      if (new Set([...range.getClientRects()].map((one) => Math.round(one.top))).size > 1) {
-        split.push(word[0]);
-      }
-    }
-  }
-  return split;
 }
 
 /** What stands beside the empty place, at any depth up to the dialog or the pane, and lies on it. */

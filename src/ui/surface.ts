@@ -1,4 +1,4 @@
-// What lies over the window, and the pieces laid in it. DESIGN.md "Components".
+// What lies over the window, the pieces laid in it, and the boxes in Settings. DESIGN.md "Components".
 
 export const SURFACE = "overlay inset-auto m-0 flex-col gap-px p-1.5 open:flex";
 
@@ -28,5 +28,11 @@ export const HEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-fg text-
 
 /** Over one group of rows, quieter than what the whole is called. */
 export const SUBHEADING = "m-0 flex h-chip shrink-0 items-center px-2 text-eyebrow text-fg-dim";
+
+/** Flat on the ground it is on, round one thing or one list: a source, a key, the tags. */
+export const BOX = "overflow-clip rounded-overlay border-(length:--outline) border-line bg-panel";
+
+/** What a row in a box says or asks under itself, its line stopping short of the box's edges. */
+export const UNDER_ROW = "narrow:mx-2 mx-3 border-rule border-t-(length:--outline) pt-2.75 pb-3";
 
 export const RULE = "mx-2 my-1.25 h-(--outline) shrink-0 rounded-full border-0 bg-rule";

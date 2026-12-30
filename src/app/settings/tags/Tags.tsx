@@ -16,7 +16,7 @@ import { EmptyRoom, EmptyState, NothingMatches } from "../../../ui/EmptyState";
 import { FilterField } from "../../../ui/FilterField";
 import { ContextMenu, type MenuAnchor, type MenuGroups } from "../../../ui/Menu";
 import { MoreButton, TermGroup, type TermSort } from "../../../ui/TermTable";
-import { Figures, type Wording } from "../../../ui/Upright";
+import { type Wording, WrappedFigures } from "../../../ui/Upright";
 import { failed, sayFailed, unasked } from "../../failure";
 import { libraryChanged, whenLibraryChanges } from "../../library";
 import { setNews, useNews } from "../../navigation/foot-slot";
@@ -25,6 +25,8 @@ import { neighbour } from "../../pane/move-on";
 import { addToSearch, searchFor } from "../../search/search";
 import { afterAct, redo, undo, undoKeyOf } from "../../undo/undo";
 import { isUndoNews, undoNews } from "../../undo/undo-news";
+import { focusFell } from "../focus-fell";
+import { ROOM, Said } from "../Rows";
 import { closeSettings } from "../settings-store";
 import { type Edit, EditContext, type Editing, order } from "./edit";
 import { type Clashes, clashLine, KeyRow } from "./KeyRow";
@@ -79,9 +81,7 @@ export function Tags() {
 
   // Back to the row's ⋯ once a field or a question has gone. DECISIONS.md "The tags screen".
   useEffect(() => {
-    const now = document.activeElement;
-    const fell = now === null || now === document.body;
-    if (!back || !fell) return;
+    if (!back || !focusFell()) return;
     const { row, orders } = back;
     const listed = new Set(mores.current.keys());
     const to = listed.has(row)
@@ -249,10 +249,10 @@ export function Tags() {
         onKeyDown={onKeyDown}
         className="flex min-h-0 flex-1 flex-col outline-none"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-6 pt-1.5 pb-4">
+        <div className={`${ROOM} gap-2.5`}>
           <Held count={headCount} />
           {tags.length === 0 && keys.length === 0 ? (
-            <EmptyRoom className="-mx-6 -mb-4">
+            <EmptyRoom className="-mb-4">
               <EmptyState glyph="tag" title="No Tags Yet" />
             </EmptyRoom>
           ) : (
@@ -261,14 +261,15 @@ export function Tags() {
                 label="Filter tags and label keys"
                 value={filter}
                 onChange={setFilter}
+                empties
                 count={term ? `${formatCount(found)} of ${formatCount(total)}` : undefined}
               />
               {shownTags.length === 0 && shownKeys.length === 0 ? (
-                <EmptyRoom className="-mx-6 -mb-4">
+                <EmptyRoom className="-mb-4">
                   <NothingMatches term={filter.trim()} />
                 </EmptyRoom>
               ) : (
-                <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto">
+                <div className="-mr-[calc(var(--scrollbar)+var(--spacing))] flex min-h-0 flex-1 shallow:flex-none flex-col gap-2.5 shallow:mr-0 shallow:overflow-visible overflow-auto shallow:pr-0 pr-1 [scrollbar-gutter:stable]">
                   {shownTags.length > 0 && (
                     <TermGroup
                       label="Tags in the library"
@@ -308,12 +309,15 @@ export function Tags() {
             </>
           )}
         </div>
-        {line &&
-          undoNews(
-            line,
-            () => setNews(null),
-            () => root.current?.contains(document.activeElement) ?? false,
-          )}
+        {line && (
+          <Said>
+            {undoNews(
+              line,
+              () => setNews(null),
+              () => root.current?.contains(document.activeElement) ?? false,
+            )}
+          </Said>
+        )}
         {menu && (
           <ContextMenu
             label={menu.label}
@@ -331,7 +335,7 @@ export function Tags() {
 function Held({ count }: { count: Wording }) {
   return (
     <p className="m-0 shrink-0 text-fg-dim text-small tabular-nums">
-      <Figures parts={count} />
+      <WrappedFigures parts={count} />
     </p>
   );
 }

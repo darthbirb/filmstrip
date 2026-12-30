@@ -8,6 +8,7 @@ import { PLATE_BUTTON } from "./Plate";
 import { Still } from "./Still";
 import { CHOSEN, OPTION, OVER, RULE, SURFACE, UNDER } from "./surface";
 import { Tick } from "./Tick";
+import { wholeWhenCut } from "./tooltip";
 
 type Option<T extends string> = { value: T; label: string; glyph?: GlyphName };
 
@@ -37,12 +38,15 @@ type Props<T extends string> = {
    * on the plate's.
    */
   plate?: boolean;
+  /** As wide on every choice as on its longest, so nothing beside it moves as it changes. */
+  steady?: boolean;
+  disabled?: boolean;
 };
 
 const RAISED = `group/trigger focus-ring raise shrink-0 rounded-control ${KINDS.plain}`;
 
 const TRIGGER = {
-  control: `${RAISED} flex h-control min-w-0 items-center whitespace-nowrap pr-2 pl-2.5 font-bold text-ui`,
+  control: `${RAISED} flex h-control min-w-0 max-w-full items-center whitespace-nowrap pr-2 pl-2.5 font-bold text-ui`,
   glyph: `${RAISED} grid size-control place-items-center`,
   plate: `${PLATE_BUTTON} hover-wash tabular-nums`,
 };
@@ -59,6 +63,8 @@ export function Dropdown<T extends string>({
   act,
   shows,
   plate = false,
+  steady = false,
+  disabled = false,
 }: Props<T>) {
   const id = useId();
   const listId = `${id}-list`;
@@ -110,6 +116,7 @@ export function Dropdown<T extends string>({
         aria-expanded={open}
         aria-controls={listId}
         title={title ?? label}
+        disabled={disabled}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
           event.preventDefault();
@@ -120,12 +127,28 @@ export function Dropdown<T extends string>({
       >
         <span className="sr-only">{label}: </span>
         {glyph && <Glyph name={glyph} className="text-glyph" />}
-        <span
-          data-piece={shows && `${shows.piece}Word`}
-          className={shows?.word === false ? "sr-only" : `truncate ${glyph ? "pl-2" : ""}`}
-        >
-          {chosen?.label}
-        </span>
+        {steady ? (
+          <span className="grid min-w-0">
+            {options.map((option) => (
+              <span
+                key={option.value}
+                aria-hidden={option !== chosen || undefined}
+                className={`truncate [grid-area:1/1] ${option === chosen ? "" : "invisible"}`}
+                {...wholeWhenCut(option.label)}
+              >
+                {option.label}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span
+            data-piece={shows && `${shows.piece}Word`}
+            className={shows?.word === false ? "sr-only" : `truncate ${glyph ? "pl-2" : ""}`}
+            {...wholeWhenCut(chosen?.label ?? "")}
+          >
+            {chosen?.label}
+          </span>
+        )}
         {!plate && shows?.caret !== false && (
           <Glyph
             name="chevronDown"
@@ -159,7 +182,7 @@ export function Dropdown<T extends string>({
                 positionTryFallbacks: IN_WINDOW,
               }) as CSSProperties
         }
-        className={`max-h-[calc(100dvh-2*var(--drop))] ${SURFACE} ${plate ? `-mr-3.5 ${OVER.end}` : UNDER[align]}`}
+        className={`max-h-[calc(100dvh-2*var(--drop))] max-w-[calc(100dvw-2*var(--drop))] ${SURFACE} ${plate ? `-mr-3.5 ${OVER.end}` : UNDER[align]}`}
       >
         <div
           id={listId}
@@ -183,7 +206,9 @@ export function Dropdown<T extends string>({
                 {option.glyph && (
                   <Glyph name={option.glyph} className={`text-glyph ${MARKS.plain}`} />
                 )}
-                {option.label}
+                <span className="min-w-0 truncate" {...wholeWhenCut(option.label)}>
+                  {option.label}
+                </span>
                 {selected && <Tick />}
               </button>
             );

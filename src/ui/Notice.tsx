@@ -13,7 +13,8 @@ export const NOTICE =
 /** Where a message stands: the grid's own inset from its edges and from the one over it. */
 export const NOTICE_PLACE = "shrink-0 px-grid-inset pt-grid-inset";
 
-const nearest = (one: Element | null | undefined) =>
+/** Scrolls no more than bringing it into sight takes. */
+export const nearest = (one: Element | null | undefined) =>
   one?.scrollIntoView({ block: "nearest", inline: "nearest" });
 
 /**

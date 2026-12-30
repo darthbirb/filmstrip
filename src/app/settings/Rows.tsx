@@ -1,22 +1,39 @@
 import type { ReactNode } from "react";
 
+/**
+ * What a section stands in: the scrollbar's room is kept beside it, so nothing moves across as it
+ * comes to need one.
+ */
+export const ROOM =
+  "flex min-h-0 flex-1 flex-col overflow-auto narrow:pl-2.5 narrow:pr-1.5 pt-1.5 pr-3.5 pb-4 pl-6 [scrollbar-gutter:stable]";
+
+/** What is said at a panel's foot, which never takes the room of what it is about. */
+export function Said({ children }: { children: ReactNode }) {
+  return <div className="max-h-2/5 shrink-0 overflow-y-auto">{children}</div>;
+}
+
 export type Row = { label: string; control: ReactNode };
 
 /** A section's caption: what the rows under it are about. */
 export function Caption({ children }: { children: ReactNode }) {
-  return <h4 className="m-0 pl-0.5 text-eyebrow text-fg-dim">{children}</h4>;
+  return <h4 className="m-0 shrink-0 text-eyebrow text-fg-dim">{children}</h4>;
 }
 
-/** Settings as rows in a `panel` group, each a label and its control. DESIGN.md "Components". */
+/**
+ * Settings on the dialog's own ground, each a label and its control with a line between two, the
+ * control under its label where they do not fit side by side. DESIGN.md "Components".
+ */
 export function Rows({ rows }: { rows: readonly Row[] }) {
   return (
-    <div className="flex flex-col rounded-control bg-panel inset-ring inset-ring-line">
+    <div className="flex shrink-0 flex-col">
       {rows.map((row) => (
         <div
           key={row.label}
-          className="flex min-h-toolbar items-center gap-4 border-rule px-3 py-1.5 not-first:border-t"
+          className="flex flex-wrap items-center gap-x-4.5 gap-y-2 border-rule not-first:border-t-(length:--outline) py-3.5"
         >
-          <span className="min-w-0 flex-1 text-fg text-ui">{row.label}</span>
+          <span data-setting className="min-w-0 flex-auto font-bold text-fg text-row">
+            {row.label}
+          </span>
           {row.control}
         </div>
       ))}

@@ -123,3 +123,9 @@ test("a key on a sorting source's folder reads as Move to… does, naming the so
     (cmd) => (cmd === "list_sources" ? [...every, cards] : undefined),
   );
 });
+
+test("a key taken off its folder leaves the keyboard on its row", async () => {
+  await render(<Settings open onClose={() => undefined} section="keys" />);
+  await page.getByRole("button", { name: "Remove Key 1" }).click();
+  await expect.element(page.getByRole("button", { name: "Choose Folder…" }).first()).toHaveFocus();
+});

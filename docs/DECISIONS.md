@@ -3052,6 +3052,14 @@ is nothing new, and moves nobody who is reading.
 than the values' column of the narrowest pane, and cutting them or shrinking the type would cost the
 words. Whether they fit is measured, since it turns on the text's size as much as the pane's.
 
+**Tags and Backups are built from the pieces drawn for the other sections**, since the drawings have no page
+for either. Each list stands in the box a source has, with a row to a tag or a backup, the line between two
+settings between them, and the question a source asks under the row it is about. A box to each tag would
+have made a library's hundreds a wall of outlines. Restore Index is blue and not red: it puts back.
+
+**A question in Settings has no ring and no warning.** The line above it, and the row still standing over
+it, say what it is about. A red outline round a row is how the app shows what failed, and here nothing has.
+
 **Folded, the rail says a refusal beside itself.** Its 58px gave each word a line per letter. The
 words come out over the grid as the other lines do, take no click, and leave a × in the rail. A
 refusal already said with navigation open does not come out again when it is folded: it has been read,
@@ -3068,7 +3076,15 @@ and the × still has its words in its tooltip.
   field that has the caret: the drawings settle the look, and when a ring shows was settled before them.
 - **A menu's option keeps the ring for the keyboard**, inside its edge, where the drawings light its
   ground alone: the pointer lights the same ground, and could be resting on another.
-- **Settings keeps the captions over its sections**, App and Library.
+- **Settings keeps the captions over its sections**, App and Library, and over a group of settings.
+- **A source keeps its count and its way to Explorer**, which the drawings leave out, since a redraw takes
+  nothing away.
+- **A destination key's folder keeps its caret and names only the folder it is in**, as Move to… does,
+  where the drawings give the whole path: the longest of them would leave the name no room.
+- **What a question in Settings says stays the app's own**, since it counts what is lost or stays in the
+  Recycle Bin. A long one has its answers under it, where the drawings' one sentence has them beside it.
+- **A section of Settings under 20rem wide lays its rows over two lines, and a low one scrolls whole**, as at
+  200% in a small window. The drawings have one size of dialog.
 - **A favourite's row still names the folder it is in**, quieter than its own name. The drawings have no
   favourites, and its place in the tree is not beside it to say which Cairo it is.
 - **An offline source's word gives way to an unplugged glyph** in a panel under 12.5rem, where the
@@ -3117,7 +3133,7 @@ and the × still has its words in its tooltip.
   field's, where only the × is pressed. The drawings outline some; LOOK.md rules that what cannot be
   pressed is flat.
 - **Terms with no room give way to a …**, whole ones at a time, and in the narrowest field and header all
-  of them: a term cut to a letter says less. The drawings' queries all fit.
+  of them: a chip cut to a letter says less, though a plain word still ends in an ellipsis. The drawings' queries all fit.
 - **The glass on a folder's card lights `chosen`**, where the drawings have the `wash`: the card is
   already lighter than the wash while the pointer is on it. In a card too narrow for both, the picture
   goes over the words.
