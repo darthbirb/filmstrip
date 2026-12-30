@@ -210,6 +210,8 @@ spacing:
   control: 2rem
   volume: 9.1875rem
   plate: 2.5rem
+  plate-full: 40rem
+  message-full: 28rem
   chip: 1.625rem
   chip-remove: 1.125rem
   badge: 1.25rem
@@ -713,9 +715,8 @@ for hours, in a quiet, photo-first language.
 **The reference is [docs/design/LOOK.md](design/LOOK.md)** and the drawings beside it, built a step
 at a time. The colours, the type, the icons, the buttons, the tags, the fields, the scrollbars, what
 opens over the window, navigation, the window bar, the grid with everything round it, the pane with its
-filmstrip, a folder's details, the messages, search, the Trash, the empty places, what is dragged and
-every section of Settings are the new look's; full screen is still laid out as the older sheets in
-`docs/design/` draw it. Where the build departs from the drawings, DECISIONS.md "The look" says so.
+filmstrip, full screen, a folder's details, the messages, search, the Trash, the empty places, what is
+dragged and every section of Settings are the new look's. Where the build departs from the drawings, DECISIONS.md "The look" says so.
 
 The chrome is neutral grey with black lines, and the type is heavy. The pictures are most of the
 colour on screen. **There is no accent, and a colour says what kind of act it is:** green adds, yellow
@@ -757,7 +758,7 @@ neutral in all three, never tinted.
 | `danger` | A button that deletes or forgets. |
 | `danger-ink` | Words and glyphs that failed or were refused, the icon of an option that deletes, and the outline of a field, a tag or a key that was. |
 | `on-act` | Near-black words and glyphs on any of the act colours, in every theme. |
-| `stage` | Full screen's ground, black behind the picture in every theme. The header, the details, the actions and the filmstrip stay on `panel`. |
+| `stage` | Full screen's ground, black behind the picture in every theme. The bars over it stay on `panel`. |
 | `veil`, `veil-wash` | Dark glass over a picture, for what must read on any photograph, and the white laid over it under the pointer. |
 | `on-veil`, `on-veil-mid`, `on-veil-faint` | Ink on that glass: what it says; a control on it at rest; one that cannot be pressed. |
 | `played`, `track`, `track-ring` | How far a video has played; the track still to play, and the ring its thumb wears while it is held. |
@@ -774,8 +775,9 @@ because the fill does not read on white. In Dark and Black the two are equal.
 **What lies over a picture keeps one set of values in every theme**, `veil` to `tile-track`,
 since the picture under it does not change. `glass` is the class that lays the `veil` and swaps
 the focus ring for its own. `stage` keeps one value in every theme too, and what is written straight
-on it takes the `on-veil` inks: an empty place's glyph and words, or a file's extension. The focus
-ring on it stays the theme's `focus`.
+on it takes the `on-veil` inks: an empty place's glyph and words, or a file's extension. The ring of a
+picture that fills the window is `focus-on-veil` with a line of `veil` inside it, `focus-ring-window`, so
+it is seen on a white picture; every other ring on `stage` stays the theme's `focus`.
 
 **Contrast is measured, not asserted.** In each theme `src/styles/tokens.test.ts` paints every ink
 on every surface it stands on and fails under 4.5:1 for words and 3:1 for a mark that carries
@@ -1414,12 +1416,19 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `tile-inset` from the window's edge. Where neither side has room for its field, a source and two
   folders, as beside a tile or a picture that fills the window, it goes over what asked for it, from the
   window's top and as tall as the window lets it be.
-- **Full screen.** The pane takes the frame below the bar, keeping its header, picture and
-  filmstrip and losing only the columns beside it. Its control is a glyph button at the header's
-  left end, an arrow pointing along the edge that moves: left going in, right coming out, where it
-  wears the pressed state and the fold button is gone. It goes with the item, so a pane showing
-  nothing has none. The header row keeps its height, its disclosure and its figures either way.
-  Around the picture the ground goes from `panel` to `stage`.
+- **Full screen.** The picture alone on `stage`, as large as the screen lets it be, with no corner, outline
+  or margin, and no title bar. Two bars come in over it, on `panel`, edged in `line`: the header at the
+  top, with the open details under it in half the window at most, and the action bar with the filmstrip at
+  the foot. They slide in from their edges over `--motion-size` with the pointer near either edge or the
+  keyboard in one, and go `--linger` after nothing holds them. The header's control is a glyph button at
+  its left end, an arrow pointing along the edge that moves: left going in, right coming out, where it
+  wears the pressed state and the fold button is gone. It goes with the item, so a pane showing nothing
+  has none, but in full screen, where it is the way out. The disclosure is there as wide as its figures.
+  A folder's cover, several files and an empty place stand in the room between the bars.
+- **Message in full screen.** What the foot of navigation or the messages over the grid would say, over the
+  picture at the right: `message-full` wide at most, a grid inset from the edges, under the header and the
+  open details, on `panel` in an `--outline` of `line` at the `overlay` corner. What was done goes after
+  `--linger-message` and is back with the bars; what failed stays.
 - **Filmstrip.** A frame for each item in the place, `strip-frame`: outlined in `line` at the `box`
   corner, the one shown centred and carrying the `in-pane` ring, `--strip-ring` (3px) wide outside the
   outline, the rest sitting back at `--strip-rest` until the pointer is on one. A frame never moves
@@ -1472,7 +1481,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   what is left would squeeze the track below its least, measured, never at a width written down.
   Over a picture shorter than itself the plate stands across the middle. Paused, the plate is always up; playing, it is
   up while the pointer is on the picture, for `--linger` after it leaves, and while the keyboard's
-  focus is in it.
+  focus is in it. In full screen it stands 16px over the bar at the foot, in the middle, `plate-full` wide
+  at most, and comes and goes with the bars whether it plays or not.
 - **Unshown plate.** A file the window cannot show stands as its thumbnail, at the size the file
   would fit at, or as the hatch in its shape, 4:3 where that is not known. Across its foot, where a
   video's controls would be, is the video plate's glass: **Can’t Play Here**, or **Can’t Show Here**
@@ -1482,13 +1492,14 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `openExternal` glyph with the words as its tooltip, **then the extension**, which begins the
   header's figures instead; the message and the glyph never leave, and over a picture narrower than
   they are the plate runs past its edges. Measured, never at a width written down. It never fades,
-  and it is the same in full screen. In the Trash it has no button. In a set it is the message
+  and in full screen it rises clear of the bar that comes in at the foot. In the Trash it has no button. In a set it is the message
   alone, and a file with no room for that under its × has no plate, only its extension on the hatch
   when it has no thumbnail. A file whose drive is away has the empty state in the picture's place,
   Archive is offline; in a set those words are its plate's message.
 - **Zoom.** Nothing on the picture at fit. Off fit, a plate a `tile-inset` inside the media area's
   bottom-left states the scale, and is the way back: under the pointer the figure becomes the `fit`
-  glyph and **Fit**. The media area clips the picture at its `control` corner at every scale. The
+  glyph and **Fit**. In full screen it stands as far over the bar at the foot, and shows with the bars and
+  for `--linger` after the scale changes. The media area clips the picture at its `control` corner at every scale. The
   pointer is the grab hand only while there is somewhere to drag to.
 - **Facts.** Terms in `ui` at 600 in `fg-dim`, in a column 52px wide, 62 in a folder's band, or as
   wide as the longest of them, a term beside a control on the control's middle, values in `ui` at 600
@@ -1734,7 +1745,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
 
 **Three durations, and what moves is a box changing size.** `--motion-size` (180ms) is every box
 that changes size: a panel folding, a push-down, the pane growing to full screen, Settings and its
-`scrim` coming and going, and a tile's ring and marks growing in. `--motion-swap`
+`scrim` coming and going, a tile's ring and marks growing in, and full screen's bars, which slide. `--motion-swap`
 (220ms) is content cross-fading *under* a size change — the longer of the two, so the box settles
 before the fade finishes rather than under it. Two fades have no size change: a theme giving way to
 another, the whole window at once, and a picture arriving in the pane, the one before it gone at once. `--motion-quick` (120ms) is a colour, a chevron
@@ -1749,7 +1760,9 @@ motion it is there at once. DECISIONS.md "The pane".
 `--hold` (600ms) is a wait, not a motion: how long a dragged ghost rests on a closed row before the
 row opens, kept to drop targets that open to take a drop, and left as it is under reduced motion.
 `--linger` (1500ms) is the other wait: how long a playing video's plate stays up once the pointer
-has left the picture, also left as it is under reduced motion. Nothing else moves: the grid never
+has left the picture, and in full screen the bars once nothing holds them. `--linger-message` (6000ms) is
+how long news of what was done stays over the picture there. Both are left as they are under reduced
+motion. Nothing else moves: the grid never
 animates its layout, the splitter follows the pointer exactly, and nothing animates on first paint.
 
 ## Do's and Don'ts

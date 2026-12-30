@@ -68,7 +68,9 @@ Three ways, cheapest first.
    `lint` refuses an import of any part of it outside `src/main.tsx`, `src/dev/` and tests.
    Each area's commands live in their own file, merged in `index.ts`; `state.ts` holds what more
    than one file sets, `library.ts` the fixtures, and `controls.ts` the URL toggles and the
-   controls tests import.
+   controls tests import. `window.ts` stands in for the window's full screen: it remembers what was
+   asked and answers with it, and the browser's own window stays as it is, so that the taskbar is
+   covered and a maximised window comes back maximised is seen in the real window alone.
 2. **The Playwright MCP.** It drives a headed browser, so time actually passes there and its
    screenshots come back as images that can be looked at. **The editor's Browser pane cannot
    do this**: it never draws, so it takes no screenshots, fires no animation frames, and a CSS

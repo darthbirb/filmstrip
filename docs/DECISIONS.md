@@ -644,7 +644,7 @@ since one that exists is never queued again.
 
 ## The window
 
-Native decorations are off, so the app draws its own chrome. WebView2's own zoom stays off:
+Native decorations are off, so the app draws its own chrome, but in full screen, where there is none. WebView2's own zoom stays off:
 the app scales itself, as "The interface size" describes.
 
 **The bar is the window's caption and a row of the app at once**: 48px tall, so the search field is
@@ -1235,15 +1235,11 @@ are saved preferences, as the details' fold is. As the plate narrows the speed l
 steps, being the one control about a preference rather than the clip, and the two steps leave
 together.
 
-**Full screen is a state of the pane, not a place you go.** The pane takes the frame below the bar
-and keeps every part it has; the bar stays, because native decorations are off and it is the only
-way left to close or minimise the window. **The columns are hidden rather than dropped**, so the
-pane element survives the trip and its picture is never reloaded, and the grid comes back where it
-was. The control sits at the other end of the pane's header from the fold button, since the two do
-opposite things, as an arrow along the edge that moves; in full screen the fold button goes rather
-than moves, since there is nothing left to fold away from. Escape leaves, and leaving puts the pane
-back in exactly the state it was in. Folded or hidden there is no header row to hold a control, so a
-double-click on a tile is the way in; a single click still only shows it.
+**Full screen is a state of the pane, not a place you go.** The pane keeps every part it has and gives
+the picture the whole screen: "Full screen" says how. Its button sits at the other end of the header
+from the fold button, since the two do opposite things, as an arrow along the edge that moves. Folded
+or hidden there is no header row to hold it, so F11, or a double-click on a tile, is the way in; a
+single click still only shows the file.
 
 **A picture zooms about the pointer, and holds its zoom as a multiple of fit.** The wheel zooms
 about the point under the pointer from the scale the picture already fits at, a drag pans,
@@ -1284,6 +1280,68 @@ in the Trash is not offered to another app, as its menu offers nothing but the w
 **What the pane knows comes from the file.** Capture dates, a video's length and codec, and a
 rotated recording's true shape are read when the thumbnail is made; "Capture dates" and "Video
 and ffmpeg" above say how.
+
+## Full screen
+
+**At rest there is only the picture, on black, at the size the whole screen gives it.** A viewer's full
+screen is for looking. The version before it kept the title bar, the header, the actions and the strip
+as rows round the picture, which made it a larger pane. The title bar goes too: the window has no
+edges to hold there, and Windows' own full screen covers the taskbar, which a maximised window does
+not. **The columns are hidden rather than dropped**, so the pane's element survives the trip, its
+picture is never read again, and the grid comes back where it was. Leaving puts the pane back as it
+was, docked or folded, and gives the focus back to what had it if it would otherwise fall to the page.
+
+**The bars lie over the picture, and it never knows.** The header with the details under it, and the
+actions with the strip, are laid over the picture at the window's top and foot, so nothing it is
+measured against changes as they come and go: not its size, place, zoom or pan, and a video plays on.
+They move by `translate` alone, and what stands clear of an edge fades by `opacity`. Each has a layer of
+its own from the start, so the picture's is neither laid out, decoded nor drawn again: a large one takes
+long enough to draw that it would be seen.
+
+**The pointer near an edge brings them, or the keyboard.** Near is within the bar's own height, so a
+pointer on its way to a button finds it there, and either edge brings both, since the next thing wanted
+may be in the other. Tab brings them before the browser looks for the next stop, because a bar out of
+sight is inert, so that no click lands on it and no reader finds it, and inert buttons are passed over.
+A click or a move in the middle of the picture brings nothing: that is looking.
+
+**They go `--linger` after nothing holds them.** The pointer near an edge or on one of them, the
+keyboard's focus in one and a rename hold them, and bring them. A menu, a list or the picker opened from
+them, a dialog, a drag and a press still down on the video's track only hold them, so the picture's own
+menu, opened with no bars, brings none. A drag that pans the picture past an edge brings nothing either.
+A focus a click left in a bar does not hold it, or it would stay for good after every press; it goes to
+the picture as the bar goes, never to the page. **Entered by a key with the pointer resting near an edge,
+they wait for it to move**, as nobody moved it there to ask. Entered by the button, they stay until the
+pointer has left them.
+
+**What says that something failed never goes with the bars.** The foot of navigation and the messages over
+the grid are behind the picture, so both are said over it instead, at the right, under the header and the
+open details. A failure, a refusal and a report of what stayed behind stand until they are put away. What was done goes after
+`--linger-message`, longer than the bars take, since it is read and its Undo reached, and is back with
+the bars. The words of a file that cannot be shown stay too, and rise clear of the bar at the foot.
+**A question docks the pane first**, as "A drive with no Recycle Bin" says, and so does whatever puts the
+caret in navigation or in search: the answer would be typed where nobody can see it.
+
+**Only one picture or one video has the whole window.** A folder's cover has a pencil at its corner and
+each file of a set its × at its own, and a bar would come in over them; these, and the words of an empty
+place, keep to the room between the bars. That room is there whether the bars are or not, so nothing in
+it moves.
+
+**The picture's ring shows only with the bars.** The focus is on the picture from the first moment, so
+that the arrows step, and a ring round the whole window at rest would be the one thing there that is not
+the picture. A file that cannot be shown keeps its ring, since it has no picture to spoil.
+
+**F11 goes in and out, and Escape only out.** F11 is every Windows viewer's key for it. It is every other
+key's equal: a field, an open menu or list, a question and a dialog keep it, and held down it acts once.
+It does nothing when the pane is empty. Its press is always claimed, or the browser underneath would
+fill the screen by itself. Escape takes one level at a time: what is open over the picture, Settings,
+then full screen.
+
+**The window and the app never disagree.** One call to the window runs at a time, and when it lands the
+latest wish is asked for next, so quick presses end where the last one left the app. When a call fails
+the app follows what the window says of itself, and says so. A window put out of full screen by anything
+else takes the app with it, and one left full by a page that has been loaded again is put back. Windows
+remembers where the window was, so one that was maximised comes back maximised. The page may set the
+window's full screen, `core:window:allow-set-fullscreen`, and nothing wider.
 
 ## Several files in the pane
 
@@ -2579,7 +2637,8 @@ one way such a file can go.
   whose line then says nothing of a banner; the drives stay, since they still name the files.
 - **Asking leaves full screen.** The question is drawn above the grid, which full screen hides
   and makes inert, and Delete is reachable there from the pane's bar and the file's menu; the
-  sheet draws no question over the pane, so the pane docks again to ask.
+  sheet draws no question over the pane, so the pane docks again to ask. Deleting a folder asks the
+  same way.
 - **Delete Permanently removes each file and retires its row**, as a walk retires a file it finds
   gone, keeping its name and tags. Nothing is journalled: there is nothing to bring back, so the
   foot has no Undo and Ctrl+Z reaches the act before it. `delete_for_good` checks each file again
@@ -3018,7 +3077,7 @@ is a darker shade. `tokens.test.ts` measures each ink on each surface it stands 
 
 **What lies over a picture is the same in every theme.** The picture does not change with the theme,
 so the glass, its inks, a video's track and the box before it is ticked do not either. Full screen's
-ground is black for the same reason, and the bars round it stay the theme's.
+ground is black for the same reason, and the bars over it stay the theme's.
 
 **The figures in the details are plain words.** On white plates they could not be told from Light's white
 panel, and a plate round a figure reads as something to press.
@@ -3142,6 +3201,12 @@ and the × still has its words in its tooltip.
   an edge. The words of every empty place stay the app's own too.
 - **The first launch gives up its glyph, then its lines**, in a window too short for them, so that both
   ways to begin are always in sight.
+- **In full screen a folder's cover and several files keep to the room between the bars**, a message
+  stands over the picture, and a zoom's figure stands over the bar at the foot. The drawings show one
+  picture there and nothing else to say.
+- **Full screen's details open over the picture, under its top bar**, which the drawings show shut, and
+  scroll in half the window at most.
+- **A video's plate in full screen is narrower than it is drawn** where the window has no room for 640px.
 - **The strip's frames and the margin round the picture are smaller in a short window**, as "The window"
   says, and the pane is at least 16rem wide, the least its buttons fit.
 
