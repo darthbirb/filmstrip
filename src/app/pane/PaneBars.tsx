@@ -14,7 +14,7 @@ export function PaneDetails({ children }: { children: ReactNode }) {
   const place =
     bars === "docked"
       ? "contents"
-      : `top-header flex max-h-[min(50%,100%-var(--spacing-header)-var(--bars-foot,0px)-var(--bars-plate,0px))] flex-col ${OVER} ${SLIDES} ${bars === "out" ? "-translate-y-[calc(100%+var(--spacing-header))]" : ""}`;
+      : `top-header flex max-h-[min(50%,100%-var(--spacing-header)-var(--bars-foot,0px))] flex-col ${OVER} ${SLIDES} ${bars === "out" ? "-translate-y-[calc(100%+var(--spacing-header))]" : ""}`;
   return (
     <div
       ref={room}
