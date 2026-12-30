@@ -227,6 +227,22 @@ test("at the grid's narrowest the count, Move to… and × stay, and the rest wa
   });
 });
 
+test("a narrow bar cannot be scrolled sideways, so its count is never carried out of sight", async () => {
+  await renderGrid(320);
+  await userEvent.click(box("felucca.mp4"));
+  await userEvent.keyboard("{Control>}a{/Control}");
+  await expect.element(said("3 selected")).toBeVisible();
+
+  const row = bar().element();
+  const left = () => said("3 selected").element().getBoundingClientRect().left;
+  expect(left()).toBeGreaterThanOrEqual(row.getBoundingClientRect().left);
+  const shown = left();
+  for (const button of row.querySelectorAll("button")) {
+    button.scrollIntoView({ inline: "end" });
+    expect([row.scrollLeft, left()], words(button)).toEqual([0, shown]);
+  }
+});
+
 const tile = (name: string) => page.getByRole("button", { name, exact: true });
 const menuRows = () =>
   page

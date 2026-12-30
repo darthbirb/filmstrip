@@ -428,7 +428,7 @@ function Bar({ rows, pieces, verb, sheds, ref }: BarProps) {
       ref={bar}
       role="toolbar"
       aria-label="Selection"
-      className={`relative flex h-tick-bar items-center overflow-hidden border-line border-t-(length:--outline) px-1.5 ${gone.has("space") ? "gap-[--spacing(1.125)]" : "gap-2.25"}`}
+      className={`relative flex h-tick-bar items-center overflow-clip border-line border-t-(length:--outline) px-1.5 ${gone.has("space") ? "gap-[--spacing(1.125)]" : "gap-2.25"}`}
     >
       {/* The whole line as it would be drawn, out of sight, so what leaves is measured. */}
       <div
