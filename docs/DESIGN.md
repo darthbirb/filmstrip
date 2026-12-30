@@ -236,6 +236,8 @@ spacing:
   card-cover-height: 3.75rem
   band-cover: min(11rem, 38dvh)
   band-cover-height: min(8.25rem, 28.5dvh)
+    grid-least: max(2rem, 40dvh - 4rem)
+  messages-least: 3rem
   notice-list: min(11.25rem, 37.5dvh)
   cover-choice: 3.25rem
   stage: clamp(0.375rem, 3dvh, 0.875rem)
@@ -1087,7 +1089,7 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `tile-gap` above the foot and whatever line stands on it and a `tile-gap` in from its left edge,
   which is the window's, flipping below only without room; folded, a `tile-gap` beside the rail and up
   from the window's foot. All of it takes two thirds of the panel at most, what stands over the
-  baseline scrolling past that.
+  baseline scrolling past that, back to the top for news.
 - **Work line.** Work under way, above the baseline: what is being done in `ui` at 600 in `fg`, on two
   lines at most, its percentage at the end, and a × where it can be stopped; under them a bar the
   panel's width, `progress` tall on `ground` in an `--outline` of `line`, filling with `fg-mid`. Its
@@ -1113,7 +1115,10 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   source it was last in, neither with a way to look, and Retry stays only while a row of neither kind
   could succeed. Its toggle is Show Files and Hide Files, a caret after it while open, or Show All and
   Hide All once a folder is among the rows. However many there are they take half the grid's column at
-  most and scroll in it.
+  most and scroll in it, less when a folder's details are open: the grid keeps `grid-least` and the
+  bar for ticked files its whole height, the two share the rest evenly, and the messages are never
+  under `messages-least`. One that arrives out of sight is scrolled to, and leaves the keyboard and a
+  question being answered where they are.
 - **Question.** The notice's shape, asking: a `question` glyph in `fg-mid`, since nothing has failed,
   the question and × to answer none on one line; under the question its answers as buttons, those that
   move the files `move` with the folder glyph and, at the far end of the line, the one that destroys,
@@ -1126,8 +1131,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   as the notice's, each file's size where a reason would be. Where an answer cannot be undone the
   keyboard starts on the way out, ×; over the grid, Delete's question about a drive with no Recycle
   Bin puts Cancel after its answers in place of ×, with the focus, and Hide Files takes ×'s place.
-  Asked while the messages are scrolled, it is scrolled to. The second click of a double click on an
-  answer does nothing.
+  Asked while the messages are scrolled, it is scrolled to, and where it does not all fit, to the
+  button that has the keyboard. The second click of a double click on an answer does nothing.
 - **Selection bar.** The grid's own foot row while anything is ticked: `tick-bar` tall on `panel`
   under an `--outline` of `line`, growing up from the foot over `--motion-size`, the grid giving up its
   height; nothing in it fades or slides. From the left: "2 selected" in `heading` `fg`, **flat words
@@ -1229,8 +1234,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   status was set in `key` `fg-dim`. The cover is the chosen one, a *Cover* plate a `tile-inset` in
   from its corner, or the first picture standing in; the same frame on the `wash` holds no-picture at
   `glyph-none` in `fg-dim` for a folder with nothing at or below it, or the unplugged glyph while the
-  drive is away, when the path is text followed by when it was last indexed in `key`. It is capped at
-  half the grid's height and scrolls past that.
+  drive is away, when the path is text followed by when it was last indexed in `key`. With the header
+  it takes half the column at most, less under a message as Notice says, and scrolls past that.
 - **Dropdown.** One named choice: a plain button naming what it is on, a caret after it that turns
   over while it is open, opening the menu's surface beneath it with an option for every choice.
   The chosen one is on `chosen` at 800 and ends in the `done` glyph in `fg-dim`, which is `fg-mid`

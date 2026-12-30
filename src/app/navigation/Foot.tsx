@@ -67,13 +67,23 @@ export function Foot({ rail = false }: { rail?: boolean }) {
   const done = progress?.completed ?? 0;
   const percent = done + left > 0 ? Math.round((done / (done + left)) * 100) : 0;
 
+  const scroller = useRef<HTMLDivElement>(null);
+  const told = useRef<FootNews | null>(null);
+  // News stands at the top, so what arrives scrolls there. A line that only lost its Undo is not new.
+  useLayoutEffect(() => {
+    const was = told.current;
+    told.current = news;
+    const same = news?.kind === "said" && was && "line" in was && was.line === news.line;
+    if (shown && !same && scroller.current) scroller.current.scrollTop = 0;
+  }, [news, shown]);
+
   return (
     // Ordered by permanence from the bottom: the count, the walk, then what waits to be read.
     <div
       className="flex max-h-2/3 w-full shrink-0 flex-col"
       style={{ anchorName: anchor } as CSSProperties}
     >
-      <div className="min-h-0 overflow-y-auto overflow-x-hidden">
+      <div ref={scroller} className="min-h-0 overflow-y-auto overflow-x-hidden">
         <PushDown open={shown}>{shown && <News news={news} rail={rail} />}</PushDown>
         {jobs.map((job) => (
           <JobLine key={job.jobId} job={job} rail={rail} />
@@ -439,7 +449,7 @@ function OutOfRail({
               right: "var(--spacing-tile-gap)",
             } as CSSProperties
           }
-          className="pointer-events-none m-0 ml-tile-gap flex min-h-control items-center gap-2 rounded-control border-(length:--outline) border-line bg-card px-2.5 py-1.25 font-semibold text-fg text-ui"
+          className="pointer-events-none m-0 ml-tile-gap min-h-control open:flex items-center gap-2 rounded-control border-(length:--outline) border-line bg-card px-2.5 py-1.25 font-semibold text-fg text-ui"
         >
           {alarm && <Glyph name="warning" className="shrink-0 text-danger-ink text-icon" />}
           <span className="min-w-0 text-pretty wrap-anywhere">

@@ -114,3 +114,20 @@ test("one answer stands alone under why it is asked, over the files it is about"
   );
   expect(shown(screen)).toEqual(["Dismiss"]);
 });
+
+test("nothing in a question can be scrolled sideways, though what measures its answers is wider", async () => {
+  const names = ["Inbox", "Cards", "Phone", "Camera"];
+  for (const width of ["14rem", "26rem", "60rem"]) {
+    const screen = await render(<Asked width={width} names={names} />);
+    const measured = screen.container.querySelector("[inert]") as Element;
+    if (width === "14rem")
+      expect(measured.scrollWidth).toBeGreaterThan(
+        screen.container.querySelector("section")?.clientWidth ?? 0,
+      );
+    for (const one of screen.container.querySelectorAll("section, section :not([inert] *)")) {
+      one.scrollLeft = 1000;
+      expect(one.scrollLeft, `${width}: ${one.className}`).toBe(0);
+    }
+    await screen.unmount();
+  }
+});

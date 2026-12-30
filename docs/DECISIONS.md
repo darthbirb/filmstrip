@@ -685,9 +685,17 @@ what is left, so the headers of the three columns always agree and their lines m
 **In the pane the picture's margin and the strip's frames give way the same way**, and after them the
 open details, which scroll in what they have left. The rows of controls keep their height. The picture
 always keeps room for a video's plate. **A folder's cover and a message's list** are a share of the
-height too, and the messages over the grid take half its column at most. In the smallest window all of
-it fits up to 150% with the details open, and at 200% with them shut. At 200% with them open it needs
-a window about 610px tall, and in a shorter one the pane scrolls.
+height too. In the smallest window all of it fits up to 150% with the details open, and at 200% with
+them shut. At 200% with them open it needs a window about 610px tall, and in a shorter one the pane
+scrolls.
+
+**What is short is shared between a folder's details and the messages.** The header and the bar for
+ticked files are always whole, and the grid keeps a least height that shrinks with the window and
+grows no taller for larger text. The two grow alike on what is left, each up to what it holds and to
+half the column: a rule in grid tracks, since a flex column would shrink them by what they hold and
+let forty rows crowd out four facts. The messages keep a button and its focus ring over the details,
+because a question waits to be answered and the details do not. At 200% in the smallest window that
+leaves the details a sliver.
 
 ## The frame
 
@@ -3030,17 +3038,24 @@ failed or was refused, a green check for what is done, and grey for a question, 
 when the app asks. The red in a question is on the answer that deletes, at the far end from those that
 keep the files.
 
-**The messages scroll in half the grid's column.** Each was as tall as its words and its list, and several
-at once, or one at 200%, could leave the pictures nothing. The question just asked is scrolled to, so it is
-never below the edge with the keyboard on it. The foot of navigation is held the same way, to two
-thirds of its panel, and the baseline never scrolls.
+**The messages scroll in half the grid's column at most.** Each was as tall as its words and its list,
+and several at once, or one at 200%, could leave the pictures nothing. The foot of navigation is held
+the same way, to two thirds of its panel, and the baseline never scrolls.
+
+**What arrives out of sight is scrolled to, once, and no further than that takes.** Neither place
+scrolled before, so whatever came was seen. Where not all of it fits, the control with the keyboard
+wins over the words, and a question being answered over a banner that comes in beside it. The focus
+never moves for a banner or for news. More progress, another count or a line that only lost its Undo
+is nothing new, and moves nobody who is reading.
 
 **A folder's status stacks where its words would touch.** Three answers each as wide as the widest are wider
 than the values' column of the narrowest pane, and cutting them or shrinking the type would cost the
 words. Whether they fit is measured, since it turns on the text's size as much as the pane's.
 
-**Folded, the rail says a refusal beside itself.** Its 58px gave each word a line per letter. The words
-come out over the grid as the other lines do, take no click, and leave a × in the rail.
+**Folded, the rail says a refusal beside itself.** Its 58px gave each word a line per letter. The
+words come out over the grid as the other lines do, take no click, and leave a × in the rail. A
+refusal already said with navigation open does not come out again when it is folded: it has been read,
+and the × still has its words in its tooltip.
 
 **Where the build departs from the drawings:**
 

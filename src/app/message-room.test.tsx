@@ -10,11 +10,12 @@ import type { Stayed } from "../ipc/bindings/Stayed";
 import { folderDetail, listSources } from "../ipc/commands";
 import { App } from "./App";
 import { setBandOpen } from "./grid/folder-detail";
+import { checkAll, clearChecked } from "./grid/selection";
 import { deleteFolderAsking } from "./navigation/delete-folder";
 import { setNews } from "./navigation/foot-slot";
 import { loadIndex, resetIndex } from "./navigation/index-store";
 import { resetWork, watchWork } from "./navigation/work-store";
-import { askNoBin, type NoBinAsking } from "./pane/no-bin";
+import { askNoBin, type NoBinAsking, resetNoBinQuestion } from "./pane/no-bin";
 import { showFolderInPane, showInPane } from "./pane/pane-store";
 import { setPlace } from "./place";
 import { updatePreferences } from "./preferences";
@@ -55,6 +56,9 @@ const WORKING: Progress = {
   thumbed: [],
 } as unknown as Progress;
 
+/** What the queue answers with, for a test to move on. */
+let working = WORKING;
+
 const root = document.documentElement;
 beforeEach(async () => {
   resetIndex();
@@ -67,6 +71,9 @@ afterEach(() => {
   showReport(null);
   setNews(null);
   resetWork();
+  working = WORKING;
+  resetNoBinQuestion();
+  clearChecked();
   setBandOpen(false);
   showInPane(null);
   updatePreferences({ details: undefined, hidden: undefined });
@@ -96,7 +103,7 @@ async function inWindow(
     (cmd) => {
       if (cmd === "folder_detail") return long;
       if (!work) return undefined;
-      if (cmd === "index_progress") return WORKING;
+      if (cmd === "index_progress") return working;
       if (cmd !== "index_failures") return undefined;
       return [1, 2].map((jobId) => ({
         jobId,
@@ -163,6 +170,51 @@ function overlapping(within: Element) {
       )
       .map((b) => `${a.name} over ${b.name}`),
   );
+}
+
+/** Every box inside `within` that something could scroll sideways, but for a name cut short. */
+const slides = (within: Element) =>
+  [within, ...within.querySelectorAll("*")]
+    .filter((one) => getComputedStyle(one).textOverflow !== "ellipsis")
+    .filter((one) => {
+      const was = one.scrollLeft;
+      one.scrollLeft = 1000;
+      const slid = one.scrollLeft !== was;
+      one.scrollLeft = was;
+      return slid;
+    })
+    .map((one) => `${one.tagName} ${one.className} ${one.textContent?.slice(0, 40)}`);
+
+/** The scroller the messages over the grid share. */
+const messagesIn = () =>
+  page.getByRole("main").element().querySelector("[data-messages]") as HTMLElement;
+
+/** Delete's question about files on a drive with no Recycle Bin. */
+function askAbout(files: number) {
+  askNoBin({
+    drives: [
+      {
+        drive: "USB Drive (E:)",
+        on: [],
+        files: Array.from({ length: files }, (_, index) => ({
+          id: index + 1,
+          name: `${LONG}-${index}.jpg`,
+          bytes: 1e6,
+        })),
+      },
+    ],
+    whole: files,
+    went: 0,
+    back: null,
+    onDelete: () => undefined,
+  } as unknown as NoBinAsking);
+}
+
+/** That an element and the room its focus ring takes are in sight inside `within`. */
+function expectWhole(one: Element, within: Element, ring = 6) {
+  const [a, b] = [box(one), box(within)];
+  expect(a.top - ring).toBeGreaterThanOrEqual(b.top - 0.5);
+  expect(a.bottom + ring).toBeLessThanOrEqual(b.bottom + 0.5);
 }
 
 /** The words of each status, as their own boxes. */
@@ -242,6 +294,7 @@ for (const size of SIZES) {
       const messages = question.element().parentElement?.parentElement as Element;
       expect(past(messages)).toEqual([]);
       expect(overlapping(messages)).toEqual([]);
+      expect(slides(messages)).toEqual([]);
       expect(box(messages).height).toBeLessThanOrEqual(box(main).height / 2 + 0.5);
       const grid = messages.nextElementSibling as Element;
       expect(box(grid).height).toBeGreaterThan(box(main).height / 5);
@@ -251,29 +304,169 @@ for (const size of SIZES) {
   });
 }
 
-test("a question asked while the messages are scrolled comes into sight", async () => {
+const CROWDED = [
+  [960, 600, 16],
+  [640, 480, 16],
+  [1280, 800, 16],
+  [960, 600, 32],
+  [640, 480, 32],
+  [1280, 800, 32],
+] as const;
+for (const size of CROWDED) {
+  test(`details open, files ticked and a question up all have room in ${called(size)}`, async () => {
+    await inWindow(size, {}, async () => {
+      setBandOpen(true);
+      await expect.element(page.getByText("Path", { exact: true })).toBeVisible();
+      checkAll();
+      const bar = page.getByRole("toolbar", { name: "Selection" });
+      await expect.element(bar).toBeVisible();
+      await settled();
+      askAbout(5);
+      const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+      await expect.element(cancel).toHaveFocus();
+      await settled();
+      const main = page.getByRole("main").element();
+      const grid = messagesIn().nextElementSibling as Element;
+      expect(box(bar.element()).bottom).toBeLessThanOrEqual(box(main).bottom + 0.5);
+      expect(box(bar.element()).top).toBeGreaterThanOrEqual(box(grid).bottom - 0.5);
+      expect(box(grid).height).toBeGreaterThanOrEqual(56);
+      expect(box(messagesIn()).bottom).toBeLessThanOrEqual(box(grid).top + 0.5);
+      expectWhole(cancel.element(), messagesIn());
+      const band = page.getByText("Path", { exact: true }).element().closest(".push-down");
+      expect(box(band as Element).height).toBeGreaterThan(0);
+      expect(box(band as Element).bottom).toBeLessThanOrEqual(box(messagesIn()).top + 0.5);
+    });
+  });
+}
+
+for (const size of SIZES) {
+  test(`a question asked while the messages are scrolled comes into sight with what has the keyboard in ${called(size)}`, async () => {
+    await inWindow(size, { work: true }, async () => {
+      showReport({ sentence: "3 of 43 files moved to Lisbon", retry: () => {}, rows: ROWS });
+      await expect.element(page.getByText("3 of 43 files moved to Lisbon")).toBeInTheDocument();
+      await expect.element(page.getByText("2 files could not be indexed")).toBeInTheDocument();
+      const messages = messagesIn();
+      messages.scrollTop = messages.scrollHeight;
+      askAbout(1);
+      const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+      await expect.element(cancel).toHaveFocus();
+      await settled();
+      expectWhole(cancel.element(), messages);
+      const said = page.getByText(/no Recycle Bin/).first();
+      // With no room for both, the sentence is the one that gives way.
+      if (box(cancel.element()).bottom + 6 - box(said.element()).top <= box(messages).height)
+        expectWhole(said.element(), messages, 0);
+      else expect(box(messages).height).toBeLessThan(200);
+    });
+  });
+}
+
+test("a banner that arrives while the messages are scrolled comes into sight, and leaves the focus", async () => {
   await inWindow([640, 480, 32], { work: true }, async () => {
     showReport({ sentence: "3 of 43 files moved to Lisbon", retry: () => {}, rows: ROWS });
-    const report = page.getByText("3 of 43 files moved to Lisbon");
-    await expect.element(report).toBeInTheDocument();
-    await expect.element(page.getByText("2 files could not be indexed")).toBeInTheDocument();
-    const messages = page.getByRole("main").element().children[1] as Element;
+    await expect.element(page.getByText("3 of 43 files moved to Lisbon")).toBeInTheDocument();
+    const failed = page.getByText("2 files could not be indexed");
+    await expect.element(failed).toBeInTheDocument();
+    const messages = messagesIn();
+    const tile = page.getByRole("grid").getByRole("button").first().element() as HTMLElement;
+    tile.focus();
     messages.scrollTop = messages.scrollHeight;
-    expect(messages.scrollTop).toBeGreaterThan(0);
-    askNoBin({
-      drives: [{ drive: "USB Drive (E:)", on: [], files: [{ id: 1, name: "a.jpg", bytes: 1 }] }],
-      whole: 1,
-      went: 0,
-      back: null,
-      onDelete: () => undefined,
-    } as unknown as NoBinAsking);
-    const said = page.getByText(/no Recycle Bin/).first();
+    const low = messages.scrollTop;
+    expect(low).toBeGreaterThan(0);
+
+    // More of the same work is no news, so whoever scrolled is left where they are.
+    working = { ...WORKING, completed: WORKING.completed + 500 };
+    await watchWork();
+    await settled();
+    expect(messages.scrollTop).toBe(low);
+
+    showReport({ sentence: "7 of 9 files moved to Oslo", retry: () => {}, rows: ROWS });
+    const said = page.getByText("7 of 9 files moved to Oslo");
     await expect.element(said).toBeInTheDocument();
     await settled();
-    expect(box(said.element()).top).toBeGreaterThan(box(messages).top);
-    expect(box(said.element()).top).toBeLessThan(box(messages).bottom);
-    await expect.element(page.getByRole("button", { name: "Cancel" })).toHaveFocus();
-    await userEvent.keyboard("{Escape}");
+    expectWhole(said.element(), messages, 0);
+    expect(document.activeElement).toBe(tile);
+  });
+});
+
+test("a banner that arrives below what is seen comes up to it, but never takes a question's answer away", async () => {
+  await inWindow([640, 480, 16], {}, async () => {
+    showReport({ sentence: "3 of 43 files moved to Lisbon", retry: () => {}, rows: ROWS });
+    await expect.element(page.getByText("3 of 43 files moved to Lisbon")).toBeInTheDocument();
+    const messages = messagesIn();
+    expect(messages.scrollTop).toBe(0);
+    await recording(
+      () => watchWork(),
+      (cmd) => {
+        if (cmd === "index_progress") return WORKING;
+        if (cmd !== "index_failures") return undefined;
+        return [
+          {
+            jobId: 1,
+            kind: "read",
+            path: ["a.jpg"],
+            itemId: 5,
+            folderId: null,
+            attempts: 3,
+            reason: { kind: "inUse" },
+          },
+        ];
+      },
+    );
+    const failed = page.getByText("1 file could not be indexed");
+    await expect.element(failed).toBeInTheDocument();
+    await settled();
+    expectWhole(failed.element(), messages, 0);
+
+    askAbout(5);
+    const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+    await expect.element(cancel).toHaveFocus();
+    showReport({ sentence: "7 of 9 files moved to Oslo", retry: () => {}, rows: ROWS });
+    await expect.element(page.getByText("7 of 9 files moved to Oslo")).toBeInTheDocument();
+    await settled();
+    expect(document.activeElement).toBe(cancel.element());
+    expectWhole(cancel.element(), messages);
+  });
+});
+
+test("news that arrives while the foot is scrolled comes into sight, and nothing else moves it", async () => {
+  await inWindow([1280, 800, 32], { nav: true, work: true }, async () => {
+    const nav = page.getByRole("navigation").first();
+    const walk = nav.getByText("Indexing 412,360…");
+    await expect.element(walk).toBeInTheDocument();
+    const foot = walk.element().closest(".overflow-y-auto") as HTMLElement;
+    foot.scrollTop = foot.scrollHeight;
+    const low = foot.scrollTop;
+    expect(low).toBeGreaterThan(0);
+
+    working = { ...WORKING, completed: WORKING.completed + 60_000 };
+    await watchWork();
+    await expect.element(nav.getByText("21%")).toBeInTheDocument();
+    await settled();
+    expect(foot.scrollTop).toBe(low);
+
+    const tile = page.getByRole("grid").getByRole("button").first().element() as HTMLElement;
+    tile.focus();
+    for (const line of ["hotel.jpg stayed.", "alpha.jpg stayed."]) {
+      foot.scrollTop = foot.scrollHeight;
+      setNews({ kind: "keyRefused", line });
+      const said = nav.getByText(line).first();
+      await expect.element(said).toBeInTheDocument();
+      await settled();
+      expectWhole(said.element(), foot, 0);
+      expect(document.activeElement).toBe(tile);
+    }
+    // The same line, its Undo gone since the act has left the journal.
+    const line = "Moved 3 files to Lisbon.";
+    setNews({ kind: "done", line, batchId: "a" });
+    await expect.element(nav.getByRole("button", { name: "Undo" }).first()).toBeInTheDocument();
+    await settled();
+    foot.scrollTop = 40;
+    setNews({ kind: "said", line });
+    await expect.element(nav.getByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    await settled();
+    expect(foot.scrollTop).toBeGreaterThan(0);
+    expect(slides(foot)).toEqual([]);
   });
 });
 
@@ -323,6 +516,29 @@ test("folded, a refusal is a × in the rail with its words beside it, and a clic
     expect(line.contains(under)).toBe(false);
     await page.getByTitle(/^hotel\.jpg stayed/).click();
     await expect.element(words).not.toBeInTheDocument();
+  });
+});
+
+test("put away, the words beside the folded rail take no room and draw nothing", async () => {
+  await inWindow([640, 480, 16], {}, async () => {
+    for (const news of [
+      { kind: "keyRefused", line: "It stayed." },
+      { kind: "undoFailed", line: "It stayed." },
+      { kind: "nothing" },
+    ] as const) {
+      setNews(news);
+      const said = news.kind === "nothing" ? "Nothing to undo." : "It stayed.";
+      const beside = () =>
+        [...document.querySelectorAll<HTMLElement>("nav [popover=manual]")].filter(
+          (one) => one.textContent?.includes(said) && !one.closest("[inert]"),
+        );
+      await expect.poll(() => beside().map((one) => one.checkVisibility())).toEqual([true]);
+      await userEvent.keyboard("{Shift}");
+      await expect
+        .poll(() => beside().map((one) => getComputedStyle(one).display))
+        .toEqual(["none"]);
+      setNews(null);
+    }
   });
 });
 

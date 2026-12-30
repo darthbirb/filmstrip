@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { Button } from "./Button";
 import { DismissButton } from "./DismissButton";
 import { Glyph } from "./Glyph";
-import { NOTICE, NOTICE_PLACE, NoticeHead, NoticeList } from "./Notice";
+import { comeIntoSight, NOTICE, NOTICE_PLACE, NoticeHead, NoticeList } from "./Notice";
 import { wholeWhenCut } from "./tooltip";
 
 type Props = {
@@ -25,10 +25,16 @@ type Props = {
  * it is about, in a list that opens under it. DESIGN.md "Components".
  */
 export function Banner({ sentence, retry, open, onToggle, all, onDismiss, children }: Props) {
+  const head = useRef<HTMLDivElement>(null);
+  // As it arrives and never after: more rows, or another count, are no reason to move who is reading.
+  useLayoutEffect(() => {
+    if (head.current) comeIntoSight(head.current);
+  }, []);
   return (
     <div className={NOTICE_PLACE}>
       <div className={NOTICE}>
         <NoticeHead
+          ref={head}
           glyph="warning"
           bad
           sentence={sentence}

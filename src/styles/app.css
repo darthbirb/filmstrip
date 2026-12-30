@@ -311,6 +311,10 @@
   /* A folder's band: the picture beside its details, smaller in a window short for its text. */
   --spacing-band-cover: min(11rem, 38dvh);
   --spacing-band-cover-height: min(8.25rem, 28.5dvh);
+  /* What the grid keeps, and what the messages over it do, when its column is short of room: the
+     second is a control and its focus ring. */
+  --spacing-grid-least: max(2rem, 40dvh - 4rem);
+  --spacing-messages-least: 3rem;
   /* The list under a message over the grid, before it scrolls. */
   --spacing-notice-list: min(11.25rem, 37.5dvh);
   /* A picture the cover picker offers, three to a row. */

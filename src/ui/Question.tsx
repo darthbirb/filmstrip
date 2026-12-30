@@ -7,7 +7,7 @@ import { DismissButton } from "./DismissButton";
 import { Glyph } from "./Glyph";
 import type { GlyphName } from "./glyphs";
 import { ContextMenu } from "./Menu";
-import { NOTICE, NOTICE_PLACE, NoticeHead, NoticeList } from "./Notice";
+import { comeIntoSight, NOTICE, NOTICE_PLACE, NoticeHead, NoticeList } from "./Notice";
 
 /** One answer, which moves files. `short` names it in the folded menu, where the question already says the verb. */
 export type Answer = {
@@ -94,8 +94,8 @@ export function Question({
   useLayoutEffect(() => {
     const first = guarded ? out.current : root.current;
     first?.focus({ preventScroll: true });
-    document.getElementById(said)?.scrollIntoView({ block: "nearest" });
-  }, [guarded, said]);
+    if (root.current) comeIntoSight(root.current);
+  }, [guarded]);
 
   useLayoutEffect(() => {
     const element = line.current;
