@@ -133,4 +133,4 @@ The code relies on these. Read the linked section before changing anything near 
 | Navigation, grid, pane | The three columns: the tree of places, the thumbnails, and the viewer. |
 | Destination key | A digit bound to a folder; pressing it moves files there. |
 | Scrub frames | Stills from a video, shown as the pointer moves across its thumbnail. |
-| Sheet | A drawing in `docs/design/` that the interface is built from. |
+| Drawing | A page in `docs/design/` that the interface is built from. |

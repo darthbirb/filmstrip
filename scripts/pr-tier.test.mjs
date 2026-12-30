@@ -16,7 +16,7 @@ const one = (filename) => changed(filename, 1, 1);
 
 const PR_332 = [
   changed("docs/DESIGN.md", 3, 3),
-  changed("docs/design/artboards.dc.html", 8, 8),
+  changed("docs/design/surfaces.html", 8, 8),
   one("src-tauri/src/commands.rs"),
   one("src-tauri/src/db/items.rs"),
   one("src-tauri/src/error.rs"),

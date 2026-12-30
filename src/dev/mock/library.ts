@@ -482,7 +482,7 @@ export function putWords(before: Words) {
 
 export const MB = 1024 * 1024;
 
-/** The backups the sheet draws: a week of them, newest first, the 9 October one unreadable. */
+/** A week of backups, newest first, the 9 October one unreadable. */
 export function backupsDrawn(): Backup[] {
   const day = new Date();
   day.setHours(0, 0, 0, 0);

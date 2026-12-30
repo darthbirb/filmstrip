@@ -1,7 +1,7 @@
 # Contributing
 
 Filmstrip is built from a queue of GitHub issues, mostly by agents, and the interface follows
-drawn sheets, so a large unsolicited change will likely collide with work in flight. Open an
+drawings, so a large unsolicited change will likely collide with work in flight. Open an
 issue first; it is the faster route.
 
 ## Getting it running

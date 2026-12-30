@@ -6,7 +6,7 @@ import { withoutScope } from "./search";
 
 /**
  * A search that found nothing says where it looked and for what, and offers the wider search
- * while it was scoped. Components › "Each empty place says what it is".
+ * while it was scoped.
  */
 export function NothingMatched({ place }: { place: Place & { kind: "search" } }) {
   const outcome = useSearchOutcome(place.query);

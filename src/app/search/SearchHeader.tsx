@@ -14,7 +14,7 @@ import { goBack, placeName, withoutScope } from "./search";
 
 /**
  * The results' header: the way back, the query that made them in the field's shapes, read-only,
- * how much it found, and Search Everywhere while the query holds a scope. Artboards › A search is a place.
+ * how much it found, and Search Everywhere while the query holds a scope. DECISIONS.md "Search".
  */
 export function SearchHeader({
   place,

@@ -3,7 +3,7 @@ import { Beginning } from "../../ui/Beginning";
 import { addFolder, useAdding } from "../navigation/add-source";
 import { getPlace } from "../place";
 
-/** The grid of a library with no sources: what to do first, and the two ways in. Artboards › Sources, first. */
+/** The grid of a library with no sources: what to do first, and the two ways in. */
 export function FirstLaunch() {
   const adding = useAdding();
   return (

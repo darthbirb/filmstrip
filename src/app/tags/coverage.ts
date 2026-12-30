@@ -4,7 +4,6 @@ import { formatCount } from "../../lib/format";
 import type { Refusal } from "../../ui/TagField";
 
 // How the set's Tag… sheet groups what a set carries, and what its field refuses.
-// Artboards › Tagging a set.
 
 /** A chip in the sheet: the tag, how many carry it, and the folders it comes from, if any. */
 export type SetTag = Covered & { from: string[] };

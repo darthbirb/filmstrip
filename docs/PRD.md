@@ -37,7 +37,7 @@ and a keyboard, any display size and text scale.
   labels visible and editable; only what needs the files waits for it.
 - **Accessible.** Every action is reachable by keyboard, focus is always visible, text meets
   WCAG AA contrast, and the interface holds at 200% text size.
-- **One design system.** Every surface is drawn first and built from the token sheet
+- **One design system.** Every surface is drawn first and built from the token layer
   (DECISIONS.md "The scale is the arbiter").
 
 ## Milestones

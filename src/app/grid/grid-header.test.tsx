@@ -124,7 +124,7 @@ async function sweep() {
   return seen;
 }
 
-// Each step in the order the sheet gives, as what is no longer there once it is taken.
+// The steps in their order, each as what is no longer there once it is taken.
 const ORDER: [string, (shown: Shown) => boolean][] = [
   ["the tile size's word", (shown) => !shown.tileWord],
   ["the source, into the … step", (shown) => !shown.steps.includes("Pictures")],

@@ -1207,8 +1207,8 @@ mod tests {
         shell: i64,
     }
 
-    /// Pictures › Trips › Cairo and Lisbon, People › Family, and Beach, as Artboards › Tags has
-    /// them in small: Trips carries travel and `trip: egypt 2024`, People `owner: ada`.
+    /// Pictures › Trips › Cairo and Lisbon, People › Family, and Beach. Trips carries travel
+    /// and `trip: egypt 2024`, People `owner: ada`.
     fn library() -> Library {
         let mut conn = Connection::open_in_memory().unwrap();
         db::migrate(&mut conn).unwrap();

@@ -82,7 +82,7 @@ export function MovePickerHost({ inDialog = false }: { inDialog?: boolean }) {
 
 /**
  * Move to…: Recent, then the whole tree, filtered as you type. A folder cannot go inside itself,
- * so its own branch cannot be picked. Pane sheet "Move to…".
+ * so its own branch cannot be picked. DECISIONS.md "Right-click menus".
  */
 function MovePicker({ request }: { request: MoveRequest }) {
   const [folders, setFolders] = useState<FolderEntry[] | null>(null);

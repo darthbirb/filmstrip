@@ -17,7 +17,7 @@ export function scrubbing(item: ItemRow, at: number): Scrubbing {
 
 /**
  * A video's tile scrubbed by the pointer across it, left to right; leaving puts the poster back.
- * Its frames are asked for only while it is under the pointer. Components › Scrubbing a video's tile.
+ * Its frames are asked for only while it is under the pointer. DECISIONS.md "The grid".
  */
 export function useScrub(item: ItemRow) {
   const [at, setAt] = useState<number | null>(null);

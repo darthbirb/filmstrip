@@ -86,7 +86,7 @@ export const folderPlace = (detail: FolderDetail): Place & { kind: "folder" } =>
 
 /**
  * A folder's rows, Path, Status with Favourite, Labels, Tags and the Note, each editing where it
- * stands: one component in the band and in the pane. Pane › folder.
+ * stands: one component in the band and in the pane. DECISIONS.md "A folder in the pane".
  */
 export function FolderFacts({ detail, source }: FactsProps) {
   const place = folderPlace(detail);

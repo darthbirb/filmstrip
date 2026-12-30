@@ -19,7 +19,7 @@ export type RestoreEnd = { kind: "line" | "band"; sentence: string; focus: strin
 type Restore = { restoring: Restoring | null; ended: RestoreEnd | null };
 
 // Outside the tree, so Backups left and opened again finds a restore still running, or how it
-// ended; while one runs Settings holds still. Artboards › Backing up the index.
+// ended; while one runs Settings holds still. DECISIONS.md "Backing up the index".
 let restore: Restore = { restoring: null, ended: null };
 const restoreListeners = new Set<() => void>();
 
@@ -62,7 +62,7 @@ export type RemoveEnd = { sentence: string };
 /** The source being removed, by its id. */
 type Remove = { removing: number | null; ended: RemoveEnd | null };
 
-// Outside the tree, as a restore is: while one runs Settings holds still. Artboards › Sources.
+// Outside the tree, as a restore is: while one runs Settings holds still.
 let remove: Remove = { removing: null, ended: null };
 const removeListeners = new Set<() => void>();
 
@@ -94,7 +94,7 @@ function subscribeRemove(listener: () => void) {
 export type Emptying = { done: number; whole: number };
 
 // Outside the tree, so Trash left and opened again finds it still counting. Settings does not
-// hold still for it: nothing in it can be cancelled. Artboards › The Trash in the Recycle Bin.
+// hold still for it: nothing in it can be cancelled.
 let emptying: Emptying | null = null;
 const emptyingListeners = new Set<() => void>();
 

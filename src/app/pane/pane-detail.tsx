@@ -44,7 +44,8 @@ export function usePaneFolderDetail() {
 
 /**
  * The folder, read again whenever the index, the library or the folder itself changes. It is
- * followed by its id, so a move or a rename inside the app keeps it. Pane › folder.
+ * followed by its id, so a move or a rename inside the app keeps it.
+ * DECISIONS.md "A folder in the pane".
  */
 function useFolderShown(folder: PaneFolder | null): FolderShown {
   const { sources } = useIndex();

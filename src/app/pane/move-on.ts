@@ -62,7 +62,7 @@ export async function moveOnLanded(pane: MoveOn) {
 
 /**
  * The file, or other row, after the last of these in their order, or the nearest before it when
- * none follows, or none; of those still listed, when that is given. Artboards › Selecting.
+ * none follows, or none; of those still listed, when that is given. DECISIONS.md "The pane".
  */
 export function neighbour<T>(order: readonly T[], going: readonly T[], listed?: Set<T>) {
   const last = order.findLastIndex((id) => going.includes(id));

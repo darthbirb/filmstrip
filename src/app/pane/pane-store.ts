@@ -14,7 +14,7 @@ type Shown = {
 };
 
 let shown: Shown | null = null;
-/** A folder shown in the file's place, while no file is. Pane › folder. */
+/** A folder shown in the file's place, while no file is. DECISIONS.md "A folder in the pane". */
 export type PaneFolder = { folderId: number; sourceId: number };
 let folder: PaneFolder | null = null;
 const listeners = new Set<() => void>();

@@ -46,7 +46,7 @@ function Term({ row, typed }: { row: Suggestion; typed: string }) {
 
 /**
  * The list under the search field: a term a row, its kind said at the row's end. The caret stays
- * in the field, so a row is pressed or chosen and never focused. Components › "The field holds the query".
+ * in the field, so a row is pressed or chosen and never focused. DECISIONS.md "Search".
  */
 export function Suggestions({ id, anchor, rows, typed, chosen, onPick }: Props) {
   const list = useRef<HTMLDivElement>(null);

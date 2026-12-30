@@ -48,7 +48,7 @@ let scopeField: ((term: string) => void) | null = null;
 
 /**
  * Ctrl+F with the offer taken, for a folder you are not in: the folder becomes the field's scope,
- * its other terms stay, and nothing runs. Components › Search in Folder.
+ * its other terms stay, and nothing runs. DECISIONS.md "Right-click menus".
  */
 export function searchIn(scope: string) {
   leaveFullScreen();
@@ -70,7 +70,7 @@ async function split(query: string) {
 /**
  * The query, in the bar: the terms it understood as chips and the words as typed. Typing moves only
  * the list under it; Enter or a pick runs the query, and one that does not read runs nothing and
- * says why. Components › "The field holds the query".
+ * says why. DECISIONS.md "Search".
  */
 export function SearchField() {
   const place = usePlace();

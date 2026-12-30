@@ -2,7 +2,7 @@ import type { Fault } from "../../ipc/bindings/Fault";
 
 /**
  * Why a query does not read, in one sentence naming the character. Nothing for an empty field,
- * which is not a fault anyone made. Components › "The field holds the query".
+ * which is not a fault anyone made.
  */
 export function faultSentence(why: Fault): string | null {
   switch (why.kind) {

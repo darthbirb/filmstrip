@@ -32,7 +32,7 @@ import { type Edit, EditContext, type Editing, order } from "./edit";
 import { type Clashes, clashLine, KeyRow } from "./KeyRow";
 import { TagRow } from "./TagRow";
 
-// The library's vocabulary, renamed, merged and deleted where each row stands. Artboards › Tags;
+// The library's vocabulary, renamed, merged and deleted where each row stands.
 // DECISIONS.md "The tags screen".
 
 /** Where a lost focus goes: the row, or once it has gone its neighbour in the first order with one. */

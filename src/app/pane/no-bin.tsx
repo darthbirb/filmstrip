@@ -21,7 +21,7 @@ export type NoBinAsking = {
   onDelete: () => void;
 };
 
-// One question at a time, above the grid. Artboards › The Trash in the Recycle Bin.
+// One question at a time, above the grid. DECISIONS.md "A drive with no Recycle Bin".
 let asking: NoBinAsking | null = null;
 let count = 0;
 const listeners = new Set<() => void>();

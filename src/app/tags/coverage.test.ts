@@ -18,7 +18,7 @@ const folder = (id: number, title: string, under: number, tags: Covered[]) => ({
   tags,
 });
 
-// Artboards › Tagging a set: four checked in a search, three from Cairo and one from Lisbon.
+// Four checked in a search, three from Cairo and one from Lisbon.
 const SEARCH: Coverage = {
   files: 4,
   own: [tag("egypt", 1), tag("sphinx", 1)],

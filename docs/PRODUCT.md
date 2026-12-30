@@ -184,6 +184,11 @@ files have gone sends nothing more.
   back too. In full screen the bars show with the pointer near the top or the foot, or on **Tab**.
 - **Ctrl+F** goes to the search field.
 - **1 to 0** move the files to the folders bound to them.
+- **A video** has keys of its own while the focus is on it or its controls: **Space** plays and
+  pauses, **,** and **.** step a frame back and on, **<** and **>** change the speed, and **M**
+  mutes. On the mute, **Up**, **Down** and the wheel change the volume by a tenth.
+- **A picture** zooms with **+** and **-** while it has the focus, or with the wheel over it, and
+  **0** or a double-click fits it again. Zoomed, the arrows move across it.
 - **Ctrl+wheel** over the grid steps the tile size; **Ctrl+=**, **Ctrl+-** and **Ctrl+0** set the
   size of the whole interface.
 

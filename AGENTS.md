@@ -89,4 +89,4 @@ CI runs the same gates on Windows. GitHub is reached with the `gh` CLI. Where pn
 | run the queue, review or merge | [docs/WORKFLOW.md](docs/WORKFLOW.md) | WORKFLOW.md "Running the queue", WORKFLOW.md "Review" |
 | change what the index stores | [docs/SCHEMA.md](docs/SCHEMA.md) | SCHEMA.md "Migrations", SCHEMA.md "Tables", SCHEMA.md "The undo journal" |
 | change how it looks or what it says | [docs/DESIGN.md](docs/DESIGN.md) | DESIGN.md "Components", DESIGN.md "Shapes", DESIGN.md "Words" |
-| see a surface as it was drawn | [docs/design/](docs/design/README.md) | its sheet |
+| see a surface as it is drawn | [docs/design/](docs/design/README.md) | its page |

@@ -37,7 +37,7 @@ type Ready = Extract<FolderShown, { status: "ready" }>;
 
 /**
  * A folder's header row: the way into full screen, then its name and its count, opening onto its
- * band's rows. Pane › folder.
+ * band's rows. DECISIONS.md "A folder in the pane".
  */
 export function FolderPaneHeader({ shown, into }: { shown: Ready; into: ReactNode }) {
   const { detail, source } = shown;
