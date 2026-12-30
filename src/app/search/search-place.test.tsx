@@ -79,7 +79,10 @@ test("a search's folders stand before its files, each under its heading, and a c
   const card = screen.getByRole("button", { name: /^Cairo/ });
   await expect.element(card).toHaveAttribute("title", "Open Cairo");
   await expect.element(card.getByText("in Pictures › Trips")).toBeVisible();
-  await expect.element(card.getByText("Name Cairo", { exact: true })).toBeVisible();
+  await expect.element(card.getByText("Name: Cairo", { exact: true })).toBeVisible();
+  await expect
+    .element(card)
+    .toHaveAccessibleName(/^Cairo in Pictures › Trips , 3 files Name Cairo$/);
   await expect.element(card.getByText("3 files", { exact: true })).toBeVisible();
 
   const pyramid = screen.getByRole("button", { name: "pyramid.jpg" });

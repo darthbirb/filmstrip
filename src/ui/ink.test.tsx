@@ -2,26 +2,14 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { contrast, type Rgb } from "../lib/contrast";
+import { painted } from "../dev/ink";
+import { contrast } from "../lib/contrast";
 import { Button } from "./Button";
 import { NoteField } from "./NoteField";
 import { Picker } from "./Picker";
 import { PlaceButton } from "./PlaceButton";
 
 // Text that tells you something is held to 4.5:1 where it is drawn. DESIGN.md "Colors".
-
-/** A colour as the browser paints it, read back from one canvas pixel. */
-function painted(colour: string): Rgb {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1;
-  canvas.height = 1;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("no 2d canvas");
-  context.fillStyle = colour;
-  context.fillRect(0, 0, 1, 1);
-  const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data;
-  return [red, green, blue];
-}
 
 const surface = (role: string) =>
   painted(getComputedStyle(document.documentElement).getPropertyValue(`--color-${role}`).trim());

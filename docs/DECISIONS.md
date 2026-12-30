@@ -3113,6 +3113,19 @@ and the × still has its words in its tooltip.
 - **A folder's band says when its status was set**, and the cover wears its *Cover* plate, which the app had
   before and the drawings leave out.
 - **Hide Files has a caret**, as every button that shuts what it opened has.
+- **A search's terms that cannot be pressed have no outline**, in its header and its list, nor do the
+  field's, where only the × is pressed. The drawings outline some; LOOK.md rules that what cannot be
+  pressed is flat.
+- **Terms with no room give way to a …**, whole ones at a time, and the narrowest field shows its words
+  alone. The drawings' queries all fit.
+- **The glass on a folder's card lights `chosen`**, where the drawings have the `wash`: the card is
+  already lighter than the wash while the pointer is on it. In a card too narrow for both, the picture
+  goes over the words.
+- **What a drag says is one sentence, "Move 3 files to Lisbon"**, and its label wraps and changes sides
+  at the window's edges. The drawings part the count from the place, and have neither a long name nor
+  an edge. The words of every empty place stay the app's own too.
+- **The first launch gives up its glyph, then its lines**, in a window too short for them, so that both
+  ways to begin are always in sight.
 - **The strip's frames and the margin round the picture are smaller in a short window**, as "The window"
   says, and the pane is at least 16rem wide, the least its buttons fit.
 

@@ -282,7 +282,8 @@ export function Tree({
                 <span className="hidden shrink-0 @max-offline:grid">{glyph("unplugged")}</span>
               </>
             ) : (
-              glyph(row.glyph)
+              // A folder about to take what is dragged stands open.
+              glyph(lit && row.glyph === "folder" ? "folderOpen" : row.glyph)
             ))}
           {renaming?.id === row.id ? (
             <NameField

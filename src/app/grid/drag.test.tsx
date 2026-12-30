@@ -96,6 +96,8 @@ test("a tile dragged onto a folder says the move before the drop, and the drop i
   const pyramid = await idOf("pyramid.jpg");
   await dragOnto("pyramid.jpg", "People");
   expect(ghost()?.textContent).toBe("Move 1 file to People");
+  const open = () => row("People").element().querySelector("[data-icon=folder-open]");
+  await expect.poll(open).not.toBeNull();
   await recording(async (calls) => {
     letGo();
     await expect
@@ -103,6 +105,7 @@ test("a tile dragged onto a folder says the move before the drop, and the drop i
       .toEqual({ itemIds: [pyramid], folderId: 5 });
   });
   expect(ghost()).toBeNull();
+  await expect.poll(open).toBeNull();
 });
 
 test("the pane's own tile dropped on a folder moves the pane on to the next file", async () => {

@@ -283,114 +283,128 @@ export function Grid({ mode }: { mode: LayoutMode }) {
   }
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the ground's menu is its place's row's, which the keyboard reaches there too.
-    <div
-      ref={scroller}
-      aria-busy={reading || undefined}
-      // Where a drag from Explorer finds the grid it rests on.
-      data-drop="grid"
-      // The menu key needs the focus here: a click on the ground keeps it, and Tab when no tile can.
-      // An emptied pane hands the focus here too, so never no tabindex: DECISIONS.md "The pane".
-      tabIndex={grounded && !items?.length ? 0 : -1}
-      onContextMenu={onGround}
-      className={`focus-ring-inset mr-1 h-full overflow-auto [scrollbar-gutter:stable] ${lit ? "rounded-control inset-ring-2 inset-ring-move-ink" : ""}`}
-    >
-      {place === null && sources?.length === 0 ? (
-        <FirstLaunch />
-      ) : reading ? (
-        <Reading
-          width={view.width}
-          height={view.height}
-          rowHeight={rowHeight}
-          gap={gap}
-          inset={inset}
-          mode={mode}
-        />
-      ) : items?.length === 0 && found.length === 0 && place ? (
-        <EmptyPlace place={place} />
-      ) : (
-        <div
-          className="relative"
-          style={{
-            height: Math.max(
-              result && items?.length ? result.totalHeight + inset * 2 : 0,
-              found.length > 0 ? foldersHeight + inset * 2 : 0,
-            ),
-          }}
-        >
-          {found.length > 0 && (
-            <div
-              ref={setBlock}
-              className="absolute"
-              style={{ top: inset, left: inset, right: inset }}
-            >
-              <h3 className={RUN}>
-                Folders <HeadingCount count={found.length} />
-              </h3>
-              <div className="flex flex-wrap gap-grid-gap">
-                {found.map((folder) => (
-                  <FolderCard
-                    key={folder.id}
-                    title={folder.title}
-                    count={folder.count}
-                    above={saidPath(folder.path, folder.sourceId, sources ?? []).slice(0, -1)}
-                    matched={folder.matched}
-                    cover={folder.cover ? convertFileSrc(folder.cover) : undefined}
-                    onOpen={() =>
-                      setPlace({ kind: "folder", sourceId: folder.sourceId, path: folder.path })
-                    }
-                    onMenu={(event) => {
-                      const at: Place = {
-                        kind: "folder",
-                        sourceId: folder.sourceId,
-                        path: folder.path,
-                      };
-                      const menu = placeMenu(at, fromFocus, {
-                        folders: folder.childCount,
-                        files: folder.ownCount,
-                        allFiles: folder.count,
-                      });
-                      ground.open(event, folder.title, menu);
-                    }}
-                    onScope={() => void scopeTo(folder.path.map((crumb) => crumb.title))}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-          {found.length > 0 && hits && hits.length > 0 && (
-            <h3
-              className={`absolute ${RUN}`}
-              style={{ top: foldersHeight + gap + inset, left: inset, right: inset }}
-            >
-              Files <HeadingCount count={hits.length} />
-            </h3>
-          )}
-          {/* Drawn once the layout that made room for them has come back. */}
-          {result?.groupTops.length === days?.headings.length &&
-            days?.headings.map((day, group) => (
-              <h3
-                key={day}
-                className={`absolute ${RUN}`}
-                style={{ top: (result?.groupTops[group] ?? 0) + inset, left: inset, right: inset }}
+    <div className="relative h-full">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the ground's menu is its place's row's, which the keyboard reaches there too. */}
+      <div
+        ref={scroller}
+        aria-busy={reading || undefined}
+        // Where a drag from Explorer finds the grid it rests on.
+        data-drop="grid"
+        // The menu key needs the focus here: a click on the ground keeps it, and Tab when no tile can.
+        // An emptied pane hands the focus here too, so never no tabindex: DECISIONS.md "The pane".
+        tabIndex={grounded && !items?.length ? 0 : -1}
+        onContextMenu={onGround}
+        className="focus-ring-inset mr-1 h-full overflow-auto [scrollbar-gutter:stable]"
+      >
+        {place === null && sources?.length === 0 ? (
+          <FirstLaunch />
+        ) : reading ? (
+          <Reading
+            width={view.width}
+            height={view.height}
+            rowHeight={rowHeight}
+            gap={gap}
+            inset={inset}
+            mode={mode}
+          />
+        ) : items?.length === 0 && found.length === 0 && place ? (
+          <EmptyPlace place={place} />
+        ) : (
+          <div
+            className="relative"
+            style={{
+              height: Math.max(
+                result && items?.length ? result.totalHeight + inset * 2 : 0,
+                found.length > 0 ? foldersHeight + inset * 2 : 0,
+              ),
+            }}
+          >
+            {found.length > 0 && (
+              <div
+                ref={setBlock}
+                className="absolute"
+                style={{ top: inset, left: inset, right: inset }}
               >
-                {day}
+                <h3 className={RUN}>
+                  Folders <HeadingCount count={found.length} />
+                </h3>
+                <div className="flex flex-wrap gap-card-gap pb-2">
+                  {found.map((folder) => (
+                    <FolderCard
+                      key={folder.id}
+                      title={folder.title}
+                      count={folder.count}
+                      above={saidPath(folder.path, folder.sourceId, sources ?? []).slice(0, -1)}
+                      matched={folder.matched}
+                      cover={folder.cover ? convertFileSrc(folder.cover) : undefined}
+                      onOpen={() =>
+                        setPlace({ kind: "folder", sourceId: folder.sourceId, path: folder.path })
+                      }
+                      onMenu={(event) => {
+                        const at: Place = {
+                          kind: "folder",
+                          sourceId: folder.sourceId,
+                          path: folder.path,
+                        };
+                        const menu = placeMenu(at, fromFocus, {
+                          folders: folder.childCount,
+                          files: folder.ownCount,
+                          allFiles: folder.count,
+                        });
+                        ground.open(event, folder.title, menu);
+                      }}
+                      onScope={() => void scopeTo(folder.path.map((crumb) => crumb.title))}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            {found.length > 0 && hits && hits.length > 0 && (
+              <h3
+                className={`absolute ${RUN}`}
+                style={{ top: foldersHeight + gap + inset, left: inset, right: inset }}
+              >
+                Files <HeadingCount count={hits.length} />
               </h3>
-            ))}
-          {items && items.length > 0 && (
-            // biome-ignore lint/a11y/useSemanticElements: tiles placed by the layout are no table's rows and columns.
-            <div
-              role="grid"
-              aria-label="Files"
-              aria-multiselectable="true"
-              aria-rowcount={items.length}
-            >
-              {tiles}
-            </div>
-          )}
-        </div>
+            )}
+            {/* Drawn once the layout that made room for them has come back. */}
+            {result?.groupTops.length === days?.headings.length &&
+              days?.headings.map((day, group) => (
+                <h3
+                  key={day}
+                  className={`absolute ${RUN}`}
+                  style={{
+                    top: (result?.groupTops[group] ?? 0) + inset,
+                    left: inset,
+                    right: inset,
+                  }}
+                >
+                  {day}
+                </h3>
+              ))}
+            {items && items.length > 0 && (
+              // biome-ignore lint/a11y/useSemanticElements: tiles placed by the layout are no table's rows and columns.
+              <div
+                role="grid"
+                aria-label="Files"
+                aria-multiselectable="true"
+                aria-rowcount={items.length}
+              >
+                {tiles}
+              </div>
+            )}
+          </div>
+        )}
+        {ground.menu}
+      </div>
+      {/* Over the tiles, which scroll under it. */}
+      {lit && (
+        <span
+          aria-hidden="true"
+          data-grid-lit
+          className="pointer-events-none absolute inset-y-0 right-1 left-0 z-1 rounded-control inset-ring-2 inset-ring-move-ink"
+        />
       )}
-      {ground.menu}
     </div>
   );
 }

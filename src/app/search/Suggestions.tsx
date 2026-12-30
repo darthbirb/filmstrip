@@ -53,6 +53,11 @@ export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
   useLayoutEffect(() => {
     list.current?.showPopover();
   }, []);
+  useLayoutEffect(() => {
+    if (plate !== null) {
+      document.getElementById(`${id}-${plate}`)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [id, plate]);
 
   return (
     <div
@@ -66,10 +71,14 @@ export function Suggestions({ id, anchor, rows, typed, plate, onPick }: Props) {
           positionAnchor: anchor,
           top: "anchor(bottom)",
           left: "anchor(left)",
-          width: "anchor-size(width)",
+          width:
+            "max(anchor-size(width), min(var(--spacing-offers), 100dvw - 2 * var(--spacing-tile-inset)))",
+          positionTryFallbacks: "flip-inline, --slide-across",
         } as CSSProperties
       }
-      className={`${UNDER.start} ${SURFACE}`}
+      // A list that scrolls would be a stop of its own for Tab, which the field takes.
+      tabIndex={-1}
+      className={`max-h-[calc(100dvh-var(--spacing-caption)-var(--spacing-tile-gap)-2*var(--drop))] overflow-y-auto overflow-x-clip ${UNDER.start} ${SURFACE}`}
     >
       {rows.map((row, index) => (
         <Fragment key={`${row.kind} ${row.text}`}>
