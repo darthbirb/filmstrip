@@ -6,6 +6,7 @@ import { freshTitle, holdsTitle, refusedTitle, tidied } from "../../lib/folder-n
 import type { MenuAnchor } from "../../ui/Menu";
 import {
   type OpenPicker,
+  opensOn,
   Picker,
   type PickerName,
   type PickerRow,
@@ -184,24 +185,19 @@ function MovePicker({ request }: { request: MoveRequest }) {
     });
   }
 
-  const sections: PickerSection[] = [];
+  const known = recent.flatMap((id) => {
+    const folder = byId.get(id);
+    return folder && reachable.has(folder.sourceId) ? [flat(folder)] : [];
+  });
+  const whole: PickerSection[] = [
+    ...(known.length > 0 ? [{ heading: "Recent", rows: known }] : []),
+    ...tree(listed, open, typing, naming?.started, (folder, depth) =>
+      said(folder, depth, sorting.get(folder.id)),
+    ),
+  ];
   const typed = filter.trim().toLowerCase();
-  if (typed) {
-    sections.push({
-      rows: listed.filter((folder) => folder.title.toLowerCase().includes(typed)).map(flat),
-    });
-  } else {
-    const known = recent.flatMap((id) => {
-      const folder = byId.get(id);
-      return folder && reachable.has(folder.sourceId) ? [flat(folder)] : [];
-    });
-    if (known.length > 0) sections.push({ heading: "Recent", rows: known });
-    sections.push(
-      ...tree(listed, open, typing, naming?.started, (folder, depth) =>
-        said(folder, depth, sorting.get(folder.id)),
-      ),
-    );
-  }
+  const matches = listed.filter((folder) => folder.title.toLowerCase().includes(typed));
+  const sections = typed ? [{ rows: matches.map(flat) }] : whole;
 
   const start = (inside: number, name: string | null) => {
     const held = named.filter((folder) => folder.parentId === inside);
@@ -255,6 +251,10 @@ function MovePicker({ request }: { request: MoveRequest }) {
         if (!shown?.every((one) => next.has(one))) setNaming(null);
       }}
       onNew={start}
+      newIn={(chosen) => {
+        const folder = listed.find(({ id }) => id === chosen);
+        return folder ? flat(folder) : opensOn(whole);
+      }}
       onPick={(id) => {
         const to = byId.get(id);
         if (!to) return;

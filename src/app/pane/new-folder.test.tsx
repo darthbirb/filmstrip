@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 import { inSight } from "../../dev/in-sight";
 import { LEAST } from "../../dev/least";
 import { failCommand, holdBack, makeOutside } from "../../dev/mock";
+import { SOURCES } from "../../dev/mock/library";
 import { settled } from "../../dev/places";
 import { holding, recording } from "../../dev/recording";
 import { withoutGlyphs } from "../../dev/words";
@@ -25,7 +26,7 @@ import {
 } from "../../ipc/commands";
 import { Foot } from "../navigation/Foot";
 import { setNews } from "../navigation/foot-slot";
-import { loadIndex, resetIndex } from "../navigation/index-store";
+import { loadIndex, refreshIndex, resetIndex } from "../navigation/index-store";
 import { getPreferences, updatePreferences } from "../preferences";
 import { ReportBanner } from "../undo/ReportBanner";
 import { showReport } from "../undo/report-store";
@@ -250,9 +251,9 @@ test("a folder Windows refuses says so under its name, with the picker open and 
   await foot("Created Khan in Pictures and moved 3 files to it.");
 });
 
-test("words the filter finds nothing for become the name, in the last folder that was lit", async () => {
+test("words the filter finds nothing for become the name, in the folder lit before they were typed", async () => {
   await opened(await forCairo());
-  await filter().fill("tri");
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
   await filter().fill("khan");
   await expect.element(page.getByText("Nothing Matches “khan”")).toBeVisible();
   expect(lit()).toBe("New Folder “khan” in Trips…");
@@ -264,6 +265,50 @@ test("words the filter finds nothing for become the name, in the last folder tha
   await userEvent.keyboard("{Enter}");
   await foot("Created khan in Trips and moved 3 files to it.");
   expect(await inFolder(4)).toEqual(["Cairo", "khan"]);
+});
+
+test("a match the filter lit by itself is not where the folder goes once nothing matches", async () => {
+  await createFolder(1, "Khartoum");
+  await opened(await forCairo());
+  const types = async (keys: string, row: string) => {
+    await userEvent.keyboard(keys);
+    await expect.poll(offered, { message: keys }).toBe(row);
+  };
+  await types("Kha", "New Folder in Khartoum…");
+  await types("n", "New Folder “Khan” in Pictures…");
+  await types("{Backspace}", "New Folder in Khartoum…");
+  await types("{ArrowUp}", "New Folder in Khartoum…");
+  expect(lit(), "Up reaches the row, and it keeps the folder it named").toBe(offered());
+  await types("n", "New Folder “Khan” in Pictures…");
+
+  await filter().fill("");
+  await types("i", "New Folder in Pictures…");
+  await types("{ArrowDown}", "New Folder in Sorting Box…");
+  await types("x", "New Folder “ix” in Sorting Box…");
+  await types("{Backspace}zz", "New Folder “izz” in Sorting Box…");
+
+  await filter().fill("");
+  await types("{ArrowDown}{ArrowDown}", "New Folder in People…");
+  await types(" ", "New Folder in People…");
+  await types("Khan", "New Folder “Khan” in People…");
+  await userEvent.keyboard("{Enter}{Enter}");
+  await foot("Created Khan in People and moved 3 files to it.");
+});
+
+test("a folder gone from the tree since is not where the new one goes, but the one it opens on", async () => {
+  await opened(await forCairo());
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+  await filter().fill("khan");
+  await expect.poll(offered).toBe("New Folder “khan” in Trips…");
+  const pictures = SOURCES.find((one) => one.id === 1);
+  if (!pictures) throw new Error("Pictures is not in the mock");
+  pictures.reachable = false;
+  try {
+    await refreshIndex();
+    await expect.poll(offered).toBe("New Folder “khan” in Sorting Box…");
+  } finally {
+    pictures.reachable = true;
+  }
 });
 
 test("no folder is made in a source that is away, which the row says why", async () => {
@@ -328,7 +373,7 @@ test("Restore to… puts files in a folder made for them, and its Undo sends the
 test("a key given a folder made for it says only the folder, and waits out its Undo", async () => {
   const { screen } = await opened({ binding: "3", folderId: null });
   await userEvent.keyboard("{ArrowUp}{Enter}");
-  expect(says()).toBe("Enter makes it and gives it key 3.");
+  expect(says()).toBe("Enter makes it and gives it key\u00a03.");
   await userEvent.keyboard("Khan{Enter}");
   await foot("Created Khan in Pictures.");
   const key = async () => {

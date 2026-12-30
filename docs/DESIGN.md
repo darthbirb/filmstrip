@@ -1441,7 +1441,9 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   long name is cut, and its tooltip has it whole. Where no folder can be made it stays, in `fg-dim`, and
   cannot be pressed: in a source that is away, its tooltip "Archive is offline", and, moving a folder,
   on that folder and all below it, "Lisbon cannot go inside itself". When the filter finds nothing the
-  row is the one lit and takes its words, New Folder “khan” in Lisbon…, for the last folder that was.
+  row is the one lit and takes its words, New Folder “khan” in Lisbon…, for the folder lit before they
+  were typed or one the arrows chose since, never a match the filter lit by itself on the way. If that
+  folder has gone, it is the one the picker opens on.
   **Under the pointer** any other row, a source's heading and the current folder's too, ends in a small
   green glyph button holding `plus`, tooltip New Folder in Trips, in place of its quiet words. **The
   name** is typed on a row of its own inside its folder, which opens for it, where the name it starts

@@ -775,7 +775,7 @@ export function refusedName(error: unknown): string | null {
 export function makesLine(
   sent: { moving: number } | { folder: string } | { restoring: number } | { key: string },
 ): string {
-  if ("key" in sent) return `Enter makes it and gives it key ${sent.key}.`;
+  if ("key" in sent) return `Enter makes it and gives it key\u00a0${sent.key}.`;
   if ("restoring" in sent) return `Enter makes it and restores ${files(sent.restoring)} to it.`;
   return `Enter makes it and moves ${"folder" in sent ? sent.folder : files(sent.moving)} in.`;
 }

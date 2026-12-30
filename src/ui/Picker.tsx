@@ -71,6 +71,20 @@ export type PickerSection = {
 
 type Keyed = { row: PickerRow; key: string };
 
+const keyed = (index: number, row: PickerRow): Keyed => ({ row, key: `${index}-${row.id}` });
+
+/** What the arrows stop on: a row that cannot be picked too, since a folder can be made in some. */
+const stops = (sections: PickerSection[]) =>
+  sections.flatMap(({ source, rows }, index) =>
+    [source, ...rows].flatMap((row) => (row && !("inside" in row) ? [keyed(index, row)] : [])),
+  );
+
+/** The row lit until another is: the first that can be picked, or else the first. */
+const first = (choices: Keyed[]) => choices.find(({ row }) => !row.disabled) ?? choices[0];
+
+/** The row a picker of these opens on. */
+export const opensOn = (sections: PickerSection[]) => first(stops(sections))?.row;
+
 type Props = {
   label: string;
   placeholder: string;
@@ -85,6 +99,11 @@ type Props = {
    * the caller adds; `name` is what was typed when the filter found nothing.
    */
   onNew?: (inside: number, name: string | null) => void;
+  /**
+   * Where a name the filter finds nothing for goes, by the folder chosen before it: that one while
+   * it is there, else the one the picker opens on.
+   */
+  newIn?: (chosen: number | null) => PickerRow | undefined;
   onClose: () => void;
 };
 
@@ -117,6 +136,7 @@ export function Picker({
   onPick,
   onToggle,
   onNew,
+  newIn,
   onClose,
 }: Props) {
   const surface = useRef<HTMLDivElement>(null);
@@ -126,35 +146,25 @@ export function Picker({
   const [at, setAt] = useState<CSSProperties | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [last, setLast] = useState<PickerRow | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
   const listId = useId();
 
-  const keyed = sections.map(({ heading, source, rows }, index) => {
-    const named = (row: PickerRow): Keyed => ({ row, key: `${index}-${row.id}` });
-    return {
-      heading,
-      source: source && named(source),
-      rows: rows.map((row) => ("inside" in row ? row : named(row))),
-    };
-  });
   const naming = sections.flatMap(({ rows }) => rows).find((row) => "inside" in row);
-  // The arrows stop on a row that cannot be picked too: a folder can be made in some of them.
-  const choices = keyed.flatMap(({ source, rows }) => [
-    ...(source ? [source] : []),
-    ...rows.filter((one) => "row" in one),
-  ]);
+  const choices = stops(sections);
   const words = filter.trim();
   const nothing = words !== "" && choices.length === 0;
   const onNewRow = !naming && onNew !== undefined && (active === NEW || nothing);
   const current =
-    naming || onNewRow
-      ? undefined
-      : (choices.find(({ key }) => key === active) ??
-        choices.find(({ row }) => !row.disabled) ??
-        choices[0]);
+    naming || onNewRow ? undefined : (choices.find(({ key }) => key === active) ?? first(choices));
   const lit = onNewRow ? `${listId}-${NEW}` : current && `${listId}-${current.key}`;
   if (current && current.row.id !== last?.id) setLast(current.row);
-  // Where New Folder makes one: the lit row, or the last that was.
-  const inside = current?.row ?? choices.find(({ row }) => row.id === last?.id)?.row ?? last;
+  // A match the filter lit by itself, on the way to finding nothing, was never chosen.
+  const byChoice = words === "" || current?.key === active;
+  if (current && byChoice && current.row.id !== chosen) setChosen(current.row.id);
+  // Where New Folder makes one: the lit row or the last that was, and with none left, the chosen.
+  const inside = nothing
+    ? newIn?.(chosen)
+    : (current?.row ?? choices.find(({ row }) => row.id === last?.id)?.row ?? last);
 
   useLayoutEffect(() => {
     const element = surface.current;
@@ -211,7 +221,7 @@ export function Picker({
     close();
     onPick(row.id);
   };
-  const start = (row: PickerRow | null) => {
+  const start = (row: PickerRow | null | undefined) => {
     if (row && row.closed === undefined && !naming?.waiting)
       onNew?.(row.id, nothing ? words : null);
   };
@@ -249,7 +259,7 @@ export function Picker({
     nothing ? `New Folder “${words}” in ${where}…` : `New Folder in ${where}…`;
 
   const option = ({ row, key }: Keyed, source?: { last: boolean }) => {
-    const chosen = key === current?.key;
+    const isLit = key === current?.key;
     const rest = source ? "bg-ground" : "";
     const makes = onNew !== undefined && row.closed === undefined;
     return (
@@ -259,7 +269,7 @@ export function Picker({
         role="option"
         // The field keeps the focus and names the active row; a row is never tabbed to.
         tabIndex={-1}
-        aria-selected={chosen}
+        aria-selected={isLit}
         aria-disabled={row.disabled || undefined}
         onKeyDown={onKeyDown}
         onPointerDown={(event) => event.preventDefault()}
@@ -268,7 +278,7 @@ export function Picker({
           source
             ? `sticky top-(--source-top) h-source border-line ${source.last ? "border-t-(length:--outline)" : "border-y-(length:--outline)"} pl-2.5 text-source`
             : "mx-1.5 h-control scroll-mt-source-stuck rounded-nested pl-1 text-row"
-        } ${row.disabled ? "text-fg-dim" : "hover:ground-chosen"} ${chosen ? "ground-chosen" : rest}`}
+        } ${row.disabled ? "text-fg-dim" : "hover:ground-chosen"} ${isLit ? "ground-chosen" : rest}`}
       >
         {indent(row.depth)}
         <span
@@ -348,7 +358,8 @@ export function Picker({
           aria-activedescendant={lit}
           value={filter}
           onChange={(event) => {
-            setActive(null);
+            // A space alone leaves the same rows, and the one the arrows chose.
+            if (event.target.value.trim() !== words) setActive(null);
             onFilter(event.target.value);
           }}
           onFocus={() => {
@@ -396,29 +407,31 @@ export function Picker({
         )}
         {!nothing && (
           <div ref={list} data-rows className="flex min-h-0 flex-col overflow-y-auto">
-            {keyed.map(({ heading, source, rows }, index) => (
+            {sections.map(({ heading, source, rows }, index) => (
               // biome-ignore lint/a11y/useSemanticElements: a group of options, which a fieldset is not.
               <div
-                key={source?.key ?? heading ?? "rows"}
+                key={source?.id ?? heading ?? "rows"}
                 role="group"
-                aria-label={source?.row.label ?? heading}
+                aria-label={source?.label ?? heading}
                 className={`flex shrink-0 flex-col ${source && index > 0 ? "-mt-(--outline)" : ""}`}
               >
                 {heading && <p className={`mx-1.5 ${SUBHEADING}`}>{heading}</p>}
                 {source &&
-                  option(source, { last: index === keyed.length - 1 && rows.length === 0 })}
+                  option(keyed(index, source), {
+                    last: index === sections.length - 1 && rows.length === 0,
+                  })}
                 {rows.length > 0 && (
                   <div role="presentation" className="flex flex-col gap-px py-1.5">
                     {rows.map((one) =>
-                      "row" in one ? (
-                        option(one)
-                      ) : (
+                      "inside" in one ? (
                         <NameRow
                           key="name"
                           row={one}
                           onMake={() => one.onMake({ isOpen, close })}
                           onBack={backToFolder}
                         />
+                      ) : (
+                        option(keyed(index, one))
                       ),
                     )}
                   </div>

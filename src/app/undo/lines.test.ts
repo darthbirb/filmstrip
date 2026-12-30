@@ -216,7 +216,7 @@ test("the line under a new folder's name says what Enter does with it", () => {
   expect(makesLine({ moving: 1 })).toBe("Enter makes it and moves 1 file in.");
   expect(makesLine({ folder: "Lisbon" })).toBe("Enter makes it and moves Lisbon in.");
   expect(makesLine({ restoring: 3 })).toBe("Enter makes it and restores 3 files to it.");
-  expect(makesLine({ key: "3" })).toBe("Enter makes it and gives it key 3.");
+  expect(makesLine({ key: "3" })).toBe("Enter makes it and gives it key\u00a03.");
 });
 
 test("a folder that was not made says what is wrong with its name, or why it could not be", () => {
