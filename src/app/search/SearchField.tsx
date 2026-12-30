@@ -24,7 +24,7 @@ import { backFrom, getPlace, type Place, placeKey, usePlace } from "../place";
 import { faultSentence, marksCharacter } from "./fault";
 import { Suggestions } from "./Suggestions";
 import { placeName, runQuery, scopeOf } from "./search";
-import { type Chip, movePlate, picked, queryOf, scoping, withScope } from "./suggest";
+import { type Chip, moveChosen, picked, queryOf, scoping, withScope } from "./suggest";
 
 const isChip = (term: QueryTerm): term is QueryTerm & Chip => term.shape.kind !== "text";
 
@@ -81,10 +81,10 @@ export function SearchField() {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
   const [ringed, setRinged] = useState(false);
-  const [plated, setPlated] = useState(false);
+  const [lit, setLit] = useState(false);
   const [fault, setFault] = useState<QueryFault | null>(null);
   const [offered, setOffered] = useState<Offered | null>(null);
-  const [plate, setPlate] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
   // Counts the askings, so an answer for text since typed over is dropped.
   const asked = useRef(0);
   const before = useRef<HTMLElement | null>(null);
@@ -103,10 +103,10 @@ export function SearchField() {
   function closeList() {
     asked.current += 1;
     setOffered(null);
-    setPlate(null);
+    setChosen(null);
   }
 
-  /** Asks for the rows the word being typed begins; nothing is plated until a key moves. */
+  /** Asks for the rows the word being typed begins; no row is chosen until a key moves. */
   async function offer(typed: string) {
     asked.current += 1;
     const mine = asked.current;
@@ -114,13 +114,13 @@ export function SearchField() {
     const found = await searchSuggestions(scope, typed).catch(unasked);
     if (mine !== asked.current) return;
     setOffered(found && found.rows.length > 0 ? found : null);
-    setPlate(null);
+    setChosen(null);
   }
 
   async function hold() {
     const here = getPlace();
     setFault(null);
-    setPlated(false);
+    setLit(false);
     closeList();
     if (here?.kind !== "search") {
       setChips([]);
@@ -172,8 +172,8 @@ export function SearchField() {
   const offering = focused && here !== null && scope !== null && !chips.some(scoping);
   // An empty field passes Tab on. DECISIONS.md "Search".
   const begun = text !== "" || chips.length > 0;
-  // A plated row takes Tab before the offer does.
-  const row = listed && plate !== null ? offered.rows[plate] : undefined;
+  // A chosen row takes Tab before the offer does.
+  const row = listed && chosen !== null ? offered.rows[chosen] : undefined;
   const tabTakes = offering && begun && row === undefined;
 
   /** Takes the offer: where you stand becomes the first term. */
@@ -227,7 +227,7 @@ export function SearchField() {
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (listed && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
-      setPlate(movePlate(plate, event.key === "ArrowDown" ? 1 : -1, offered.rows.length));
+      setChosen(moveChosen(chosen, event.key === "ArrowDown" ? 1 : -1, offered.rows.length));
     } else if (row && (event.key === "Enter" || event.key === "Tab")) {
       event.preventDefault();
       pick(row);
@@ -250,11 +250,11 @@ export function SearchField() {
       const at = event.currentTarget;
       if (at.selectionStart !== 0 || at.selectionEnd !== 0 || chips.length === 0) return;
       event.preventDefault();
-      if (plated) {
+      if (lit) {
         setChips((held) => held.slice(0, -1));
-        setPlated(false);
-      } else setPlated(true);
-    } else if (plated) setPlated(false);
+        setLit(false);
+      } else setLit(true);
+    } else if (lit) setLit(false);
   };
 
   const prefix = chips.map((chip) => `${chip.text} `).join("").length;
@@ -263,7 +263,7 @@ export function SearchField() {
   const resting = !focused && chips.length === 0 && text === "";
   // The words keep room for the caret, but not from the terms while Backspace has lit the last; at
   // rest they need no more than they are long.
-  const words = plated ? "0px" : focused ? "100%" : `${text.length && text.length + 1}ch`;
+  const words = lit ? "0px" : focused ? "100%" : `${text.length && text.length + 1}ch`;
   const ring = fault
     ? "inset-ring-danger-ink"
     : focused && !ringed
@@ -290,14 +290,14 @@ export function SearchField() {
       />
       {resting && <span className="truncate text-fg-dim text-ui">Search</span>}
       {chips.length > 0 && (
-        <TermLine keep="last" held={plated} whole={chips.map((chip) => chip.text).join(" ")}>
+        <TermLine keep="last" held={lit} whole={chips.map((chip) => chip.text).join(" ")}>
           {chips.map((chip, index) => (
             <TermChip
               key={chip.text}
               place={-index}
               shape={chip.shape}
               text={chip.text}
-              plated={plated && index === chips.length - 1}
+              lit={lit && index === chips.length - 1}
               onRemove={() => {
                 setChips((held) => held.filter((_, at) => at !== index));
                 setFault(null);
@@ -333,7 +333,7 @@ export function SearchField() {
           aria-autocomplete="list"
           aria-expanded={listed}
           aria-controls={listed ? `${anchor}-list` : undefined}
-          aria-activedescendant={listed && plate !== null ? `${anchor}-list-${plate}` : undefined}
+          aria-activedescendant={listed && chosen !== null ? `${anchor}-list-${chosen}` : undefined}
           aria-invalid={fault ? true : undefined}
           aria-describedby={sentence ? `${anchor}-fault` : undefined}
           autoComplete="off"
@@ -348,14 +348,14 @@ export function SearchField() {
           onBlur={() => {
             setFocused(false);
             setRinged(false);
-            setPlated(false);
+            setLit(false);
             closeList();
           }}
           onChange={(event) => {
             const typed = event.currentTarget.value;
             setText(typed);
             setFault(null);
-            setPlated(false);
+            setLit(false);
             void offer(typed);
             if (/\s$/.test(typed)) void absorb(typed);
           }}
@@ -394,7 +394,7 @@ export function SearchField() {
           anchor={anchor}
           rows={offered.rows}
           typed={text.trim()}
-          plate={plate}
+          chosen={chosen}
           onPick={pick}
         />
       )}

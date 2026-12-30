@@ -88,6 +88,8 @@ function frameAt(seconds: number, frame: number) {
 }
 
 type VideoProps = {
+  /** The file's name, which is what a screen reader says it is. */
+  name: string;
   src: string;
   poster: string | undefined;
   durationMs: number | null;
@@ -108,6 +110,7 @@ const PLATE_ROOM = "(var(--spacing-plate) + 2 * var(--spacing-tile-gap))";
  * full screen the plate is one of the bars, over the one at the foot.
  */
 export function Video({
+  name,
   src,
   poster,
   durationMs,
@@ -128,6 +131,7 @@ export function Video({
       {/* biome-ignore lint/a11y/useMediaCaption: the user's own recordings come with no captions to offer */}
       <video
         ref={setVideo}
+        aria-label={name}
         className={`${className} ${ring}`}
         style={style}
         src={src}

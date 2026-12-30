@@ -254,7 +254,7 @@ tell a new thumbnail from a changed place. The grid's half is in "The grid".
 of what the library holds, and the baseline never moves, so nothing in the tree shifts as the line
 comes and goes. Its bar is grey rather than red, because progress states a fact rather than
 raising an alarm. **What could not be read goes above the grid instead**, where it stays in the way
-until it is dealt with: a banner on a danger hairline, never a fill, that counts the failures,
+until it is dealt with: a flat banner with a red warning, never a red fill, that counts the failures,
 offers to try them again, and opens its list in place rather than in a dialog. Neither is a dialog,
 and both leave when they are done. Each row is the file's path from inside its source, as Explorer
 writes it, so two files of one name in different folders read apart, with a way to go and look at
@@ -1071,7 +1071,7 @@ keyboard has the one tab stop, and a sheet hung from the header gives the focus 
   file draws it: adding a tag to a folder and to a file is one act on a different thing, so one
   row serves both and only whose name its refusals use differs. A file takes tags, never a label,
   since a label is a fact about a place. What a file inherits is its folder's, and comes off
-  there, so it shows sunk with no ×. Its own come first in the order they were added, then each
+  there, so it shows grey with no ×. Its own come first in the order they were added, then each
   folder's from the source down, that folder's name first.
 - **A tag may be several words**, such as `new york`. A place is often named in two, and splitting
   it would leave `new` and `york`, each true of far more than New York. It is kept folded, lowercase
@@ -1330,6 +1330,7 @@ ends.
 shown, so that a video's controls, a zoom's figure and the words of a file that cannot be shown are never
 under them, and a message stands above all three while the window is tall enough for it. Those words move
 down as well as up to stay between them.
+
 **A question docks the pane first**, as "A drive with no Recycle Bin" says, and so does whatever puts the
 caret in navigation or in search: the answer would be typed where nobody can see it.
 
@@ -1929,7 +1930,7 @@ something is typed: **an empty field passes Tab on**, so tabbing through the bar
 writes nothing, and the offer shows its Tab key only while Tab would take it. Taken, a folder writes
 `path:`, the Sorting Box `is:sorting` and the Trash `is:trashed`, a chip like any other, so the same
 text still means the same thing wherever it runs and Search Everywhere is only that term removed.
-Tab takes the offer only with no row of the list plated; with one, it picks the row. **Typing moves
+Tab takes the offer only with no row of the list chosen; with one, it picks the row. **Typing moves
 nothing; Enter runs the query**, because a grid that reflows under every letter is a grid nobody can
 look at. A query that does not read runs nothing: the field names the character and the results stay
 as they were. **Escape takes back one thing at a time**: the list, then what did not read, then what
@@ -2985,11 +2986,6 @@ states, its tokens. Nothing is described ahead of the feature that uses it.
 drawings beside it are its source of truth: a design pass draws the backlog in them directly and
 commits them, with no hand-off in between. The look before it, and one turned down before that, stay
 beside them in the older sheets.
-
-**It lands a step at a time**, since each part touches every surface: first the colours, the type and
-the icons, then the choice of theme, then what is raised, with the tags, the fields and the
-scrollbars, and after them the menus, navigation, the marks on a picture and the pane. Until a part's
-step the app wears the new colours in its old shapes.
 
 **Three themes, and Dark is the one in force.** Light and Black hang on `data-theme` at the root
 element and list only the colours they change, so a surface never knows which theme it is in and

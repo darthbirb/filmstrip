@@ -10,7 +10,7 @@ type Props = {
   /** Takes the term out of the query; a chip without it is read-only. */
   onRemove?: () => void;
   /** Backspace's first press: the next removes it. */
-  plated?: boolean;
+  lit?: boolean;
   /** As tall as a tag is elsewhere, in the results' header. */
   tall?: boolean;
   /** Its place in a line that keeps its last term in sight, which lays them out from the end. */
@@ -31,15 +31,15 @@ export function TermChip({
   shape,
   text,
   onRemove,
-  plated = false,
+  lit = false,
   tall = false,
   place: order,
 }: Props) {
   const pill = shape.kind === "tag";
   // The field is on `ground`, where the header and the list are not, so its greys are a step apart.
   const grey = onRemove ? "bg-raised text-fg" : "bg-wash text-fg";
-  const tone = plated ? "bg-fg-mid text-panel" : pill ? "bg-tag-ground text-on-tag-ground" : grey;
-  const over = plated
+  const tone = lit ? "bg-fg-mid text-panel" : pill ? "bg-tag-ground text-on-tag-ground" : grey;
+  const over = lit
     ? ""
     : pill
       ? "hover:bg-raised hover:text-fg"
@@ -94,7 +94,7 @@ export function TermChip({
         <Glyph
           name={glyph}
           filled
-          className={`text-glyph-small ${plated ? "text-panel" : "text-fg-dim"}`}
+          className={`text-glyph-small ${lit ? "text-panel" : "text-fg-dim"}`}
         />
       )}
       <span className="truncate">{label}</span>

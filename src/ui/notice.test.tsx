@@ -19,6 +19,7 @@ const THEMES = ["dark", "light", "black"];
 
 afterEach(() => {
   delete document.documentElement.dataset.theme;
+  document.documentElement.style.fontSize = "";
 });
 
 const token = (role: string) =>
@@ -174,6 +175,140 @@ test("the × is seen at rest and under the pointer, and says it has the keyboard
   await userEvent.tab();
   await expect.element(stop).toHaveFocus();
   expect(getComputedStyle(stop.element()).outlineStyle).toBe("solid");
+});
+
+/** The lines each word of what an element says is drawn on. */
+function linesOf(element: Element) {
+  const text = element.firstChild as Text;
+  return [...text.data.matchAll(/\S+/g)].map(({ index, 0: word }) => {
+    const range = document.createRange();
+    range.setStart(text, index);
+    range.setEnd(text, index + word.length);
+    return { word, at: [...range.getClientRects()] };
+  });
+}
+
+for (const [what, sentence, line] of [
+  [
+    "what was done",
+    "Created Originals in Photographs.",
+    <Line
+      key="line"
+      glyph="done"
+      sentence="Created Originals in Photographs."
+      action={<Button onClick={none}>Undo</Button>}
+      onDismiss={none}
+    />,
+  ],
+  [
+    "what failed",
+    "Photographs stayed.",
+    <Band
+      key="band"
+      sentence="Photographs stayed."
+      detail="Something in it is unfortunately open."
+      path="D:\\Pictures\\2026\\Trips\\Cairo\\Rooftops at dusk"
+      onDismiss={none}
+    />,
+  ],
+  [
+    "what failed among other things",
+    "Photographs stayed.",
+    <Band key="boxed" boxed sentence="Photographs stayed." onDismiss={none} />,
+  ],
+] as const) {
+  test(`the line of ${what} breaks no word that fits its panel, and stands beside its glyph with room`, async () => {
+    await page.viewport(900, 700);
+    const within = (width: string) => <div style={{ width }}>{line}</div>;
+    const screen = await render(within("10rem"));
+    await Promise.all([...document.fonts].map((face) => face.load()));
+    const rect = (element: Element) => element.getBoundingClientRect();
+    const said = () => screen.getByText(sentence).element();
+    const note = () => said().closest(".border-line") as HTMLElement;
+    const glyph = () => note().querySelector(".glyph") as Element;
+    const dismiss = screen.getByRole("button", { name: "Dismiss" });
+    for (const rem of [16, 32]) {
+      document.documentElement.style.fontSize = `${rem}px`;
+      await screen.rerender(within("10rem"));
+      await expect.poll(() => rect(note()).width).toBe(10 * rem);
+      await expect.poll(() => rect(said()).top >= rect(dismiss.element()).bottom).toBe(true);
+      for (const one of said().parentElement?.querySelectorAll(":scope > :not(.truncate)") ?? [])
+        for (const { word, at } of linesOf(one)) {
+          expect(at, word).toHaveLength(1);
+          expect(at[0]?.right, word).toBeLessThanOrEqual(rect(note()).right);
+        }
+      expect(note().scrollWidth).toBe(note().clientWidth);
+      expect(rect(dismiss.element()).right).toBeCloseTo(
+        rect(note()).right - rem / 2 - Number.parseFloat(getComputedStyle(note()).borderRightWidth),
+        0,
+      );
+
+      await screen.rerender(within("20rem"));
+      await expect.poll(() => rect(said()).left > rect(glyph()).right).toBe(true);
+      expect(rect(said()).right).toBeLessThanOrEqual(rect(dismiss.element()).left);
+      expect(rect(said()).top).toBeLessThan(rect(dismiss.element()).bottom);
+    }
+  });
+}
+
+test("a line settles where a scrollbar decides whether its longest word has room", async () => {
+  await page.viewport(900, 700);
+  const sentence = "Could not undo “Renamed Holidays to Celebrations”. It is open in another app.";
+  const line = (
+    <Band sentence={sentence} action={<Button onClick={none}>Undo</Button>} onDismiss={none} />
+  );
+  const bar = 10;
+  // This browser's scrollbars take no room. A float below `tall` stands in for one: like a
+  // scrollbar, it narrows what is taller than that, and leaves the whole width to what is not.
+  const within = (width: number, tall: number) => (
+    <div style={{ width }}>
+      <div style={{ float: "right", height: tall }} />
+      <div style={{ float: "right", clear: "right", width: bar, height: 1000 }} />
+      {line}
+    </div>
+  );
+  const never = 2000;
+  const screen = await render(within(400, never));
+  await Promise.all([...document.fonts].map((face) => face.load()));
+  const rect = (element: Element) => element.getBoundingClientRect();
+  const said = () => screen.getByText(sentence).element();
+  const note = () => said().closest(".border-line") as HTMLElement;
+  const dismiss = screen.getByRole("button", { name: "Dismiss" });
+  const under = () => rect(said()).top >= rect(dismiss.element()).bottom;
+
+  const longest = Math.max(
+    ...linesOf(said()).map(({ at }) => Math.max(...at.map(({ width }) => width))),
+  );
+  const room = rect(dismiss.element()).left - 8 - rect(said()).left;
+  const width = Math.ceil(400 - room + longest) + 4;
+  await screen.rerender(within(width, never));
+  await expect.poll(under).toBe(false);
+  const beside = rect(note()).height;
+  await screen.rerender(within(width - bar, never));
+  await expect.poll(under).toBe(true);
+  expect(rect(note()).height).toBeLessThan(beside);
+
+  await screen.rerender(within(width, beside - 1));
+  await settled();
+  expect([rect(note()).width, under()]).toEqual([width - bar, true]);
+  await screen.rerender(within(width, beside));
+  expect([rect(note()).width, under()]).toEqual([width, false]);
+});
+
+test("a word longer than its panel breaks, inside it", async () => {
+  const long = "IMG_20260614_183422_a_very_long_name_with_nowhere_to_break.jpg";
+  const screen = await render(
+    <div style={{ width: "10rem" }}>
+      <Line glyph="done" sentence={`Moved ${long}.`} onDismiss={none} />
+    </div>,
+  );
+  const said = screen.getByText(/^Moved/).element();
+  const note = said.closest(".border-line") as HTMLElement;
+  expect(linesOf(said)[1]?.at.length).toBeGreaterThan(1);
+  expect(note.scrollWidth).toBe(note.clientWidth);
+  for (const { at } of linesOf(said))
+    for (const { right } of at)
+      expect(right).toBeLessThanOrEqual(note.getBoundingClientRect().right);
 });
 
 test("answers that may stack do so only when their place is too narrow, and go back", async () => {

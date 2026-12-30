@@ -22,7 +22,11 @@ export function Band({ sentence, path, detail, ...note }: Props) {
       <span className="text-pretty font-semibold text-fg text-ui tabular-nums">{sentence}</span>
       {detail && <span className="text-pretty text-fg-dim text-small">{detail}</span>}
       {path && (
-        <span className="truncate font-mono font-normal text-fg-dim text-small" title={path}>
+        // Cut, so it asks for no room of its own.
+        <span
+          className="w-0 min-w-full truncate font-mono font-normal text-fg-dim text-small"
+          title={path}
+        >
           {path}
         </span>
       )}

@@ -66,7 +66,7 @@ test("over a folder's header, a step back and the … step show under the pointe
     ],
   });
   const screen = await render(
-    <div className="flex h-toolbar bg-panel" style={{ width: "32rem" }}>
+    <div className="flex h-header bg-panel" style={{ width: "32rem" }}>
       <GridHeader />
     </div>,
   );

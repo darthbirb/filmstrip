@@ -6,7 +6,7 @@ import { withoutGlyphs } from "../../dev/words";
 import { getPlace, type Place, setPlace } from "../place";
 import { resetSearches } from "./results";
 import { SearchField } from "./SearchField";
-import { movePlate } from "./suggest";
+import { moveChosen } from "./suggest";
 
 // Against the dev mock, standing in Pictures › Trips with nothing scoped: `ca` begins the folder
 // Cairo, the tag camel and the label location:cairo.
@@ -39,7 +39,7 @@ const rows = () =>
   options()
     .elements()
     .map((row) => withoutGlyphs(row.textContent));
-const plated = () =>
+const chosen = () =>
   options()
     .elements()
     .map((row) => row.getAttribute("aria-selected") === "true");
@@ -68,33 +68,33 @@ test("the list opens at the first key, not on focus, with each row's kind at its
     "locationcairoLabel",
   ]);
   await expect.element(field()).toHaveAttribute("aria-expanded", "true");
-  expect(plated()).toEqual([false, false, false, false]);
+  expect(chosen()).toEqual([false, false, false, false]);
 });
 
-test("↓ and ↑ move the plate while the caret stays in the field", async () => {
+test("↓ and ↑ choose a row while the caret stays in the field", async () => {
   await type("ca");
   await userEvent.keyboard("{ArrowDown}");
-  expect(plated()).toEqual([true, false, false, false]);
+  expect(chosen()).toEqual([true, false, false, false]);
   await expect.element(field()).toHaveFocus();
   await expect
     .element(field())
     .toHaveAttribute("aria-activedescendant", options().first().element().id);
   await userEvent.keyboard("{ArrowUp}");
-  expect(plated()).toEqual([false, false, false, false]);
+  expect(chosen()).toEqual([false, false, false, false]);
   await userEvent.keyboard("{ArrowUp}");
-  expect(plated()).toEqual([false, false, false, true]);
+  expect(chosen()).toEqual([false, false, false, true]);
   await expect.element(field()).toHaveValue("ca");
 });
 
-test("the plate steps off either end to no row", () => {
-  expect(movePlate(null, 1, 3)).toBe(0);
-  expect(movePlate(null, -1, 3)).toBe(2);
-  expect(movePlate(2, 1, 3)).toBeNull();
-  expect(movePlate(0, -1, 3)).toBeNull();
-  expect(movePlate(null, 1, 0)).toBeNull();
+test("the choice steps off either end to no row", () => {
+  expect(moveChosen(null, 1, 3)).toBe(0);
+  expect(moveChosen(null, -1, 3)).toBe(2);
+  expect(moveChosen(2, 1, 3)).toBeNull();
+  expect(moveChosen(0, -1, 3)).toBeNull();
+  expect(moveChosen(null, 1, 0)).toBeNull();
 });
 
-test("Enter writes the plated term in place of the word and runs the query", async () => {
+test("Enter writes the chosen term in place of the word and runs the query", async () => {
   await type("giza ca");
   await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
   expect(getPlace()).toEqual({ kind: "search", query: "giza tag:camel", back: TRIPS });
@@ -103,7 +103,7 @@ test("Enter writes the plated term in place of the word and runs the query", asy
   expect(options().elements()).toHaveLength(0);
 });
 
-test("Tab on a plated row picks it rather than the offer, and Enter with none runs the words", async () => {
+test("Tab on a chosen row picks it rather than the offer, and Enter with none runs the words", async () => {
   await type("ca");
   await userEvent.keyboard("{ArrowUp}{Tab}");
   expect(getPlace()).toMatchObject({ query: "location:cairo" });
@@ -150,7 +150,7 @@ test("a typed key narrows the list to its kind", async () => {
   expect(rows()).toEqual(["dawnTag", "duskTag"]);
 });
 
-test("the offer names Tab only while Tab would take it, not while a row is plated", async () => {
+test("the offer names Tab only while Tab would take it, not while a row is chosen", async () => {
   await type("ca");
   const offer = page.getByRole("button", { name: "Search Only in Trips", exact: true });
   const said = () => [offer.element().getAttribute("title"), offer.element().textContent];

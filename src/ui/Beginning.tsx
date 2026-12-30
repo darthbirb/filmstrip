@@ -14,7 +14,7 @@ type Props = {
   /** The half of the lead the buttons do not say, all there is room for in a short window. */
   short: string;
   ways: readonly Way[];
-  /** What a way starts is already asking, so every way waits, sunk. */
+  /** What a way starts is already asking, so no way can be pressed. */
   waiting: boolean;
 };
 
@@ -45,7 +45,7 @@ export function Beginning(props: Props) {
     return () => observer.disconnect();
   }, []);
 
-  // A button sunk while it had the focus drops it, so it is given back once the wait is over.
+  // A button disabled while it had the focus drops it, so it is given back once the wait is over.
   const pressed = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (waiting) return;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { settled } from "../../dev/places";
@@ -174,6 +174,120 @@ test("a name being edited keeps three rem however deep it is, and why it is take
     for (const line of words.getClientRects())
       expect(line.right).toBeLessThanOrEqual(innerRight(scroller));
   }
+});
+
+for (const rem of [16, 32]) {
+  test(`why a name is taken breaks no word five folders deep in the narrowest panel, at ${rem / 0.16}%`, async () => {
+    let parent = 6;
+    for (const name of ["Khan el-Khalili", "Rooftops at dusk"])
+      parent = (await createFolder(parent, name)).folderId;
+    const deep = (await createFolder(parent, "Everything")).folderId;
+    await createFolder(parent, "Postcards");
+    await loadIndex();
+    openFolders([1, 4, 6, parent - 1, parent]);
+    document.documentElement.style.fontSize = `${rem}px`;
+    await page.viewport(1800, 1000);
+    const screen = await render(<App />);
+    const field = screen.getByRole("textbox", { name: "Rename Everything" });
+    await screen.getByRole("treeitem", { name: "Everything" }).click();
+    await userEvent.keyboard("{F2}");
+    await expect.element(field).toBeVisible();
+    await userEvent.keyboard("Postcards{Enter}");
+    await expect.element(field).toHaveAccessibleDescription(/a folder named Postcards/);
+    await Promise.all([...document.fonts].map((face) => face.load()));
+    const why = document.getElementById(`folder-${deep}-taken`) as HTMLElement;
+    const scroller = screen.getByRole("tree").element().parentElement as HTMLElement;
+    expect(box(scroller).width).toBe(10 * rem - 2);
+    const words = why.firstChild as Text;
+    for (const taken of SCROLLBARS) {
+      scroller.style.paddingRight = `${taken}px`;
+      await settled();
+      for (const { index, 0: word } of words.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(words, index);
+        range.setEnd(words, index + word.length);
+        expect([...range.getClientRects()], word).toHaveLength(1);
+        expect(range.getBoundingClientRect().right, word).toBeLessThanOrEqual(innerRight(scroller));
+      }
+      const row = field.element().closest('[role="treeitem"]') as Element;
+      expect(box(why.parentElement as Element).top).toBeCloseTo(box(row).bottom, 0);
+      expect(box(why).top).toBeCloseTo(box(row).bottom, 0);
+    }
+  });
+}
+
+const motion = (value: "reduce" | "no-preference") =>
+  cdp().send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value }],
+  });
+
+for (const [act, rem, width, height, moves] of [
+  ["New Subfolder", 16, 900, 640, "no-preference"],
+  ["New Subfolder", 16, 900, 640, "reduce"],
+  ["New Subfolder", 32, 1800, 1000, "no-preference"],
+  ["New Subfolder", 32, 1800, 480, "no-preference"],
+  ["Rename", 16, 900, 640, "no-preference"],
+  ["Rename", 32, 1800, 1000, "reduce"],
+] as const) {
+  const how = `${act} at ${rem / 0.16}% in ${width} by ${height}${moves === "reduce" ? ", with nothing moving" : ""}`;
+  test(`why a name is taken at the foot of the tree comes into sight: ${how}`, async () => {
+    for (let day = 1; day <= 12; day++) await createFolder(1, `Day ${day}`);
+    let parent = 6;
+    for (const name of ["Khan el-Khalili", "Rooftops at dusk"])
+      parent = (await createFolder(parent, name)).folderId;
+    for (const name of ["Postcards", "Yellow"]) await createFolder(parent, name);
+    await loadIndex();
+    openFolders([1, 4, 6, parent - 1, parent]);
+    document.documentElement.style.fontSize = `${rem}px`;
+    await motion(moves);
+    try {
+      await page.viewport(width, height);
+      const screen = await render(<App />);
+      const scroller = screen.getByRole("tree").element().parentElement as HTMLElement;
+      const [from, name] =
+        act === "Rename" ? ["Yellow", "Rename Yellow"] : ["Rooftops at dusk", "Folder Name"];
+      await screen.getByRole("treeitem", { name: from }).click({ button: "right" });
+      await page.getByRole("menuitem", { name: act }).click();
+      const field = screen.getByRole("textbox", { name });
+      await expect.element(field).toHaveFocus();
+      const row = field.element().closest("[data-row]") as HTMLElement;
+      row.scrollIntoView({ block: "end" });
+      await settled();
+      expect(box(row).bottom).toBeCloseTo(box(scroller).bottom, 0);
+
+      await userEvent.keyboard("Postcards{Enter}");
+      await expect.element(field).toHaveAccessibleDescription(/a folder named Postcards/);
+      await settled();
+      const reason = row.nextElementSibling as HTMLElement;
+      const heading = box(screen.getByRole("treeitem", { name: "Pictures" }).element());
+      const view = { top: heading.bottom, bottom: box(scroller).bottom };
+      const fits = box(reason).bottom - box(row).top <= view.bottom - view.top;
+      expect(fits).toBe(height !== 480);
+      await expect
+        .poll(() => (fits ? box(reason).bottom : box(row).bottom))
+        .toBeLessThanOrEqual(view.bottom + 0.5);
+      expect(box(row).top).toBeGreaterThanOrEqual(view.top - 0.5);
+    } finally {
+      await motion("no-preference");
+    }
+  });
+}
+
+test("with room for it, why a name is taken stands under the name", async () => {
+  updatePreferences({ widths: { nav: 20, pane: 20 } });
+  await page.viewport(1280, 720);
+  const screen = await render(<App />);
+  const people = screen.getByRole("treeitem", { name: "People" });
+  await people.click();
+  await userEvent.keyboard("{F2}");
+  const field = screen.getByRole("textbox", { name: "Rename People" });
+  await expect.element(field).toBeVisible();
+  await userEvent.keyboard("Trips{Enter}");
+  await expect.element(field).toHaveAccessibleDescription(/a folder named Trips/);
+  await settled();
+  const why = screen.getByText("Pictures already has a folder named Trips.").element();
+  expect(box(why).left).toBeCloseTo(box(field.element()).left, 0);
+  expect(box(why).right).toBeCloseTo(box(field.element()).right, 0);
 });
 
 for (const [panel, width, said] of [

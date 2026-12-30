@@ -404,6 +404,7 @@ test("while what the set carries is read, stand-ins hold Their Own and the sourc
       expect(words).toEqual(["3 Files", "Their Own", "From Pictures"]);
       const held = sheet(3).element().querySelectorAll("[aria-hidden] > span");
       expect(held.length).toBe(4);
+      for (const one of held) expect(getComputedStyle(one).boxShadow).toBe("none");
     },
     (cmd) => (cmd === "selection_tag_coverage" ? new Promise(() => {}) : undefined),
   );

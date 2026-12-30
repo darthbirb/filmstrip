@@ -254,11 +254,11 @@ for (const [width, height, size] of SIZES) {
 
           // Backspace at the start lights the last term, which is then in sight.
           await userEvent.keyboard("{Escape}{Home}{Backspace}");
-          const plated = () => frame().querySelector(".bg-fg-mid") as Element;
-          await expect.poll(plated).not.toBeNull();
+          const lastTerm = () => frame().querySelector(".bg-fg-mid") as Element;
+          await expect.poll(lastTerm).not.toBeNull();
           await expect.poll(() => termLine(frame()).flatMap(cutThrough)).toEqual([]);
-          expect(box(plated()).width).toBeGreaterThan(size);
-          expect(box(plated()).top).toBeLessThan(box(frame()).bottom);
+          expect(box(lastTerm()).width).toBeGreaterThan(size);
+          expect(box(lastTerm()).top).toBeLessThan(box(frame()).bottom);
 
           await userEvent.keyboard("{End} (sphinx{Enter}");
           const alert = page.getByRole("alert");

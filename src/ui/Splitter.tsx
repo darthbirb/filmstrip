@@ -37,7 +37,7 @@ export function Splitter({
   const set = (rem: number) => onChange(Math.min(max, Math.max(min, rem)));
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a focusable splitter is the ARIA window-splitter pattern, and <hr> cannot hold its hairline.
+    // biome-ignore lint/a11y/useSemanticElements: a focusable splitter is the ARIA window-splitter pattern, and <hr> cannot hold its grip.
     <div
       role="separator"
       aria-orientation="vertical"

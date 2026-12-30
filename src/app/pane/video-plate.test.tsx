@@ -527,6 +527,7 @@ function Stage({ src }: { src: string }) {
         className="relative flex items-center justify-center"
       >
         <Video
+          name="IMG_0042.mp4"
           src={src}
           poster={undefined}
           durationMs={1_000}
