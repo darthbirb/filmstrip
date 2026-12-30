@@ -129,13 +129,21 @@ pub fn open(window: &WebviewWindow, config: &Config) -> tauri::Result<()> {
         resize(window, &screen, screen.holds(page))?;
     }
     let watched = window.clone();
-    // A change of scale moves or resizes the window too, once it is over.
     window.on_window_event(move |event| {
-        if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
+        if may_change_the_least(event) {
             let _ = settle(&watched);
         }
     });
     Ok(())
+}
+
+/// A change of scale moves or resizes the window too, once it is over. A new resolution or a moved
+/// taskbar sends nothing, so those are caught as the window is next activated.
+fn may_change_the_least(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::Focused(true)
+    )
 }
 
 /// The interface size as it is chosen.
@@ -313,6 +321,32 @@ mod tests {
         let large = change(Some(Size::new(960, 507)), least, Size::new(960, 700), false);
         assert_eq!(large.least, Some(least));
         assert_eq!(large.page, None);
+    }
+
+    #[test]
+    fn coming_back_to_the_window_catches_what_a_new_resolution_did_not_send() {
+        assert!(may_change_the_least(&WindowEvent::Focused(true)));
+        assert!(!may_change_the_least(&WindowEvent::Focused(false)));
+
+        let small = screen(1.5);
+        let mut large = small;
+        large.area.size = Size::new(2560, 1440 - 72);
+        let (low, high) = (small.least(1.0), large.least(1.0));
+        assert_eq!(
+            change(Some(high), low, high, false),
+            Change {
+                least: Some(low),
+                page: None
+            }
+        );
+        assert_eq!(
+            change(Some(low), high, low, false),
+            Change {
+                least: Some(high),
+                page: Some(high)
+            }
+        );
+        assert_eq!(change(Some(low), low, low, false), Change::default());
     }
 
     #[test]

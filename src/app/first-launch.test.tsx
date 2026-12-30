@@ -492,6 +492,7 @@ const WINDOWS: [number, number, number, boolean, "all" | "title" | "ways"][] = [
   [640, 480, 32, false, "title"],
   [...LEAST[0], true, "title"],
   [...LEAST[1], false, "ways"],
+  [...LEAST[2], false, "all"],
 ];
 for (const [width, height, size, beside, shown] of WINDOWS) {
   const whole = shown === "all";

@@ -721,12 +721,16 @@ little room as an interface at 200%.
 **The app grows a window that is too small.** Tauri checks a size against the least only as the pointer
 drags an edge, so a new least leaves a window that is already smaller as it was. It grows to the least
 and moves only as far as keeps it on its screen, as the interface size is chosen, as it reaches a screen
-of another size or scale, and before it first shows. A window with room enough is told nothing,
-and under a drag the size is left to the pointer.
+of another size or scale, and before it first shows. A window with room enough is told nothing, and
+under a drag the size is left to the pointer.
 
 **A maximised or full-screen window is left alone until it is restored**, since setting a least takes a
-maximised one out of that. A taskbar that moves or hides sends the window nothing, and counts from the
-next move or resize.
+maximised one out of that.
+
+**What Windows says nothing about is caught as the window is next activated.** A new scale resizes the
+window, but a new resolution alone, or a taskbar that moves or hides, sends it nothing Tauri passes on.
+So the least is worked out again each time the app is come back to, as it is on a move or a resize. Until
+then, in a window that stays the active one, the old least holds.
 
 ## The frame
 

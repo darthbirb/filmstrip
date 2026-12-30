@@ -175,7 +175,7 @@ function Box({ note, of, why, focus, onDone }: BoxProps) {
         aria-describedby={why !== null ? unsavedId : undefined}
         className="field focus-ring-field field-sizing-content min-h-[calc(3*var(--text-ui--line-height)+2*var(--pad))] w-full resize-none rounded-nested px-2 py-(--pad) text-fg [--pad:--spacing(1)] text-ui placeholder:text-fg-dim"
       />
-      <span className="flex items-center gap-1.5">
+      <span className="flex flex-wrap items-center justify-end gap-1.5">
         {why !== null ? (
           <span id={unsavedId} role="alert" className="flex-1 text-danger-ink text-key">
             {why}

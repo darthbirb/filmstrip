@@ -1511,7 +1511,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   pointer is the grab hand only while there is somewhere to drag to.
 - **Facts.** Terms in `ui` at 600 in `fg-dim`, in a column 52px wide, 62 in a folder's band, or as
   wide as the longest of them, a term beside a control on the control's middle, values in `ui` at 600
-  in `fg`, each row at least the height of a chip. **What a file measures is plain figures**, its
+  in `fg`, each row at least the height of a chip. In a folder's band narrower than `--container-facts`
+  each term stands over its value. **What a file measures is plain figures**, its
   shape, length and size in `fg`, then its kind and codec in `fg-dim`, an upright between each two and
   none where a line starts. A folder of a path is words that take the `wash` under the pointer, a
   chevron after each.

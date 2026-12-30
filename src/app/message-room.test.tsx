@@ -6,6 +6,7 @@ import { LEAST } from "../dev/least";
 import { settled } from "../dev/places";
 import { recording } from "../dev/recording";
 import { broken, overlapping, past, slides } from "../dev/room";
+import type { EffectiveTag } from "../ipc/bindings/EffectiveTag";
 import type { FolderDetail } from "../ipc/bindings/FolderDetail";
 import type { Progress } from "../ipc/bindings/Progress";
 import type { Stayed } from "../ipc/bindings/Stayed";
@@ -58,6 +59,9 @@ const WORKING: Progress = {
   thumbed: [],
 } as unknown as Progress;
 
+/** What the folder says of itself besides, for a test to change. */
+let folder: Partial<FolderDetail> = {};
+
 /** What the queue answers with, for a test to move on. */
 let working = WORKING;
 
@@ -74,6 +78,7 @@ afterEach(() => {
   setNews(null);
   resetWork();
   working = WORKING;
+  folder = {};
   resetNoBinQuestion();
   clearChecked();
   setBandOpen(false);
@@ -89,7 +94,7 @@ async function inWindow(
 ) {
   await page.viewport(width, height);
   const detail = (await folderDetail(6)) as FolderDetail;
-  const long = { ...detail, path: CAIRO.path };
+  const long = { ...detail, path: CAIRO.path, ...folder };
   await recording(
     async () => {
       updatePreferences({ hidden: { nav: !nav, pane: !pane }, details: true });
@@ -209,6 +214,52 @@ test("with room, a status is one row, and the ground lies under the one it is on
     }
   });
 });
+
+const own = (tagId: number, key: string | null, value: string): EffectiveTag => ({
+  tagId,
+  key,
+  value,
+  from: null,
+  name: false,
+});
+const HELD: [string, Partial<FolderDetail>][] = [
+  ["nothing added", { tags: [], note: null }],
+  [
+    "a long label, tag and note",
+    { tags: [own(901, LONG, LONG), own(902, "place", "Oslo"), own(903, null, LONG)], note: LONG },
+  ],
+];
+for (const size of [...LEAST, [640, 480, 32], [752, 399, 32]] as const) {
+  for (const [what, held] of HELD) {
+    test(`a folder's details with ${what} end inside their box beside a scrollbar in ${called(size)}`, async () => {
+      folder = held;
+      await inWindow(size, {}, async () => {
+        setBandOpen(true);
+        const path = page.getByText("Path", { exact: true });
+        await expect.element(path).toBeVisible();
+        const scroller = path.element().closest(".overflow-y-auto") as HTMLElement;
+        const whole = box(scroller).width;
+        const note = held.note ? /^Change Note on/ : "Add Note…";
+        const inside = async (said: string) => {
+          // This browser's scrollbars take no room: the column's own, then the details' with it.
+          for (const taken of [10, 20]) {
+            scroller.style.width = `${whole - taken}px`;
+            await settled();
+            expect(past(scroller), `${said}, ${taken}px gone`).toEqual([]);
+            expect(scroller.scrollWidth, said).toBe(scroller.clientWidth);
+          }
+        };
+        await inside("at rest");
+        await page.getByRole("button", { name: "Add Label…" }).click();
+        await inside("adding a label");
+        await userEvent.keyboard("{Escape}");
+        await page.getByRole("main").getByRole("button", { name: note }).click();
+        await inside("writing a note");
+        await userEvent.keyboard("{Escape}");
+      });
+    });
+  }
+}
 
 for (const size of SIZES) {
   test(`a folder's details stay in their column in ${called(size)}`, async () => {

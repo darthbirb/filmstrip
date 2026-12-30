@@ -32,6 +32,7 @@ for (const [width, height, size, tall, left] of [
   [640, 480, 32, { bar: 72, header: 88, ticks: 88 }, 160],
   [...LEAST[0], { bar: 36, header: 44, ticks: 44 }, 160],
   [...LEAST[1], { bar: 72, header: 88, ticks: 88 }, 64],
+  [...LEAST[2], { bar: 48, header: 58, ticks: 62 }, 300],
 ] as const) {
   test(`at ${size}px in ${width} by ${height} the rows round the grid hold what is in them, and leave it room`, async () => {
     await page.viewport(width, height);

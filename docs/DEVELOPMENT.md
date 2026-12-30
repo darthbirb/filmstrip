@@ -185,12 +185,13 @@ screen: DECISIONS.md "The smallest window". Check it at each of these, with both
 | --- | --- | --- |
 | 480×326 | 100% | The least, on a 1920×1080 screen at 150% display scaling |
 | 624×326 | 200% | The least at the largest interface size, on the same screen |
+| 480×480 | 100% | The least, on a screen that is not scaled |
 | 640×480 | 100% and 200% | A small window that is not the least |
 | 960×600 | 100% and 200% | Half a screen |
 | 1280×800 | 100% and 200% | As the window opens |
 
-The first two are `LEAST` in `src/dev/least.ts`, and a test in `src-tauri/src/window.rs` holds them to the
-rule. Full screen always has the whole screen, so nothing in it is checked at the first two. A dev build
+The first three are `LEAST` in `src/dev/least.ts`, and a test in `src-tauri/src/window.rs` holds them to the
+rule. Full screen always has the whole screen, so nothing in it is checked at those. A dev build
 has a row of readings under the frame, 25px tall at 100%, which a release does not: `asReleased` hides it
 in a test that measures what the smallest window has room for.
 

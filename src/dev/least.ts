@@ -1,13 +1,14 @@
 import { onTestFinished } from "vitest";
 
 /**
- * The smallest pages the app is drawn in, at 100% and at 200%: width, height and root size. Both
- * are half a 1920×1080 screen at 150% display scaling, held to the window's own least.
+ * The smallest pages the app is drawn in: width, height and root size. The first two are at 100% and
+ * 200% on a 1920×1080 screen at 150% display scaling, the third at 100% on one that is not scaled.
  * DEVELOPMENT.md "Sizes to check".
  */
 export const LEAST = [
   [480, 326, 16],
   [624, 326, 32],
+  [480, 480, 16],
 ] as const;
 
 /** Until this test ends, no row of readings at the window's foot, which only a dev build has. */

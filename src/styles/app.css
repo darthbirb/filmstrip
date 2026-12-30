@@ -234,6 +234,9 @@
   --container-search-glass: 7rem;
   /* A folder a search found narrower than this has its picture over its words. */
   --container-card: 16rem;
+  /* A folder's details narrower than this have each term over its value: beside it, the button that
+     adds a label has no room. */
+  --container-facts: 11.5rem;
   /* The name beside the mark, the search field at its least and the caption buttons. A window bar
      narrower than this keeps the mark alone. */
   --container-bar-name: 24.5rem;
