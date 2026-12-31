@@ -79,11 +79,7 @@ export function MovePickerHost({ inDialog = false }: { inDialog?: boolean }) {
 }
 
 /** A folder's name being typed: where it goes, and what the disk said of the name last sent. */
-type Naming = Pick<PickerName, "inside" | "name" | "waiting"> & {
-  /** The name it started with, whose place among its folder's the row keeps. */
-  started: string;
-  refused: string | null;
-};
+type Naming = Pick<PickerName, "inside" | "started" | "name"> & { refused: string | null };
 
 /**
  * Move to…: Recent, then the whole tree, filtered as you type, and a folder made on the way. A
@@ -95,7 +91,9 @@ function MovePicker({ request }: { request: MoveRequest }) {
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   const [naming, setNaming] = useState<Naming | null>(null);
-  const { sources } = useIndex();
+  const [making, setMaking] = useState(false);
+  const index = useIndex();
+  const { sources } = index;
   const recent = usePreferences().recent ?? [];
 
   useEffect(() => {
@@ -114,6 +112,24 @@ function MovePicker({ request }: { request: MoveRequest }) {
       live = false;
     };
   }, [request.folderId]);
+
+  // A name can be a while in typing, and says things of the folders around it: they are read again
+  // with navigation. Not while its own folder is made, which would then be there to take its name.
+  const typedIn = making ? undefined : naming?.inside;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `index` is another one at each read.
+  useEffect(() => {
+    if (typedIn === undefined) return;
+    let live = true;
+    listFolders().then((every) => {
+      if (!live) return;
+      setFolders(every);
+      // Moved, its folder can be in one that is shut.
+      setOpen((was) => new Set([...was, ...ancestors(every, typedIn)]));
+    }, unasked);
+    return () => {
+      live = false;
+    };
+  }, [index, typedIn]);
 
   if (!folders) return null;
   const every = sources ?? [];
@@ -168,15 +184,18 @@ function MovePicker({ request }: { request: MoveRequest }) {
 
   const siblings = named.filter((folder) => folder.parentId === naming?.inside);
   const refused = naming && (naming.refused ?? unusable(naming.name, naming.inside));
-  const typing: PickerName | null = naming && {
-    ...naming,
-    depth: ancestors(named, naming.inside).length,
-    says: refused || (tidied(naming.name) ? makesLine(whatGoes(request)) : null),
-    refused: Boolean(refused),
-    onType: (name) => setNaming({ ...naming, name, refused: null }),
-    onMake: (picker) => void make(naming, picker),
-    onDrop: () => setNaming(null),
-  };
+  const typing: PickerName | null =
+    naming && !away.has(naming.inside) && !own.has(naming.inside)
+      ? {
+          ...naming,
+          depth: ancestors(named, naming.inside).length,
+          says: refused || (tidied(naming.name) ? makesLine(whatGoes(request)) : null),
+          refused: Boolean(refused),
+          onType: (name) => setNaming({ ...naming, name, refused: null }),
+          onMake: (picker) => void make(naming, picker),
+          onDrop: () => setNaming(null),
+        }
+      : null;
 
   /** Why a name cannot be used, as far as can be told before it is sent. */
   function unusable(typed: string, inside: number) {
@@ -197,10 +216,11 @@ function MovePicker({ request }: { request: MoveRequest }) {
   });
   const whole: PickerSection[] = [
     ...(known.length > 0 ? [{ heading: "Recent", rows: known }] : []),
-    ...tree(listed, open, typing, naming?.started ?? "", (folder, depth) =>
-      said(folder, depth, sorting.get(folder.id)),
-    ),
+    ...tree(listed, open, typing, (folder, depth) => said(folder, depth, sorting.get(folder.id))),
   ];
+  // Its folder gone from the tree, shut away in it or now closed to a new one, the name goes too.
+  const inTree = typing && whole.some(({ rows }) => rows.includes(typing));
+  if (naming && !making && !inTree) setNaming(null);
   const typed = filter.trim().toLowerCase();
   const matches = listed.filter((folder) => folder.title.toLowerCase().includes(typed));
   const sections = typed ? [{ rows: matches.map(flat) }] : whole;
@@ -210,14 +230,14 @@ function MovePicker({ request }: { request: MoveRequest }) {
     const started = name ?? freshTitle(held);
     setOpen(new Set([...open, ...ancestors(named, inside), inside]));
     setFilter("");
-    setNaming({ inside, name: started, started, refused: null, waiting: false });
+    setNaming({ inside, name: started, started, refused: null });
   };
 
   const make = async ({ inside, ...typed }: Naming, picker: OpenPicker) => {
     const parent = byId.get(inside);
     const name = tidied(typed.name);
-    if (!parent || !name || refused || typed.waiting) return;
-    setNaming({ inside, ...typed, waiting: true });
+    if (!parent || !name || refused || making) return;
+    setMaking(true);
     let made = false;
     const act = sendToNew(whatIsSent(request), { parent, name }, () => {
       made = true;
@@ -227,9 +247,11 @@ function MovePicker({ request }: { request: MoveRequest }) {
     await act.catch((error: unknown) => {
       // Past that, whatever failed is not the folder.
       if (made) return unasked();
-      if (!picker.isOpen()) return sayFailed(createdFailed(name, parent.title), error);
-      const line = notMade(name, parent.title, error);
-      setNaming((was) => was && { ...was, waiting: false, refused: line });
+      if (picker.hasName()) {
+        const line = notMade(name, parent.title, error);
+        setNaming((was) => was && { ...was, refused: line });
+      } else sayFailed(createdFailed(name, parent.title), error);
+      setMaking(false);
     });
   };
 
@@ -252,15 +274,13 @@ function MovePicker({ request }: { request: MoveRequest }) {
         if (next.has(id)) next.delete(id);
         else next.add(id);
         setOpen(next);
-        // Shut away with the folder it is typed in, or one of those that is in.
-        const shown = naming && [naming.inside, ...ancestors(named, naming.inside)];
-        if (!shown?.every((one) => next.has(one))) setNaming(null);
       }}
       onNew={start}
       newIn={(chosen) => {
         const folder = listed.find(({ id }) => id === chosen);
         return folder ? flat(folder) : opensOn(whole);
       }}
+      waiting={making}
       onPick={(id) => {
         const to = byId.get(id);
         if (!to) return;
@@ -325,13 +345,12 @@ function pathOf(byId: ReadonlyMap<number, FolderEntry>, id: number) {
 
 /**
  * The tree, a source's own folder heading what is in it, down through whichever folders are open,
- * and the name being typed where the name it `started` with puts it.
+ * and the name being typed where the name it began with puts it.
  */
 function tree(
   folders: FolderEntry[],
   open: ReadonlySet<number>,
   typing: PickerName | null,
-  started: string,
   said: (folder: FolderEntry, depth: number) => PickerRow,
 ): PickerSection[] {
   const children = new Map<number | null, FolderEntry[]>();
@@ -352,7 +371,7 @@ function tree(
       title: folder.title,
       drawn: () => [opens(folder, depth), ...under(folder.id, depth + 1)],
     }));
-    const name = typing?.inside === id ? [{ title: started, drawn: () => [typing] }] : [];
+    const name = typing?.inside === id ? [{ title: typing.started, drawn: () => [typing] }] : [];
     return [...rows, ...name].sort(byTitle).flatMap(({ drawn }) => drawn());
   };
   return inside(null).map((folder) => ({ source: opens(folder, 0), rows: under(folder.id, 0) }));

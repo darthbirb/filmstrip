@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type RefObject,
   useId,
   useLayoutEffect,
   useRef,
@@ -41,7 +42,8 @@ export type PickerRow = {
 
 /** The picker a new folder is made from, as the name's Enter finds it. */
 export type OpenPicker = {
-  isOpen: () => boolean;
+  /** Whether the name's row is there still, to say why its folder was not made. */
+  hasName: () => boolean;
   /** Shuts it, the focus back on what it was opened from. */
   close: () => void;
 };
@@ -51,12 +53,12 @@ export type PickerName = {
   /** The row of that folder, lit again when the name is dropped. */
   inside: number;
   depth: number;
+  /** The name it began with, whose place among the folder's the row keeps. */
+  started: string;
   name: string;
   /** Under the name: what Enter does, or why the name cannot be used. */
   says: string | null;
   refused: boolean;
-  /** Its folder is being made. */
-  waiting: boolean;
   onType: (name: string) => void;
   onMake: (picker: OpenPicker) => void;
   onDrop: () => void;
@@ -104,6 +106,8 @@ type Props = {
    * it is there, else the one the picker opens on.
    */
   newIn?: (chosen: number | null) => PickerRow | undefined;
+  /** A folder is being made: until it is, or was not, the picker can only be closed. */
+  waiting?: boolean;
   onClose: () => void;
 };
 
@@ -137,16 +141,19 @@ export function Picker({
   onToggle,
   onNew,
   newIn,
+  waiting = false,
   onClose,
 }: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLElement | null>(null);
   const [at, setAt] = useState<CSSProperties | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [last, setLast] = useState<PickerRow | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
+  const [names, setNames] = useState(0);
   const listId = useId();
 
   const naming = sections.flatMap(({ rows }) => rows).find((row) => "inside" in row);
@@ -198,6 +205,12 @@ export function Picker({
       field.current?.focus({ preventScroll: true });
   }, [typing]);
 
+  // Refused, the name is what to change, wherever in the picker the focus went as it waited.
+  useLayoutEffect(() => {
+    if (!waiting && surface.current?.contains(document.activeElement))
+      nameField.current?.focus({ preventScroll: true });
+  }, [waiting]);
+
   // The rows under one that was shut take its place on screen, and it goes out of sight with them.
   const toggled = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
@@ -205,6 +218,7 @@ export function Picker({
     toggled.current = undefined;
   });
   const toggle = ({ row, key }: Keyed) => {
+    if (waiting) return;
     toggled.current = `${listId}-${key}`;
     setActive(key);
     onToggle(row.id);
@@ -217,13 +231,14 @@ export function Picker({
     surface.current?.hidePopover();
   };
   const pick = (row: PickerRow) => {
-    if (row.disabled || naming?.waiting) return;
+    if (row.disabled || waiting) return;
     close();
     onPick(row.id);
   };
   const start = (row: PickerRow | null | undefined) => {
-    if (row && row.closed === undefined && !naming?.waiting)
-      onNew?.(row.id, nothing ? words : null);
+    if (!row || row.closed !== undefined || waiting) return;
+    setNames(names + 1);
+    onNew?.(row.id, nothing ? words : null);
   };
   // The field drops the name as it takes the focus.
   const backToFolder = () => {
@@ -233,13 +248,20 @@ export function Picker({
 
   const onKeyDown = (event: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step !== undefined) {
+    if (event.key === "Escape") {
+      // Escape closes the picker and nothing else: full screen listens on the window.
+      event.stopPropagation();
+    } else if (waiting) {
+      return;
+    } else if (step !== undefined) {
       event.preventDefault();
       const at = (current ? choices.indexOf(current) : -1) + step;
       if (at < 0) setActive(onNew ? NEW : active);
       else setActive(choices[Math.min(at, choices.length - 1)]?.key ?? null);
     } else if (event.key === "Enter") {
       event.preventDefault();
+      // Held since what opened the picker, it would pick before a row is read.
+      if (event.repeat) return;
       if (onNewRow) start(inside);
       else if (current) pick(current.row);
     } else if (
@@ -249,9 +271,6 @@ export function Picker({
     ) {
       event.preventDefault();
       toggle(current);
-    } else if (event.key === "Escape") {
-      // Escape closes the picker and nothing else: full screen listens on the window.
-      event.stopPropagation();
     }
   };
 
@@ -272,7 +291,6 @@ export function Picker({
         aria-selected={isLit}
         aria-disabled={row.disabled || undefined}
         onKeyDown={onKeyDown}
-        onPointerDown={(event) => event.preventDefault()}
         onClick={() => pick(row)}
         className={`group/row flex shrink-0 cursor-default items-center gap-2 pr-2 ${
           source
@@ -336,6 +354,10 @@ export function Picker({
       popover="auto"
       role="dialog"
       aria-label={label}
+      // The fields keep the focus through a click on anything else.
+      onPointerDown={(event) => {
+        if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+      }}
       onToggle={(event) => {
         if (event.newState !== "closed") return;
         if (surface.current?.contains(document.activeElement)) back.current?.focus();
@@ -356,6 +378,7 @@ export function Picker({
           aria-expanded
           aria-controls={listId}
           aria-activedescendant={lit}
+          readOnly={waiting}
           value={filter}
           onChange={(event) => {
             // A space alone leaves the same rows, and the one the arrows chose.
@@ -363,7 +386,7 @@ export function Picker({
             onFilter(event.target.value);
           }}
           onFocus={() => {
-            if (!naming?.waiting) naming?.onDrop();
+            if (!waiting) naming?.onDrop();
           }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
@@ -385,7 +408,6 @@ export function Picker({
             aria-disabled={inside.closed !== undefined || undefined}
             title={inside.closed}
             onKeyDown={onKeyDown}
-            onPointerDown={(event) => event.preventDefault()}
             onClick={() => start(inside)}
             className={`mx-1.5 mb-1.5 flex h-control shrink-0 cursor-default items-center gap-2 rounded-nested px-2 text-row ${
               inside.closed === undefined ? "hover:ground-chosen" : "text-fg-dim"
@@ -425,9 +447,13 @@ export function Picker({
                     {rows.map((one) =>
                       "inside" in one ? (
                         <NameRow
-                          key="name"
+                          key={`name-${names}`}
                           row={one}
-                          onMake={() => one.onMake({ isOpen, close })}
+                          field={nameField}
+                          waiting={waiting}
+                          onMake={() =>
+                            one.onMake({ hasName: () => isOpen() && !!nameField.current, close })
+                          }
                           onBack={backToFolder}
                         />
                       ) : (
@@ -463,20 +489,25 @@ const indent = (depth: number) =>
 /** A new folder's name as a field, all of it selected, over the line that says what Enter does. */
 function NameRow({
   row,
+  field,
+  waiting,
   onMake,
   onBack,
 }: {
   row: PickerName;
+  field: RefObject<HTMLInputElement | null>;
+  waiting: boolean;
   onMake: () => void;
   onBack: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
   const line = useId();
+  // Drawn anew where its folder moves to another source, a name partly typed stays as it is.
+  const [untouched] = useState(row.name === row.started);
   useLayoutEffect(() => {
     field.current?.focus({ preventScroll: true });
-    field.current?.select();
-  }, []);
+    if (untouched) field.current?.select();
+  }, [field, untouched]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: other words can take another height.
   useLayoutEffect(() => {
     const under = box.current?.nextElementSibling;
@@ -490,7 +521,7 @@ function NameRow({
       if (!event.repeat) onMake();
     } else if (event.key === "Escape") {
       event.stopPropagation();
-      if (row.waiting) return;
+      if (waiting) return;
       event.preventDefault();
       onBack();
     }
@@ -511,7 +542,7 @@ function NameRow({
           aria-label="Folder Name"
           aria-invalid={row.refused}
           aria-describedby={row.says ? line : undefined}
-          readOnly={row.waiting}
+          readOnly={waiting}
           value={row.name}
           onChange={(event) => row.onType(event.target.value)}
           onKeyDown={onKeyDown}

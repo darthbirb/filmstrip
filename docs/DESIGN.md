@@ -1417,7 +1417,8 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   `small` `danger-ink`.
 - **Picker.** A place to send something: the menu's surface and width, opened against what asked for it,
   with a filter field on `ground` at its head, Recent under an `eyebrow` heading, then the sources as
-  navigation lists them and, after them, the Sorting Box, or a row for each sorting source. **Each source is a heading that can be picked**: a `source`-tall bar of `ground` across the whole list
+  navigation lists them and, after them, the Sorting Box, or a row for each sorting source. **Each
+  source is a heading that can be picked**: a `source`-tall bar of `ground` across the whole list
   between two `line`s, its name in `source`. It stays at the top while its folders scroll under it,
   until the next one pushes it out, and two with nothing between them share a line, as the last shares
   the menu's outline. A folder is `control` tall in `row`; one straight in a source takes no indent, and
@@ -1443,16 +1444,18 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   on that folder and all below it, "Lisbon cannot go inside itself". When the filter finds nothing the
   row is the one lit and takes its words, New Folder “khan” in Lisbon…, for the folder lit before they
   were typed or one the arrows chose since, never a match the filter lit by itself on the way. If that
-  folder has gone, it is the one the picker opens on.
-  **Under the pointer** any other row, a source's heading and the current folder's too, ends in a small
-  green glyph button holding `plus`, tooltip New Folder in Trips, in place of its quiet words. **The
-  name** is typed on a row of its own inside its folder, which opens for it, where the name it starts
-  with puts it: a filled folder in `fg-dim`, then a field a `chip` tall as navigation's is, all of the
-  name selected. Under it, in a push-down, a line in `small` `fg-dim` says what Enter does, "Enter makes
-  it and moves 3 files in.", or why the name cannot be used, the field's outline then `danger-ink`; an
-  empty name says nothing, and Enter waits. The row over the list goes while a name is typed, so the
-  field and its line have its room in the shortest window. Escape drops the name and lights its folder
-  again, and a second one closes the picker.
+  folder has gone, it is the one the picker opens on. **Under the pointer** any other row, a source's
+  heading and the current folder's too, ends in a small green glyph button holding `plus`, tooltip New
+  Folder in Trips, in place of its quiet words. **The name** is typed on a row of its own inside its
+  folder, which opens for it, where the name it starts with puts it: a filled folder in `fg-dim`, then a
+  field a `chip` tall as navigation's is, all of the name selected. Under it, in a push-down, a line in
+  `small` `fg-dim` says what Enter does, "Enter makes it and moves 3 files in.", or why the name cannot
+  be used, the field's outline then `danger-ink`; an empty name says nothing, and Enter waits. The row
+  over the list goes while a name is typed, so the field and its line have its room in the shortest
+  window. While the folder is made, nothing in the picker answers but what closes it; one that was not
+  made says why on that line, the field focused, or at the window's foot once the row or the picker has
+  gone. Escape drops the name and lights its folder again, and a second one closes the picker. The name
+  goes with its folder too, when that is shut away, deleted or offline.
 - **Full screen.** The picture alone on `stage`, as large as the screen lets it be but never past its own
   pixels, with no corner, outline or margin, and no title bar. Two bars come in over it, on `panel`, edged in `line`: the header at the
   top, with the open details under it in half the window at most and never nearer the bar at the foot than

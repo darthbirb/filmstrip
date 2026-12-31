@@ -7,11 +7,12 @@ import { LEAST } from "../../dev/least";
 import { failCommand, holdBack, makeOutside } from "../../dev/mock";
 import { SOURCES } from "../../dev/mock/library";
 import { settled } from "../../dev/places";
-import { holding, recording } from "../../dev/recording";
+import { holding, recording, theMock } from "../../dev/recording";
 import { withoutGlyphs } from "../../dev/words";
 import {
   actToUndo,
   createFolder,
+  deleteFolder,
   destinationKeys,
   folderChildren,
   folderItems,
@@ -20,6 +21,7 @@ import {
   moveItems,
   redoBatch,
   removeDestinationKey,
+  renameFolder,
   renameItem,
   trashItems,
   trashListing,
@@ -238,8 +240,9 @@ test("a folder Windows refuses says so under its name, with the picker open and 
       await userEvent.keyboard("{Enter}");
       expect(calls.filter(([cmd]) => cmd === "fill_new_folder")).toEqual([]);
     });
-    await userEvent.keyboard("s{Backspace}");
+    await userEvent.keyboard("s");
     expect(says(), "until the name changes").toBe("Enter makes it and moves 3 files in.");
+    await userEvent.keyboard("{Backspace}");
   };
   failCommand("fill_new_folder", { kind: "permissionDenied" });
   await refused("Could not create Khan in Pictures. Windows refused access.");
@@ -248,6 +251,8 @@ test("a folder Windows refuses says so under its name, with the picker open and 
   await createFolder(1, "khan");
   await refused("Pictures already has a folder named Khan.");
   await undoLast();
+  await refreshIndex();
+  await expect.poll(says).toBe("Enter makes it and moves 3 files in.");
   await userEvent.keyboard("{Enter}");
   await foot("Created Khan in Pictures and moved 3 files to it.");
 });
@@ -475,24 +480,305 @@ test("an Enter still held from starting the name does not make the folder", asyn
   });
 });
 
-test("while the folder is being made its name waits, and nothing else can be picked", async () => {
-  const { screen } = await opened(await forCairo());
+test("an Enter still held from what opened the picker neither picks a folder nor starts a name", async () => {
+  await opened(await forCairo());
+  const repeats = async () => {
+    const key = { key: "Enter", repeat: true, bubbles: true, cancelable: true };
+    for (let at = 0; at < 3; at++)
+      filter().element().dispatchEvent(new KeyboardEvent("keydown", key));
+    await settled();
+  };
+  await repeats();
+  await expect.element(filter()).toHaveFocus();
+  await userEvent.keyboard("{ArrowUp}");
+  await repeats();
+  expect(field().query()).toBeNull();
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  await foot("Moved 3 files to Pictures.");
+});
+
+const BUSY = "Could not create Khan in Pictures. The index is busy. Try again in a moment.";
+const chevron = (name: RegExp) => option(name).element().querySelector("[aria-hidden]") as Element;
+
+test("while the folder is being made nothing in the picker does anything", async () => {
+  await opened(await forCairo());
   await holding("fill_new_folder", async (held) => {
     await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}{Enter}");
+    const nothingElse = async (what: string) => {
+      await settled();
+      await expect.element(field(), { message: what }).toHaveValue("Khan");
+      await expect.element(filter(), { message: what }).toHaveValue("");
+      expect(drawn(), what).toEqual(tree);
+      expect(held, what).toHaveLength(1);
+      expect(await names(5), what).toEqual([]);
+      expect(await names(6), what).toEqual(NAMES);
+    };
+    const tree = drawn();
+    await userEvent.keyboard("s{Enter}");
+    await nothingElse("typing on");
     await option(/^People/)
       .getByText("People")
       .click();
-    await userEvent.keyboard("s");
-    await expect.element(field()).toHaveValue("Khan");
-    expect(held).toHaveLength(1);
-    expect(await names(5)).toEqual([]);
+    await nothingElse("a click on a folder");
+    await userEvent.click(chevron(/^Pictures/));
+    await nothingElse("shutting its folder");
+    await userEvent.click(chevron(/^Trips/));
+    await nothingElse("shutting another");
+    await option(/^People/).hover();
+    await page.getByTitle("New Folder in People").click();
+    await nothingElse("the pointer's button");
+    await filter().click();
+    await userEvent.keyboard("peo{Enter}");
+    await nothingElse("the filter, and Enter there");
+    await userEvent.keyboard("{ArrowDown}{ArrowLeft}{ArrowRight}{Enter}{ArrowUp>9/}{Enter}");
+    await nothingElse("the arrows, and the row over the list");
 
-    // Closed meanwhile, there is no field to say it.
-    await screen.getByRole("button", { name: "Opener" }).click();
-    await shut();
     await held[0]?.fail();
+    expect(says()).toBe(BUSY);
+    await expect.element(field(), { message: "to change the name" }).toHaveFocus();
   });
-  await foot("Could not create Khan in Pictures. The index is busy. Try again in a moment.");
+  await userEvent.keyboard("s{Enter}");
+  await foot("Created Khans in Pictures and moved 3 files to it.");
+});
+
+test.each([
+  ["Escape", async () => userEvent.keyboard("{Escape}")],
+  ["a click outside", async () => page.getByRole("button", { name: "Opener" }).click()],
+] as const)(
+  "%s closes the picker while the folder is being made, and a refusal is said",
+  async (_, close) => {
+    await opened(await forCairo());
+    await holding("fill_new_folder", async (held) => {
+      await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}");
+      await close();
+      await shut();
+      await held[0]?.fail();
+    });
+    await foot(BUSY);
+  },
+);
+
+/** Pictures away for as long as `work` runs, as a drive unplugged. */
+async function withoutPictures(work: () => Promise<void>) {
+  const pictures = SOURCES.find((one) => one.id === 1);
+  if (!pictures) throw new Error("Pictures is not in the mock");
+  pictures.reachable = false;
+  try {
+    await refreshIndex();
+    await work();
+  } finally {
+    pictures.reachable = true;
+    await refreshIndex();
+  }
+}
+
+test("a refusal is said where the name's row has gone from the picker as it waited", async () => {
+  await opened(await forCairo());
+  await holding("fill_new_folder", async (held) => {
+    await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}");
+    await withoutPictures(async () => {
+      await expect.poll(() => field().query()).toBeNull();
+      await held[0]?.fail();
+      await foot(BUSY);
+    });
+  });
+  await settled();
+  expect(field().query(), "and the name does not come back with its folder").toBeNull();
+});
+
+test.each([
+  ["made", "Created Khan in Pictures and moved 3 files to it."],
+  ["refused", BUSY],
+])("a folder %s once another picker is open leaves that one as it is", async (how, line) => {
+  const { open } = await opened({ ...(await forCairo()), keepFocus: "Move to…" });
+  const real = theMock();
+  const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
+  await recording(
+    async () => {
+      await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}{Escape}");
+      await shut();
+      await open({ folder: { id: 4, name: "Trips" }, folderId: 1 });
+      await userEvent.keyboard("{ArrowUp>9/}{Enter}Luxor");
+      answer();
+      await foot(line);
+      await settled();
+      await expect.element(field()).toHaveValue("Luxor");
+      await expect.element(field()).toHaveFocus();
+      expect(says()).toBe("Enter makes it and moves Trips in.");
+    },
+    (cmd, args) =>
+      cmd !== "fill_new_folder"
+        ? undefined
+        : answered.then(() => {
+            if (how === "made") return real(cmd, args);
+            throw { kind: "io", reason: { kind: "busy" } };
+          }),
+  );
+});
+
+test("New Folder on another folder, or on the same one again, starts the name afresh", async () => {
+  await opened(await forCairo());
+  const press = async (folder: string) => {
+    await option(new RegExp(`^${folder}`)).hover();
+    await page.getByTitle(`New Folder in ${folder}`, { exact: true }).click();
+    await expect.element(field()).toHaveFocus();
+    await expect.element(field()).toHaveValue("New folder");
+  };
+  await press("People");
+  await userEvent.keyboard("Kha");
+  await press("Trips");
+  await userEvent.keyboard("Lux");
+  await expect.element(field(), { message: "all of it selected" }).toHaveValue("Lux");
+  await press("Trips");
+  await userEvent.keyboard("Luxor");
+  await expect.element(field()).toHaveValue("Luxor");
+  await userEvent.keyboard("{Enter}");
+  await foot("Created Luxor in Trips and moved 3 files to it.");
+});
+
+test("a click beside the name, on its line or on a heading keeps the focus in the field", async () => {
+  updatePreferences({ recent: [5] });
+  await opened(await forCairo());
+  await page.getByText("Recent").click();
+  await expect.element(filter()).toHaveFocus();
+  await option(/^Trips/).hover();
+  await page.getByTitle("New Folder in Trips").click();
+  await userEvent.keyboard("Khan");
+  for (const line of ["Enter makes it and moves 3 files in.", "Recent"]) {
+    await page.getByText(line).click();
+    await expect.element(field(), { message: line }).toHaveFocus();
+  }
+  const row = field().element().parentElement as HTMLElement;
+  await userEvent.click(row, { position: { x: 4, y: 4 } });
+  await expect.element(field(), { message: "its row" }).toHaveFocus();
+  await userEvent.click(field(), { position: { x: 8, y: 8 } });
+  const typed = field().element() as HTMLInputElement;
+  expect(typed.selectionStart, "and a click in it moves the caret").toBeLessThan(4);
+});
+
+test("a name being typed follows its folder as the library changes around it", async () => {
+  await opened(await forCairo());
+  await option(/^People/).hover();
+  await page.getByTitle("New Folder in People").click();
+  await userEvent.keyboard("Khan");
+  const makes = "Enter makes it and moves 3 files in.";
+  const kept = async (what: string) => {
+    await settled();
+    await expect.element(field(), { message: what }).toHaveValue("Khan");
+    await expect.element(field(), { message: what }).toHaveFocus();
+  };
+  const { folderId } = await createFolder(5, "khan");
+  await refreshIndex();
+  await expect.poll(says).toBe("People already has a folder named Khan.");
+  await kept("another of its name made there");
+
+  await renameFolder(5, "Zoo");
+  await refreshIndex();
+  await expect.poll(says).toBe("Zoo already has a folder named Khan.");
+  await kept("its folder renamed");
+  expect(drawn().slice(0, 5)).toEqual(["Pictures", "Trips", "Cairocurrent", "Zoo", "khan"]);
+
+  await renameFolder(folderId, "Luxor");
+  await refreshIndex();
+  await expect.poll(says).toBe(makes);
+  // Into a folder of the Sorting Box, which is shut.
+  await moveFolder(5, (await createFolder(2, "Day 1")).folderId);
+  await refreshIndex();
+  await expect
+    .poll(() => drawn().slice(-5))
+    .toEqual([...["Sorting Box", "Day 1", "Zoo", "Luxor", "[Khan]"]]);
+  await kept("its folder moved");
+  failCommand("fill_new_folder", { kind: "permissionDenied" });
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(says).toBe("Could not create Khan in Zoo. Windows refused access.");
+  failCommand("fill_new_folder", null);
+  await userEvent.keyboard("s{Enter}");
+  await foot("Created Khans in Zoo and moved 3 files to it.");
+});
+
+test("a name goes when its folder does into the one being moved", async () => {
+  await opened({ folder: { id: 4, name: "Trips" }, folderId: 1 });
+  await option(/^People/).hover();
+  await page.getByTitle("New Folder in People").click();
+  await expect.element(field()).toHaveFocus();
+  await moveFolder(5, 4);
+  await refreshIndex();
+  await expect.poll(() => field().query()).toBeNull();
+  await expect.element(filter()).toHaveFocus();
+});
+
+const WAYS: [string, string, () => Promise<Asked>, string][] = [
+  ["files", "fill_new_folder", forCairo, "Created Khan in Pictures and moved 3 files to it."],
+  [
+    "a folder",
+    "fill_new_folder",
+    async () => ({ folder: { id: 6, name: "Cairo" }, folderId: 4 }),
+    "Created Khan in Pictures and moved Cairo to it.",
+  ],
+  [
+    "files from the Trash",
+    "fill_new_folder",
+    async () => {
+      const ids = await cairo();
+      await trashItems(ids, 0);
+      return { restoring: ids, folderId: null };
+    },
+    "Created Khan in Pictures and restored 3 files to it.",
+  ],
+  [
+    "a destination key",
+    "create_folder",
+    async () => ({ binding: "3", folderId: null }),
+    "Created Khan in Pictures.",
+  ],
+];
+test.each(WAYS)(
+  "for %s the folder is asked for once, and a refusal says why on its row",
+  async (_, command, asked, line) => {
+    await opened(await asked());
+    const before = { recent: getPreferences().recent, keys: await destinationKeys() };
+    await holding(command, async (held) => {
+      await userEvent.keyboard("{ArrowUp}{Enter}Khan{Enter}{Enter}");
+      await expect.poll(() => held.length).toBe(1);
+      await option(/^People/)
+        .getByText("People")
+        .click();
+      await filter().click();
+      await userEvent.keyboard("{Enter}");
+      await held[0]?.fail();
+      expect(held).toHaveLength(1);
+      expect(says()).toBe(BUSY);
+      await expect.element(field()).toHaveFocus();
+    });
+    expect({ recent: getPreferences().recent, keys: await destinationKeys() }).toEqual(before);
+    await userEvent.keyboard("s{Backspace}{Enter}");
+    await foot(line);
+  },
+);
+
+test("a name whose folder is deleted or goes offline goes with it, for good", async () => {
+  await opened(await forCairo());
+  const start = async (folder: string) => {
+    await option(new RegExp(`^${folder}`)).hover();
+    await page.getByTitle(`New Folder in ${folder}`).click();
+    await userEvent.keyboard("Khan");
+    await expect.element(field()).toHaveValue("Khan");
+  };
+  const gone = async () => {
+    await expect.poll(() => field().query()).toBeNull();
+    await expect.element(filter()).toHaveFocus();
+  };
+  await start("People");
+  await deleteFolder(5, null, null);
+  await refreshIndex();
+  await gone();
+  expect(drawn()).not.toContain("People");
+
+  await start("Trips");
+  await withoutPictures(gone);
+  await settled();
+  expect(field().query()).toBeNull();
+  expect(drawn()).toContain("Trips");
 });
 
 test("files that cannot follow are listed, and the folder has the rest", async () => {

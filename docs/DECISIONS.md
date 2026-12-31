@@ -1922,7 +1922,16 @@ choice: a name that starts as another folder's does would be made inside that on
 
 **Nothing is made until Enter.** Leaving navigation's new folder makes it, since a row there is only a
 folder; here it would move files, so a click on the filter drops the name, and one on another folder
-moves the files there as ever. An Enter still held from starting the name does not count as one.
+moves the files there as ever. An Enter still held from starting the name does not count as one, nor
+does one held from what opened the picker, which would pick its first row unread.
+
+**One name waits for one answer.** While the folder is made the picker keeps still but for closing, as
+anything else asked of it would send the same files twice, or drop the row the answer is said on. Closed,
+or its row gone with a source that went offline, a refusal is said at the foot instead.
+
+**The folders are read again while a name is typed**, as navigation is, since the line under it says
+things of the folders around it: which it would clash with, and where it goes. While none is, they stay
+as they were when it opened, so a row does not move from under a click.
 
 **The heading stays only where there is room for it.** In the smallest window with its text at 200% a
 source's heading would cover the row under it, so there it scrolls with its folders, decided by the
