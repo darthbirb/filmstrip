@@ -1990,7 +1990,8 @@ so, with its Undo.
 **Retry in the banner is sent once**, whichever act it tries again and however often it is pressed: a
 second send would find the first one's work done and say it could not be. The banner is what holds it,
 so no act has to. Once sent, or on the queue, its banner goes, since whatever still stays gets a banner
-of its own; one that could not be sent keeps its banner, to be pressed again.
+of its own; one that could not be sent keeps its banner, to be pressed again. A copy's Retry can be sent
+in part, and its banner then keeps the part that was not ("Bringing files in").
 
 ## Search
 
@@ -2348,6 +2349,13 @@ them.
   one folder, so a Retry over several starts one copy for each, each its own batch with its own
   Line, and Ctrl+Z takes back the newest of them first. That is meant: each is a copy of its own,
   and folding them into one batch would make the retry an act unlike any the person started.
+- **What one Retry leaves out is one banner**, though it can start several copies. A folder whose copy
+  did not start keeps its rows there, with a Retry for them alone, since the foot's word of it goes under
+  the next copy's Line. What the copies that did start leave out is added to it, and its sentence then
+  names the rows alone, "The 2 files could not come into Trips", as no one copy's count is theirs. A copy
+  that ends while the Retry still waits for an answer is told after it, so the order they come in changes
+  nothing. A banner put away meanwhile comes back with what was not sent, which it had not said, but never
+  over a newer act's, and one put away since stays away.
 - **Undo sends what came in to the Trash**, never straight off the disk, and takes away the folders
   the copy made once they are empty. Those folders are retired rather than forgotten, since the
   Trash still names them as where their files came from. A file the copy brought in that is

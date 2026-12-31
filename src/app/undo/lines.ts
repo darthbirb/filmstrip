@@ -102,6 +102,14 @@ export function copiedBannerLine(came: number, whole: number, to: string, one?: 
   return `${one ?? `The ${files(whole)}`} could not come into ${to}`;
 }
 
+/** The same for rows left by several copies, or by none: only what they are. */
+export function leftOutBannerLine(rows: readonly Stayed[], to: string) {
+  const inFolders = rows.filter((row) => row.kind === "folder").length;
+  const mixed = inFolders > 0 ? filesAndFolders(rows.length - inFolders, inFolders) : null;
+  const one = rows.length === 1 ? rows[0]?.name : mixed;
+  return copiedBannerLine(0, rows.length, to, one ?? undefined);
+}
+
 type FillAct = Extract<Batch["act"], { kind: "fillFolder" }>;
 
 /** A folder made and what went into it, its files counted against `whole` when some did not. */

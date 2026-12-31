@@ -14,8 +14,14 @@ import { libraryChanged, RELOAD_WINDOW_MS } from "../library";
 import { type FootNews, sayOnce, setNews } from "../navigation/foot-slot";
 import { refreshIndex } from "../navigation/index-store";
 import { SORTING_BOX, sortingDetail } from "../sorting-box";
-import { actLine, copiedBannerLine, copyCancelledLine, reasonSentence } from "../undo/lines";
-import { showReport } from "../undo/report-store";
+import {
+  actLine,
+  copiedBannerLine,
+  copyCancelledLine,
+  leftOutBannerLine,
+  reasonSentence,
+} from "../undo/lines";
+import { getReport, type Report, showReport } from "../undo/report-store";
 import { afterAct } from "../undo/undo";
 import { counted } from "./clipboard";
 
@@ -30,13 +36,13 @@ export async function pasteInto(to: Into) {
   answer(await pasteFiles(to.id).catch(failing(`Could not paste into ${to.title}.`)), "paste");
 }
 
-/** Copies what was dropped from Explorer into a folder. Whether the copy started. */
+/** Copies what was dropped from Explorer into a folder. Its job, or null when no copy started. */
 export async function dropInto(to: Into, paths: readonly string[]) {
   const start = await dropFiles(to.id, [...paths]).catch(
     failing(`Could not copy into ${to.title}.`),
   );
   answer(start, "drop");
-  return start?.kind === "started";
+  return start?.kind === "started" ? start.jobId : null;
 }
 
 const failing = (what: string) => (error: unknown) => {
@@ -77,53 +83,87 @@ export function refusal(why: CopyRefusal, how: "paste" | "drop"): FootNews {
 }
 
 /** A file or folder a copy left where it was, as a second try would carry it, and where to. */
-type Again = { into: number; path: string };
+type Again = { into: number; path: string; row: Stayed };
 
 /** Nothing for what is already where it would go: a second try could only refuse it again. */
 function againOf(row: Stayed): Again | null {
   if (row.at.kind !== "outside" || row.reason.kind === "alreadyIn") return null;
-  return { into: row.at.into, path: `${row.at.dir.replace(/[\\/]+$/, "")}\\${row.name}` };
+  return { into: row.at.into, path: `${row.at.dir.replace(/[\\/]+$/, "")}\\${row.name}`, row };
+}
+
+/** The copies a banner's Retry started and have not ended, and the banner of all it left out. */
+let tried: { to: string; jobs: Set<number>; report: Report | null } = {
+  to: "",
+  jobs: new Set(),
+  report: null,
+};
+/** The last Retry, over once each of its folders has answered. */
+let sending: Promise<unknown> = Promise.resolve();
+
+/** What a copy left out, for the banner, with Retry while a second try could bring any of it in. */
+function leftOut(sentence: string, rows: Stayed[], to: string) {
+  const again = rows.map(againOf).filter((one): one is Again => one !== null);
+  const report: Report = { sentence, rows };
+  if (again.length > 0) {
+    report.retry = () => {
+      const went = retryAll(report, again, to);
+      sending = went;
+      return went;
+    };
+  }
+  return report;
 }
 
 /**
  * Each one carried again into the folder it was going into, so a tree keeps its shape. Whether any
- * copy started: tried once more, its files would be sent twice.
+ * copy started: the banner is then left with the rows of those that did not, or goes.
+ * DECISIONS.md "Bringing files in".
  */
-async function retryAll(again: readonly Again[], to: string) {
-  const byFolder = Map.groupBy(again, (one) => one.into);
-  const started = await Promise.all(
-    [...byFolder].map(([into, rows]) =>
-      dropInto(
-        { id: into, title: to },
-        rows.map((one) => one.path),
-      ),
-    ),
+async function retryAll(report: Report, again: readonly Again[], to: string) {
+  if (tried.report !== report) tried = { to, jobs: new Set(), report };
+  const mine = tried;
+  const unsent = await Promise.all(
+    [...Map.groupBy(again, (one) => one.into)].map(async ([into, rows]) => {
+      const paths = rows.map((one) => one.path);
+      const job = await dropInto({ id: into, title: mine.to }, paths);
+      if (job === null) return rows.map((one) => one.row);
+      mine.jobs.add(job);
+      return [];
+    }),
   );
-  return started.some(Boolean);
+  const rows = unsent.flat();
+  if (rows.length === again.length) return false;
+  const up = getReport();
+  // One put away meanwhile has not said this; a newer act's has the place.
+  const says = rows.length > 0 && (up === report || up === null);
+  mine.report = says ? leftOut(leftOutBannerLine(rows, mine.to), rows, mine.to) : null;
+  if (says) showReport(mine.report);
+  return true;
 }
 
 /**
  * How a copy ended: the Line with Undo for what came in, and the banner for what stayed out,
  * with Retry while it lists something a second try could bring in. One that stopped on its own
- * says why at the foot, and the banner still lists what it left out before it stopped.
+ * says why at the foot, and the banner still lists what it left out before it stopped. A Retry's
+ * copies share one banner. DECISIONS.md "Bringing files in".
  */
 export async function afterCopied(copied: Copied) {
   await libraryChanged();
+  // A small copy can end before a Retry's other folders answer, or before its own answer is read.
+  await sending;
   const { batch, refused, whole, to, stopped } = copied;
   const came = batch?.files ?? 0;
+  const mine = tried.jobs.delete(copied.jobId) ? tried : null;
   if (refused.length > 0) {
-    const again = refused.map(againOf).filter((one): one is Again => one !== null);
     const [only] = refused;
-    showReport({
-      sentence: copiedBannerLine(
-        came,
-        whole,
-        to,
-        came === 0 && refused.length === 1 ? only?.name : undefined,
-      ),
-      rows: refused,
-      retry: again.length > 0 ? () => retryAll(again, to) : undefined,
-    });
+    const one = came === 0 && refused.length === 1 ? only?.name : undefined;
+    let report = leftOut(copiedBannerLine(came, whole, to, one), refused, to);
+    if (mine?.report && mine.report === getReport()) {
+      const rows = [...mine.report.rows, ...refused];
+      report = leftOut(leftOutBannerLine(rows, mine.to), rows, mine.to);
+    }
+    if (mine) mine.report = report;
+    showReport(report);
   }
   if (stopped) {
     const why = reasonSentence(stopped);

@@ -28,6 +28,7 @@ import {
   forGoodPartLine,
   holdsLine,
   keptItsFolder,
+  leftOutBannerLine,
   letGo,
   makesLine,
   movedBannerLine,
@@ -770,6 +771,22 @@ test("a copy says what came in, whole, stopped or in part, and its undo what lef
   expect(copiedBannerLine(117, 120, "Lisbon")).toBe("117 of 120 files came into Lisbon");
   expect(copiedBannerLine(0, 214, "Lisbon", "Alexandria")).toBe(
     "Alexandria could not come into Lisbon",
+  );
+  const rows = (...kinds: Stayed["kind"][]): Stayed[] =>
+    kinds.map((kind, at) => ({
+      ...{ kind, id: 0, name: `${kind} ${at}`, reason: { kind: "inUse" } },
+      at: { kind: "outside", dir: "C:\\Users\\Ana\\Downloads", into: 4 },
+    }));
+  expect(leftOutBannerLine(rows("file"), "Lisbon")).toBe("file 0 could not come into Lisbon");
+  expect(leftOutBannerLine(rows("folder"), "Lisbon")).toBe("folder 0 could not come into Lisbon");
+  expect(leftOutBannerLine(rows("file", "file"), "Lisbon")).toBe(
+    "The 2 files could not come into Lisbon",
+  );
+  expect(leftOutBannerLine(rows("file", "folder", "file"), "Lisbon")).toBe(
+    "2 files and 1 folder could not come into Lisbon",
+  );
+  expect(leftOutBannerLine(rows("folder", "folder"), "Lisbon")).toBe(
+    "2 folders could not come into Lisbon",
   );
   expect(undoneLine(undone(files, 3))).toBe("3 files left Lisbon for the Trash.");
   expect(undoBannerLine(undone(files, 3, 2))).toBe("2 of 3 files left Lisbon for the Trash");

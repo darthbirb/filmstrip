@@ -64,8 +64,8 @@ async function askOrSend(itemIds: number[]) {
  * for what the bin alone would not take, the banner over the grid for what else did not go. When
  * the pane was showing one of them, it moves on to the file that takes its tile's place. `asked`
  * counts the files of the same selection waiting on the question. How many went, or null when they
- * could not be sent. More than a delete sends at once go as a job, which says so when it ends, and the pane moves on as it
- * starts. DECISIONS.md "Undo".
+ * could not be sent. More than a delete sends at once go as a job, which says so when it ends, and
+ * the pane moves on as it starts. DECISIONS.md "Undo".
  */
 async function sendToBin(itemIds: number[], asked: number) {
   const pane = await moveOnFrom(itemIds);
