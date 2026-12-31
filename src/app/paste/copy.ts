@@ -30,12 +30,13 @@ export async function pasteInto(to: Into) {
   answer(await pasteFiles(to.id).catch(failing(`Could not paste into ${to.title}.`)), "paste");
 }
 
-/** Copies what was dropped from Explorer into a folder. */
+/** Copies what was dropped from Explorer into a folder. Whether the copy started. */
 export async function dropInto(to: Into, paths: readonly string[]) {
-  answer(
-    await dropFiles(to.id, [...paths]).catch(failing(`Could not copy into ${to.title}.`)),
-    "drop",
+  const start = await dropFiles(to.id, [...paths]).catch(
+    failing(`Could not copy into ${to.title}.`),
   );
+  answer(start, "drop");
+  return start?.kind === "started";
 }
 
 const failing = (what: string) => (error: unknown) => {
@@ -84,15 +85,21 @@ function againOf(row: Stayed): Again | null {
   return { into: row.at.into, path: `${row.at.dir.replace(/[\\/]+$/, "")}\\${row.name}` };
 }
 
-/** Each one carried again into the folder it was going into, so a tree keeps its shape. */
-function retryAll(again: readonly Again[], to: string) {
+/**
+ * Each one carried again into the folder it was going into, so a tree keeps its shape. Whether any
+ * copy started: tried once more, its files would be sent twice.
+ */
+async function retryAll(again: readonly Again[], to: string) {
   const byFolder = Map.groupBy(again, (one) => one.into);
-  for (const [into, rows] of byFolder) {
-    void dropInto(
-      { id: into, title: to },
-      rows.map((one) => one.path),
-    );
-  }
+  const started = await Promise.all(
+    [...byFolder].map(([into, rows]) =>
+      dropInto(
+        { id: into, title: to },
+        rows.map((one) => one.path),
+      ),
+    ),
+  );
+  return started.some(Boolean);
 }
 
 /**

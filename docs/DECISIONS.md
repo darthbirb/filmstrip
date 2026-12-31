@@ -1978,6 +1978,11 @@ would go on to the file that took the pane's place. Behind that, a file already 
 delete reaches it is passed over, neither sent nor refused, since the act that sent it already said
 so, with its Undo.
 
+**Retry in the banner is sent once**, whichever act it tries again and however often it is pressed: a
+second send would find the first one's work done and say it could not be. The banner is what holds it,
+so no act has to. Once sent, or on the queue, its banner goes, since whatever still stays gets a banner
+of its own; one that could not be sent keeps its banner, to be pressed again.
+
 ## Search
 
 **The query's text is the whole state of a search.** Every control that offers a term writes it into

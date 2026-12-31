@@ -15,7 +15,8 @@ type Into = Pick<FolderEntry, "id" | "title">;
 /**
  * Takes files out of the Trash, to where each came from or to a folder picked, and says what
  * happened: the line at the foot for what came back, the banner over the grid for what did not.
- * The pane moves on from a file that left the place it was shown in. DECISIONS.md "Undo".
+ * The pane moves on from a file that left the place it was shown in. Whether they were sent.
+ * DECISIONS.md "Undo".
  */
 export async function restoreFiles(
   itemIds: number[],
@@ -27,7 +28,9 @@ export async function restoreFiles(
     sayFailed(restoredFailed(itemIds.length, to?.title ?? null), error);
     return null;
   });
-  if (done) await sayRestored(pane, done, to, earlier);
+  if (!done) return false;
+  await sayRestored(pane, done, to, earlier);
+  return true;
 }
 
 /** What a restore came to. `again` tries those that stayed another way than into `to` once more. */
@@ -36,8 +39,8 @@ export async function sayRestored(
   { batch, report }: ItemsRestored,
   to: Into | null,
   earlier: readonly Stayed[],
-  again: (itemIds: number[], gone: readonly Stayed[]) => void = (itemIds, gone) =>
-    void restoreFiles(itemIds, to, gone),
+  again: (itemIds: number[], gone: readonly Stayed[]) => Promise<boolean> = (itemIds, gone) =>
+    restoreFiles(itemIds, to, gone),
 ) {
   if (batch) afterAct(batch, actLine(batch, report.refused));
   const left = report.refused.filter((row) => row.at.kind !== "recycleBin");

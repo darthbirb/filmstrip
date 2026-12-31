@@ -99,7 +99,7 @@ test("nor in a message over the grid, a question, or a line at the foot", async 
     setNews({ kind: "done", line: "Moved 3 files to Lisbon.", batchId: "a" });
     void deleteFolderAsking({ id: 4, name: "Trips" }, await listSources());
     await expectRoom(button("Delete Files Too"));
-    showReport({ sentence: "3 of 5 files moved to Lisbon", retry: () => undefined, rows: [] });
+    showReport({ sentence: "3 of 5 files moved to Lisbon", retry: async () => false, rows: [] });
     await expectRoom(button("Hide Files"));
     await expectRoom(button("Undo"));
   } finally {

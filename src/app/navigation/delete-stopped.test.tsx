@@ -38,7 +38,11 @@ const ANSWER: Record<Kind, string> = {
 };
 
 /** Another action's banner. */
-const TRAM: Report = { sentence: "tram.jpg could not go to People", rows: [], retry: () => {} };
+const TRAM: Report = {
+  sentence: "tram.jpg could not go to People",
+  rows: [],
+  retry: async () => false,
+};
 
 /** What the foot says once `what` of Cairo's files have gone and Cairo would not. */
 const wentLine = (kind: Kind, what: string) =>

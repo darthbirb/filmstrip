@@ -52,6 +52,9 @@ export async function moveFiles(itemIds: number[], to: Into) {
   return once(itemIds, () => moveNow(itemIds, to));
 }
 
+/** A banner's Retry: whether the files were sent again. */
+const moveAgain = async (itemIds: number[], to: Into) => (await moveFiles(itemIds, to)) !== null;
+
 async function moveNow(itemIds: number[], to: Into) {
   const pane = await moveOnFrom(itemIds);
   const moved = await moveItems(itemIds, to.id).catch((error: unknown) => {
@@ -80,7 +83,7 @@ async function moveNow(itemIds: number[], to: Into) {
           rows: report.refused,
           heading: "Not Moved",
           retry: () =>
-            void moveFiles(
+            moveAgain(
               report.refused.map((one) => one.id),
               to,
             ),
@@ -121,7 +124,8 @@ async function leavesAhead(origin: Place | null, to: Into) {
 
 /**
  * Moves a folder with everything in it. One that cannot go is the move's banner, with the folder
- * as its one row; one that went takes you with it if you were in it. DECISIONS.md "Undo".
+ * as its one row; one that went takes you with it if you were in it. Whether it was sent.
+ * DECISIONS.md "Undo".
  */
 export async function moveFolderTo(
   folder: MovingFolder,
@@ -137,17 +141,18 @@ export async function moveFolderTo(
     const { kind, reason } = (error ?? {}) as Partial<AppError>;
     if (kind !== "refused" || !reason) {
       sayFailed(`Could not move ${folder.name} to ${to.title}.`, error);
-      return;
+      return false;
     }
     const at = { kind: "folder" as const, ...from };
     showReport({
       sentence: movedBannerLine(0, 1, to.title, folder.name),
       rows: [{ kind: "folder", id: folder.id, name: folder.name, at, reason }],
       heading: "Not Moved",
-      retry: () => void moveFolderTo(folder, to, from),
+      retry: () => moveFolderTo(folder, to, from),
     });
   }
   await libraryChanged();
+  return true;
 }
 
 /**
@@ -174,9 +179,12 @@ function sayMoved(moved: Omit<Moved, "jobId">) {
       heading: "Not Moved",
       retry: () => {
         const ids = refused.map((row) => row.id);
-        if (!unmade) return void moveFiles(ids, into);
+        if (!unmade) return moveAgain(ids, into);
         const { parentId, parent, title } = unmade;
-        void sendAgain({ itemIds: ids }, { parent: { id: parentId, title: parent }, name: title });
+        return sendAgain(
+          { itemIds: ids },
+          { parent: { id: parentId, title: parent }, name: title },
+        );
       },
     });
   }
@@ -220,31 +228,36 @@ export type NewFolder = { parent: Into; name: string };
 
 /**
  * Makes a folder and puts what was sent in it, as one act with one line and one undo; a key is
- * given the folder made. `made` runs once the folder is there and before anything is said. One that
- * could not be made throws, with nothing moved. DECISIONS.md "A new folder while moving".
+ * given the folder made. `made` runs once the folder is there and before anything is said. Whether it
+ * was sent; one that could not be made throws, with nothing moved.
+ * DECISIONS.md "A new folder while moving".
  */
 export async function sendToNew(
   sent: Sent,
   at: NewFolder,
   made: () => void = () => undefined,
-): Promise<void> {
-  if ("binding" in sent) return keyToNew(sent.binding, at, made);
-  if ("folder" in sent) return folderToNew(sent.folder, at, made);
-  if ("restoring" in sent) return restoredToNew(sent.restoring, at, made, sent.earlier);
-  let sending = false;
-  await once(sent.itemIds, () => {
-    sending = true;
-    return filesToNew(sent.itemIds, at, made);
-  });
-  // Another act has them, and says what they came to.
-  if (!sending) made();
+): Promise<boolean> {
+  if ("itemIds" in sent) {
+    const went = await once(sent.itemIds, async () => {
+      await filesToNew(sent.itemIds, at, made);
+      return true;
+    });
+    // Another act has them, and says what they came to.
+    if (!went) made();
+    return went ?? false;
+  }
+  if ("binding" in sent) await keyToNew(sent.binding, at, made);
+  else if ("folder" in sent) await folderToNew(sent.folder, at, made);
+  else await restoredToNew(sent.restoring, at, made, sent.earlier);
+  return true;
 }
 
 /** A banner's Retry, whose folder was taken away again: with no field to say it, the foot says why not. */
 const sendAgain = (sent: Sent, at: NewFolder) =>
-  sendToNew(sent, at).catch((error: unknown) =>
-    sayFailed(createdFailed(at.name, at.parent.title), error),
-  );
+  sendToNew(sent, at).catch((error: unknown) => {
+    sayFailed(createdFailed(at.name, at.parent.title), error);
+    return false;
+  });
 
 /** The folder an act made, when it still stands: named, and at the head of Recent. */
 function stands(filled: Filled, { name }: NewFolder): Into | null {
@@ -296,8 +309,7 @@ async function folderToNew(folder: MovingFolder, at: NewFolder, made: () => void
           sentence: movedBannerLine(0, 1, at.name, folder.name),
           rows: refused,
           heading: "Not Moved",
-          retry: () =>
-            void (to && from ? moveFolderTo(folder, to, from) : sendAgain({ folder }, at)),
+          retry: () => (to && from ? moveFolderTo(folder, to, from) : sendAgain({ folder }, at)),
         }
       : null,
   );
@@ -317,7 +329,7 @@ async function restoredToNew(
   const { batch, refused, stopped } = doneIn(filled);
   const done = { batch, report: { restored: batch?.files ?? 0, refused } };
   const again = (ids: number[], gone: readonly Stayed[]) =>
-    void sendAgain({ restoring: ids, earlier: gone }, at);
+    sendAgain({ restoring: ids, earlier: gone }, at);
   await sayRestored(pane, done, to ?? { id: 0, title: at.name }, earlier, to ? undefined : again);
   if (batch && stopped) afterAct(batch, stoppedLine(batch, itemIds.length, at.name, stopped));
 }
