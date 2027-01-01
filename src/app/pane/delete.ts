@@ -28,10 +28,10 @@ import { askNoBin } from "./no-bin";
 /**
  * Deletes files: those on a drive with no Recycle Bin are asked about, once for them all, and the
  * rest go to the Recycle Bin at once. Nothing goes while a delete or a move is still sending one
- * of them. DECISIONS.md "A drive with no Recycle Bin".
+ * of them. Whether they were all sent. DECISIONS.md "A drive with no Recycle Bin".
  */
 export async function deleteFiles(itemIds: number[]) {
-  await once(itemIds, () => askOrSend(itemIds));
+  return (await once(itemIds, () => askOrSend(itemIds))) ?? false;
 }
 
 async function askOrSend(itemIds: number[]) {
@@ -40,15 +40,15 @@ async function askOrSend(itemIds: number[]) {
     sayFailed(deletedFailed(itemIds.length), error);
     return null;
   });
-  if (!drives) return;
+  if (!drives) return false;
   const asked = new Set(drives.flatMap((drive) => drive.files.map((file) => file.id)));
   const rest = itemIds.filter((id) => !asked.has(id));
   const went = rest.length > 0 ? await sendToBin(rest, asked.size) : 0;
-  if (asked.size === 0) return;
+  if (asked.size === 0) return went !== null;
   askNoBin({
     drives,
     whole: itemIds.length,
-    went,
+    went: went ?? 0,
     back: back instanceof HTMLElement ? back : null,
     onDelete: () =>
       void deleteFilesForGood(
@@ -56,15 +56,16 @@ async function askOrSend(itemIds: number[]) {
         drives.map(({ drive, on }) => ({ drive, on })),
       ),
   });
+  return false;
 }
 
 /**
  * Sends files to the Recycle Bin and says what happened: the line at the foot for what went and
  * for what the bin alone would not take, the banner over the grid for what else did not go. When
  * the pane was showing one of them, it moves on to the file that takes its tile's place. `asked`
- * counts the files of the same selection waiting on the question. How many went. More than a
- * delete sends at once go as a job, which says so when it ends, and the pane moves on as it
- * starts. DECISIONS.md "Undo".
+ * counts the files of the same selection waiting on the question. How many went, or null when they
+ * could not be sent. More than a delete sends at once go as a job, which says so when it ends, and
+ * the pane moves on as it starts. DECISIONS.md "Undo".
  */
 async function sendToBin(itemIds: number[], asked: number) {
   const pane = await moveOnFrom(itemIds);
@@ -72,7 +73,7 @@ async function sendToBin(itemIds: number[], asked: number) {
     sayFailed(deletedFailed(itemIds.length), error);
     return null;
   });
-  if (!done) return 0;
+  if (!done) return null;
   if (done.kind === "started") {
     void goingUntilEnd(done.jobId, itemIds);
     moveOn(pane, []);
@@ -113,7 +114,7 @@ function stayedReport({ trashed, refused }: TrashReport, whole: number, gone: nu
     sentence: deletedBannerLine(trashed, whole, whole === 1 ? first.name : undefined, gone),
     rows: refused,
   };
-  if (same.length > 0) report.retry = () => void deleteFiles(same.map((one) => one.id));
+  if (same.length > 0) report.retry = () => deleteFiles(same.map((one) => one.id));
   return report;
 }
 

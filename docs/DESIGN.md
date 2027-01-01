@@ -262,6 +262,8 @@ spacing:
   menu-facts: 17rem
   offers: 13rem
   source: 2.5rem
+  source-stuck: clamp(0rem, (100dvh - 12.5rem) * 1000, 2.5rem)
+  picker-none: 8.75rem
   dialog: 47.5rem
   dialog-height: 28.75rem
   dialog-clear: clamp(0rem, 20dvh - 3rem, 2.375rem)
@@ -898,7 +900,10 @@ moved 3 files to it.", and one Undo, "3 files are back in Cairo. Khan is gone fr
 something else in the folder since, the undo's line ends "Khan is not empty, so it stayed in Trips."
 A folder goes in as "…and moved Lisbon to it.", files out of the Trash as "…and restored 3 files to
 it.", and one done in part counts as any act does: "Created Khan in Trips and moved 2 of 3 files to it.
-1 stayed in Cairo."
+1 stayed in Cairo." A folder made for a destination key says "Created Khan in Trips." alone. Under the
+name, "A name cannot contain “:”.", "Windows keeps the name NUL.txt for itself." and "Trips already has a
+folder named Lisbon." say what is wrong with it; anything else is "Could not create Khan in Trips.
+Windows refused access."
 
 A key is written as Windows menus write it: Esc, Delete, F2, Ctrl+Shift+C. It ends a menu's row in
 `key` `fg-dim`, and ends a tooltip after a middle dot, "Undo · Ctrl+Z". **It is shown only where
@@ -1410,24 +1415,47 @@ the window's edge, or an option flush in a menu or a segmented trough, takes it 
   At rest the row is the name, and the `rename` glyph in `fg-dim` shows beside it under the
   pointer. A name that is taken turns the outline red and says where under the field, in
   `small` `danger-ink`.
-- **Picker.** A place to send something: the menu's surface and width, opened against what asked for
-  it, with a filter field on `ground` at its head, Recent under an `eyebrow` heading, then the sources.
-  **Each source is a heading that can be picked**: a `source`-tall bar of `ground` across the whole
-  list between two `line`s, its name in `source`. It stays at the top while its folders scroll under
-  it, until the next one pushes it out, and two with nothing between them share a
-  line, as the last shares the menu's outline. A folder is
-  `control` tall in `row`; one straight in a source takes no indent, and each level under that a
-  `chevron`, the chevron's own square kept on every row. Both hold a filled glyph in `fg-dim`, the name, and quieter
-  words at the end in `small`: a folder's parent where the tree does not say it, or "current" on the
-  one the file is in, drawn in `fg-dim` and never picked. None has a count. A sorting source's name,
-  after the Sorting Box or a folder in one, is cut before the row's name is. Moving a
-  folder, its own branch is drawn as the current one is. The field keeps the focus; the arrows move the
-  `chosen` row through sources and folders alike and keep it in sight, Enter picks it, Right and Left
-  open and shut it. A source that is shut stays in sight too. As its rows come and go the edge next to
-  what asked for it keeps its place: it grows away from its button, and scrolls once it is a
-  `tile-inset` from the window's edge. Where neither side has room for its field, a source and two
-  folders, as beside a tile or a picture that fills the window, it goes over what asked for it, from the
-  window's top and as tall as the window lets it be.
+- **Picker.** A place to send something: the menu's surface and width, opened against what asked for it,
+  with a filter field on `ground` at its head, Recent under an `eyebrow` heading, then the sources as
+  navigation lists them and, after them, the Sorting Box, or a row for each sorting source. **Each
+  source is a heading that can be picked**: a `source`-tall bar of `ground` across the whole list
+  between two `line`s, its name in `source`. It stays at the top while its folders scroll under it,
+  until the next one pushes it out, and two with nothing between them share a line, as the last shares
+  the menu's outline. A folder is `control` tall in `row`; one straight in a source takes no indent, and
+  each level under that a `chevron`, the chevron's own square kept on every row. Both hold a filled
+  glyph in `fg-dim`, the name, and quieter words at the end in `small`: a folder's parent where the tree
+  does not say it, or "current" on the one the file is in, drawn in `fg-dim` and never picked. None has
+  a count. A sorting source's name, after the Sorting Box or a folder in one, is cut before the row's
+  name is. Moving a folder, its own branch is drawn as the current one is, and a source that is away is
+  a heading in `fg-dim` that ends in "offline", with none of its folders. A deep folder's indent gives
+  way before its name does. The field keeps the focus; the arrows move the `chosen` row through sources
+  and folders alike, those that cannot be picked too, and keep it in sight, Enter picks it, Right and
+  Left open and shut it. A source that is shut stays in sight too. In a window too short for its text
+  the headings scroll with their folders. A filter that finds nothing says Nothing Matches in the list's
+  place. As its rows come and go the edge next to what asked for it keeps its place: it grows away from
+  its button, and scrolls once it is a `tile-inset` from the window's edge. Where neither side has room
+  for its field, a source and two folders, as beside a tile or a picture that fills the window, it goes
+  over what asked for it, from the window's top and as tall as the window lets it be.
+- **New folder in a picker.** Between the filter field and the list, and not scrolling with it, a
+  `control`-tall row holds `plus` in `add-ink` and New Folder in Lisbon…, naming the folder the keyboard
+  is on. Up from the first row reaches it, `chosen` as any lit row is, and it keeps the name it had. A
+  long name is cut, and its tooltip has it whole. Where no folder can be made it stays, in `fg-dim`, and
+  cannot be pressed: in a source that is away, its tooltip "Archive is offline", and, moving a folder,
+  on that folder and all below it, "Lisbon cannot go inside itself". When the filter finds nothing the
+  row is the one lit and takes its words, New Folder “khan” in Lisbon…, for the folder lit before they
+  were typed or one the arrows chose since, never a match the filter lit by itself on the way. If that
+  folder has gone, it is the one the picker opens on. **Under the pointer** any other row, a source's
+  heading and the current folder's too, ends in a small green glyph button holding `plus`, tooltip New
+  Folder in Trips, in place of its quiet words. **The name** is typed on a row of its own inside its
+  folder, which opens for it, where the name it starts with puts it: a filled folder in `fg-dim`, then a
+  field a `chip` tall as navigation's is, all of the name selected. Under it, in a push-down, a line in
+  `small` `fg-dim` says what Enter does, "Enter makes it and moves 3 files in.", or why the name cannot
+  be used, the field's outline then `danger-ink`; an empty name says nothing, and Enter waits. The row
+  over the list goes while a name is typed, so the field and its line have its room in the shortest
+  window. While the folder is made, nothing in the picker answers but what closes it; one that was not
+  made says why on that line, the field focused, or at the window's foot once the row or the picker has
+  gone. Escape drops the name and lights its folder again, and a second one closes the picker. The name
+  goes with its folder too, when that is shut away, deleted or offline.
 - **Full screen.** The picture alone on `stage`, as large as the screen lets it be but never past its own
   pixels, with no corner, outline or margin, and no title bar. Two bars come in over it, on `panel`, edged in `line`: the header at the
   top, with the open details under it in half the window at most and never nearer the bar at the foot than

@@ -10,7 +10,7 @@ import { openMovePicker } from "../pane/move-picker";
 import { showInPane } from "../pane/pane-store";
 import { setPlace } from "../place";
 import { reasonText, shownFailed, stayedGroups } from "./lines";
-import { type Report, showReport, useReport } from "./report-store";
+import { type Report, showReport, tryAgain, useReport } from "./report-store";
 
 const COLUMNS = listRow("control");
 
@@ -29,7 +29,7 @@ function Shown({ report }: { report: Report }) {
   return (
     <Banner
       sentence={report.sentence}
-      retry={report.retry}
+      retry={report.retry && (() => void tryAgain(report))}
       open={open}
       onToggle={() => setOpen(!open)}
       all={report.rows.some((row) => row.kind === "folder")}

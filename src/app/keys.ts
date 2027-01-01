@@ -9,7 +9,7 @@ import { keyIsFree } from "./key-free";
 import { setNews } from "./navigation/foot-slot";
 import { getIndex } from "./navigation/index-store";
 import { deleteFiles } from "./pane/delete";
-import { moveFiles } from "./pane/move-picker";
+import { moveFiles } from "./pane/moves";
 import { getPaneSet } from "./pane/pane-store";
 import { copyFiles } from "./paste/clipboard";
 import { getPlace } from "./place";

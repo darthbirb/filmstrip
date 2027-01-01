@@ -296,7 +296,11 @@ for (const size of SIZES) {
       void deleteFolderAsking({ id: 4, name: LONG }, await listSources());
       const question = page.getByRole("region", { name: /holds 5 files/ });
       await expect.element(question).toHaveFocus();
-      showReport({ sentence: `3 of 43 files moved to ${LONG}`, retry: () => {}, rows: ROWS });
+      showReport({
+        sentence: `3 of 43 files moved to ${LONG}`,
+        retry: async () => false,
+        rows: ROWS,
+      });
       await expect.element(page.getByText("2 files could not be indexed")).toBeInTheDocument();
       await settled();
       const main = page.getByRole("main").element();
@@ -514,7 +518,11 @@ for (const size of CROWDED) {
 for (const size of SIZES) {
   test(`a question asked while the messages are scrolled comes into sight with what has the keyboard in ${called(size)}`, async () => {
     await inWindow(size, { work: true }, async () => {
-      showReport({ sentence: "3 of 43 files moved to Lisbon", retry: () => {}, rows: ROWS });
+      showReport({
+        sentence: "3 of 43 files moved to Lisbon",
+        retry: async () => false,
+        rows: ROWS,
+      });
       await expect.element(page.getByText("3 of 43 files moved to Lisbon")).toBeInTheDocument();
       await expect.element(page.getByText("2 files could not be indexed")).toBeInTheDocument();
       const messages = messagesIn();
@@ -536,7 +544,11 @@ for (const size of SIZES) {
 for (const size of [[640, 480, 32], LEAST[1]] as const)
   test(`a banner that arrives while the messages are scrolled comes into sight, and leaves the focus in ${called(size)}`, async () => {
     await inWindow(size, { work: true }, async () => {
-      showReport({ sentence: "3 of 43 files moved to Lisbon", retry: () => {}, rows: ROWS });
+      showReport({
+        sentence: "3 of 43 files moved to Lisbon",
+        retry: async () => false,
+        rows: ROWS,
+      });
       await expect.element(page.getByText("3 of 43 files moved to Lisbon")).toBeInTheDocument();
       const failed = page.getByText("2 files could not be indexed");
       await expect.element(failed).toBeInTheDocument();
@@ -553,7 +565,7 @@ for (const size of [[640, 480, 32], LEAST[1]] as const)
       await settled();
       expect(messages.scrollTop).toBe(low);
 
-      showReport({ sentence: "7 of 9 files moved to Oslo", retry: () => {}, rows: ROWS });
+      showReport({ sentence: "7 of 9 files moved to Oslo", retry: async () => false, rows: ROWS });
       const said = page.getByText("7 of 9 files moved to Oslo");
       await expect.element(said).toBeInTheDocument();
       await settled();
@@ -566,7 +578,7 @@ for (const size of [[640, 480, 32], LEAST[1]] as const)
 
 test("a banner that arrives below what is seen comes up to it, but never takes a question's answer away", async () => {
   await inWindow([640, 480, 16], {}, async () => {
-    showReport({ sentence: "3 of 43 files moved to Lisbon", retry: () => {}, rows: ROWS });
+    showReport({ sentence: "3 of 43 files moved to Lisbon", retry: async () => false, rows: ROWS });
     await expect.element(page.getByText("3 of 43 files moved to Lisbon")).toBeInTheDocument();
     const messages = messagesIn();
     expect(messages.scrollTop).toBe(0);
@@ -596,7 +608,7 @@ test("a banner that arrives below what is seen comes up to it, but never takes a
     askAbout(5);
     const cancel = page.getByRole("button", { name: "Cancel", exact: true });
     await expect.element(cancel).toHaveFocus();
-    showReport({ sentence: "7 of 9 files moved to Oslo", retry: () => {}, rows: ROWS });
+    showReport({ sentence: "7 of 9 files moved to Oslo", retry: async () => false, rows: ROWS });
     await expect.element(page.getByText("7 of 9 files moved to Oslo")).toBeInTheDocument();
     await settled();
     expect(document.activeElement).toBe(cancel.element());

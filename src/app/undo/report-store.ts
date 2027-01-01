@@ -8,7 +8,8 @@ export type Report = {
   rows: Stayed[];
   /** A move's rows sit under one heading of their own; everything else is grouped by place. */
   heading?: string;
-  retry?: () => void;
+  /** Sends what stayed again. Whether it went: the banner goes then, and otherwise stays to try. */
+  retry?: () => Promise<boolean>;
   /** What an export left out: each place is "Skipped in", named from its source. */
   skipped?: boolean;
   /** The folder a delete kept, for the next delete of it to put this away. */
@@ -29,6 +30,21 @@ export function getReport() {
 export function showReport(next: Report | null) {
   shown = next ? { report: next, id: count++ } : null;
   for (const listener of listeners) listener();
+}
+
+// Those whose Retry is being sent.
+const trying = new WeakSet<Report>();
+
+/** Retry, sent once however often it is pressed. DECISIONS.md "One press, one act". */
+export async function tryAgain(report: Report) {
+  if (!report.retry || trying.has(report)) return;
+  trying.add(report);
+  try {
+    const went = await report.retry();
+    if (went && getReport() === report) showReport(null);
+  } finally {
+    trying.delete(report);
+  }
 }
 
 /** The report showing, and a number that changes each time a new one is shown. */

@@ -364,6 +364,13 @@
   --spacing-offers: 13rem;
   /* A source as a heading, across the whole list its folders are in. */
   --spacing-source: 2.5rem;
+  /* How much of that heading stays at the top of the picker while its folders scroll: none in a
+     window too short for the heading, a folder and the line under a name. */
+  --spacing-source-stuck: clamp(0rem, (100dvh - 12.5rem) * 1000, 2.5rem);
+  /* Where it stays: at the top, or so far over it that it goes with its folders. */
+  --source-top: calc((var(--spacing-source-stuck) - var(--spacing-source)) * 1000);
+  /* The picker's room for saying that nothing matches. */
+  --spacing-picker-none: 8.75rem;
   --spacing-dialog: 47.5rem;
   --spacing-dialog-height: 28.75rem;
   /* What a dialog leaves of the window above and below it, together: nothing where it is too short

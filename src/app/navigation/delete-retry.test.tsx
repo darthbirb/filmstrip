@@ -37,7 +37,11 @@ import { getIndex, loadIndex, resetIndex } from "./index-store";
 
 const CAIRO = { id: 6, name: "Cairo" };
 /** Another action's banner. */
-const TRAM: Report = { sentence: "tram.jpg could not go to People", rows: [], retry: () => {} };
+const TRAM: Report = {
+  sentence: "tram.jpg could not go to People",
+  rows: [],
+  retry: async () => false,
+};
 const USB = "USB Drive (E:)";
 
 beforeAll(async () => {

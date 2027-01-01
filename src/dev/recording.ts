@@ -15,7 +15,7 @@ export const theMock = (): Invoke => internals().invoke;
 
 /** Every command the app sends while `work` runs, answered as the dev mock answers it. */
 export async function recording(
-  work: (calls: [string, unknown][]) => Promise<void>,
+  work: (calls: [string, unknown][]) => Promise<unknown>,
   answer?: (cmd: string, args: unknown) => unknown,
 ) {
   const real = internals().invoke;

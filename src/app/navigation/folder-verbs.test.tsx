@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { heldBy } from "../../dev/menu-facts";
-import { refuseRecycling, resetBin } from "../../dev/mock";
+import { makeOutside, refuseRecycling, resetBin } from "../../dev/mock";
 import { recording } from "../../dev/recording";
 import type { ItemsTrashed } from "../../ipc/bindings/ItemsTrashed";
 import type { Stayed } from "../../ipc/bindings/Stayed";
@@ -12,6 +12,7 @@ import {
   folderChildren,
   folderItems,
   listSources,
+  renameFolder,
   renameItem,
   trashItems,
   undoLast,
@@ -152,6 +153,22 @@ test("a name Windows keeps for itself is said under the row, for a new folder an
   await expect.element(line).toBeVisible();
   await userEvent.keyboard("{Escape}");
   expect(await titles(4)).toEqual(["Cairo"]);
+});
+
+test("a folder that already has a name Windows keeps for itself keeps it, and an Undo gives it back", async () => {
+  const takeAway = makeOutside(4, "aux.2019");
+  try {
+    const aux = (await folderChildren(4)).find((folder) => folder.title === "aux.2019")?.id ?? 0;
+    expect(await renameFolder(aux, "aux.2019")).toBeNull();
+    await renameFolder(aux, "Old");
+    await expect(renameFolder(aux, "aux.2019")).rejects.toMatchObject({
+      reason: { kind: "reservedName", name: "aux.2019" },
+    });
+    await undoLast();
+    expect(await titles(4)).toEqual(["aux.2019", "Cairo"]);
+  } finally {
+    takeAway();
+  }
 });
 
 test("New Subfolder opens a shut folder, and on a source's row makes one at its top level", async () => {

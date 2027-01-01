@@ -33,7 +33,11 @@ const USB = "USB Drive (E:)";
 const OWN = ["felucca.mp4", "pyramid.jpg", "sphinx.jpg"];
 const NEW = ["hotel.jpg", "boarding-pass.png"] as const;
 /** Another action's banner. */
-const TRAM: Report = { sentence: "tram.jpg could not go to People", rows: [], retry: () => {} };
+const TRAM: Report = {
+  sentence: "tram.jpg could not go to People",
+  rows: [],
+  retry: async () => false,
+};
 
 type Kind = "trash" | "permanently";
 const KINDS = ["trash", "permanently"] as const;

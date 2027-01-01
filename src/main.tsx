@@ -9,7 +9,7 @@ import { watchFirstWalks } from "./app/navigation/first-walk";
 import { startIndex } from "./app/navigation/index-store";
 import { settleTrash, watchTrashOpening } from "./app/navigation/look-in-bin";
 import { watchWork } from "./app/navigation/work-store";
-import { watchMoves } from "./app/pane/move-picker";
+import { watchMoves } from "./app/pane/moves";
 import { watchClipboard } from "./app/paste/clipboard";
 import { watchCopies } from "./app/paste/copy";
 import { loadPreferences } from "./app/preferences";

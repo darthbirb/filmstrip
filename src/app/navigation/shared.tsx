@@ -1,6 +1,7 @@
 import type { FavouritePlace } from "../../ipc/bindings/FavouritePlace";
 import type { FolderNode } from "../../ipc/bindings/FolderNode";
 import type { SourceSummary } from "../../ipc/bindings/SourceSummary";
+import { byTitle } from "../../lib/folder-name";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
 import { TreeNote, type TreeRow } from "../../ui/Tree";
@@ -83,7 +84,7 @@ export function addFolderRows(walk: Walk, parent: Crumb[], level: number) {
   const nodes: (FolderNode | Draft)[] = [...(walk.children.get(parentId) ?? [])];
   // The draft lands where its name puts it, as the folder will once it is made.
   if (walk.draft?.parent === parentId) nodes.push(walk.draft);
-  nodes.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+  nodes.sort(byTitle);
   for (const node of nodes) {
     if (!("id" in node)) {
       walk.rows.push({

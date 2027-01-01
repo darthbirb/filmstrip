@@ -246,7 +246,8 @@ function settled(
   const forGood = contents?.kind === "permanently";
   const binned = batch?.files ?? 0;
   const { outright } = report;
-  const retry = () => void tryAgain(folder, contents, report.left);
+  // The delete puts its banner away itself.
+  const retry = () => tryAgain(folder, contents, report.left).then(() => false);
   if (report.deleted) {
     const line =
       outright > 0 || gone > 0

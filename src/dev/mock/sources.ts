@@ -24,6 +24,7 @@ import { MOVE_STEP_MS, sendProgress } from "./jobs";
 import { record, type Step } from "./journal";
 import {
   attach,
+  byNoCase,
   crumbs,
   detach,
   detail,
@@ -40,6 +41,7 @@ import {
   placeName,
   relocate,
   retireGone,
+  retitle,
   SOURCES,
   sorted,
   source,
@@ -300,15 +302,14 @@ export const commands: Handlers = {
     const found = live(folderId as number);
     if (!found) return invalid();
     const { node, parent } = found;
+    if (title === node.title) return null;
     const name = tidied(title as string);
     const reason = refusedTitle(name);
     if (reason) return refuse(reason);
     if (name === node.title) return null;
     if (folderTaken(parent, name, node)) return refusedName(parent, name, true);
     const from = node.title;
-    node.title = name;
-    detach(node);
-    attach(node, parent);
+    retitle(node, name);
     return record([{ op: "renameFolder", node, from, to: name }]);
   },
   move_folder: ({ folderId, parentId }) => {
@@ -379,11 +380,10 @@ export const commands: Handlers = {
           reachable: home?.reachable ?? false,
         };
       })
-      .sort((a, b) =>
-        (a.path.at(-1)?.title ?? "").localeCompare(b.path.at(-1)?.title ?? "", undefined, {
-          sensitivity: "base",
-        }),
-      ),
+      .sort((a, b) => {
+        const [one = "", two = ""] = [a, b].map(({ path }) => path.at(-1)?.title.toLowerCase());
+        return one === two ? 0 : one < two ? -1 : 1;
+      }),
   destination_keys: (): DestinationKey[] =>
     [...KEYS.entries()]
       .sort(([a], [b]) => keyOrder(a) - keyOrder(b))
@@ -419,24 +419,28 @@ export const commands: Handlers = {
     KEYS.delete(key as string);
     return null;
   },
-  list_folders: (): FolderEntry[] => [
-    ...SOURCES.map((one) => ({
-      id: one.rootFolderId,
-      parentId: null,
-      sourceId: one.id,
-      title: one.title,
-      itemCount: ITEMS[one.rootFolderId]?.length ?? 0,
-      allCount: under(one.rootFolderId).length,
-    })),
-    ...[...parents()].map(([id, { parent, title }]) => ({
-      id,
-      parentId: parent,
-      sourceId: crumbs(id).home?.id ?? 0,
-      title,
-      itemCount: ITEMS[id]?.length ?? 0,
-      allCount: under(id).length,
-    })),
-  ],
+  // Every source's own folder, then level by level, each in name order.
+  list_folders: (): FolderEntry[] => {
+    const depth = (id: number) => crumbs(id).folders.length;
+    return [
+      ...SOURCES.map((one) => ({
+        id: one.rootFolderId,
+        parentId: null,
+        sourceId: one.id,
+        title: one.title,
+        itemCount: ITEMS[one.rootFolderId]?.length ?? 0,
+        allCount: under(one.rootFolderId).length,
+      })),
+      ...[...parents()].map(([id, { parent, title }]) => ({
+        id,
+        parentId: parent,
+        sourceId: crumbs(id).home?.id ?? 0,
+        title,
+        itemCount: ITEMS[id]?.length ?? 0,
+        allCount: under(id).length,
+      })),
+    ].sort((a, b) => depth(a.id) - depth(b.id) || byNoCase(a.title, b.title));
+  },
   folder_items: ({ folderId, sort }) => sorted(ITEMS[folderId as number] ?? [], sort),
   folder_holds: ({ folderId }): FolderHolds => {
     const id = folderId as number;

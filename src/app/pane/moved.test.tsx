@@ -10,7 +10,7 @@ import { Foot } from "../navigation/Foot";
 import { getNews, setNews } from "../navigation/foot-slot";
 import { watchWork } from "../navigation/work-store";
 import { getReport, showReport } from "../undo/report-store";
-import { afterMoved } from "./move-picker";
+import { afterMoved } from "./moves";
 
 // Against the dev mock: Pictures holds People (5) and Trips (4), Trips holds Cairo (6).
 

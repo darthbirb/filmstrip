@@ -11,7 +11,7 @@ import { Foot } from "../navigation/Foot";
 import { getNews, setNews } from "../navigation/foot-slot";
 import { watchWork } from "../navigation/work-store";
 import { goingUntilEnd, once } from "../pane/going";
-import { moveFiles } from "../pane/move-picker";
+import { moveFiles } from "../pane/moves";
 import { showReport } from "./report-store";
 import { afterRedid, undo, watchRedos } from "./undo";
 

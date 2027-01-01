@@ -1778,7 +1778,9 @@ right-click, the menu key and Shift+F10 would do nothing at all.
   the only one that stands for a source's top level.
 - **Move to… for a folder is the files' picker**, with the same tree and the same Recent. A folder
   cannot go inside itself, so its own branch cannot be picked rather than being refused after the
-  pick. A name already where it was going is the move's banner, the folder its one row.
+  pick. A name already where it was going is the move's banner, the folder its one row. Where the
+  folder it should go in is not there yet, the picker makes it
+  (DECISIONS.md "A new folder while moving").
 - **Delete asks only when there is something to decide.** An empty folder goes at once. One with
   files asks where they go, in the banner's shape above the grid rather than in a dialog, with no
   answer pressed for you: each sorting source is its own answer, so the pick and the act are one
@@ -1886,10 +1888,10 @@ redo need nothing of their own to carry it out: an undo sends the files back and
 and a redo makes the folder first.
 
 - **The name is checked again on the disk**, by making the directory, which Windows refuses where
-  anything has the name. A folder already there is never taken over, since what is in it is not this
-  act's to undo. A name Windows would keep or cut is refused with why rather than changed, but for a
-  full stop or a space at its end, which Explorer drops without a word too. The old limit of 260
-  characters on a whole path does not hold here; a name's own of 255 does.
+  anything has the name. The checks as it is typed only save the wait. A folder already there is never
+  taken over, since what is in it is not this act's to undo. A name Windows would keep or cut is refused
+  with why rather than changed, but for a full stop or a space at its end, which Explorer drops without a
+  word too. The old limit of 260 characters on a whole path does not hold here; a name's own of 255 does.
 - **A folder is there before the files are**, its row and the job for files from another drive written
   together. A crash before that leaves at most an empty directory, which the next walk indexes; one after
   it leaves a batch that says what is true, a folder alone or with the files that went, and the job goes
@@ -1897,17 +1899,43 @@ and a redo makes the folder first.
   command, with no job to clear the hidden part a crash leaves, which would keep the folder from ever
   going: the folder's row names what it was made to take, so its undo clears that part first.
 - **A folder nothing followed is taken away again**, and its row in the journal with it, so the act did
-  nothing and drops no redo. It is only ever removed while it is empty, by the call that refuses any
-  other: something put in it meanwhile keeps it, as an act of its own. So a move or a redo that is
-  cancelled, as it waits or as it runs, clears the part a crash left before it takes the folder.
+  nothing and drops no redo. Retry in the banner makes it again. It is only ever removed while it is
+  empty, by the call that refuses any other: something put in it meanwhile keeps it, as an act of its
+  own. So a move or a redo that is cancelled, as it waits or as it runs, clears the part a crash left
+  before it takes the folder.
 - **An undo keeps a folder something else is in**, and says so on the line rather than in a banner, since
   everything the act moved is back and there is nothing to try again. A redo then puts the files in the
   same folder. A redo that finds the name taken moves nothing, and says only that.
-- **A folder never goes into a new one inside itself.** The command refuses it before anything is
-  made.
+- **A folder never goes into a new one inside itself.** The picker makes none there, and the command
+  refuses it before anything is made.
 - **A destination key is not part of the act.** Giving one is a setting, as "Destination keys" says, so
   the line and the Undo are the folder's alone. That undo retires the folder rather than forgetting it,
   so the key stays and says it is gone, as a deleted folder's does, and a redo gives it back its folder.
+
+**The keyboard names the parent, and the pointer points at it.** A click on a row moves there, so the
+pointer has a button on the row. The keyboard has the row over the list, for whichever folder is lit, and
+so the arrows stop on rows that cannot be picked, the folder the files are in among them: it is the
+likeliest one to want a new folder inside. A source that is away is listed for the same reason, named and
+quiet, where the picker once left it out. A filter that finds nothing lights none, so the parent is the
+folder lit before the typing, or one the arrows chose since. A match lit on the way was the filter's
+choice: a name that starts as another folder's does would be made inside that one.
+
+**Nothing is made until Enter.** Leaving navigation's new folder makes it, since a row there is only a
+folder; here it would move files, so a click on the filter drops the name, and one on another folder
+moves the files there as ever. An Enter still held from starting the name does not count as one, nor
+does one held from what opened the picker, which would pick its first row unread.
+
+**One name waits for one answer.** While the folder is made the picker keeps still but for closing, as
+anything else asked of it would send the same files twice, or drop the row the answer is said on. Closed,
+or its row gone with a source that went offline, a refusal is said at the foot instead.
+
+**The folders are read again while a name is typed**, as navigation is, since the line under it says
+things of the folders around it: which it would clash with, and where it goes. While none is, they stay
+as they were when it opened, so a row does not move from under a click.
+
+**The heading stays only where there is room for it.** In the smallest window with its text at 200% a
+source's heading would cover the row under it, so there it scrolls with its folders, decided by the
+window's height in `app.css` and by nothing measured.
 
 ## Destination keys
 
@@ -1958,6 +1986,12 @@ puts it back to waiting. A held Delete or digit acts on its first press alone, o
 would go on to the file that took the pane's place. Behind that, a file already in the Trash when a
 delete reaches it is passed over, neither sent nor refused, since the act that sent it already said
 so, with its Undo.
+
+**Retry in the banner is sent once**, whichever act it tries again and however often it is pressed: a
+second send would find the first one's work done and say it could not be. The banner is what holds it,
+so no act has to. Once sent, or on the queue, its banner goes, since whatever still stays gets a banner
+of its own; one that could not be sent keeps its banner, to be pressed again. A copy's Retry can be sent
+in part, and its banner then keeps the part that was not ("Bringing files in").
 
 ## Search
 
@@ -2315,6 +2349,13 @@ them.
   one folder, so a Retry over several starts one copy for each, each its own batch with its own
   Line, and Ctrl+Z takes back the newest of them first. That is meant: each is a copy of its own,
   and folding them into one batch would make the retry an act unlike any the person started.
+- **What one Retry leaves out is one banner**, though it can start several copies. A folder whose copy
+  did not start keeps its rows there, with a Retry for them alone, since the foot's word of it goes under
+  the next copy's Line. What the copies that did start leave out is added to it, and its sentence then
+  names the rows alone, "The 2 files could not come into Trips", as no one copy's count is theirs. A copy
+  that ends while the Retry still waits for an answer is told after it, so the order they come in changes
+  nothing. A banner put away meanwhile comes back with what was not sent, which it had not said, but never
+  over a newer act's, and one put away since stays away.
 - **Undo sends what came in to the Trash**, never straight off the disk, and takes away the folders
   the copy made once they are empty. Those folders are retired rather than forgotten, since the
   Trash still names them as where their files came from. A file the copy brought in that is
@@ -3104,7 +3145,9 @@ least it is of use at, on both sides, it covers what it hangs from instead.
 **The picker's sources are headings, and have no counts.** Where a file goes is chosen by name, and two
 figures a row were the widest thing in a narrow list. The source stays in sight over its folders, so a
 long tree always says which drive it is on, and since a source is a place to send something it is still
-an option the arrows reach.
+an option the arrows reach. They come in navigation's order with the Sorting Box after them. By title the
+Sorting Box would stand where its folder's name puts it, a name shown nowhere, and could be the first row,
+which Enter alone picks.
 
 **Navigation's headings are the picker's, a line above and below in place of a wash.** They are opaque,
 since the rows pass under them, and each is held by its own source's rows and no more, so the next

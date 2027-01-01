@@ -28,13 +28,16 @@ import {
   forGoodPartLine,
   holdsLine,
   keptItsFolder,
+  leftOutBannerLine,
   letGo,
+  makesLine,
   movedBannerLine,
   movedFailed,
   moveStoppedLine,
   nameOrCount,
   noBinDetail,
   noBinHead,
+  notMade,
   notRemade,
   pathsFailed,
   reasonSentence,
@@ -206,6 +209,37 @@ test("a redo that cannot make the folder says it is not back, and one done in pa
   );
   expect(redoStoppedLine(undone(act, 3, 2))).toBe(
     "Created Khan in Trips and moved 2 of 3 files to it. A newer act stopped the redo.",
+  );
+});
+
+test("the line under a new folder's name says what Enter does with it", () => {
+  expect(makesLine({ moving: 3 })).toBe("Enter makes it and moves 3 files in.");
+  expect(makesLine({ moving: 1 })).toBe("Enter makes it and moves 1 file in.");
+  expect(makesLine({ folder: "Lisbon" })).toBe("Enter makes it and moves Lisbon in.");
+  expect(makesLine({ restoring: 3 })).toBe("Enter makes it and restores 3 files to it.");
+  expect(makesLine({ key: "3" })).toBe("Enter makes it and gives it key\u00a03.");
+});
+
+test("a folder that was not made says what is wrong with its name, or why it could not be", () => {
+  const refused = (reason: Reason) => notMade("Khan", "Trips", { kind: "refused", reason });
+  expect(refused({ kind: "nameTaken", place: "Trips", name: "khan", folder: true })).toBe(
+    "Trips already has a folder named khan.",
+  );
+  expect(refused({ kind: "forbiddenCharacter", character: ":" })).toBe(
+    "A name cannot contain “:”.",
+  );
+  expect(refused({ kind: "reservedName", name: "NUL.txt" })).toBe(
+    "Windows keeps the name NUL.txt for itself.",
+  );
+  expect(refused({ kind: "nameTooLong" })).toBe("That name is too long.");
+  expect(refused({ kind: "offline", source: "Archive" })).toBe(
+    "Could not create Khan in Trips. Archive is offline.",
+  );
+  expect(notMade("Khan", "Trips", { kind: "io", reason: { kind: "permissionDenied" } })).toBe(
+    "Could not create Khan in Trips. Windows refused access.",
+  );
+  expect(notMade("Khan", "Trips", new Error("?"))).toBe(
+    "Could not create Khan in Trips. Something went wrong.",
   );
 });
 
@@ -737,6 +771,22 @@ test("a copy says what came in, whole, stopped or in part, and its undo what lef
   expect(copiedBannerLine(117, 120, "Lisbon")).toBe("117 of 120 files came into Lisbon");
   expect(copiedBannerLine(0, 214, "Lisbon", "Alexandria")).toBe(
     "Alexandria could not come into Lisbon",
+  );
+  const rows = (...kinds: Stayed["kind"][]): Stayed[] =>
+    kinds.map((kind, at) => ({
+      ...{ kind, id: 0, name: `${kind} ${at}`, reason: { kind: "inUse" } },
+      at: { kind: "outside", dir: "C:\\Users\\Ana\\Downloads", into: 4 },
+    }));
+  expect(leftOutBannerLine(rows("file"), "Lisbon")).toBe("file 0 could not come into Lisbon");
+  expect(leftOutBannerLine(rows("folder"), "Lisbon")).toBe("folder 0 could not come into Lisbon");
+  expect(leftOutBannerLine(rows("file", "file"), "Lisbon")).toBe(
+    "The 2 files could not come into Lisbon",
+  );
+  expect(leftOutBannerLine(rows("file", "folder", "file"), "Lisbon")).toBe(
+    "2 files and 1 folder could not come into Lisbon",
+  );
+  expect(leftOutBannerLine(rows("folder", "folder"), "Lisbon")).toBe(
+    "2 folders could not come into Lisbon",
   );
   expect(undoneLine(undone(files, 3))).toBe("3 files left Lisbon for the Trash.");
   expect(undoBannerLine(undone(files, 3, 2))).toBe("2 of 3 files left Lisbon for the Trash");

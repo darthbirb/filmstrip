@@ -197,7 +197,7 @@ test("an undo that came back in part opens the banner, grouped by where each fil
         reason: { kind: "inUse" },
       },
     ],
-    retry: () => undefined,
+    retry: async () => false,
   });
   await expect.element(screen.getByText("3 of 5 files are back in Trips")).toBeVisible();
   await expect.element(screen.getByText("Still in Cairo")).toBeVisible();

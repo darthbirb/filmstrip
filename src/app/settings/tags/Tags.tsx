@@ -213,7 +213,7 @@ export function Tags() {
     });
 
   /** Redo, or Undo, which can take the focused row away as the act itself did. */
-  const again = async (run: () => Promise<void>, from: EventTarget) => {
+  const again = async (run: () => Promise<unknown>, from: EventTarget) => {
     const held = [...mores.current].find(([, more]) =>
       more.closest("section > div")?.contains(from as Node),
     );

@@ -67,10 +67,10 @@ let redoing = false;
 /**
  * Takes back one batch, or the newest when none is named, and says what came back. What was gone
  * from the Recycle Bin or the index is listed until the banner goes, and only what is still there
- * is tried again.
+ * is tried again. Whether it was sent.
  */
 export async function undo(batchId?: string, earlier: readonly Stayed[] = []) {
-  if (undoing || redoing) return;
+  if (undoing || redoing) return false;
   undoing = true;
   try {
     let undone: Undoing | null;
@@ -78,20 +78,21 @@ export async function undo(batchId?: string, earlier: readonly Stayed[] = []) {
       undone = batchId ? await undoBatch(batchId) : await undoLast();
     } catch (error) {
       await failed(batchId, error);
-      return;
+      return false;
     }
     if (!undone) {
       sayNothing();
-      return;
+      return false;
     }
     // Moving files back between drives is a job, whose line at the foot takes the act's place.
     if (undone.kind === "started") {
       setNews(null);
       void goingUntilEnd(undone.jobId, undone.itemIds);
-      return;
+      return true;
     }
     await libraryChanged();
     answer(undone.report, earlier);
+    return true;
   } finally {
     undoing = false;
   }
@@ -118,7 +119,7 @@ function answer(report: UndoReport, earlier: readonly Stayed[], cancelled = fals
   showReport({
     sentence: undoBannerLine(report),
     rows: [...left, ...gone],
-    retry: left.length > 0 ? () => void undo(again, gone) : undefined,
+    retry: left.length > 0 ? () => undo(again, gone) : undefined,
   });
 }
 
@@ -171,10 +172,10 @@ function sayNothing(redo = false) {
 /**
  * Carries out again what an undo took back, the batch named or the last undone, and says so as
  * the act did, with its Undo. What could not go again is in the banner, with Retry unless a newer
- * act stopped the redo and so dropped what was left of it.
+ * act stopped the redo and so dropped what was left of it. Whether it was sent.
  */
 export async function redo(batchId?: string, earlier: readonly Stayed[] = []) {
-  if (redoing || undoing) return;
+  if (redoing || undoing) return false;
   redoing = true;
   try {
     let redone: Undoing | null;
@@ -182,20 +183,21 @@ export async function redo(batchId?: string, earlier: readonly Stayed[] = []) {
       redone = batchId ? await redoBatch(batchId) : await redoLast();
     } catch (error) {
       await redoFailed(batchId, error);
-      return;
+      return false;
     }
     if (!redone) {
       sayNothing(true);
-      return;
+      return false;
     }
     // Moving files between drives again is a job, whose line at the foot takes the undo's place.
     if (redone.kind === "started") {
       setNews(null);
       void goingUntilEnd(redone.jobId, redone.itemIds);
-      return;
+      return true;
     }
     await libraryChanged();
     answerRedo(redone.report, earlier);
+    return true;
   } finally {
     redoing = false;
   }
@@ -230,7 +232,7 @@ function answerRedo(
     rows: [...left, ...gone],
     // Where it is to be made, there is no folder yet to be still anywhere.
     heading: notRemade(report) ? "Not Made" : undefined,
-    retry: left.length > 0 && !report.stopped ? () => void redo(again, gone) : undefined,
+    retry: left.length > 0 && !report.stopped ? () => redo(again, gone) : undefined,
   });
 }
 

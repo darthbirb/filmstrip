@@ -22,7 +22,8 @@ import { type Place, setPlace } from "../place";
 import { updatePreferences } from "../preferences";
 import { showReport } from "../undo/report-store";
 import { forgetActFocus } from "./act-focus";
-import { MovePickerHost, moveFiles, openMovePicker, watchMoves } from "./move-picker";
+import { MovePickerHost, openMovePicker } from "./move-picker";
+import { moveFiles, watchMoves } from "./moves";
 import { Pane } from "./Pane";
 import { PaneDetailProvider } from "./pane-detail";
 import { getPaneItem, showInPane } from "./pane-store";
@@ -122,7 +123,7 @@ test("Move to… from the pane moves it on to the next file, the focus on Move t
   const pyramid = await id(6, "pyramid.jpg");
   const sphinx = await id(6, "sphinx.jpg");
   const { screen, bar } = await showing(pyramid, CAIRO);
-  await moveTo(screen, "Move to…", /People/);
+  await moveTo(screen, "Move to…", /^People/);
 
   await expect.poll(getPaneItem).toBe(sphinx);
   await expect.poll(shown).toBe("sphinx.jpg");
@@ -133,7 +134,7 @@ test("Move to… from the pane moves it on to the next file, the focus on Move t
 test("Move to… on the last file of a place gives the pane the one before it", async () => {
   const pyramid = await id(6, "pyramid.jpg");
   const { screen } = await showing(await id(6, "sphinx.jpg"), CAIRO);
-  await moveTo(screen, "Move to…", /People/);
+  await moveTo(screen, "Move to…", /^People/);
 
   await expect.poll(getPaneItem).toBe(pyramid);
   await expect.poll(shown).toBe("pyramid.jpg");
@@ -142,7 +143,7 @@ test("Move to… on the last file of a place gives the pane the one before it", 
 test("Move to… on a place's only file leaves the pane empty", async () => {
   const cover = await id(1, "cover.jpg");
   const { screen } = await showing(cover, PICTURES);
-  await moveTo(screen, "Move to…", /People/);
+  await moveTo(screen, "Move to…", /^People/);
 
   await expect.poll(async () => (await folderItems(5)).map((row) => row.id)).toEqual([cover]);
   await expect.poll(getPaneItem).toBeNull();
@@ -154,7 +155,7 @@ test("a move between drives moves the pane on as it starts, not when it ends", a
   const sphinx = await id(6, "sphinx.jpg");
   const { screen } = await showing(pyramid, CAIRO);
   history.replaceState(null, "", "?across");
-  await moveTo(screen, "Move to…", /People/);
+  await moveTo(screen, "Move to…", /^People/);
 
   await expect.poll(getPaneItem).toBe(sphinx);
   expect((await indexProgress()).moves).toHaveLength(1);
@@ -169,7 +170,7 @@ test("a file moved inside the Sorting Box stays in its place, so the pane stays 
   const [first] = await sortingItems();
   if (!first) throw new Error("the mock's Sorting Box is empty");
   const { screen } = await showing(first.id, SORTING);
-  await moveTo(screen, "Move to…", /Kept/);
+  await moveTo(screen, "Move to…", /^Kept/);
 
   await expect.poll(async () => (await folderItems(made.folderId)).length).toBe(1);
   expect(getPaneItem()).toBe(first.id);
@@ -178,7 +179,7 @@ test("a file moved inside the Sorting Box stays in its place, so the pane stays 
 test("a search that still finds the moved file keeps the pane on it", async () => {
   const pyramid = await id(6, "pyramid.jpg");
   const { screen } = await showing(pyramid, JPGS);
-  await moveTo(screen, "Move to…", /People/);
+  await moveTo(screen, "Move to…", /^People/);
 
   await expect.poll(async () => (await folderItems(5)).map((row) => row.id)).toEqual([pyramid]);
   expect(getPaneItem()).toBe(pyramid);
@@ -188,7 +189,7 @@ test("a search the moved file no longer matches moves the pane on", async () => 
   const pyramid = await id(6, "pyramid.jpg");
   const sphinx = await id(6, "sphinx.jpg");
   const { screen } = await showing(pyramid, IN_CAIRO);
-  await moveTo(screen, "Move to…", /People/);
+  await moveTo(screen, "Move to…", /^People/);
 
   await expect.poll(getPaneItem).toBe(sphinx);
 });
@@ -198,7 +199,7 @@ test("a move between drives out of a search it leaves moves the pane on once it 
   const sphinx = await id(6, "sphinx.jpg");
   const { screen } = await showing(pyramid, IN_CAIRO);
   history.replaceState(null, "", "?across");
-  await moveTo(screen, "Move to…", /People/);
+  await moveTo(screen, "Move to…", /^People/);
 
   await expect.poll(async () => (await indexProgress()).moves).toHaveLength(1);
   expect(getPaneItem()).toBe(pyramid);
@@ -233,7 +234,7 @@ test("a move between drives that lands before its start is answered still moves 
 
   await recording(
     async () => {
-      await moveTo(screen, "Move to…", /People/);
+      await moveTo(screen, "Move to…", /^People/);
       await expect.poll(getPaneItem).toBe(sphinx);
     },
     (cmd, args) => (cmd === "move_items" ? landedFirst(args) : undefined),
@@ -245,7 +246,7 @@ test("a move between drives out of a search keeps the pane, as the search will s
   const pyramid = await id(6, "pyramid.jpg");
   const { screen } = await showing(pyramid, JPGS);
   history.replaceState(null, "", "?across");
-  await moveTo(screen, "Move to…", /People/);
+  await moveTo(screen, "Move to…", /^People/);
 
   await expect.poll(async () => (await indexProgress()).moves, { timeout: 5000 }).toEqual([]);
   expect((await folderItems(5)).map((row) => row.id)).toEqual([pyramid]);
@@ -267,7 +268,7 @@ test("Restore to… in the Trash moves the pane on, the focus on Restore to… a
   const sphinx = await id(6, "sphinx.jpg");
   await trashItems([pyramid, sphinx], 0);
   const { screen, bar } = await showing(pyramid, TRASH);
-  await moveTo(screen, "Restore to…", /People/);
+  await moveTo(screen, "Restore to…", /^People/);
 
   await expect.poll(getPaneItem).toBe(sphinx);
   await expect.poll(shown).toBe("sphinx.jpg");

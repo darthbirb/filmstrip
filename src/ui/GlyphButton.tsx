@@ -33,6 +33,8 @@ type Props = {
   swells?: boolean;
   /** Mirrors the glyph, for the panel on the other side. */
   flip?: boolean;
+  /** No tab stop, where the keyboard has a way of its own. */
+  pointerOnly?: boolean;
   ref?: Ref<HTMLButtonElement>;
 };
 
@@ -54,6 +56,7 @@ export function GlyphButton({
   disabled = false,
   swells = false,
   flip,
+  pointerOnly = false,
   ref,
 }: Props) {
   const [was, setWas] = useState({ pressed, turned: false });
@@ -71,6 +74,7 @@ export function GlyphButton({
       data-focus-back={focusBack}
       {...tooltip(label, shortcut)}
       disabled={disabled}
+      tabIndex={pointerOnly ? -1 : undefined}
       onClick={onClick}
       className={`focus-ring raise grid shrink-0 place-items-center ${small ? "size-chip rounded-nested text-glyph-small" : "size-control rounded-control text-icon"} ${KINDS[kind]}`}
     >
